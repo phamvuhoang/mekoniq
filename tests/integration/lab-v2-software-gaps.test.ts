@@ -95,4 +95,4 @@ test('a robot that cannot dock times out pickup without departing or losing cup 
   expect(v.attention.map(a=>a.reason)).toContain('PICKUP_TIMEOUT');expect(v.served).toBe('0');
   const r=await run.report();expect(r.businessEvents.map(e=>e.type)).not.toContain('CargoLoaded');expect(r.coffee!.cups[0]!.ownerKind).toBe('arm');
  }finally{await run.close();}
-});
+},120_000); // about 25 s on a physical Mac; the default 45 s leaves little for a slow shared runner
