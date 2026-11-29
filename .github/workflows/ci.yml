@@ -58,8 +58,8 @@ jobs:
         # Raw owned-service and child logs stay in the private runner temp directory.
         run: python scripts/ci-junit-summary.py "$RUNNER_TEMP/platform-integration.xml"
   # The integration cases only a macOS host can run: the Webots provider, plant and arm, and the cross-engine case (IR-SIM, Webots, MuJoCo). They need no database.
-  # tests/fixtures/ci/macos-engines.json names every case: the job fails if one is missing, skipped, failed or unlisted. The Webots cases that need the lidar are
-  # skipped here and run on a physical Mac (physicalMac in that file). mujoco-arm-readiness is here for its case that needs a second engine venv.
+  # tests/fixtures/ci/macos-engines.json names every case: the job fails if one is missing, skipped, failed or unlisted. The Webots lidar cases and the cross-engine
+  # case are skipped here and run on a physical Mac (physicalMac in that file). mujoco-arm-readiness is here for its case that needs a second engine venv.
   macos-engines:
     runs-on: macos-26
     timeout-minutes: 90
@@ -106,6 +106,49 @@ jobs:
       - name: Summarize integration results
         if: always()
         run: python scripts/ci-junit-summary.py "$RUNNER_TEMP/macos-integration.xml" --expect tests/fixtures/ci/macos-engines.json
+  # The MuJoCo cases that behaved differently on x86-64 (the architecture Cloud Run uses) and arm64, by name, on one Ubuntu release, commit and set of lockfiles.
+  # Both legs report; a green arm64 leg does not answer for x86-64, where verify runs these cases too. No database or secret here, so the log shows what the engine did.
+  mujoco-arch:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      ENGINEERING_PYTHON: ${{ github.workspace }}/.venv/bin/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: |
+            3.11
+            3.12
+      - run: python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt -e robotics/agent
+      - run: pnpm install --frozen-lockfile
+      - name: Provision the MuJoCo worker from its lock and start it once
+        run: |
+          node scripts/bootstrap-portable-simulation.mjs mujoco
+          node scripts/engine-preflight.mjs mujoco
+      - name: Record the commit, lockfiles and host
+        run: |
+          git rev-parse HEAD
+          sha256sum pnpm-lock.yaml requirements-dev.txt robotics/simulation-mujoco/requirements.lock
+          grep PRETTY_NAME /etc/os-release; uname -m; lscpu | grep 'Model name'
+          .venv-mujoco/bin/python --version; node --version
+      - name: Run the tray cases and the grasp pulse case of seed 42
+        run: |
+          pnpm test:integration -- tests/integration/mujoco-tray.test.ts tests/integration/mujoco-grasp-program.test.ts -t "tray-|'pulse' full cell seed42" \
+            --disableConsoleIntercept --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/mujoco-arch.xml"
+      - name: Summarize results by name
+        if: always()
+        run: python scripts/ci-junit-summary.py "$RUNNER_TEMP/mujoco-arch.xml"
   python:
     env:
       PYTHONDONTWRITEBYTECODE: '1'

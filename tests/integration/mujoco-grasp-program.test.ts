@@ -35,6 +35,7 @@ describe.skipIf(!existsSync(resolve('.venv-mujoco/bin/python')))('registered two
    expect(checkpoint.manifest.perception.program.digest).toBe(program.graspProgram.digest);
    while(view.tick<12000&&!['completed','needs_attention','cancelled'].includes(view.run.status))view=await run.action({actionId:`p-${++n}`,expectedRevision:view.run.runRevision,kind:'step',payload:{ticks:25}});
    const report=await run.report();if(retained)await writeFile(join(temporary,'report.json'),JSON.stringify(report),{flag:'wx'});
+   console.log('GRASP_RESULT',JSON.stringify({arch:process.arch,kind,seed,outcome:report.outcome,attempts:report.perceptionEvidence?.attempts.map(a=>a.outcome)}));
    expect(report.outcome).toMatchObject({status:'completed',served:'2'});expect(report.perceptionEvidence!.issues).toEqual([]);
    expect(report.worldSweep).toMatchObject({status:'pass',reasonCodes:[],scope:{prefixCovered:true},nativeContacts:{status:'pass',unexpected:0}});
    expect(report.perceptionEvidence!.attempts.map(a=>a.outcome)).toEqual(pulse?['grip_not_established','lifted','lifted']:['lifted','lifted']);expect(report.perceptionEvidence!.graspProgramDigest).toBe(checkpoint.manifest.perception.program.executionDigest);
