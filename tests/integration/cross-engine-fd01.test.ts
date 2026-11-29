@@ -15,10 +15,11 @@ import {lockDigestOf} from '../../packages/lab-runtime/src/engineering/linkforge
 import {readNavigationEvidence} from '../../packages/lab-runtime/src/v2/navigation2d/evidence';
 import {compileStudy,sha,artifact} from '../support/simulation-study';
 import {OwnedProcesses} from '../support/owned-processes';
+import {webotsNoLidar} from '../support/webots-mission';
 import type {SimulationRunInput,StudyArtifact} from '../../packages/lab-runtime/src/v2/simulation3d/simulation-input';
 const root=resolve('.'),home=process.env.MEKONIQ_WEBOTS_HOME??'/Applications/Webots.app',exe=join(home,'Contents/MacOS/webots');
-/** Native work is deliberately one serialized test. No fallback, installation or hidden engine double, and no skip on macOS, the one host with Webots: a missing engine fails. */
-test.runIf(process.platform==='darwin')('X01: actual IR-SIM, Webots and MuJoCo on fresh empty Serve geometry with deterministic confirmations',async()=>{
+/** Native work is deliberately one serialized test. No fallback, installation or hidden engine double. It runs on macOS, the one host with Webots, where a missing engine fails; the hosted macOS VM leaves it to a physical Mac. */
+test.runIf(process.platform==='darwin'&&!webotsNoLidar)('X01: actual IR-SIM, Webots and MuJoCo on fresh empty Serve geometry with deterministic confirmations',async()=>{
  const out=process.env.SIMULATION_STUDY_OUT??await mkdtemp(join(tmpdir(),'mekoniq-b08-x01-')),owned=new OwnedProcesses(),runs:SimulationRunInput[]=[];
  const sourceCommit=identity.sourceCommit(root)+(identity.sourceDirty(root)?'-dirty':'');
  await mkdir(out,{recursive:true});await writeFile(join(out,'recording.json'),JSON.stringify({accepted:false,sourceCommit,status:'started',engineRuns:[]},null,2),{flag:'wx'});

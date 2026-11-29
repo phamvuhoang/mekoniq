@@ -1,6 +1,6 @@
-"""Run the Webots cases the hosted macOS VMs cannot (tests/fixtures/ci/macos-engines.json, physicalMac) on this physical Mac, and keep a record.
+"""Run the cases the hosted macOS VMs cannot (tests/fixtures/ci/macos-engines.json, physicalMac) on this physical Mac, and keep a record.
 
-  python3 scripts/webots-physical-mac.py OUTDIR      (Node 24 and pnpm on PATH, .venv-webots provisioned, Webots R2025a, a clean checkout)
+  python3 scripts/webots-physical-mac.py OUTDIR      (Node 24 and pnpm on PATH, the irsim, mujoco and webots venvs provisioned, ENGINEERING_PYTHON set, Webots R2025a, a clean checkout)
 
 Writes junit.xml, vitest.log, summary.txt and record.json (commit, macOS, Webots, result by name). Exit 0 only if every case passed. OUTDIR must not exist.
 """

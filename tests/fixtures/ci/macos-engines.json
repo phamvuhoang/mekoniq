@@ -2,10 +2,9 @@
  "about": [
   "Every case of the macos-engines CI job, by name; scripts/ci-junit-summary.py fails the job on any difference.",
   "required: passes on the hosted macOS VM. physicalMac: skipped there, passes on a physical Mac (scripts/webots-physical-mac.py) before a release reaches main.",
-  "Observed on hosted arm64 VMs (macos-15, macos-26): WB02 lidar ranges disagree with the ray-cast. The other five physicalMac cases failed there too; that the lidar causes them is a hypothesis."
+  "Observed on hosted arm64 VMs (macos-15, macos-26): WB02 lidar ranges disagree with the ray-cast. Five other physicalMac cases failed there too, and X01 failed in 1 of 3 runs (webots_3d served 1 but ended needs_attention); that the lidar causes these six is a hypothesis."
  ],
  "required": [
-  "tests/integration/cross-engine-fd01.test.ts > X01: actual IR-SIM, Webots and MuJoCo on fresh empty Serve geometry with deterministic confirmations",
   "tests/integration/irsim-plant-port.test.ts > IR-FD01 and IR-FD07 write the same evidence chunks as before the plant-port split",
   "tests/integration/irsim-plant-port.test.ts > the dispatcher refuses a portable set whose amr provider has no plant",
   "tests/integration/irsim-plant-port.test.ts > the plant, not the runner, names the backend, limitations and coverage a run reports",
@@ -67,6 +66,7 @@
   "tests/integration/webots-worker.test.ts > Webots plant worker > killing Webots mid-run loses the worker within 5 s as unknown and leaves no process behind"
  ],
  "physicalMac": [
+  "tests/integration/cross-engine-fd01.test.ts > X01: actual IR-SIM, Webots and MuJoCo on fresh empty Serve geometry with deterministic confirmations",
   "tests/integration/webots-batch.test.ts > smoke campaign on the real Webots: same-seed repeats agree within the profile tolerance, a mid-route cancel is bounded, every run is labelled webots_3d and leaves no process",
   "tests/integration/webots-evidence.test.ts > WB07 evidence: every tick of the four streams is stored, every trajectory record has its 3D pose, and a missing chunk makes the read fail",
   "tests/integration/webots-evidence.test.ts > WB06 repeatability: three runs with the same seed give the same trajectory within the profile tolerance",
