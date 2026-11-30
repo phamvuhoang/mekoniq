@@ -59,8 +59,22 @@ jobs:
             pnpm test:integration -- tests/integration/mujoco-grasp-program.test.ts -t "'pulse' full cell seed42"
           echo "grasp exit $?" | tee -a "$RUNNER_TEMP/trace/host.txt"
           test -s "$RUNNER_TEMP/trace/grasp/pulse-42/report.json"
-      - uses: actions/upload-artifact@v4
+      # Artifacts of a public repository: a run directory holds the run's private signing key, which never leaves the runner. Nothing is uploaded if key material is left.
+      - name: Remove signing keys and check no key material is left
+        id: scrub
         if: always()
+        run: |
+          find "$RUNNER_TEMP/trace" -name signing-key.json -print -delete | wc -l
+          python - "$RUNNER_TEMP/trace" <<'PY'
+          import gzip, pathlib, re, sys
+          key = re.compile(rb'PRIVATE KEY|"d"\s*:\s*"[A-Za-z0-9_-]{20,}"')
+          files = [p for p in pathlib.Path(sys.argv[1]).rglob('*') if p.is_file()]
+          bad = [str(p) for p in files if key.search(gzip.decompress(p.read_bytes()) if p.read_bytes()[:2] == b'\x1f\x8b' else p.read_bytes())]
+          print(len(files), 'files checked; with key material:', bad)
+          sys.exit(1 if bad or not files else 0)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.scrub.outcome == 'success'
         with:
           name: mujoco-trace-${{ matrix.os }}
           path: ${{ runner.temp }}/trace
