@@ -204,6 +204,16 @@ test('CLI: PORT is read only when --port is absent; the access key is removed fr
  expect(n.output()).toContain('KEY_IN_ENV:false');
 },60000);
 
+test('CLI: a stop signal sent the moment the ready banner appears still closes the gateway',async()=>{
+ // the preload holds the process right after the banner, so the signal lands before whatever the CLI does next; a process killed by the signal never reaches 'exit'
+ const hold=join(cliDir,'hold-after-banner.mjs');await (await import('node:fs/promises')).writeFile(hold,"import {writeSync} from 'node:fs';process.on('exit',()=>writeSync(2,'EXITED\\n'));const log=console.log;console.log=(...a)=>{log(...a);if(String(a[0]).includes('Source:'))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,300);};");
+ for(const signal of ['SIGTERM','SIGINT'] as const){
+  const r=cli(['--port',String(await freePort())],{},['--import',pathToFileURL(hold).href]);void r.started.catch(()=>{});
+  r.child.stdout.once('data',()=>r.child.kill(signal));// the banner is the first thing on stdout
+  expect([await r.exited,r.child.signalCode],signal).toEqual([0,null]);expect(r.output()).toContain('Source:');expect(r.output()).toContain('EXITED');
+ }
+},60000);
+
 test('with an access key a pairing at the session cap ends the oldest session; its run is then an expired session\'s run; a failed pairing evicts nothing',async()=>{
  const g=await setup({allowOrigins:[remote],accessKey:key});
  const auth=(t:string)=>({Origin:remote,Authorization:`Bearer ${t}`}),live=async(t:string)=>(await call(g.url+readiness,{headers:auth(t)})).status;

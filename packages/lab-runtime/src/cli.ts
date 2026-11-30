@@ -67,7 +67,8 @@ if(args.includes('--help')){
  if(irsimOn&&portable?.unavailable)console.error(`IR-SIM provider unavailable: ${portable.catalog.backends.find(b=>b.id==='irsim_2d')?.reason}`);
  const v2=portable?{...legacy,...portable.worldExperiments?{worldExperiments:true}:{},catalog:portable.catalog,enabledBackends:[...legacy.enabledBackends,...portable.enabledBackends],simulationFactory:portable.simulationFactory,...portable.readinessChecks?{portableChecks:portable.readinessChecks}:{},...portable.driveFaultContext?{driveFaultContext:portable.driveFaultContext}:{},benchInfo:portable.benchInfo,...portable.benchCatalog?{benchCatalog:portable.benchCatalog}:{},...portable.modelMaturity?{modelMaturity:portable.modelMaturity,calibrationConfigDigests:portable.calibrationConfigDigests}:{}}:legacy;
  return {...v2,...engineering?{engineering}:{}};}});
- console.log(`Mekoniq Robot Lab business_sim\nGateway: ${gateway.url}\n${accessKey!==undefined?'Access key: from MEKONIQ_LAB_ACCESS_KEY (no pairing code printed)':`Pairing token (expires in 5 minutes; one use): ${gateway.pairingToken}`}\nSource: ${__LAB_SOURCE_COMMIT__}`);
  const close=()=>{void gateway.close().then(()=>process.exit(0),e=>{console.error(`Lab gateway close failed: ${e instanceof Error?e.message:String(e)}`);process.exit(1);});};
+ // before the banner: whoever reads it may send a stop signal at once, and without a handler that kills the process with the gateway open
  process.once('SIGINT',close);process.once('SIGTERM',close);
+ console.log(`Mekoniq Robot Lab business_sim\nGateway: ${gateway.url}\n${accessKey!==undefined?'Access key: from MEKONIQ_LAB_ACCESS_KEY (no pairing code printed)':`Pairing token (expires in 5 minutes; one use): ${gateway.pairingToken}`}\nSource: ${__LAB_SOURCE_COMMIT__}`);
 }
