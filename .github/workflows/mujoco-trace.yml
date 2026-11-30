@@ -13,15 +13,15 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       ENGINEERING_PYTHON: ${{ github.workspace }}/.venv/bin/python
-      CODE: e52ae9c7dfbb8ecb2863d22cfdb446c54ae2056e
+      CODE: e3530a3fd30e1798e67099b17ebc02a9915011ee
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e52ae9c7dfbb8ecb2863d22cfdb446c54ae2056e
+          ref: e3530a3fd30e1798e67099b17ebc02a9915011ee
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -44,7 +44,14 @@ jobs:
           { echo "commit $(git rev-parse HEAD)"; git status --porcelain; sha256sum pnpm-lock.yaml requirements-dev.txt robotics/simulation-mujoco/requirements.lock
             grep PRETTY_NAME /etc/os-release; uname -mr; lscpu | grep -E 'Model name|^Flags'
             .venv-mujoco/bin/python --version; node --version; .venv-mujoco/bin/python -m pip freeze; } | tee "$RUNNER_TEMP/trace/host.txt"
-      # exit 1 is a result here (a case failed), so the probe records its exit code and the job goes on. The tray traces of this code are already recorded (run 46336289761).
+      # exit 1 is a result here (a case failed), so each probe records its exit code and the job goes on
+      - name: Tray nominal and person crossing, seeds 7 and 42
+        run: |
+          set +e
+          node scripts/lab-mujoco.mjs run --campaign tray-v1 --case a-nominal-s7,d-person-crossing-s7,a-nominal-s42,d-person-crossing-s42 --out "$RUNNER_TEMP/trace/tray" > "$RUNNER_TEMP/trace/tray-verdict.json"
+          echo "tray exit $?" | tee -a "$RUNNER_TEMP/trace/host.txt"
+          cat "$RUNNER_TEMP/trace/tray-verdict.json"
+          test -s "$RUNNER_TEMP/trace/tray/summary.json"
       - name: Grasp nominal and pulse, seeds 7, 42 and 99
         run: |
           set +e
@@ -52,6 +59,15 @@ jobs:
             pnpm test:integration -- tests/integration/mujoco-grasp-program.test.ts --disableConsoleIntercept
           echo "grasp exit $?" | tee -a "$RUNNER_TEMP/trace/host.txt"
           for case in nominal-7 pulse-7 nominal-42 pulse-42 nominal-99 pulse-99; do test -s "$RUNNER_TEMP/trace/grasp/$case/report.json" || exit 1; done
+      # the recovery proof of the same pulse, read back from the native records: the only host-side check of a shallow grip being let go
+      - name: Recovery proof, pulse seed 42
+        if: always()
+        run: |
+          set +e
+          node scripts/lab-mujoco.mjs run --campaign mj-cell-recovery-v2 --case pulse-42 --out "$RUNNER_TEMP/trace/recovery" > "$RUNNER_TEMP/trace/recovery-verdict.json"
+          echo "recovery exit $?" | tee -a "$RUNNER_TEMP/trace/host.txt"
+          cat "$RUNNER_TEMP/trace/recovery-verdict.json"
+          test -s "$RUNNER_TEMP/trace/recovery/summary.json"
       # Artifacts of a public repository: a run directory holds the run's private signing key, which never leaves the runner. Nothing is uploaded if key material is left.
       - name: Remove signing keys and check no key material is left
         id: scrub
@@ -69,7 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.scrub.outcome == 'success'
         with:
-          name: mujoco-grip-${{ matrix.os }}
+          name: mujoco-after-${{ matrix.os }}
           path: ${{ runner.temp }}/trace
           retention-days: 3
           if-no-files-found: error
