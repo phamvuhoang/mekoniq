@@ -1,0 +1,68 @@
+# Diagnostic only, never for main: records the traces of the MuJoCo cases that differ between x86-64 and arm64. It runs the code of the checked-out commit below,
+# with its seeds, lockfiles, assertions and tolerances unchanged. The platform workflow is removed on this branch so that only this runs.
+name: mujoco-trace
+on:
+  push:
+    branches: [ci/mujoco-trace]
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      ENGINEERING_PYTHON: ${{ github.workspace }}/.venv/bin/python
+      CODE: e52ae9c7dfbb8ecb2863d22cfdb446c54ae2056e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e52ae9c7dfbb8ecb2863d22cfdb446c54ae2056e
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: |
+            3.11
+            3.12
+      - run: python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt -e robotics/agent
+      - run: pnpm install --frozen-lockfile
+      - name: Provision the MuJoCo worker from its lock and start it once
+        run: |
+          node scripts/bootstrap-portable-simulation.mjs mujoco
+          node scripts/engine-preflight.mjs mujoco
+      - name: Record the commit, lockfiles and host
+        run: |
+          mkdir -p "$RUNNER_TEMP/trace"
+          { echo "commit $(git rev-parse HEAD)"; git status --porcelain; sha256sum pnpm-lock.yaml requirements-dev.txt robotics/simulation-mujoco/requirements.lock
+            grep PRETTY_NAME /etc/os-release; uname -mr; lscpu | grep -E 'Model name|^Flags'
+            .venv-mujoco/bin/python --version; node --version; .venv-mujoco/bin/python -m pip freeze; } | tee "$RUNNER_TEMP/trace/host.txt"
+      # exit 1 is a result here (an oracle failed), so each probe records its exit code and the job goes on
+      - name: Tray nominal and person crossing, seed 7
+        run: |
+          set +e
+          node scripts/lab-mujoco.mjs run --campaign tray-v1 --case a-nominal-s7,d-person-crossing-s7 --out "$RUNNER_TEMP/trace/tray" > "$RUNNER_TEMP/trace/tray-verdict.json"
+          echo "tray exit $?" | tee -a "$RUNNER_TEMP/trace/host.txt"
+          cat "$RUNNER_TEMP/trace/tray-verdict.json"
+          test -s "$RUNNER_TEMP/trace/tray/summary.json"
+      - name: Grasp pulse, seed 42
+        run: |
+          set +e
+          LAB_GRASP_PROGRAM_EVIDENCE_DIR="$RUNNER_TEMP/trace/grasp" LAB_GRASP_PROGRAM_SOURCE_COMMIT="$CODE" \
+            pnpm test:integration -- tests/integration/mujoco-grasp-program.test.ts -t "'pulse' full cell seed42"
+          echo "grasp exit $?" | tee -a "$RUNNER_TEMP/trace/host.txt"
+          test -s "$RUNNER_TEMP/trace/grasp/pulse-42/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mujoco-trace-${{ matrix.os }}
+          path: ${{ runner.temp }}/trace
+          retention-days: 3
+          if-no-files-found: error
