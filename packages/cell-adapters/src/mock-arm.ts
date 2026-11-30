@@ -21,7 +21,7 @@ export const ARM_CHOREOGRAPHY:Record<string,{waypoint:string;action?:'grip'|'rel
 export interface ArmProgramSet {modelId:string;waypoints:Record<string,number[]>;choreography:Record<string,{waypoint:string;action?:'grip'|'release'}[]>;
  motion:{profile:'linear-clamp'}|{profile:'quintic-sync-v1';maxAccelerationRadS2:number[];speedFraction:number};
  /** Present = grip by contact (tracking only): the plant's pads say what is held, the plant's supports say where a cup rests. Absent = grip is an event (mock, webots_arm). */
- contact?:{openM:number;closedM:number;/** Optional first close: secure closedM is commanded only after stable measured contact and custody. */captureM?:number;gripSettleTicks:number;dropTicks:number;liftMinM:number;releaseTimeoutTicks:number;releaseObservationRequired?:boolean;releaseSettleTicks?:number};
+ contact?:{openM:number;closedM:number;/** Optional first close: secure closedM is commanded only after stable measured contact and custody. */captureM?:number;/** Needs captureM: the smallest measured opening at which a captured cup is taken. Pads standing closer than this hold the cup too near its end to carry it: they let go before any custody, and the grip counts as not formed. */minCaptureOpeningM?:number;gripSettleTicks:number;dropTicks:number;liftMinM:number;releaseTimeoutTicks:number;releaseObservationRequired?:boolean;releaseSettleTicks?:number};
  /** Present = checkArmSweep gets this geometry and these allowed pairs; absent = DEFAULT_ARM_GEOMETRY and no pair (as before). */
  collision?:{geometry:ArmGeometry;allowedPairs:readonly (readonly [string,string])[]};
  /** R4.4: a cup-pick waits for a grasp plan (setGraspPlan) before its first motion, and then goes to the planned pickApproach/pick/lift instead of the fixture's. Needs the tracking mode. */
@@ -35,10 +35,10 @@ export interface PlantExtras {releaseObservation?:{propId:string;valid:boolean};
 /** The ports' admitted cup/support binding. This is context, not proof: failGrip
  * independently checks the plant's current validated observation and grip state. */
 export interface FailedGripContext {tick:number;propId:string;declaredSupportId:string}
-/** Contact grip counters (JSON). `ticks`: closing = ticks the opening changed < 1e-4 m, opening = ticks the cup rested on the tray; `lost`: ticks the held cup was not between the pads.
+/** Contact grip counters (JSON). `ticks`: closing and rejecting (a shallow grip being let go) = ticks the opening changed < 1e-4 m, opening = ticks the cup rested on the tray; `lost`: ticks the held cup was not between the pads.
  * `maxSlipM` (the largest norm of the change of the cup's position in the TCP frame since the baseline) is null until a baseline was measured. `openingM` the last measured opening,
  * `slipFromM` the cup's position in the TCP frame (m) on the first tick, at or after the take, the held cup's position was seen, `elapsed` ticks since the release command, `receiver` the receiver the release started for. */
-export interface ArmGripState {phase:'closing'|'opening';ticks:number;lost:number;liftFromM:number|null;maxSlipM:number|null;openingM:number|null;slipFromM:number[]|null;elapsed:number;receiver?:{robotId:string;slot:number}}
+export interface ArmGripState {phase:'closing'|'rejecting'|'opening';ticks:number;lost:number;liftFromM:number|null;maxSlipM:number|null;openingM:number|null;slipFromM:number[]|null;elapsed:number;receiver?:{robotId:string;slot:number}}
 /** Refuses a program set the machine cannot run (ARM_PROGRAM_INVALID: what), before any state is touched. The joint-limit check applies to every set: PUMA_PROGRAMS lies inside the limits of every model the tests use. */
 function validatePrograms(set:ArmProgramSet,model:ArmModelSI){
  const bad=(what:string)=>{throw new Error(`ARM_PROGRAM_INVALID: ${what}`);},pos=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>0,tick=(v:unknown)=>Number.isInteger(v)&&(v as number)>=1,n=model.links.length;
@@ -61,6 +61,7 @@ function validatePrograms(set:ArmProgramSet,model:ArmModelSI){
   if(!tick(c.gripSettleTicks)||!tick(c.dropTicks)||!tick(c.releaseTimeoutTicks)||(c.releaseSettleTicks!==undefined&&!tick(c.releaseSettleTicks)))bad('contact tick counts must be integers >= 1');
   if(![c.openM,c.closedM,c.liftMinM].every(Number.isFinite)||!(c.openM>c.closedM)||!(c.closedM>=0))bad('contact needs finite openM > closedM >= 0 and liftMinM');
   if(c.captureM!==undefined&&(!Number.isFinite(c.captureM)||c.captureM<c.closedM||c.captureM>=c.openM))bad('captureM needs finite closedM <= captureM < openM');
+  if(c.minCaptureOpeningM!==undefined&&(c.captureM===undefined||!Number.isFinite(c.minCaptureOpeningM)||c.minCaptureOpeningM<=c.captureM||c.minCaptureOpeningM>=c.openM))bad('minCaptureOpeningM needs captureM < minCaptureOpeningM < openM');
  }
 }
 const dist=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]!-b[0]!,a[1]!-b[1]!,a[2]!-b[2]!);
@@ -276,9 +277,16 @@ export class MockArmPlant {
  private completeContact(p:Program,stage:{waypoint:string;action?:'grip'|'release'},steps:{waypoint:string;action?:'grip'|'release'}[],extras?:PlantExtras){
   const s=this.state,c=this.programs.contact!,g=s.grip;
   if(stage.action==='grip'&&s.gripper==='open'){s.gripper='closed';s.gripperCommandM=c.captureM??c.closedM;s.holding=null;s.grip={phase:'closing',ticks:0,lost:0,liftFromM:null,maxSlipM:null,openingM:extras?.gripper?.openingM??null,slipFromM:null,elapsed:0};return;}
-  if(stage.action==='grip'&&g?.phase==='closing'&&s.holding===null){
+  if(stage.action==='grip'&&g&&g.phase!=='opening'&&s.holding===null){
    if(g.ticks<c.gripSettleTicks)return;
-   const held=extras?.gripper?.heldPropIds[0]??null,cup=held===null?null:this.cups.take(held);
+   const held=extras?.gripper?.heldPropIds[0]??null;
+   if(g.phase==='rejecting'){
+    // the pads were told to open and have come to rest: a cup still between them is neither carried nor known to be left behind
+    if(held!==null){Object.assign(p.evidence,{heldPropId:held});this.stop('SHALLOW_GRIP_NOT_RELEASED');return;}
+   }else if(held!==null&&c.minCaptureOpeningM!==undefined&&!(extras!.gripper!.openingM>=c.minCaptureOpeningM)){
+    Object.assign(p.evidence,{shallowGrip:{openingM:extras!.gripper!.openingM,minOpeningM:c.minCaptureOpeningM}});s.gripperCommandM=c.openM;g.phase='rejecting';g.ticks=0;return;
+   }
+   const cup=held===null?null:this.cups.take(held);
    Object.assign(p.evidence,{gripperClosed:true,objectPresent:held!==null,cupId:cup,grip:'contact'});
    // the grip is known not to have formed: with a recovery policy the ports decide (recover or give up) before the program goes on
    if(held===null&&this.programs.recovery&&s.grasp?.commandId===p.commandId&&s.grasp.status==='ready'){s.grasp={...s.grasp,status:'grip_failed'};return;}

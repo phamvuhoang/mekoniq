@@ -29,8 +29,8 @@ describe.skipIf(!existsSync(resolve('.venv-mujoco/bin/python')))('registered two
    const checkpoint=JSON.parse(await readFile(join(directory,'run.json'),'utf8'));
    expect(checkpoint.manifest.graspProgramId).toBe('cup-pick-two-stage-v1');
    const program=checkpoint.manifest.armProgram;
-   expect(program.graspProgram).toMatchObject({id:'cup-pick-two-stage-v1',revision:1,calibration:'not_calibrated'});
-   expect(program.programs.contact).toMatchObject({captureM:0.07,closedM:0,openM:0.0889});expect(program.programsDigest).toBe(hashJson(program.programs));
+   expect(program.graspProgram).toMatchObject({id:'cup-pick-two-stage-v1',revision:2,calibration:'not_calibrated'});
+   expect(program.programs.contact).toMatchObject({captureM:0.07,minCaptureOpeningM:0.076,closedM:0,openM:0.0889});expect(program.programsDigest).toBe(hashJson(program.programs));
    expect(program.graspOffsets.pick.positionM[0]).toBeCloseTo(0.002,8);expect(program.graspOffsets.pickApproach.positionM[0]).toBeCloseTo(-0.098,8);
    expect(checkpoint.manifest.perception.program.digest).toBe(program.graspProgram.digest);
    while(view.tick<12000&&!['completed','needs_attention','cancelled'].includes(view.run.status))view=await run.action({actionId:`p-${++n}`,expectedRevision:view.run.runRevision,kind:'step',payload:{ticks:25}});

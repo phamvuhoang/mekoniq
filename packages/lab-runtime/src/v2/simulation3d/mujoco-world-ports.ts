@@ -90,7 +90,7 @@ export function mujocoWorldPorts(runtime:MujocoRuntimeOptions,spawn:typeof spawn
   const programs:ArmProgramSet={...structuredClone(programDoc.programs),contact:{openM:physics.gripper.openingMaxM,closedM:0,gripSettleTicks:oracle.gripSettleTicks,dropTicks:oracle.dropTicks,liftMinM:oracle.liftMinM,releaseTimeoutTicks:MUJOCO_ARM_RELEASE_TIMEOUT_TICKS,releaseObservationRequired:true,releaseSettleTicks:25},collision:{geometry:worldArmGeometry(scene,files),allowedPairs:[]}};
   // R4.4: the grasp mode of the run (absent or fixed_program: nothing below changes). A belief grasp makes every cup-pick wait for its plan (see the belief block after the arm ports).
   const grasp=await loadGraspConfig(runtime.workerRoot,input.manifest);if(grasp){programs.beliefGrasp=true;if(grasp.recovery)programs.recovery=true;
-   if(grasp.program){const c=programs.contact!,p=grasp.program;if(!Number.isFinite(p.captureM)||p.captureM<c.closedM||p.captureM>=c.openM||!Number.isFinite(p.pickInsetM)||p.pickInsetM<0)throw Error('GRASP_PROGRAM_INVALID');c.captureM=p.captureM;}
+   if(grasp.program){const c=programs.contact!,p=grasp.program;if(!Number.isFinite(p.captureM)||p.captureM<c.closedM||p.captureM>=c.openM||!Number.isFinite(p.minCaptureOpeningM)||p.minCaptureOpeningM<=p.captureM||p.minCaptureOpeningM>=c.openM||!Number.isFinite(p.pickInsetM)||p.pickInsetM<0)throw Error('GRASP_PROGRAM_INVALID');c.captureM=p.captureM;c.minCaptureOpeningM=p.minCaptureOpeningM;}
   }
   // Validate the declared 2D belief geometry before starting a worker. Fixed runs
   // do not gain a new geometry check or any extra manifest/state fields.

@@ -25,6 +25,18 @@ test('a held-open trace cannot stand in for the registered capture at a known mi
  expect(()=>check([.0889,.07,.07])).not.toThrow();
  for(const targets of [[.0889,.0889,.0889],[.07,.0889,.0889],[.07,.07,0]])expect(()=>check(targets)).toThrow(/CAPTURE/);
 });
+test('a shallow grip let go at the pick is a proven miss; nothing else may open or secure on a shallow capture',()=>{
+ const contact={openM:.0889,captureM:.07,minCaptureOpeningM:.076,closedM:0,gripSettleTicks:2} as never;
+ // [command target, measured opening, cup between the pads, waypoint]: the command of a row answers the observation of the row before
+ type T=[number,number,boolean,string?];
+ const check=(steps:T[],lifted:boolean)=>proof.verifyCaptureTargets(steps.map(([openingM,seen,held,waypoint='pick'],tick)=>({snapshot:{tick,arms:[{gripper:{openingM:seen,heldPropIds:held?['cup-1']:[]}}]},command:{worldControl:{program:{waypoint,commandId:'pick-1',cupId:'cup-1',programId:'cup-pick'}},gripperTargets:[{armId:'arm-1',openingM}]}})) as never,'arm-1','cup-1','pick-1',contact,lifted);
+ const approach:T=[.0889,.0889,false,'pickApproach'],capture=(seen:number,held=true):T[]=>[[.07,.0889,false],[.07,seen,held]];
+ expect(()=>check([approach,...capture(.0738),[.0889,.08,true],[.0889,.0889,false]],false)).not.toThrow();
+ // let go although deep enough, or with nothing between the pads; closed again after letting go
+ for(const steps of [[approach,...capture(.078),[.0889,.08,true]],[approach,...capture(.0738,false),[.0889,.08,false]],[approach,...capture(.0738),[.0889,.08,true],[.07,.0889,false]]] as T[][])expect(()=>check(steps,false)).toThrow(/CAPTURE/);
+ expect(()=>check([approach,...capture(.078),[0,.077,true,'lift']],true)).not.toThrow();
+ expect(()=>check([approach,...capture(.0738),[0,.073,true,'lift']],true)).toThrow(/CAPTURE_SHALLOW/);
+});
 import {mkdir,mkdtemp,rm,symlink,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';

@@ -54,12 +54,15 @@ export function verifyRecoveryIntent(stored:unknown,row:Row,receipt:Receipt,exec
  check(requestDigest===receipt.requestDigest&&same(stored,{schemaVersion:1,runId,bootId,sceneDigest,requestId:receipt.requestId,requestDigest,graspProgramExecutionDigest:execution,command}),'INTENT_BINDING');
 }
 export function verifyCaptureTargets(interval:readonly Row[],armId:string,cup:string,id:string,c:Contact,lifted:boolean){
- let capture=0,secure=0;
- for(const row of interval){
+ let capture=0,secure=0,released=0;
+ for(const [i,row] of interval.entries()){
   const p=row.command?.worldControl?.program,target=row.command?.gripperTargets?.find(g=>g.armId===armId)?.openingM;
   check(p?.commandId===id&&p.cupId===cup&&p.programId==='cup-pick','CAPTURE_PROGRAM');
-  if(p.waypoint==='pick'&&target===c.captureM&&!secure)capture++;
-  else if(p.waypoint==='lift'&&lifted&&capture>=c.gripSettleTicks&&target===c.closedM&&row.snapshot.arms?.[0]?.gripper?.heldPropIds.includes(cup))secure++;
+  // a command answers the observation of the row before it: what the pads read when the runtime chose to take the cup, or to let a shallow grip go
+  const seen=interval[i-1]?.snapshot.arms?.[0]?.gripper,min=c.minCaptureOpeningM;
+  if(p.waypoint==='pick'&&target===c.captureM&&!secure&&!released)capture++;
+  else if(p.waypoint==='lift'&&lifted&&capture>=c.gripSettleTicks&&target===c.closedM&&row.snapshot.arms?.[0]?.gripper?.heldPropIds.includes(cup)){if(!secure&&min!==undefined)check(seen&&seen.openingM>=min,'CAPTURE_SHALLOW');secure++;}
+  else if(!lifted&&min!==undefined&&p.waypoint==='pick'&&target===c.openM&&capture>=c.gripSettleTicks){if(!released)check(seen?.heldPropIds.includes(cup)&&seen.openingM<min,'CAPTURE_RELEASE');released++;}
   else check(!capture&&!secure&&target===c.openM&&['pickApproach','pick'].includes(p.waypoint),'CAPTURE_COMMAND');
  }
  check(capture>=c.gripSettleTicks&&(lifted?secure>0:secure===0),'CAPTURE_MISSING');
@@ -75,7 +78,7 @@ async function registeredExecution(report:RunReport,admission:WorldAdmission,spe
  const cfg=(await loadGraspConfig(root,RECOVERY_OPTIONS))!,pm=m.perception,arm=m.armProgram;
  check(arm&&pm&&m.graspProgramId===MEASURED_GRASP_PROGRAM&&matchesGraspProgramRecord(m.graspProgramId,pm.program,arm)&&same(pm,{graspMode:cfg.mode,profile:{id:cfg.profile.id,revision:cfg.profile.revision,digest:cfg.profile.digest,sha256:cfg.profileSha256},program:pm.program,recoveryPolicy:{id:cfg.recovery!.policy.id,digest:cfg.recovery!.policy.digest}}),'PROGRAM_IDENTITY');
  const doc=worldDocument<{programs:ArmProgramSet;digest:string}>(admission.files,scene.programsRef.path),physics=worldDocument<XArmPhysics>(admission.files,scene.models.armPhysics.path),oracle=loadOracleProfile().profile.mujocoArm!;
- const contact:Contact={openM:physics.gripper.openingMaxM,closedM:0,captureM:cfg.program!.captureM,gripSettleTicks:oracle.gripSettleTicks,dropTicks:oracle.dropTicks,liftMinM:oracle.liftMinM,releaseTimeoutTicks:MUJOCO_ARM_RELEASE_TIMEOUT_TICKS,releaseObservationRequired:true,releaseSettleTicks:25};
+ const contact:Contact={openM:physics.gripper.openingMaxM,closedM:0,captureM:cfg.program!.captureM,minCaptureOpeningM:cfg.program!.minCaptureOpeningM,gripSettleTicks:oracle.gripSettleTicks,dropTicks:oracle.dropTicks,liftMinM:oracle.liftMinM,releaseTimeoutTicks:MUJOCO_ARM_RELEASE_TIMEOUT_TICKS,releaseObservationRequired:true,releaseSettleTicks:25};
  const birth=worldDocument<{birth:{centerM:[number,number,number]}}>(admission.files,scene.handoffPolicyRef.path).birth.centerM;
  const centre=composePose(invertPose(scene.armCell.arm.baseInMap),{position:birth,quaternionXyzw:[0,0,0,1]}).position,offsets=graspOffsetsFrom(readXArmFixture(root).layout,centre,cfg.program);
  check(same(arm.graspOffsets,offsets)&&same(arm.fixture,{id:scene.id,revision:String(scene.revision)})&&arm.physicsDigest===scene.models.armPhysics.sha256&&arm.waypointsDigest===doc.digest&&same(arm.programs,{...doc.programs,contact,collision:{geometry:worldArmGeometry(scene,admission.files),allowedPairs:[]},beliefGrasp:true,recovery:true}),'PROGRAM_CONFIGURATION');
@@ -87,6 +90,8 @@ function verifyRecoveryMotion(execution:Awaited<ReturnType<typeof registeredExec
  const plan=e.attemptRecords.find(a=>a.stage==='plan'&&a.attemptId==='cup-1#0'),miss=e.attemptRecords.find(a=>a.outcome==='grip_not_established')!,retry=e.attemptRecords.find(a=>a.stage==='commit'&&a.attemptId==='cup-1#1')!;
  const start=miss.recordedTick!,openStart=start+1,openDone=openStart+contact.gripSettleTicks,retreatStart=openDone+1;
  check(e.recovery[1]!.completedTick===openDone,'OPEN_SETTLE');
+ // a miss that was a shallow grip let go is already commanded open when it is recorded
+ const letGo=rows[start]!.command?.gripperTargets?.find(g=>g.armId===armId)?.openingM===contact.openM;
  const base=rows[start]!.command?.worldControl?.program,pick=miss.waypointsRad?.pick,approach=plan?.waypointsRad?.pickApproach,motion=programs.motion;
  check(base&&pick&&approach&&motion.profile==='quintic-sync-v1','RETREAT_PLAN');
  const segment=quinticSegment(pick,approach,{maxVelocity:XARM6_SI.limits.map(l=>l.maxVelocity),maxAcceleration:motion.maxAccelerationRadS2,speedFraction:motion.speedFraction,dtS:MOCK_ARM_PARAMS.dtS});
@@ -104,7 +109,7 @@ function verifyRecoveryMotion(execution:Awaited<ReturnType<typeof registeredExec
   if(gripper?.heldPropIds.length===0)facts.add('cup_not_between_pads');
   if(cup?.restingOn===cfg.regions.view.supportId&&cup.position.length===3&&cup.position.every(Number.isFinite))facts.add('cup_on_declared_support');
   check(decideRecovery(cfg.recovery!.policy,{code:'GRIP_NOT_ESTABLISHED'},facts,0).action==='recover','GUARD');
-  check(command!.gripperTargets?.find(g=>g.armId===armId)?.openingM===(t<=openStart?contact.captureM:contact.openM),'OPEN_COMMAND');
+  check(command!.gripperTargets?.find(g=>g.armId===armId)?.openingM===(t<=openStart&&!letGo?contact.captureM:contact.openM),'OPEN_COMMAND');
   if(moving&&retreatDone===undefined){
    settled=target.every((v,i)=>v===approach[i])&&q.every((v,i)=>Math.abs(v-approach[i]!)<=oracle.reachTolRad)?settled+1:0;
    if(settled===oracle.settleTicks)retreatDone=t;

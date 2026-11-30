@@ -22,22 +22,25 @@ const command = (id: string, program: 'cup-pick' | 'cup-place'): CellCommand => 
 const tcp = (q: readonly number[]) => forwardKinematics(XARM6_SI, q).tcp.position;
 const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
-interface Script { noCup?: boolean; contactLost?: (tick: number) => boolean; noExtras?: (tick: number) => boolean; releaseMisses?: boolean; hideHeldCup?: (tick: number) => boolean; takeRefuses?: boolean;
+interface Script { /** the opening the pads stop at on the cup, per closing (1-based); default CUP_W */ width?: (closing: number) => number; padsStick?: boolean; noCup?: boolean; contactLost?: (tick: number) => boolean; noExtras?: (tick: number) => boolean; releaseMisses?: boolean; hideHeldCup?: (tick: number) => boolean; takeRefuses?: boolean;
   /** A held cup sits at this offset in the TCP frame (it turns with the TCP) instead of keeping its pick offset in the base frame. */ heldInTcp?: (tick: number) => number[] }
 /** A scripted plant: the joints do what they are told; the fingers move 3 mm a tick towards the command and stop on the cup; the pads hold the cup 3 ticks after closing on it;
  * a held cup keeps its offset from the TCP; an opened gripper lets go at once; a cup let go at the place pose rests on the tray 2 ticks later. Positions in the arm base frame. */
 function scriptedPlant(script: Script = {}) {
   const at = tcp(FILE.programs.waypoints.pick!);
-  const w = { tick: 0, opening: OPEN, closedTicks: 0, cup: { pos: [...at], restingOn: 'stand' as string | null, held: false, offset: [0, 0, 0], free: 0 } };
+  const w = { tick: 0, opening: OPEN, closedTicks: 0, closings: 0, cup: { pos: [...at], restingOn: 'stand' as string | null, held: false, offset: [0, 0, 0], free: 0 } };
   return {
     w,
     step(commanded: number[], gripperM: number): { actual: number[]; extras?: PlantExtras } {
       w.tick++;
-      const t = tcp(commanded), c = w.cup, near = !script.noCup && dist(t, c.pos) < 0.01, target = gripperM < CUP_W && (near || c.held) ? CUP_W : gripperM;
+      if (gripperM < CUP_W && w.closedTicks === 0) w.closings++;
+      const width = script.width?.(w.closings) ?? CUP_W;
+      const t = tcp(commanded), c = w.cup, near = !script.noCup && dist(t, c.pos) < 0.01, target = gripperM < width && (near || c.held) ? width : gripperM;
       w.opening += Math.max(-0.003, Math.min(0.003, target - w.opening));
       w.closedTicks = gripperM < CUP_W ? w.closedTicks + 1 : 0;
       if (!c.held && near && w.closedTicks >= 3) { c.held = true; c.restingOn = null; c.offset = c.pos.map((v, i) => v - t[i]!); }
-      if (c.held && gripperM >= CUP_W) { c.held = false; c.free = 0; }
+      // let go where it was picked up, the cup is back on its stand
+      if (c.held && gripperM >= CUP_W && !script.padsStick) { c.held = false; c.free = 0; if (dist(c.pos, at) < 0.005) { c.restingOn = 'stand'; c.pos = [...at]; } }
       if (c.held && script.heldInTcp) { const f = forwardKinematics(XARM6_SI, commanded).tcp, o = qrotate(f.quaternionXyzw, script.heldInTcp(w.tick)); c.pos = t.map((v, i) => v + o[i]!); }
       else if (c.held) c.pos = t.map((v, i) => v + c.offset[i]!);
       else if (c.restingOn === null && ++c.free >= 2) c.restingOn = script.releaseMisses ? 'floor' : 'tray';
@@ -149,6 +152,60 @@ test('capture never secures when no cup is held or the cup world refuses custody
 test.each([-0.001,0.0889,0.1,NaN,Infinity])('capture target %s is refused before controller state changes',captureM=>{
  const set={...PROGRAMS,contact:{...CONTACT,captureM}};
  expect(()=>make({},set)).toThrow('ARM_PROGRAM_INVALID');
+});
+
+// a grip that holds the cup near its end reads as pads standing closer together; the program says how close is still a grip it may carry
+const SHALLOW_W = 0.0738, MIN_W = 0.076;
+const GATED: ArmProgramSet = { ...PROGRAMS, contact: { ...CONTACT, captureM: 0.07, minCaptureOpeningM: MIN_W } };
+test('a grip shallower than the program accepts is let go before any custody, lift or transfer', () => {
+  const h = make({ width: () => SHALLOW_W }, GATED);
+  expect(h.plant.execute(command('p1', 'cup-pick')).accepted).toBe(true);
+  let opened = -1;
+  for (let i = 0; i < 4000 && h.state.programs[0]!.state === 'running'; i++) {
+    h.tick(); expect(h.state.holding).toBeNull();
+    if (opened < 0 && h.state.grip?.phase === 'rejecting') opened = h.state.tick;
+    if (h.state.grip?.phase === 'rejecting') { expect(h.state.gripperCommandM).toBe(OPEN); expect(h.state.programs[0]!.index).toBe(1); }
+  }
+  expect(opened).toBeGreaterThan(0); expect(h.takes).toEqual([]);
+  const pick = h.state.programs[0]!;
+  expect(pick.state).toBe('completed'); expect(pick.evidence).toMatchObject({ objectPresent: false, cupId: null, liftPoseReached: false });
+  expect((pick.evidence.shallowGrip as { openingM: number }).openingM).toBeCloseTo(SHALLOW_W, 6); expect(pick.evidence.shallowGrip).toMatchObject({ minOpeningM: MIN_W });
+});
+test('a grip as open as the program accepts goes on as before, and a program without the limit takes a shallow one', () => {
+  for (const [width, programs] of [[0.0775, GATED], [MIN_W, GATED], [SHALLOW_W, { ...PROGRAMS, contact: { ...CONTACT, captureM: 0.07 } }]] as const) {
+    const h = make({ width: () => width }, programs);
+    const pick = h.drive('p1', 'cup-pick');
+    expect(pick.state).toBe('completed'); expect(pick.evidence.shallowGrip).toBeUndefined(); expect(h.takes).toEqual([{ id: 'cup-1', heldNow: true }]); expect(h.state.holding).toBe('cup-1');
+  }
+});
+test('with a recovery policy a shallow grip becomes a failed grip only once the pads are empty, and the retry takes a deeper one', () => {
+  const programs: ArmProgramSet = { ...GATED, beliefGrasp: true, recovery: true }, h = make({ width: (closing) => closing === 1 ? SHALLOW_W : CUP_W }, programs);
+  const plan = { pickApproach: programs.waypoints.pickApproach!, pick: programs.waypoints.pick!, lift: programs.waypoints.lift! };
+  h.plant.execute(command('p1', 'cup-pick')); h.tick(); h.plant.setGraspPlan('p1', { ok: true, waypoints: plan });
+  // done() is asked once a tick and never again after it said so: a finished recovery step asked again starts over
+  const until = (done: () => unknown) => { let ok = false; for (let i = 0; i < 3000 && !(ok = !!done()); i++) h.tick(); expect(ok).toBe(true); };
+  until(() => h.plant.commitPending()); h.plant.setCommitPlan('p1', { ok: true, waypoints: plan });
+  until(() => h.plant.gripFailedPending() || h.state.programs[0]!.index > 1);
+  expect(h.plant.gripFailedPending()).toEqual({ commandId: 'p1' }); expect(h.fake.w.cup.held).toBe(false); expect(h.takes).toEqual([]); expect(h.state.holding).toBeNull();
+  expect(h.state.programs[0]!.evidence).toMatchObject({ objectPresent: false, cupId: null });
+  for (const action of ['open_gripper', 'retreat_pick_approach'] as const) until(() => h.plant.recoverStep('p1', action) === 'done');
+  h.plant.setCommitPlan('p1', { ok: true, waypoints: plan });
+  until(() => h.state.programs[0]!.state !== 'running');
+  expect(h.state.programs[0]!.state).toBe('completed'); expect(h.state.holding).toBe('cup-1'); expect(h.takes).toEqual([{ id: 'cup-1', heldNow: true }]);
+  expect(h.state.programs[0]!.evidence).toMatchObject({ objectPresent: true, liftPoseReached: true });
+});
+test('pads that do not let a shallow grip go stop the arm: the cup is neither carried nor reported empty', () => {
+  const h = make({ width: () => SHALLOW_W, padsStick: true }, GATED);
+  const pick = h.drive('p1', 'cup-pick');
+  expect(h.state.stop).toMatchObject({ latched: true, reason: 'SHALLOW_GRIP_NOT_RELEASED' }); expect(pick.state).toBe('unknown'); expect(h.takes).toEqual([]);
+});
+test('a shallow grip being let go survives a checkpoint', () => {
+  const a = make({ width: () => SHALLOW_W }, GATED), b = make({ width: () => SHALLOW_W }, GATED);
+  a.drive('p1', 'cup-pick'); b.drive('p1', 'cup-pick', 4000, (st) => st.grip?.phase === 'rejecting' && st.grip.ticks > 3);
+  expect(b.restored).toBe(true); expect(b.state).toEqual(a.state); expect(b.trace).toEqual(a.trace);
+});
+test.each([{ captureM: 0.07, minCaptureOpeningM: 0.07 }, { captureM: 0.07, minCaptureOpeningM: 0.0889 }, { captureM: 0.07, minCaptureOpeningM: NaN }, { minCaptureOpeningM: 0.076 }])('opening limit %o is refused before controller state changes', (extra) => {
+  expect(() => make({}, { ...PROGRAMS, contact: { ...CONTACT, ...extra } })).toThrow('ARM_PROGRAM_INVALID');
 });
 
 test.each([

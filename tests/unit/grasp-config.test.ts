@@ -34,7 +34,7 @@ test('the grasp frames are offsets from the cup: the pick is 22 mm past and 1 mm
 });
 test('a registered two-stage program resolves only in belief mode and keeps the original work and view bounds',async()=>{
  const g=await loadGraspConfig(root,{graspMode:'belief_ground_truth',graspProgramId:'cup-pick-two-stage-v1'});
- expect(g!.program).toMatchObject({id:'cup-pick-two-stage-v1',revision:1,calibration:'not_calibrated',pickInsetM:0.02,captureM:0.07});
+ expect(g!.program).toMatchObject({id:'cup-pick-two-stage-v1',revision:2,calibration:'not_calibrated',pickInsetM:0.02,captureM:0.07,minCaptureOpeningM:0.076});
  expect(g!.program!.digest).toMatch(/^[0-9a-f]{64}$/);expect(g!.regions.workHalfExtentM).toEqual([0.02,0.02]);
  expect((await loadGraspConfig(root,{graspMode:'belief_ground_truth'}))!.program).toBeUndefined();
  for(const mode of [undefined,'fixed_program'])await expect(loadGraspConfig(root,{graspMode:mode,graspProgramId:'cup-pick-two-stage-v1'})).rejects.toThrow('GRASP_PROGRAM_NOT_ALLOWED');
