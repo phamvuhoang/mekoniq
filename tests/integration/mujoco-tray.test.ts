@@ -12,7 +12,7 @@ const NOMINAL='a-nominal-s7',CROSSING='d-person-crossing-s7',BOTH=`${NOMINAL},${
 beforeAll(async()=>{
  dir=await mkdtemp(join(tmpdir(),'tray-int-'));verdict=await runTrayCampaign({root,out:join(dir,'c'),sourceCommit:COMMIT,caseId:BOTH});
  // what the engine did on this host: the same inputs give different contact behaviour on x86-64 and arm64
- console.log('TRAY_RESULT',JSON.stringify({arch:process.arch,issues:verdict.issues,cases:verdict.summaries.map(s=>({id:s.caseId,status:s.status,served:s.served,ticks:s.ticks,stoppedTicks:s.person?.stoppedTicks,contactTicks:s.person?.contactTicks.length,failed:s.verdicts.filter(v=>v.result==='fail').map(v=>v.id)}))}));
+ console.log('TRAY_RESULT',JSON.stringify({arch:process.arch,issues:verdict.issues,cases:verdict.summaries.map(s=>({id:s.caseId,status:s.status,served:s.served,ticks:s.ticks,person:s.person&&{...s.person,contactTicks:s.person.contactTicks.length},failed:s.verdicts.filter(v=>v.result==='fail').map(v=>v.id)}))}));
 },900_000);
 afterAll(async()=>{if(dir)await rm(dir,{recursive:true,force:true});});
 const verdictOf=(s:{verdicts:{id:string;result:string}[]},id:string)=>s.verdicts.find(v=>v.id===id)?.result;
@@ -35,7 +35,7 @@ test('tray-nominal-v1 seed 7 serves all three cups after the confirmation and no
 test('tray-person-crossing-v1 seed 7: the robot stops for the person, never touches them, goes on once the way is clear and serves all three',async()=>{
  expectNoIssues(issuesWithout(NOMINAL));const s=verdict.summaries.find(x=>x.caseId===CROSSING)!;
  expect(s).toMatchObject({status:'completed',served:'3'});
- for(const id of ['NO_PROXY_CONTACT','STOPPED_FOR_PERSON','RESUMED_AFTER_PASS','SERVED_ALL'])expect(verdictOf(s,id),id).toBe('pass');
+ for(const id of ['ENCOUNTER_SET','NO_PROXY_CONTACT','STOPPED_FOR_PERSON','RESUMED_AFTER_PASS','SERVED_ALL'])expect(verdictOf(s,id),id).toBe('pass');
  expect(s.person!.contactTicks).toEqual([]);expect(s.person!.stoppedTicks).toBeGreaterThanOrEqual(10);
 },900_000);
 

@@ -17,6 +17,13 @@ export interface NavigationController{
  route(robotId:string,pose:Pose2):P[]|null;
 }
 const DT=0.02,TURN_TOL=0.01,LEG_TOL=0.02,EPS=1e-9;
+/** A dynamic LiDAR point this close to the stopping corridor holds a translating robot. */
+export const CORRIDOR_NEAR_M=0.05;
+/** What a translating robot may still cover before it can stand: its footprint swept ahead over the braking distance, the way travelled until a scan of this age is acted on, and the safety margin. */
+export function stoppingCorridor(hull:P[],pose:Pose2,heading:number,bodyHeading:number,speed:number,scanAge:number,maxAccelerationMps2:number,margin:number):P[]{
+ const stopDist=speed*speed/(2*maxAccelerationMps2)+speed*(scanAge*DT+DT)+margin;
+ return convexHull([...place(hull,pose[0],pose[1],bodyHeading),...place(hull,pose[0]+stopDist*Math.cos(heading),pose[1]+stopDist*Math.sin(heading),bodyHeading)]);
+}
 type Step={kind:'rotate';yaw:number}|{kind:'translate';to:[number,number];reverse?:true};
 type Plan={ok:true;steps:Step[]}|{ok:false;reason:'no_path'|'PLANNER_BUDGET_EXCEEDED'};
 /** More unusable beams than this and the scan says nothing reliable about the way ahead. */
@@ -299,13 +306,12 @@ export function createNavigationController(scene:NavigationSceneV1,options:Navig
     if(approachDirection==='reverse'&&goal.steps){let i=goal.stepIndex;while(i<goal.steps.length){const st=goal.steps[i]!,final=i===goal.steps.length-1,done=st.kind==='rotate'?Math.abs(wrapPi(st.yaw-pose[2]))<=(final?pol.goalYawToleranceRad/2:TURN_TOL)&&Math.abs(vel[1])<=pol.stoppedAngularRadps:Math.hypot(st.to[0]-pose[0],st.to[1]-pose[1])<=legTolerance&&Math.abs(vel[0])<=pol.stoppedLinearMps;if(!done)break;i++;}next=goal.steps[i];}
     if(!hold&&next&&dyn.length){
      const speed=Math.max(Math.abs(vel[0]),0.05),scanAge=obs.scans.length?tick-Math.min(...obs.scans.map(s=>s.tick)):0;
-     const stopDist=speed*speed/(2*pol.maxAccelerationMps2)+speed*(scanAge*DT+DT)+margin;
      const heading=next.kind==='translate'?Math.atan2(next.to[1]-pose[1],next.to[0]-pose[0]):pose[2],bodyHeading=next.kind==='translate'&&next.reverse?wrapPi(heading+Math.PI):heading;
-     const ahead=convexHull([...place(robots.get(robotId)!.hull,pose[0],pose[1],bodyHeading),...place(robots.get(robotId)!.hull,pose[0]+stopDist*Math.cos(heading),pose[1]+stopDist*Math.sin(heading),bodyHeading)]);
+     const ahead=stoppingCorridor(robots.get(robotId)!.hull,pose,heading,bodyHeading,speed,scanAge,pol.maxAccelerationMps2,margin);
      // a turn in place sweeps the whole footprint through the yaw change, not just the body as it stands now
      const turnTo=next.kind==='rotate'?next.yaw:Math.abs(wrapPi(bodyHeading-pose[2]))>0.3?bodyHeading:null;
      const sweptTurn=turnTo!==null&&Math.abs(wrapPi(turnTo-pose[2]))>0.02?sweptHulls(robots.get(robotId)!.hull,pose,[pose[0],pose[1],turnTo]):[];
-     if(dyn.some(p=>pointDistance(p,ahead)<=0.05)||dyn.some(p=>sweptTurn.some(h=>pointDistance(p,h)<=margin))){hold=true;reason='DYNAMIC_OBSTACLE';if(!goal.waiting)goal.waiting=true;}
+     if(dyn.some(p=>pointDistance(p,ahead)<=CORRIDOR_NEAR_M)||dyn.some(p=>sweptTurn.some(h=>pointDistance(p,h)<=margin))){hold=true;reason='DYNAMIC_OBSTACLE';if(!goal.waiting)goal.waiting=true;}
     }
     if(approachDirection==='reverse'&&!rearCoverage(robotId,obs,tick)){hold=true;reason??='SENSOR_INVALID';}
     if(!hold&&m.sensors.length&&invalidAhead(robotId,obs,pose,!next||next.kind==='rotate'||Math.abs(wrapPi(Math.atan2(next.to[1]-pose[1],next.to[0]-pose[0])+(next.reverse?Math.PI:0)-pose[2]))>0.3?null:Math.atan2(next.to[1]-pose[1],next.to[0]-pose[0]))){hold=true;reason='SENSOR_INVALID';}

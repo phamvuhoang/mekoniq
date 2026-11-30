@@ -24,8 +24,13 @@ export const FIXTURE_DIRECTORY='fixtures/serve-demo-v1',FIXTURE_COMPONENTS='serv
 /** The Webots 3D fixture directory (relative to the source root) and its component catalog. */
 export const FIXTURE_3D_DIRECTORY='robotics/simulation-3d/fixtures/serve-3d-v1',FIXTURE_3D_COMPONENTS='serve-3d-components.json';
 
-/** A scripted person: stands at path[0] until its start tick (drawn once from its own PRNG stream in [a, b]), then walks the polyline at speedMps and stays at the end. */
-export interface ActorSpec{id:string;radiusM:number;startTick:readonly [number,number];speedMps:number;path:readonly (readonly [number,number])[]}
+/**
+ * A scripted person: stands at path[0] until they set off, then walks the polyline at speedMps and stays at the end. They set off at their start tick (drawn once from
+ * their own PRNG stream in [a, b]) or, with startTick null, at the first tick at which a robot's drive origin is observed inside startBoxM ([min, max] corners):
+ * a place on the approach, so that the encounter does not depend on how long the engine of a host took to get the robot there.
+ */
+export interface ActorSpec{id:string;radiusM:number;startTick:readonly [number,number]|null;startBoxM?:Box;speedMps:number;path:readonly (readonly [number,number])[]}
+export type Box=readonly [readonly [number,number],readonly [number,number]];
 export interface ZoneSpec{id:string;polygonM:readonly (readonly [number,number])[];entryPoints:readonly (readonly [number,number])[];exitPoints:readonly (readonly [number,number])[]}
 /**
  * A campaign case. `scenarioId` is the case id a campaign names; `runs` the scenario definition it executes (default: the same id; a rig definition from RIG_SCENARIOS
@@ -58,9 +63,11 @@ const SPECS:ScenarioFixtureSpec[]=[
  {scenarioId:'IR-FD07',label:'IR-FD07 (source-driven): two robots serialized by the venue-movement reservation; aisle zone reserved/released per leg, never contended; customer away from the routes',fixtures:['serve-fleet-v1'],worldId:'restaurant-10-tables',actors:[{id:'customer-1',radiusM:0.25,startTick:[600,600],speedMps:0.5,path:[[5.5,1.0],[5.5,11.0]]}],
   zones:[{id:'aisle-west',polygonM:[[2.6,3.45],[3.4,3.45],[3.4,8.55],[2.6,8.55]],entryPoints:[[2.3,6]],exitPoints:[[3.7,6]]}],
   oracles:[...COMMON,'BUSINESS_OUTCOME','NO_PHYSICAL_CONTACT','ACTOR_SCHEDULE_APPLIED','NO_ACTOR_CONTACT','BOTH_ROBOTS_MOVED','ROBOT_MAPPING','ZONE_SINGLE_OWNER','ZONE_RELEASE_AFTER_EXIT','MIN_SEPARATION_AVAILABLE','WITHIN_TICKS']},
- // V10: MJ-TRAY01 under tray-person-crossing-v1 (the runner picks this spec from the run's tray-experiment.json): a person (r 0.25 m, 0.5 m/s) walks from the south side of the aisle at x 8, across the AMR's route (it runs east along y 8.1 toward the eighth table, 13 / 8.1), and out through the gap between two north tables to y 10.5, where they stop clear of the route.
- // They are on the route at about tick 2440 (the nominal run is at x 6.4 then): the AMR has to stop and wait, and goes on once they have passed. The start tick is read off the nominal run (tray-v1 case a-nominal-s7).
- {scenarioId:TRAY_PERSON_FIXTURE,runs:'MJ-TRAY01',label:'V10: a person crosses the tray AMR\'s route; it must stop clear of them and go on once the way is free',fixtures:['serve-3d-v1'],worldId:'restaurant-10-tables',actors:[{id:'person-1',radiusM:0.25,startTick:[1875,1875],speedMps:0.8,path:[[5.5,3.7],[5.5,10.5]]}],zones:[],
+ // V10: MJ-TRAY01 under tray-person-crossing-v1 (the runner picks this spec from the run's tray-experiment.json): a person (r 0.25 m, 0.35 m/s) waits in the aisle at
+ // x 5.5, south of the AMR's eastbound lane (y 8.1, toward the eighth table at 13 / 8.1). When the AMR is on the diagonal up to that lane (x 3.85-4.85) they set off north
+ // across it and out through the gap between two north tables to y 10.5. The AMR has to stop and wait, and goes on once the way is free. Whether the run without a person
+ // would put them in its stopping corridor is checked on every host from that run's own trajectory (ENCOUNTER_SET in tray-verdict).
+ {scenarioId:TRAY_PERSON_FIXTURE,runs:'MJ-TRAY01',label:'V10: a person crosses the tray AMR\'s route; it must stop clear of them and go on once the way is free',fixtures:['serve-3d-v1'],worldId:'restaurant-10-tables',actors:[{id:'person-1',radiusM:0.25,startTick:null,startBoxM:[[3.85,7],[4.85,8.6]],speedMps:0.35,path:[[5.5,6.4],[5.5,10.5]]}],zones:[],
   oracles:[...COMMON,'BUSINESS_OUTCOME','ACTOR_SCHEDULE_APPLIED']},
  // Webots 3D variants: the IR-FD01 / IR-FD07 oracles on the rigid-body plant. Its worker takes no scripted actors, so WB-FD07 has the aisle zone but no walking customer.
  {scenarioId:'WB-FD01',label:'WB03: one order, one robot, kitchen -> table -> parking on the Webots 3D plant',fixtures:['serve-3d-v1'],worldId:'restaurant-10-tables',actors:[],zones:[],oracles:[...COMMON,'BUSINESS_OUTCOME','NO_PHYSICAL_CONTACT']},
@@ -92,7 +99,7 @@ export const RIG_SCENARIOS:ReadonlyMap<string,ScenarioDefinition>=new Map([['IR-
  rig:{goals:[{robot:0,pointId:'t-01',atTick:0},{robot:1,pointId:'pass',atTick:0}],note:'goals are given to the controller directly with no order or mission, so the venue-movement reservation that serializes source-driven runs does not apply; this run proves zone contention, not delivery'}})]]);
 export const SCENARIO_FIXTURES:ReadonlyMap<string,ScenarioFixtureSpec>=new Map(SPECS.map(s=>[s.scenarioId,deepFreeze(s)]));
 
-export interface ResolvedActor{id:string;radiusM:number;initialPoseMap:[number,number,number];startTick:number;speedMps:number;path:[number,number][];scheduleRef:{id:string;revision:number;hash:string}}
+export interface ResolvedActor{id:string;radiusM:number;initialPoseMap:[number,number,number];startTick:number|null;startBoxM?:Box;speedMps:number;path:[number,number][];scheduleRef:{id:string;revision:number;hash:string}}
 export interface ResolvedFixture{scenarioId:string;hash:string;actors:ResolvedActor[];zones:{id:string;polygonM:[number,number][];entryPoints:[number,number][];exitPoints:[number,number][]}[]}
 /** The worker file (scenario-fixture.json in the run's bundle copy): actor bodies and start poses only; poses per tick arrive as step actorUpdates. */
 export const fixtureFile=(f:ResolvedFixture)=>({schemaVersion:1,scenarioId:f.scenarioId,fixtureHash:f.hash,actors:f.actors.map(a=>({id:a.id,radiusM:a.radiusM,initialPoseMap:a.initialPoseMap}))});
@@ -115,16 +122,17 @@ export function resolveScenarioFixture(scenarioId:string,scene:NavigationSceneV1
  const own=(id:string)=>{if(!/^[A-Za-z0-9_.:-]{1,64}$/.test(id)||taken.has(id)||ids.has(id))fail('ID_CLASH',id);ids.add(id);};
  const actors=spec.actors.map(a=>{
   own(a.id);
-  if(!(a.radiusM>0&&a.radiusM<=1)||!(a.speedMps>0&&a.speedMps<=2)||!a.path.length||a.path.length>32)fail('ACTOR_SHAPE',a.id);
+  if(!(a.radiusM>0&&a.radiusM<=1)||!(a.speedMps>0&&a.speedMps<=2)||!a.path.length||a.path.length>32||(a.startTick===null)!==!!a.startBoxM)fail('ACTOR_SHAPE',a.id);
   for(let i=0;i<a.path.length;i++){
    const p=a.path[i]!,q=a.path[Math.min(i+1,a.path.length-1)]!,n=Math.max(1,Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/0.05));
    for(let k=0;k<=n;k++){const x=p[0]+(q[0]-p[0])*k/n,y=p[1]+(q[1]-p[1])*k/n;
     if(x<a.radiusM||y<a.radiusM||x>W-a.radiusM||y>H-a.radiusM)fail('ACTOR_OUTSIDE_WORLD',`${a.id} at ${x},${y}`);
     const hit=solids.find(s=>pointDistance([x,y],s.poly)<a.radiusM);if(hit)fail('ACTOR_CROSSES_SOLID',`${a.id} meets ${hit.id} at ${x.toFixed(2)},${y.toFixed(2)}`);}
   }
-  const start=a.startTick[0]===a.startTick[1]?a.startTick[0]:actorStream(seed,a.id).int(a.startTick[0],a.startTick[1]);
-  const schedule={id:`${scenarioId}/${a.id}`,startTick:start,speedMps:a.speedMps,path:a.path.map(p=>[p[0],p[1]] as [number,number])};
-  return {id:a.id,radiusM:a.radiusM,initialPoseMap:[a.path[0]![0],a.path[0]![1],0] as [number,number,number],startTick:start,speedMps:a.speedMps,path:schedule.path,scheduleRef:{id:schedule.id,revision:1,hash:hashJson(schedule)}};
+  const start=a.startTick===null?null:a.startTick[0]===a.startTick[1]?a.startTick[0]:actorStream(seed,a.id).int(a.startTick[0],a.startTick[1]);
+  const trigger=a.startBoxM?{startBoxM:a.startBoxM.map(p=>[p[0],p[1]]) as unknown as Box}:{};
+  const schedule={id:`${scenarioId}/${a.id}`,startTick:start,...trigger,speedMps:a.speedMps,path:a.path.map(p=>[p[0],p[1]] as [number,number])};
+  return {id:a.id,radiusM:a.radiusM,initialPoseMap:[a.path[0]![0],a.path[0]![1],0] as [number,number,number],startTick:start,...trigger,speedMps:a.speedMps,path:schedule.path,scheduleRef:{id:schedule.id,revision:1,hash:hashJson(schedule)}};
  });
  const standing=scene.robots.flatMap(r=>[{what:`${r.robotId} start`,poly:place(r.model.footprint.verticesM as P[],...r.initialPoseMap as Pose2)},...r.targetBindings.map(t=>({what:`${r.robotId} at ${t.pointId}`,poly:place(r.model.footprint.verticesM as P[],t.x,t.y,t.yaw)}))]);
  const zones=spec.zones.map(z=>{
@@ -138,9 +146,18 @@ export function resolveScenarioFixture(scenarioId:string,scene:NavigationSceneV1
  const body={scenarioId,actors:actors.map(({scheduleRef,...a})=>({...a,scheduleRef})),zones};
  return deepFreeze({...body,hash:hashJson(body)});
 }
-/** Actor pose at `tick` from its immutable schedule (pure: the same tick always gives the same pose, whatever was asked before). */
+/** What a waiting person reacts to: the true poses of the robots at one tick. */
+export interface RobotsAt{tick:number;robots:readonly {poseDriveMap:readonly number[]}[]}
+/** The actors as this observation leaves them: a person waiting for a robot to reach their box sets off at the first tick one is inside it, once. */
+export const startActors=<A extends Pick<ResolvedActor,'startTick'|'startBoxM'>>(actors:readonly A[],o:RobotsAt):A[]=>actors.map(a=>{
+ const box=a.startBoxM;
+ return a.startTick===null&&box&&o.robots.some(r=>[0,1].every(i=>r.poseDriveMap[i]!>=box[0][i]!&&r.poseDriveMap[i]!<=box[1][i]!))?{...a,startTick:o.tick}:a;
+});
+/** The same over a recorded trajectory: when each actor of a finished run set off, from the run's own poses. */
+export const actorsOverTrace=<A extends Pick<ResolvedActor,'startTick'|'startBoxM'>>(actors:readonly A[],trace:readonly RobotsAt[]):A[]=>trace.reduce<A[]>((now,o)=>startActors(now,o),[...actors]);
+/** Actor pose at `tick` from its schedule and the tick they set off (pure: the same inputs always give the same pose, whatever was asked before). */
 export function actorPoseAt(a:Pick<ResolvedActor,'startTick'|'speedMps'|'path'>,tick:number):[number,number,number]{
- let s=Math.max(0,tick-a.startTick)*a.speedMps*TICK_MS/1000;
+ let s=a.startTick===null?0:Math.max(0,tick-a.startTick)*a.speedMps*TICK_MS/1000;
  for(let i=0;i+1<a.path.length;i++){
   const p=a.path[i]!,q=a.path[i+1]!,l=Math.hypot(q[0]-p[0],q[1]-p[1]);
   if(s<=l){const t=l===0?0:s/l;return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,0];}
@@ -171,6 +188,7 @@ export function scenarioAssertions(o:OracleInput):ScenarioAssertion[]{
  const {report:r,read,scene,fixture}=o,spec=SCENARIO_FIXTURES.get(o.caseId??r.manifest.scenario.id),ev=r.navigation2d,complete=read.complete&&ev?.completeness?.status==='complete';
  const out:ScenarioAssertion[]=[],trace=read.trajectory,events=r.businessEvents;
  const want=(id:string)=>!spec||spec.oracles.includes(id);
+ const actors=actorsOverTrace(fixture.actors,trace);
  if(want('EVIDENCE_COMPLETE'))out.push(say('EVIDENCE_COMPLETE',complete&&['EVIDENCE_INTEGRITY','EVIDENCE_COVERAGE','EVIDENCE_LIMITS'].every(id=>ev?.assertions.find(a=>a.id===id)?.result==='pass'),
   'durable evidence complete 0..outcome tick: integrity, coverage and limits pass',`completeness ${ev?.completeness?.status??'absent'} (${(ev?.completeness?.reasons??[]).join(', ')||'no reasons'}); read ${read.complete?'complete':'incomplete'} horizon ${read.horizon}`,'readNavigationEvidence over the stored chunks + evidence assertions'));
  if(want('IDENTITY_BOUND')){
@@ -201,10 +219,10 @@ export function scenarioAssertions(o:OracleInput):ScenarioAssertion[]{
  if(want('ACTOR_SCHEDULE_APPLIED')){
   let bad:string|null=null;
   for(const c of read.control){const sent=c.actorUpdates as {actorId:string;poseMap:number[]}[];
-   if(sent.length!==fixture.actors.length){bad=`tick ${c.targetTick}: ${sent.length} updates for ${fixture.actors.length} actors`;break;}
-   for(const a of fixture.actors){const u=sent.find(x=>x.actorId===a.id),p=poseAt(a,c.targetTick);if(!u||u.poseMap.some((v,i)=>v!==p[i])){bad=`tick ${c.targetTick}: ${a.id} sent ${JSON.stringify(u?.poseMap)} schedule ${JSON.stringify(p)}`;break;}}
+   if(sent.length!==actors.length){bad=`tick ${c.targetTick}: ${sent.length} updates for ${actors.length} actors`;break;}
+   for(const a of actors){const u=sent.find(x=>x.actorId===a.id),p=poseAt(a,c.targetTick);if(!u||u.poseMap.some((v,i)=>v!==p[i])){bad=`tick ${c.targetTick}: ${a.id} sent ${JSON.stringify(u?.poseMap)} schedule ${JSON.stringify(p)}`;break;}}
    if(bad)break;}
-  out.push(say('ACTOR_SCHEDULE_APPLIED',!complete?null:!bad&&read.control.length>0,'every step carries every actor at its scheduled pose (bitwise)',bad??`${read.control.length} steps x ${fixture.actors.length} actor(s) match`,'control ledger vs actorPoseAt(schedule)'));
+  out.push(say('ACTOR_SCHEDULE_APPLIED',!complete?null:!bad&&read.control.length>0,'every step carries every actor at its scheduled pose (bitwise)',bad??`${read.control.length} steps x ${actors.length} actor(s) match`,'control ledger vs actorPoseAt(schedule)'));
  }
  if(want('ACTOR_OBSERVED')){
   // independent ray geometry: a LiDAR return counts as the actor when its hit point lies on the actor's disc (radius + 3 cm) at the scan's tick
@@ -213,7 +231,7 @@ export function scenarioAssertions(o:OracleInput):ScenarioAssertion[]{
    const robot=scene.robots.find(x=>x.robotId===s.robotId),mount=robot?.model.sensors.find(x=>x.id===s.scan.sensorId),pose=trace.find(t=>t.tick===s.tick)?.robots.find(x=>x.robotId===s.robotId)?.poseDriveMap;
    if(!robot||!mount||!pose)continue;
    const [mx,my,myaw]=mount.poseInDrive,ox=pose[0]+mx*Math.cos(pose[2])-my*Math.sin(pose[2]),oy=pose[1]+mx*Math.sin(pose[2])+my*Math.cos(pose[2]);
-   for(const a of fixture.actors){const [ax,ay]=poseAt(a,s.tick);let beams=0;
+   for(const a of actors){const [ax,ay]=poseAt(a,s.tick);let beams=0;
     s.scan.rangesM.forEach((d,i)=>{if(d===null||s.scan.states[i]!=='hit')return;const ang=pose[2]+myaw+s.scan.angleMinRad+i*s.scan.angleIncrementRad;if(Math.hypot(ox+d*Math.cos(ang)-ax,oy+d*Math.sin(ang)-ay)<=a.radiusM+0.03)beams++;});
     if(beams)refs.push(`${s.robotId}/${s.scan.sensorId}@${s.tick}:${a.id}x${beams}`);}
   }
@@ -222,9 +240,9 @@ export function scenarioAssertions(o:OracleInput):ScenarioAssertion[]{
  if(want('NO_ACTOR_CONTACT')){
   let min=Infinity,at='';
   for(const t of trace)for(const x of t.robots){const body=place(scene.robots.find(y=>y.robotId===x.robotId)!.model.footprint.verticesM as P[],...x.poseDriveMap as Pose2);
-   for(const a of fixture.actors){const [ax,ay]=poseAt(a,t.tick),d=polygonDistance(body,actorPolygon(ax,ay,a.radiusM));if(d<min){min=d;at=`${x.robotId}~${a.id}@${t.tick}`;}}}
-  const engine=trace.some(t=>t.robots.some(x=>x.collisionIds.some(id=>fixture.actors.some(a=>a.id===id))));
-  out.push(say('NO_ACTOR_CONTACT',!complete||!fixture.actors.length?null:min>0&&!engine,'robot footprint never touches an actor (polygon separation > 0, no engine contact)',`min separation ${Number.isFinite(min)?min.toFixed(4):'n/a'} m at ${at||'n/a'}; engine contact ${engine}`,'footprint polygon vs conservative actor 16-gon at every recorded tick'));
+   for(const a of actors){const [ax,ay]=poseAt(a,t.tick),d=polygonDistance(body,actorPolygon(ax,ay,a.radiusM));if(d<min){min=d;at=`${x.robotId}~${a.id}@${t.tick}`;}}}
+  const engine=trace.some(t=>t.robots.some(x=>x.collisionIds.some(id=>actors.some(a=>a.id===id))));
+  out.push(say('NO_ACTOR_CONTACT',!complete||!actors.length?null:min>0&&!engine,'robot footprint never touches an actor (polygon separation > 0, no engine contact)',`min separation ${Number.isFinite(min)?min.toFixed(4):'n/a'} m at ${at||'n/a'}; engine contact ${engine}`,'footprint polygon vs conservative actor 16-gon at every recorded tick'));
  }
  if(want('ACTOR_YIELD')){
   // the robot stood still away from every target while an actor was within 1 m of its footprint, and drove on afterwards (> 0.5 m): it waited for the person
@@ -232,7 +250,7 @@ export function scenarioAssertions(o:OracleInput):ScenarioAssertion[]{
   for(const t of trace)for(const x of t.robots){
    const robot=scene.robots.find(y=>y.robotId===x.robotId)!,still=Math.abs(x.bodyVelocity[0])<=p.stoppedLinearMps&&Math.abs(x.bodyVelocity[1])<=p.stoppedAngularRadps;
    const atTarget=robot.targetBindings.some(b=>Math.hypot(b.x-x.poseDriveMap[0],b.y-x.poseDriveMap[1])<=0.3)||Math.hypot(robot.initialPoseMap[0]-x.poseDriveMap[0],robot.initialPoseMap[1]-x.poseDriveMap[1])<=0.3;
-   const body=place(robot.model.footprint.verticesM as P[],...x.poseDriveMap as Pose2),near=fixture.actors.some(a=>{const [ax,ay]=poseAt(a,t.tick);return polygonDistance(body,actorPolygon(ax,ay,a.radiusM))<=1;});
+   const body=place(robot.model.footprint.verticesM as P[],...x.poseDriveMap as Pose2),near=actors.some(a=>{const [ax,ay]=poseAt(a,t.tick);return polygonDistance(body,actorPolygon(ax,ay,a.radiusM))<=1;});
    if(stop===null&&still&&!atTarget&&near)stop=t.tick;
    if(stop!==null&&t.tick>stop){const prev=trace.find(y=>y.tick===t.tick-1)?.robots.find(y=>y.robotId===x.robotId);if(prev)after+=Math.hypot(x.poseDriveMap[0]-prev.poseDriveMap[0],x.poseDriveMap[1]-prev.poseDriveMap[1]);}
   }

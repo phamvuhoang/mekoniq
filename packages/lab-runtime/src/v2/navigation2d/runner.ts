@@ -43,7 +43,7 @@ import {baseInMap,yawOf} from '../../engineering/navigation-model';
 import {framePose} from '../../engineering/inertia';
 import {quaternionFromYaw} from '../frames';
 import {createIRSimNavigationAdapter,initialAdapterState,type IRSimAdapterState,type IRSimNavigationAdapter} from './adapter';
-import {SCENARIO_FIXTURES,TRAY_PERSON_FIXTURE,actorUpdatesAt,fixtureFile,resolveScenarioFixture,type ResolvedFixture} from './scenario-fixtures';
+import {SCENARIO_FIXTURES,TRAY_PERSON_FIXTURE,actorUpdatesAt,fixtureFile,resolveScenarioFixture,startActors,type ResolvedFixture} from './scenario-fixtures';
 import {TRAY_EXPERIMENTS,isTrayExperiment} from '../simulation3d/tray-experiments';
 import {blockingReadIssues,buildTrayEvidence,type TrayPolicy} from '../simulation3d/tray-verdict';
 import {createZoneBridge,createZoneTraffic} from '../backends/zone-bridge';
@@ -77,6 +77,8 @@ interface Checkpoint {
  /** R5: the stop intents of each tick that carried one, durable before the step leaves. */
  stopIntents?:{tick:number;intents:StopIntentV1[]}[];
  schemaVersion:1;provider:string;runId:string;manifestHash:string;manifest:RunReport['manifest'];roles:Roles;trays:Record<string,number>;
+ /** the tick each person waiting for a robot set off */
+ actorStarts?:Record<string,number>;
  tick:number;started:boolean;paused:boolean;cancelled:boolean;suspended:boolean;revision:number;ordinal:number;dispatchDue:boolean;telemetrySeq?:number;reclaimed?:boolean;
  workload:WorkloadItem[];confirmations:Record<string,Confirmation>;parking:Record<string,string>;attention:Attention[];
  receipts:Record<string,{hash:string;view:RunView}>;rejectedObservations:RunReport['rejectedObservations'];reconciliations:RunReport['reconciliations'];
@@ -491,8 +493,11 @@ class FixedStepRun implements ScenarioRun {
   }
   let next:IRSimSnapshotV1,stopRec:{intents:StopIntentV1[];receipts:StopReceiptV1[]}|undefined,faultRec:{intents:FaultInjection[];receipts:FaultReceipt[];transforms:typeof transforms}|undefined,payload:{targetTick:number;velocities:typeof out.velocities;actorUpdates:ReturnType<typeof actorUpdatesAt>;driveCommands?:import('../control/drive-io').DriveCommandV1[]};
   try{
-   // every actor at its scheduled pose for tick t+1 (the schedule is a pure function of the tick: nothing a batch or a pause did changes it)
-   payload={targetTick:c.tick+1,velocities:out.velocities,actorUpdates:actorUpdatesAt(this.fixture,c.tick+1)};
+   // every actor at its scheduled pose for tick t+1: a pure function of the tick and of the tick they set off, which for a waiting person is read from the true
+   // poses of the verified snapshot t and kept with the run (nothing a batch or a pause did changes it)
+   const actors=startActors(this.fixture.actors.map(a=>({...a,startTick:c.actorStarts?.[a.id]??a.startTick})),snapT);
+   for(const a of actors)if(a.startBoxM&&a.startTick!==null)(c.actorStarts??={})[a.id]=a.startTick;
+   payload={targetTick:c.tick+1,velocities:out.velocities,actorUpdates:actorUpdatesAt({...this.fixture,actors},c.tick+1)};
    // with a drive the navigation controller's velocities are its setpoint: they go through the diff-drive controller and the drive, and the wire carries driveCommands only (the evidence keeps the setpoint)
    let wire:typeof payload=payload;
    if(this.drive){

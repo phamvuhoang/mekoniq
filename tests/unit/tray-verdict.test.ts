@@ -66,7 +66,8 @@ test('person crossing, physically: stop window near the person, then resume',()=
  const stopX=recs[150]!.base![0]!.poseMap.positionM[0]!;
  const at=(t:number)=>t<=200?person(stopX+1.0,8.1):person(stopX+1.0,11);
  const s=summariseTrayRun(facts({experimentId:'tray-person-crossing-v1',records:recs,personAt:at,personRadiusM:0.25,baselineRecords:records(400,()=>0.5)}),policy);
- expect(result(s,'NO_PROXY_CONTACT')).toBe('pass');expect(result(s,'STOPPED_FOR_PERSON')).toBe('pass');expect(result(s,'RESUMED_AFTER_PASS')).toBe('pass');expect(result(s,'SERVED_ALL')).toBe('pass');
+ expect(result(s,'NO_PROXY_CONTACT')).toBe('pass');expect(result(s,'STOPPED_FOR_PERSON')).toBe('pass');expect(result(s,'RESUMED_AFTER_PASS')).toBe('pass');
+ expect(s.person!.resumedDistanceM!).toBeGreaterThan(2);expect(result(s,'SERVED_ALL')).toBe('pass');
  const never=summariseTrayRun(facts({experimentId:'tray-person-crossing-v1',records:records(400,()=>0.5),personAt:at,personRadiusM:0.25,baselineRecords:records(400,()=>0.5)}),policy);
  expect(result(never,'STOPPED_FOR_PERSON')).toBe('fail');
  const touched=summariseTrayRun(facts({experimentId:'tray-person-crossing-v1',records:records(400,speed,()=>0,t=>t===120?[{a:'actor/person-1',b:'amr-1/chassis/base/c0'}]:[]),personAt:at,personRadiusM:0.25,baselineRecords:records(400,()=>0.5)}),policy);
@@ -176,4 +177,37 @@ test('person crossing: a stop that the nominal run (no person) makes at the same
  // moving on while the person is still beside the robot is not "after the person has passed"
  const stay=summariseTrayRun(facts({experimentId:'tray-person-crossing-v1',records:recs,personAt:()=>person(stopX+1.0,8.1),personRadiusM:0.25,baselineRecords:records(400,()=>0.5)}),policy);
  expect(result(stay,'RESUMED_AFTER_PASS')).toBe('fail');
+});
+
+// ---- the encounter is fixed before the run: it is read from the run without a person, so it cannot depend on how the robot reacted ----
+const footprint:[number,number][]=[[-0.3,-0.27],[0.3,-0.27],[0.3,0.27],[-0.3,0.27]];
+/** the run without a person: the robot drives east along y 8.1 at 0.48 m/s from x 2 */
+const drive=Array.from({length:600},(_,t)=>({tick:t,robots:[{poseDriveMap:[2+t*0.0096,8.1,0],bodyVelocity:[0.48,0]}]}));
+const walker=(startBoxM:[[number,number],[number,number]]|undefined,y0:number)=>({id:'person-1',radiusM:0.25,startTick:startBoxM?null:0,...startBoxM?{startBoxM}:{},speedMps:0.25,path:[[5.5,y0],[5.5,10.5]] as [number,number][]});
+const encounter=(actor:ReturnType<typeof walker>,baseline=drive)=>({baselineTrace:baseline,actor,footprint,safetyMarginM:0.02,maxAccelerationMps2:0.5});
+const encounterOf=(e?:ReturnType<typeof encounter>)=>summariseTrayRun(facts({experimentId:'tray-person-crossing-v1',personAt:()=>({x:0,y:0}),personRadiusM:0.25,...e?{encounter:e}:{}}),policy);
+test('person crossing: the encounter is set when the robot, going on as without a person, would hold the person\'s centre in its stopping corridor',()=>{
+ // the person sets off when the robot reaches x 3 and is on the lane when it gets there
+ const set=encounterOf(encounter(walker([[3,7.5],[3.5,8.6]],6.9)));
+ expect(result(set,'ENCOUNTER_SET')).toBe('pass');expect(set.person!.encounterTicks).toBeGreaterThanOrEqual(25);
+ // the person has left the lane long before the robot arrives
+ expect(result(encounterOf(encounter(walker(undefined,6.9))),'ENCOUNTER_SET')).toBe('fail');
+ // the robot never reaches the box: nobody sets off
+ expect(result(encounterOf(encounter(walker([[19,7.5],[20,8.6]],6.9))),'ENCOUNTER_SET')).toBe('fail');
+ // a robot standing there is not an approach
+ const still=drive.map(r=>({tick:r.tick,robots:[{poseDriveMap:[5,8.1,0],bodyVelocity:[0,0]}]}));
+ expect(result(encounterOf(encounter(walker(undefined,8.1),still)),'ENCOUNTER_SET')).toBe('fail');
+ // without the run without a person there is nothing to set it from
+ const none=encounterOf();expect(result(none,'ENCOUNTER_SET')).toBe('fail');expect(none.verdicts.find(v=>v.id==='ENCOUNTER_SET')!.detail).toContain('NO_NEGATIVE_CONTROL');
+});
+
+test('person crossing: turning on the spot inside a stop is reported beside the stopped ticks',()=>{
+ const speed=(t:number)=>t<80?0.5:t<100?0.5-(t-80)*0.025:t<200?0:t<220?(t-200)*0.025:0.5;
+ const recs=records(400,speed),stopX=recs[150]!.base![0]!.poseMap.positionM[0]!;
+ // the base turns at 0.5 rad/s over ticks 120..159, standing still before and after
+ recs.forEach((r,t)=>{const yaw=Math.max(0,Math.min(t,159)-119)*0.01;r.base![0]!.poseMap.quaternionXyzw=[0,0,Math.sin(yaw/2),Math.cos(yaw/2)];});
+ const at=(t:number)=>t<=200?person(stopX+1.0,8.1):person(stopX+1.0,11);
+ const s=summariseTrayRun(facts({experimentId:'tray-person-crossing-v1',records:recs,personAt:at,personRadiusM:0.25,baselineRecords:records(400,()=>0.5)}),policy);
+ expect(s.person!.turningTicks).toBeGreaterThanOrEqual(39);expect(s.person!.turningTicks).toBeLessThanOrEqual(42);expect(s.person!.stoppedTicks).toBeGreaterThan(s.person!.turningTicks);
+ expect(s.person!.peakYawRateRadS).toBeCloseTo(0.5,3);
 });

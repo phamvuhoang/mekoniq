@@ -72,7 +72,7 @@ import {lockDigestOf} from '../../engineering/linkforge';
 import {hashJson} from '../hash';
 import {cellArtifacts} from './cell-campaign';
 import {readCampaignJournal,verifyCampaignOutcome} from '../control/campaign-source-evidence';
-import {SCENARIO_FIXTURES,TRAY_PERSON_FIXTURE,actorPoseAt,fixtureFile,resolveScenarioFixture} from '../navigation2d/scenario-fixtures';
+import {SCENARIO_FIXTURES,TRAY_PERSON_FIXTURE,actorPoseAt,actorsOverTrace,fixtureFile,resolveScenarioFixture} from '../navigation2d/scenario-fixtures';
 import {blockingReadIssues,buildTrayEvidence,summariseTrayRun,trayInputIssues,type TrayPolicy,type TrayRunSummary} from './tray-verdict';
 import {TRAY_POLICY_SHA,isTrayExperiment} from './tray-experiments';
 import {actorEvidenceIssues,trayDocumentIssues} from './tray-inputs';
@@ -142,14 +142,17 @@ export async function verifyTrayCampaign(root:string,onlyCase?:string):Promise<T
    // the person (or no person) the run really moved: the file the worker was bound to and every step's actor poses are the registered schedule's, read from the recorded control stream
    const person=spec.experimentId==='tray-person-crossing-v1',fixture=resolveScenarioFixture(TRAY_SCENARIO,scene,spec.seed,person?SCENARIO_FIXTURES.get(TRAY_PERSON_FIXTURE):undefined);
    const nav=await readMobileNavigation(dir,cp as never,scene),recorded=await readFile(join(dir,'run/bundle/scenario-fixture.json'),'utf8').catch(()=>null);
-   const actorIssues=actorEvidenceIssues(nav.control as never,{actors:fixture.actors,fixtureBytes:fixture.actors.length?JSON.stringify(fixtureFile(fixture)):null,recordedFixtureBytes:recorded,expectedSteps:cp.tick});
+   // a waiting person set off when this run's own trajectory first had the robot in their box
+   const scripted=actorsOverTrace(fixture.actors,nav.trajectory);
+   const actorIssues=actorEvidenceIssues(nav.control as never,{actors:scripted,fixtureBytes:fixture.actors.length?JSON.stringify(fixtureFile(fixture)):null,recordedFixtureBytes:recorded,expectedSteps:cp.tick});
    check(!actorIssues.length,'TRAY_ACTOR_EVIDENCE:'+actorIssues.join(','));
    check(person===(fixture.actors.length===1)&&actors.length===fixture.actors.length,'TRAY_ACTOR_MISMATCH');
-   const a=fixture.actors[0],personAt=a?(t:number)=>{const p=actorPoseAt(a,t);return {x:p[0],y:p[1]};}:undefined,personRadiusM=a?.radiusM;
+   const a=scripted[0],personAt=a?(t:number)=>{const p=actorPoseAt(a,t);return {x:p[0],y:p[1]};}:undefined,personRadiusM=a?.radiusM;
    // the negative control of the person oracle: the nominal run of the same seed, from its own files (the person oracle needs what the robot does on this route without a person)
-   const baselineRecords=person?await (async()=>{try{return (await readTrayRun(join(root,`a-nominal-s${spec.seed}`))).records;}catch{return undefined;}})():undefined;
+   const baseline=person?await (async()=>{try{const dir=join(root,`a-nominal-s${spec.seed}`),b=await readTrayRun(dir);return {records:b.records,trace:(await readMobileNavigation(dir,b.cp as never,b.scene)).trajectory};}catch{return undefined;}})():undefined;
+   const robot=scene.robots[0]!,encounter=a&&baseline?{baselineTrace:baseline.trace,actor:fixture.actors[0]!,footprint:robot.model.footprint.verticesM as number[][],safetyMarginM:scene.policy.parameters.safetyMarginM,maxAccelerationMps2:scene.policy.parameters.maxAccelerationMps2}:undefined;
    const summary=summariseTrayRun({experimentId:spec.experimentId,status:outcome.status,served:outcome.served,tick:cp.tick,attention:report.attention.map(a=>a.reason),records,businessEvents:report.businessEvents,
-    accelerationLimitMps2:scene.policy.parameters.maxAccelerationMps2,cupSliding:Math.min(...load.props.map((p:{friction:{sliding:number}})=>p.friction.sliding)),traySliding:physics.contact.sliding,...personAt?{personAt,personRadiusM,...baselineRecords?{baselineRecords}:{}}:{}},policy);
+    accelerationLimitMps2:scene.policy.parameters.maxAccelerationMps2,cupSliding:Math.min(...load.props.map((p:{friction:{sliding:number}})=>p.friction.sliding)),traySliding:physics.contact.sliding,...personAt?{personAt,personRadiusM,...baseline?{baselineRecords:baseline.records}:{},...encounter?{encounter}:{}}:{}},policy);
    v.summaries.push({...summary,caseId:spec.id,seed:spec.seed});
    for(const x of summary.verdicts)if(x.result==='fail')v.issues.push(`TRAY_ORACLE:${spec.id}:${x.id}`);
    v.completedCases++;

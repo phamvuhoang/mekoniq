@@ -3,17 +3,22 @@ import type {PhysicsTickRecord} from '../navigation2d/contracts';
 import {maxSlipM,slipVerdict,supportAccelerationMps2,type TrayOraclePolicy,type SlipVerdict} from './tray-oracle';
 import {TRAY_ACCELERATION,TRAY_EXPERIMENTS,type TrayExperimentId} from './tray-experiments';
 import {DRIVE_EXPERIMENTS} from '../control/drive-experiments';
+import {stoppingCorridor} from '../navigation2d/controller';
+import {pointDistance,wrapPi,type P} from '../navigation2d/geometry';
+import {actorPoseAt,actorsOverTrace,type ResolvedActor,type RobotsAt} from '../navigation2d/scenario-fixtures';
 export interface TrayPolicy extends TrayOraclePolicy{slipWarnM:number;slipFailM:number}
 export interface TrayRunFacts{experimentId:TrayExperimentId;status:string;served:string;tick:number;attention:readonly string[];records:readonly PhysicsTickRecord[];businessEvents:readonly {type:string;at:string}[];
  /** the navigation policy's limit of the run */accelerationLimitMps2:number;/** sliding friction of the cup face and of the tray face; the engine applies the larger */cupSliding:number;traySliding:number;
  /** the scripted person's position and radius, for the person variant */personAt?:(tick:number)=>{x:number;y:number}|null;personRadiusM?:number;
- /** the nominal run of the same seed, without a person: what the robot does on this route by itself (the negative control of the person oracle) */baselineRecords?:readonly PhysicsTickRecord[]}
+ /** the nominal run of the same seed, without a person: what the robot does on this route by itself (the negative control of the person oracle) */baselineRecords?:readonly PhysicsTickRecord[];
+ /** what the encounter is set from: that run's trajectory, the registered person and the robot's stopping geometry */encounter?:Encounter}
+export interface Encounter{baselineTrace:readonly (RobotsAt&{robots:readonly {bodyVelocity:readonly number[]}[]})[];actor:Pick<ResolvedActor,'startTick'|'startBoxM'|'speedMps'|'path'>;footprint:readonly (readonly number[])[];safetyMarginM:number;maxAccelerationMps2:number}
 export interface Verdict{id:string;result:'pass'|'fail'|'inconclusive';detail:string}
 export interface TrayRunSummary{experimentId:TrayExperimentId;status:string;served:string;ticks:number;serviceTimeS:{available:boolean;value:number|null;reason?:string};
  /** the largest displacement of any cup in the tray frame within a trailing window, the reading a creep stays under; judged by the thresholds */maxLoadSlipM:{available:boolean;value:number|null};
  /** the largest displacement from where a cup started over the whole run: includes the soft-friction creep of the engine; reported, judged by nothing */cumulativeDriftM:number;
  /** the largest amount by which a wheel fell short of its commanded speed over the ticks the wheels were commanded (rad/s); null when they never were */wheelSpeedShortfallRadS:number|null;slipLevel:'none'|'warn'|'fail';accelerationLimitMps2:number;maxSupportAccelerationMps2:number|null;coulomb?:{muEffective:number;boundMps2:number;maxAccelerationMps2:number|null;verdict:SlipVerdict;onsetTick:number|null};
- person?:{contactTicks:number[];stoppedTicks:number;firstStopTick:number|null;lastStopTick:number|null;resumedTick:number|null};verdicts:Verdict[]}
+ person?:{contactTicks:number[];stoppedTicks:number;firstStopTick:number|null;lastStopTick:number|null;resumedTick:number|null;/** centre distance to the person on that tick: RESUMED_AFTER_PASS needs more than 2 m */resumedDistanceM:number|null;/** ticks of those stops in which the base turned on the spot, and its fastest yaw rate in them */turningTicks:number;peakYawRateRadS:number;/** ENCOUNTER_SET's reading */encounterTicks:number|null};verdicts:Verdict[]}
 /** C is judged by its speed shortfall: the wheels must have been commanded above SHORTFALL_MIN_RADS for at least SHORTFALL_MIN_TICKS ticks */
 const SHORTFALL_MIN_RADS=1,SHORTFALL_MIN_TICKS=100;
 function wheelShortfall(rs:readonly PhysicsTickRecord[]){
@@ -21,7 +26,22 @@ function wheelShortfall(rs:readonly PhysicsTickRecord[]){
  for(const r of rs){const w=r.wheels?.[0];if(!w)continue;const target=Math.max(Math.abs(w.targetRadS[0]!),Math.abs(w.targetRadS[1]!));if(target<SHORTFALL_MIN_RADS)continue;commandedTicks++;const miss=Math.max(Math.abs(w.targetRadS[0]!)-Math.abs(w.velocityRadS[0]!),Math.abs(w.targetRadS[1]!)-Math.abs(w.velocityRadS[1]!));value=Math.max(value??-Infinity,miss);}
  return {commandedTicks,value};
 }
-const CUPS=['cup-1','cup-2','cup-3'],STOP_MPS=0.02,NEAR_M=2.0,MIN_STOP_TICKS=10;
+const CUPS=['cup-1','cup-2','cup-3'],STOP_MPS=0.02,NEAR_M=2.0,MIN_STOP_TICKS=10,TURN_RADPS=0.02;
+/** The condition the encounter is held to, fixed before any run: going on as the run without a person does, the driving robot has the person's centre inside its stopping corridor for this many consecutive ticks (0.5 s). A graze of the corridor's edge is not an encounter. */
+export const ENCOUNTER_MIN_TICKS=25;
+function encounterOf(e:Encounter){
+ const actor=actorsOverTrace([e.actor],e.baselineTrace)[0]!;let run=0,ticks=0,from:number|null=null;
+ for(const r of e.baselineTrace){
+  const o=r.robots[0]!,[x,y,yaw]=o.poseDriveMap as [number,number,number],v=o.bodyVelocity[0]!,heading=v<0?yaw+Math.PI:yaw,p=actorPoseAt(actor,r.tick);
+  // a scan of age 0: the smallest corridor the controller can have at this speed
+  const waiting=actor.startTick===null&&!!actor.startBoxM;
+  const inside=!waiting&&Math.abs(v)>=STOP_MPS&&pointDistance([p[0],p[1]],stoppingCorridor(e.footprint as P[],[x,y,yaw],heading,yaw,Math.abs(v),0,e.maxAccelerationMps2,e.safetyMarginM))===0;
+  run=inside?run+1:0;if(run>ticks){ticks=run;from=r.tick-run+1;}
+ }
+ return {ticks,from,startTick:actor.startTick};
+}
+/** yaw rate of the base over +-1 tick (rad/s), as speedAt reads its speed */
+const yawRateAt=(rs:readonly PhysicsTickRecord[],t:number)=>{const yaw=(r?:PhysicsTickRecord)=>{const q=r?.base?.[0]?.poseMap.quaternionXyzw;return q?Math.atan2(2*(q[3]!*q[2]!+q[0]!*q[1]!),1-2*(q[1]!*q[1]!+q[2]!*q[2]!)):null;},a=yaw(rs[t-1]),b=yaw(rs[t+1]);return a===null||b===null?null:wrapPi(b-a)/0.04;};
 const ms=(iso:string)=>Date.parse(iso);
 const pos=(r:PhysicsTickRecord)=>r.base?.[0]?.poseMap.positionM;
 /** speed of the base over +-1 tick (m/s); null at the ends or where a pose is missing */
@@ -69,7 +89,7 @@ export function summariseTrayRun(f:TrayRunFacts,policy:TrayPolicy):TrayRunSummar
   const contactTicks=f.records.filter(r=>r.contacts.some(c=>c.a.startsWith('actor/')||c.b.startsWith('actor/'))).map(r=>r.tick);
   // a stop for the person: a stretch of at least MIN_STOP_TICKS nearly still, with the person within NEAR_M, that the same route without a person (the negative control) does not have
   const stopsOf=(rs:readonly PhysicsTickRecord[])=>{const out:{from:number;to:number}[]=[];let from=-1;for(let t=1;t<=rs.length-1;t++){const v=t<rs.length-1?speedAt(rs,t):null,still=v!==null&&v<STOP_MPS;if(still&&from<0)from=t;if(!still&&from>=0){if(t-from>=MIN_STOP_TICKS)out.push({from,to:t-1});from=-1;}}return out;};
-  const near=(t:number)=>{const p=pos(f.records[t]!),q=f.personAt!(t);return !!p&&!!q&&Math.hypot(p[0]!-q.x,p[1]!-q.y)<=NEAR_M;};
+  const distance=(t:number)=>{const p=pos(f.records[t]!),q=f.personAt!(t);return p&&q?Math.hypot(p[0]!-q.x,p[1]!-q.y):null;},near=(t:number)=>{const d=distance(t);return d!==null&&d<=NEAR_M;};
   const base=f.baselineRecords?stopsOf(f.baselineRecords):null,mine=stopsOf(f.records);
   const mate=(s:{from:number;to:number})=>base!.some(b=>s.from<=b.to+MIN_STOP_TICKS&&b.from<=s.to+MIN_STOP_TICKS);
   const personStops=base?mine.filter(s=>near(s.from)&&!mate(s)):[];
@@ -77,7 +97,10 @@ export function summariseTrayRun(f:TrayRunFacts,policy:TrayPolicy):TrayRunSummar
   let resumed:number|null=null;
   if(lastStop!==null)for(let t=lastStop+1;t<f.records.length-1;t++){const v=speedAt(f.records,t);if(v!==null&&v>0.1){resumed=t;break;}}
   const clear=resumed!==null&&!near(resumed);
-  out.person={contactTicks,stoppedTicks,firstStopTick:firstStop,lastStopTick:lastStop,resumedTick:resumed};
+  const rates=personStops.flatMap(s=>Array.from({length:s.to-s.from+1},(_,i)=>Math.abs(yawRateAt(f.records,s.from+i)??0)));
+  const set=f.encounter?encounterOf(f.encounter):null;
+  out.person={contactTicks,stoppedTicks,firstStopTick:firstStop,lastStopTick:lastStop,resumedTick:resumed,resumedDistanceM:resumed===null?null:distance(resumed),turningTicks:rates.filter(w=>w>TURN_RADPS).length,peakYawRateRadS:rates.reduce((m,w)=>Math.max(m,w),0),encounterTicks:set?.ticks??null};
+  say('ENCOUNTER_SET',!!set&&set.ticks>=ENCOUNTER_MIN_TICKS,!set?'NO_NEGATIVE_CONTROL: the nominal run of this seed is needed':set.startTick===null&&f.encounter!.actor.startBoxM?'the run without a person never reaches the box the person waits for':`going on as without a person (the person setting off at ${set.startTick}), the robot holds the person's centre in its stopping corridor for ${set.ticks} consecutive ticks${set.from===null?'':` from tick ${set.from}`} (needs ${ENCOUNTER_MIN_TICKS})`);
   say('NO_PROXY_CONTACT',!contactTicks.length,contactTicks.length?`contact with the person at ticks ${contactTicks.slice(0,5).join(',')}`:'no contact between the robot and the person');
   say('STOPPED_FOR_PERSON',!!base&&stoppedTicks>=MIN_STOP_TICKS,!base?'NO_NEGATIVE_CONTROL: the nominal run of this seed is needed':stoppedTicks>=MIN_STOP_TICKS?`${stoppedTicks} ticks nearly still with the person within ${NEAR_M} m, a stop the run without a person does not make`:mine.some(s=>near(s.from))?'the robot also stops there without a person (negative control): not a reaction to the person':'the robot did not stop with the person near');
   say('RESUMED_AFTER_PASS',resumed!==null&&clear&&done,resumed===null?'the robot did not move again after the stop':!clear?`moved again at tick ${resumed} while the person was still within ${NEAR_M} m`:`moved again at tick ${resumed}, the person more than ${NEAR_M} m away`);
