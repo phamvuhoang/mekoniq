@@ -67,7 +67,7 @@ export function verifyCaptureTargets(interval:readonly Row[],armId:string,cup:st
  }
  check(capture>=c.gripSettleTicks&&(lifted?secure>0:secure===0),'CAPTURE_MISSING');
 }
-async function registeredExecution(report:RunReport,admission:WorldAdmission,spec:Spec){
+async function registeredExecution(report:RunReport,admission:WorldAdmission,spec:Spec,capturedRevision?:1){
  const {scene}=admission,m=report.manifest;
  const {scene:expected}=await readWorldFixture(root,'coffee-delivery-cell-v1');
  const presetId=spec.kind==='pulse'?MEASURED_CUP_NUDGE:spec.kind==='dock-drift'?'world-dock-drift-v1':spec.kind==='cup-fall'?'world-cup-fall-v1':undefined;
@@ -76,9 +76,9 @@ async function registeredExecution(report:RunReport,admission:WorldAdmission,spe
  check(same(scene,expected)&&m.seed===spec.seed&&m.calibration.status==='not_calibrated'&&m.worldExperimentId===(spec.kind==='pulse'?MEASURED_CUP_NUDGE:undefined)&&m.models.find(x=>x.id==='mujoco_shared_world')?.hash===scene.sceneDigest,'FIXTURE_IDENTITY');
  verifyCellExecution(m,admission);
  const cfg=(await loadGraspConfig(root,RECOVERY_OPTIONS))!,pm=m.perception,arm=m.armProgram;
- check(arm&&pm&&m.graspProgramId===MEASURED_GRASP_PROGRAM&&matchesGraspProgramRecord(m.graspProgramId,pm.program,arm)&&same(pm,{graspMode:cfg.mode,profile:{id:cfg.profile.id,revision:cfg.profile.revision,digest:cfg.profile.digest,sha256:cfg.profileSha256},program:pm.program,recoveryPolicy:{id:cfg.recovery!.policy.id,digest:cfg.recovery!.policy.digest}}),'PROGRAM_IDENTITY');
+ check(arm&&pm&&m.graspProgramId===MEASURED_GRASP_PROGRAM&&matchesGraspProgramRecord(m.graspProgramId,pm.program,arm,capturedRevision)&&same(pm,{graspMode:cfg.mode,profile:{id:cfg.profile.id,revision:cfg.profile.revision,digest:cfg.profile.digest,sha256:cfg.profileSha256},program:pm.program,recoveryPolicy:{id:cfg.recovery!.policy.id,digest:cfg.recovery!.policy.digest}}),'PROGRAM_IDENTITY');
  const doc=worldDocument<{programs:ArmProgramSet;digest:string}>(admission.files,scene.programsRef.path),physics=worldDocument<XArmPhysics>(admission.files,scene.models.armPhysics.path),oracle=loadOracleProfile().profile.mujocoArm!;
- const contact:Contact={openM:physics.gripper.openingMaxM,closedM:0,captureM:cfg.program!.captureM,minCaptureOpeningM:cfg.program!.minCaptureOpeningM,gripSettleTicks:oracle.gripSettleTicks,dropTicks:oracle.dropTicks,liftMinM:oracle.liftMinM,releaseTimeoutTicks:MUJOCO_ARM_RELEASE_TIMEOUT_TICKS,releaseObservationRequired:true,releaseSettleTicks:25};
+ const contact:Contact={openM:physics.gripper.openingMaxM,closedM:0,captureM:cfg.program!.captureM,...capturedRevision===1?{}:{minCaptureOpeningM:cfg.program!.minCaptureOpeningM},gripSettleTicks:oracle.gripSettleTicks,dropTicks:oracle.dropTicks,liftMinM:oracle.liftMinM,releaseTimeoutTicks:MUJOCO_ARM_RELEASE_TIMEOUT_TICKS,releaseObservationRequired:true,releaseSettleTicks:25};
  const birth=worldDocument<{birth:{centerM:[number,number,number]}}>(admission.files,scene.handoffPolicyRef.path).birth.centerM;
  const centre=composePose(invertPose(scene.armCell.arm.baseInMap),{position:birth,quaternionXyzw:[0,0,0,1]}).position,offsets=graspOffsetsFrom(readXArmFixture(root).layout,centre,cfg.program);
  check(same(arm.graspOffsets,offsets)&&same(arm.fixture,{id:scene.id,revision:String(scene.revision)})&&arm.physicsDigest===scene.models.armPhysics.sha256&&arm.waypointsDigest===doc.digest&&same(arm.programs,{...doc.programs,contact,collision:{geometry:worldArmGeometry(scene,admission.files),allowedPairs:[]},beliefGrasp:true,recovery:true}),'PROGRAM_CONFIGURATION');
@@ -127,9 +127,10 @@ function verifyRecoveryMotion(execution:Awaited<ReturnType<typeof registeredExec
  }
  check(false,'FRESH_RETRY');
 }
-/** Input is the captured report, authenticated scene bundle and ordered native world records. The private journal and write-before-send intents are checked only in the full campaign. */
-export async function verifyNativeRecoveryCase(report:RunReport,admission:WorldAdmission,rows:readonly Row[],spec:Spec){
- const {scene}=admission,execution=await registeredExecution(report,admission,spec),{cfg,contact,centre,birth,programs}=execution,m=report.manifest,e=report.perceptionEvidence;
+/** Input is the captured report, authenticated scene bundle and ordered native world records. The private journal and write-before-send intents are checked only in the full campaign.
+ *  `capturedRevision` is for a reader of one older capture: it checks that report against the retired grasp program. A campaign never passes it. */
+export async function verifyNativeRecoveryCase(report:RunReport,admission:WorldAdmission,rows:readonly Row[],spec:Spec,capturedRevision?:1){
+ const {scene}=admission,execution=await registeredExecution(report,admission,spec,capturedRevision),{cfg,contact,centre,birth,programs}=execution,m=report.manifest,e=report.perceptionEvidence;
  verifyRecoveryBirths(rows,birth);
  const unknown=['worker-loss','lost-ack'].includes(spec.kind),success=['nominal','pulse'].includes(spec.kind),pulse=spec.kind==='pulse',h=report.outcome.tick;
  check(e&&h<=12000&&rows.length===h+1&&rows.every((r,t)=>r.snapshot.tick===t&&r.snapshot.runId===m.runId&&r.snapshot.bootId===rows[0]!.snapshot.bootId&&r.snapshot.sceneDigest===scene.sceneDigest&&r.snapshot.worldStep?.workerPid===rows[0]!.snapshot.worldStep?.workerPid)&&rows[0]!.snapshot.worldStep!.workerPid>0,'WORLD_HORIZON');
