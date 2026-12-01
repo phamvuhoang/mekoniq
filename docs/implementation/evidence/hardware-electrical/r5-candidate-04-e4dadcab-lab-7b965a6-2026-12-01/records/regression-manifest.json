@@ -1,0 +1,1525 @@
+{
+ "schema": "lab-v2-regression/1",
+ "recorder": "lab/scripts/record-regression.mjs --suite physical-robot-lab",
+ "suite": "physical-robot-lab",
+ "note": "Synthetic test data only; absolute paths scrubbed to <workspace>/<home>/<tmp>, key/token shapes to <jwt>/<supabase-key>. sha256 is of the stored (scrubbed) file.",
+ "host": {
+  "platform": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M2 Pro",
+  "cpus": 10,
+  "memGiB": 16,
+  "node": "v24.22.2",
+  "pnpm": "10.32.1",
+  "python": {
+   "executable": "<workspace>/source/.venv/bin/python",
+   "version": "Python 3.13.3"
+  }
+ },
+ "revisions": {
+  "source": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+  "sourceDirty": false,
+  "lab": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+  "labDirty": false
+ },
+ "identity": {
+  "schema": "regression-identity/1",
+  "mutableLabPaths": [
+   "docs/",
+   "README.md",
+   "config/simulation-compatibility.json"
+  ],
+  "start": {
+   "source": {
+    "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+    "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+    "dirtyCodePaths": []
+   },
+   "lab": {
+    "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+    "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+    "dirtyCodePaths": []
+   }
+  },
+  "end": {
+   "source": {
+    "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+    "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+    "dirtyCodePaths": []
+   },
+   "lab": {
+    "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+    "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+    "dirtyCodePaths": []
+   }
+  },
+  "checkpoints": [
+   {
+    "id": "source-typecheck:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-typecheck:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-lint:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-lint:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-contracts-check:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-contracts-check:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-referenced:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-referenced:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-unit:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-unit:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-contracts:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-contracts:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-engineering:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-engineering:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-pytest-simulation:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "source-pytest-simulation:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-check-source:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-check-source:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-typecheck:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-typecheck:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-vitest:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-vitest:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-build:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-build:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-e2e-browser:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-e2e-browser:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-mock-e2e:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-mock-e2e:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-runtime-e2e:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-runtime-e2e:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-ui-performance:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-ui-performance:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-offline-build:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-offline-build:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-offline-e2e:before",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   },
+   {
+    "id": "lab-offline-e2e:after",
+    "identity": {
+     "source": {
+      "commit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+      "codeHash": "3a71914f742835df46f243a16d72436808963185cea6cdcb2d861b2f43a710a9",
+      "dirtyCodePaths": []
+     },
+     "lab": {
+      "commit": "7b965a640cb6d8010380fc726ee4ce62b1fe9a43",
+      "codeHash": "f061b58cfeff87707412a7610869a3481f15bf476ee204b57a536f91225b1688",
+      "dirtyCodePaths": []
+     }
+    }
+   }
+  ],
+  "observation": "Identity is sampled at start, before and after every command, and at end; this is not continuous filesystem monitoring."
+ },
+ "runs": [
+  {
+   "id": "source-referenced:source-referenced.json",
+   "repo": "source",
+   "kind": "vitest",
+   "command": "LAB_V2_CLEAN_EXPORT=1 node node_modules/vitest/vitest.mjs run tests/integration/lab-v2-mock.test.ts tests/integration/lab-v2-recovery.test.ts tests/integration/lab-v2-contracts.test.ts tests/integration/lab-v2-model.test.ts tests/integration/lab-v2-arm-model.test.ts tests/integration/lab-v2-stream.test.ts tests/integration/lab-v2-report.test.ts tests/integration/lab-v2-residuals.test.ts tests/integration/lab-runtime.test.ts tests/integration/lab-runtime-gateway.test.ts tests/integration/lab-runtime-contracts.test.ts tests/integration/lab-runtime-artifact.test.ts tests/integration/coffee-job.test.ts tests/integration/coffee-transfer.test.ts tests/integration/coffee-recovery.test.ts tests/integration/coffee-review.test.ts tests/integration/coffee-policy.test.ts tests/integration/coffee-conservation.test.ts tests/integration/lab-v2-runtime-review.test.ts tests/integration/lab-v2-software-gaps.test.ts tests/integration/lab-v2-mixed.test.ts tests/integration/lab-v2-arm-safety-model.test.ts tests/integration/lab-v2-arm-faults.test.ts tests/integration/lab-v2-arm-scene.test.ts tests/integration/lab-v2-arm-inactive-scene.test.ts tests/integration/lab-v2-checkpoint-compat.test.ts tests/integration/lab-v2-reclaim-targets.test.ts tests/integration/robot-admission.test.ts tests/integration/table-order-amendments.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-referenced.json",
+   "startedAt": "2026-12-01T09:42:19.223Z",
+   "finishedAt": "2026-12-01T09:45:32.275Z",
+   "exitCode": 0,
+   "file": "source-referenced.json",
+   "sha256": "69fd1d0bb09dcdbcfdab0779b86050a0ef5ed745ec7b3df6ea7915148168a244",
+   "summary": {
+    "passed": 286,
+    "failed": 0,
+    "skipped": 1,
+    "total": 287
+   }
+  },
+  {
+   "id": "source-unit:source-unit.json",
+   "repo": "source",
+   "kind": "vitest",
+   "command": "node node_modules/vitest/vitest.mjs run tests/unit --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-unit.json",
+   "startedAt": "2026-12-01T09:45:32.762Z",
+   "finishedAt": "2026-12-01T09:53:12.524Z",
+   "exitCode": 0,
+   "file": "source-unit.json",
+   "sha256": "2e987b0570cc7f4e306b55c91f3831482cf36ae9b5e39a241f6268de688d7ffb",
+   "summary": {
+    "passed": 2566,
+    "failed": 0,
+    "skipped": 0,
+    "total": 2566
+   }
+  },
+  {
+   "id": "source-contracts:source-contracts.json",
+   "repo": "source",
+   "kind": "vitest",
+   "command": "node node_modules/vitest/vitest.mjs run tests/contracts --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-contracts.json",
+   "startedAt": "2026-12-01T09:53:13.077Z",
+   "finishedAt": "2026-12-01T09:53:19.912Z",
+   "exitCode": 0,
+   "file": "source-contracts.json",
+   "sha256": "ed0a8d3f124c2d3a48206a89eba09ef0bb8b286f298ab5c11a481247047343af",
+   "summary": {
+    "passed": 169,
+    "failed": 0,
+    "skipped": 0,
+    "total": 169
+   }
+  },
+  {
+   "id": "source-engineering:source-engineering.json",
+   "repo": "source",
+   "kind": "vitest",
+   "command": "node node_modules/vitest/vitest.mjs run tests/integration/engineering tests/integration/lab- tests/security/engineering tests/unit/engineering tests/contracts --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-engineering.json",
+   "startedAt": "2026-12-01T09:53:20.345Z",
+   "finishedAt": "2026-12-01T10:00:33.138Z",
+   "exitCode": 0,
+   "file": "source-engineering.json",
+   "sha256": "0a1156f13c53328709c154d7f27f48c14e3d57b1d6dccddfd3829b5895f8d7ff",
+   "summary": {
+    "passed": 802,
+    "failed": 0,
+    "skipped": 7,
+    "total": 809
+   }
+  },
+  {
+   "id": "source-pytest-simulation:source-pytest-simulation.xml",
+   "repo": "source",
+   "kind": "junit",
+   "command": "PYTHONDONTWRITEBYTECODE=1 <workspace>/source/.venv/bin/python -m pytest robotics/simulation/tests -q --junitxml=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-pytest-simulation.xml",
+   "startedAt": "2026-12-01T10:00:33.669Z",
+   "finishedAt": "2026-12-01T10:00:37.040Z",
+   "exitCode": 0,
+   "file": "source-pytest-simulation.xml",
+   "sha256": "a28132dc8ebf80f4154e5c3fd9aad70e22b7aab208dcb8389634cc9966ab297a",
+   "summary": {
+    "tests": 227,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+   }
+  },
+  {
+   "id": "lab-vitest:lab-vitest.json",
+   "repo": "lab",
+   "kind": "vitest",
+   "command": "<workspace>/source/apps/lab/node_modules/.bin/vitest run tests/unit tests/integration --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-vitest.json",
+   "startedAt": "2026-12-01T10:00:43.696Z",
+   "finishedAt": "2026-12-01T10:01:02.991Z",
+   "exitCode": 0,
+   "file": "lab-vitest.json",
+   "sha256": "e0cde5d1b3e93bb9e27469d6f77ec2a6729bc75fefea22f92384f3449e0fefd8",
+   "summary": {
+    "passed": 911,
+    "failed": 0,
+    "skipped": 1,
+    "total": 912
+   }
+  },
+  {
+   "id": "lab-e2e-browser:lab-pw-browser.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-browser.json LAB_BRAND_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/brand-ui LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-e2e-browser LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-e2e-browser pnpm exec playwright test",
+   "startedAt": "2026-12-01T10:01:10.989Z",
+   "finishedAt": "2026-12-01T10:02:03.328Z",
+   "exitCode": 0,
+   "file": "lab-pw-browser.json",
+   "sha256": "90bbad8909e77e2b864bbf1f8d9594e089f483c03cc95155b5b712bea60949a7",
+   "summary": {
+    "expected": 84,
+    "unexpected": 0,
+    "skipped": 42,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-twin-workspace.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-twin-workspace.json",
+   "sha256": "fb6e7e3fe929c9ad916ffda482861de5b8db3a0f3e43b8f427ca35e2fa292557",
+   "summary": {
+    "expected": 5,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-coffee-journey.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-coffee-journey.json",
+   "sha256": "cdbfbe75d72cafb8faa4879df190a751d36dff45d8f6f8b46db0a85d7817b58a",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-twin-recovery.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-twin-recovery.json",
+   "sha256": "3cf7f1e4928405f3eb04e64bdfd7a9bbfa7307a697c904975e9dc74733eb3c85",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-twin-inputs.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-twin-inputs.json",
+   "sha256": "334961373a1f58974110cb95a8f549b6bdd6d6ce1481c236e4ed1e22bbd83169",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-fault-schedule.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-fault-schedule.json",
+   "sha256": "a7f07bbda2b5d96ee0186567cc6c9e0f1b90e0b58243bd9ef5c1726cbd91fc52",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-arm-simulation.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-arm-simulation.json",
+   "sha256": "fd427e0dd45ae1210c60ccea9253d9d7304a955a42192bfd1f25381f49edca07",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-twin-plan01.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-twin-plan01.json",
+   "sha256": "2739a788318630339ad423ddef9cd8ecbd6aa71175931cf5b6be09d042f44fa3",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-mock-e2e:lab-pw-mock-legacy-campaign.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "file": "lab-pw-mock-legacy-campaign.json",
+   "sha256": "fc628f3b448924852a6fb46355b9f6ea11b0ed6cc7ac8eeccc2e4fb7f6a916fe",
+   "summary": {
+    "expected": 3,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-runtime-e2e:lab-pw-runtime.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-runtime.json LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-runtime-e2e pnpm -s test:runtime-e2e",
+   "startedAt": "2026-12-01T10:04:28.316Z",
+   "finishedAt": "2026-12-01T10:04:35.291Z",
+   "exitCode": 0,
+   "file": "lab-pw-runtime.json",
+   "sha256": "6568474d848af55335776677ae1110f87635cab9361837801723c39cc7ba0adb",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-ui-performance:lab-ui-performance.json",
+   "repo": "lab",
+   "kind": "measurement",
+   "command": "node scripts/measure-twin-ui.mjs --duration-ms 60000 --output <workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-ui-performance.json",
+   "startedAt": "2026-12-01T10:04:35.898Z",
+   "finishedAt": "2026-12-01T10:06:42.492Z",
+   "exitCode": 0,
+   "file": "lab-ui-performance.json",
+   "sha256": "f13758af3cf5b7378d3c83efb89039cb02ef7248ed5d34d49f71c16a732d3557",
+   "summary": {
+    "durationMs": 60000,
+    "minimumDurationMet": true,
+    "profiles": [
+     {
+      "id": "desktop-3d",
+      "p95Ms": 16.700000000004366,
+      "paintP95Ms": 2.299999952316284,
+      "meetsTarget": true
+     },
+     {
+      "id": "tablet-2d-emulated",
+      "p95Ms": 16.700000000004366,
+      "paintP95Ms": 2.8000000715255737,
+      "meetsTarget": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "lab-offline-e2e:lab-pw-offline-twin-recovery.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_TEST_OFFLINE_ROOT=<tmp> LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-offline.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-offline-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-offline-e2e node scripts/test-mock-e2e.mjs twin-recovery.spec.ts coffee-journey.spec.ts offline-bv01.spec.ts",
+   "startedAt": "2026-12-01T10:06:44.286Z",
+   "finishedAt": "2026-12-01T10:07:25.928Z",
+   "exitCode": 0,
+   "file": "lab-pw-offline-twin-recovery.json",
+   "sha256": "0d62c7a0f43429fba9a24f8bf6a2abf580d67f4e3881456664ab9b660cd99397",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-offline-e2e:lab-pw-offline-coffee-journey.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_TEST_OFFLINE_ROOT=<tmp> LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-offline.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-offline-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-offline-e2e node scripts/test-mock-e2e.mjs twin-recovery.spec.ts coffee-journey.spec.ts offline-bv01.spec.ts",
+   "startedAt": "2026-12-01T10:06:44.286Z",
+   "finishedAt": "2026-12-01T10:07:25.928Z",
+   "exitCode": 0,
+   "file": "lab-pw-offline-coffee-journey.json",
+   "sha256": "d83ce93bee11df6ac633b966ee8da1ac070dbc94499812892e22993c873eabd8",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  },
+  {
+   "id": "lab-offline-e2e:lab-pw-offline-offline-bv01.json",
+   "repo": "lab",
+   "kind": "playwright",
+   "command": "LAB_TEST_OFFLINE_ROOT=<tmp> LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-offline.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-offline-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-offline-e2e node scripts/test-mock-e2e.mjs twin-recovery.spec.ts coffee-journey.spec.ts offline-bv01.spec.ts",
+   "startedAt": "2026-12-01T10:06:44.286Z",
+   "finishedAt": "2026-12-01T10:07:25.928Z",
+   "exitCode": 0,
+   "file": "lab-pw-offline-offline-bv01.json",
+   "sha256": "94e4dd70323774bd629a37f4e070b653d65325bf2a3eb8e9a74220431113b0a6",
+   "summary": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+   }
+  }
+ ],
+ "commands": [
+  {
+   "id": "source-typecheck",
+   "repo": "source",
+   "command": "pnpm -s typecheck",
+   "startedAt": "2026-12-01T09:41:52.740Z",
+   "finishedAt": "2026-12-01T09:42:08.411Z",
+   "exitCode": 0,
+   "log": "source-typecheck.log",
+   "logSha256": "adba4af9194e10e47dda75ff0fd0f8c2b756474896d0eba5612799c527ff372a"
+  },
+  {
+   "id": "source-lint",
+   "repo": "source",
+   "command": "pnpm -s exec eslint . --ignore-pattern .superpowers/**",
+   "startedAt": "2026-12-01T09:42:08.886Z",
+   "finishedAt": "2026-12-01T09:42:17.772Z",
+   "exitCode": 0,
+   "log": "source-lint.log",
+   "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "source-contracts-check",
+   "repo": "source",
+   "command": "pnpm -s contracts:check",
+   "startedAt": "2026-12-01T09:42:18.196Z",
+   "finishedAt": "2026-12-01T09:42:18.802Z",
+   "exitCode": 0,
+   "log": "source-contracts-check.log",
+   "logSha256": "3e8bf9225a03bd72709aba63c895580240a4737d43068ce350b8c0ed5e6b18cd"
+  },
+  {
+   "id": "source-referenced",
+   "repo": "source",
+   "command": "LAB_V2_CLEAN_EXPORT=1 node node_modules/vitest/vitest.mjs run tests/integration/lab-v2-mock.test.ts tests/integration/lab-v2-recovery.test.ts tests/integration/lab-v2-contracts.test.ts tests/integration/lab-v2-model.test.ts tests/integration/lab-v2-arm-model.test.ts tests/integration/lab-v2-stream.test.ts tests/integration/lab-v2-report.test.ts tests/integration/lab-v2-residuals.test.ts tests/integration/lab-runtime.test.ts tests/integration/lab-runtime-gateway.test.ts tests/integration/lab-runtime-contracts.test.ts tests/integration/lab-runtime-artifact.test.ts tests/integration/coffee-job.test.ts tests/integration/coffee-transfer.test.ts tests/integration/coffee-recovery.test.ts tests/integration/coffee-review.test.ts tests/integration/coffee-policy.test.ts tests/integration/coffee-conservation.test.ts tests/integration/lab-v2-runtime-review.test.ts tests/integration/lab-v2-software-gaps.test.ts tests/integration/lab-v2-mixed.test.ts tests/integration/lab-v2-arm-safety-model.test.ts tests/integration/lab-v2-arm-faults.test.ts tests/integration/lab-v2-arm-scene.test.ts tests/integration/lab-v2-arm-inactive-scene.test.ts tests/integration/lab-v2-checkpoint-compat.test.ts tests/integration/lab-v2-reclaim-targets.test.ts tests/integration/robot-admission.test.ts tests/integration/table-order-amendments.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-referenced.json",
+   "startedAt": "2026-12-01T09:42:19.223Z",
+   "finishedAt": "2026-12-01T09:45:32.275Z",
+   "exitCode": 0,
+   "log": "source-referenced.log",
+   "logSha256": "ebc770db81f06c9202e172b33d5c90d3191f2d223c41a59ff1ebfcbd3a728844"
+  },
+  {
+   "id": "source-unit",
+   "repo": "source",
+   "command": "node node_modules/vitest/vitest.mjs run tests/unit --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-unit.json",
+   "startedAt": "2026-12-01T09:45:32.762Z",
+   "finishedAt": "2026-12-01T09:53:12.524Z",
+   "exitCode": 0,
+   "log": "source-unit.log",
+   "logSha256": "adddbc7dc5a778ab049e39ef4e7b326c89e650bd40cb60a728ae57608d950b76"
+  },
+  {
+   "id": "source-contracts",
+   "repo": "source",
+   "command": "node node_modules/vitest/vitest.mjs run tests/contracts --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-contracts.json",
+   "startedAt": "2026-12-01T09:53:13.077Z",
+   "finishedAt": "2026-12-01T09:53:19.912Z",
+   "exitCode": 0,
+   "log": "source-contracts.log",
+   "logSha256": "c734a0af84c63f902bd81fd30dcce9c4982ce0e669f846322f75d9511457f522"
+  },
+  {
+   "id": "source-engineering",
+   "repo": "source",
+   "command": "node node_modules/vitest/vitest.mjs run tests/integration/engineering tests/integration/lab- tests/security/engineering tests/unit/engineering tests/contracts --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-engineering.json",
+   "startedAt": "2026-12-01T09:53:20.345Z",
+   "finishedAt": "2026-12-01T10:00:33.138Z",
+   "exitCode": 0,
+   "log": "source-engineering.log",
+   "logSha256": "0437bcc21feffc53b21c9b2a70e96dfc21364b5a33d710ed1bd28e2c86954cb6"
+  },
+  {
+   "id": "source-pytest-simulation",
+   "repo": "source",
+   "command": "PYTHONDONTWRITEBYTECODE=1 <workspace>/source/.venv/bin/python -m pytest robotics/simulation/tests -q --junitxml=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/source-pytest-simulation.xml",
+   "startedAt": "2026-12-01T10:00:33.669Z",
+   "finishedAt": "2026-12-01T10:00:37.040Z",
+   "exitCode": 0,
+   "log": "source-pytest-simulation.log",
+   "logSha256": "e39bc5c9d3abfaa019eb098e82d715f7ce4805b3889fdfc6d630164c643645c6"
+  },
+  {
+   "id": "lab-check-source",
+   "repo": "lab",
+   "command": "pnpm -s check:source",
+   "startedAt": "2026-12-01T10:00:37.474Z",
+   "finishedAt": "2026-12-01T10:00:37.726Z",
+   "exitCode": 0,
+   "log": "lab-check-source.log",
+   "logSha256": "dce3142f11f9dbd2a5a9ca7f6a8c69f143e0695e08f249822911e13c2cf6dd71"
+  },
+  {
+   "id": "lab-typecheck",
+   "repo": "lab",
+   "command": "pnpm -s typecheck",
+   "startedAt": "2026-12-01T10:00:38.139Z",
+   "finishedAt": "2026-12-01T10:00:43.272Z",
+   "exitCode": 0,
+   "log": "lab-typecheck.log",
+   "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "id": "lab-vitest",
+   "repo": "lab",
+   "command": "<workspace>/source/apps/lab/node_modules/.bin/vitest run tests/unit tests/integration --reporter=json --outputFile=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-vitest.json",
+   "startedAt": "2026-12-01T10:00:43.696Z",
+   "finishedAt": "2026-12-01T10:01:02.991Z",
+   "exitCode": 0,
+   "log": "lab-vitest.log",
+   "logSha256": "2c14f6ca2dee8542910c503455d2d8583d481df614c78f8c4362a19e9955a621"
+  },
+  {
+   "id": "lab-build",
+   "repo": "lab",
+   "command": "pnpm -s build",
+   "startedAt": "2026-12-01T10:01:03.473Z",
+   "finishedAt": "2026-12-01T10:01:10.555Z",
+   "exitCode": 0,
+   "log": "lab-build.log",
+   "logSha256": "28345bb8851acdefa39abcfcc8992032cc0aa28e4003b2d021df7ed1184a8a43"
+  },
+  {
+   "id": "lab-e2e-browser",
+   "repo": "lab",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-browser.json LAB_BRAND_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/brand-ui LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-e2e-browser LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-e2e-browser pnpm exec playwright test",
+   "startedAt": "2026-12-01T10:01:10.989Z",
+   "finishedAt": "2026-12-01T10:02:03.328Z",
+   "exitCode": 0,
+   "log": "lab-e2e-browser.log",
+   "logSha256": "c6752c45592f98b1d02360b7e14cdb258062b107f0077960370ade121480da9c"
+  },
+  {
+   "id": "lab-mock-e2e",
+   "repo": "lab",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-mock.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-mock-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-mock-e2e node scripts/test-mock-e2e.mjs twin-workspace.spec.ts coffee-journey.spec.ts twin-recovery.spec.ts twin-inputs.spec.ts fault-schedule.spec.ts arm-simulation.spec.ts twin-plan01.spec.ts legacy-campaign.spec.ts",
+   "startedAt": "2026-12-01T10:02:03.831Z",
+   "finishedAt": "2026-12-01T10:04:27.664Z",
+   "exitCode": 0,
+   "log": "lab-mock-e2e.log",
+   "logSha256": "9bb3f7245cec306a780ee6e99925c27cf6cd7d9a436555924922219628e8e2e7"
+  },
+  {
+   "id": "lab-runtime-e2e",
+   "repo": "lab",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-runtime.json LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-runtime-e2e pnpm -s test:runtime-e2e",
+   "startedAt": "2026-12-01T10:04:28.316Z",
+   "finishedAt": "2026-12-01T10:04:35.291Z",
+   "exitCode": 0,
+   "log": "lab-runtime-e2e.log",
+   "logSha256": "9c5ac032e7d60a5a9665ae0eff2b23b75aeb5fd7fae5117f04da061c60d3f71a"
+  },
+  {
+   "id": "lab-ui-performance",
+   "repo": "lab",
+   "command": "node scripts/measure-twin-ui.mjs --duration-ms 60000 --output <workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-ui-performance.json",
+   "startedAt": "2026-12-01T10:04:35.898Z",
+   "finishedAt": "2026-12-01T10:06:42.492Z",
+   "exitCode": 0,
+   "log": "lab-ui-performance.log",
+   "logSha256": "03bbe256c500f82ed905254a5bf35ebf77dea2811aea57e8810c9dba5735a39d"
+  },
+  {
+   "id": "lab-offline-build",
+   "repo": "lab",
+   "command": "node scripts/build-offline.mjs --out <tmp>",
+   "startedAt": "2026-12-01T10:06:43.111Z",
+   "finishedAt": "2026-12-01T10:06:43.841Z",
+   "exitCode": 0,
+   "log": "lab-offline-build.log",
+   "logSha256": "18d3e7e8b411445469326b213f3d36b414851c6aa2c074d14079f1f44dd7ad68"
+  },
+  {
+   "id": "lab-offline-e2e",
+   "repo": "lab",
+   "command": "LAB_TEST_OFFLINE_ROOT=<tmp> LAB_PW_JSON=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/lab-pw-offline.json LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/screens/lab-offline-e2e LAB_PW_OUTPUT_DIR=<workspace>/evidence-archive/r5-chain-e4dadcab/regression/playwright/lab-offline-e2e node scripts/test-mock-e2e.mjs twin-recovery.spec.ts coffee-journey.spec.ts offline-bv01.spec.ts",
+   "startedAt": "2026-12-01T10:06:44.286Z",
+   "finishedAt": "2026-12-01T10:07:25.928Z",
+   "exitCode": 0,
+   "log": "lab-offline-e2e.log",
+   "logSha256": "542fad52cf03f75c4cd332d35302719a479c87f5b53024dd32e21ce0a89c7160"
+  }
+ ],
+ "notRun": [],
+ "artifacts": [
+  {
+   "file": "brand-ui/lab-deployment-1024.png",
+   "sha256": "364559326c47835ebd46086aaaa4d2794f68b4edb71fb15cc7eb0d46bc7f8f2e",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-deployment-1512.png",
+   "sha256": "5560165863bbcd1b9a619f5ffc264be0efac3dcd1c482335d2404fcd053b7d22",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-deployment-390.png",
+   "sha256": "ea17eb63fdca3cc3394944b7a0317f75c4348e1474059d9b4391bca37bc10d4b",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-design-1024.png",
+   "sha256": "3c20615d008581b767d6b464124d5d566dc87af7fcdc56907c48bf84ac510470",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-design-1512.png",
+   "sha256": "0e16bfaf21c3633d5ce4436c30093c612fac59e271a5aa18670c463671eecdd5",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-design-390.png",
+   "sha256": "2701885656b34b619f3b5c92bbe6ac8e86d178174a4b1f63d8c56c172d22e46c",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-restaurant-1024.png",
+   "sha256": "500dab1c1117212a68641218aaf9dcc13c807b9b26bb35eb3bf5be1145c0e427",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-restaurant-1512.png",
+   "sha256": "ed13eb54870a6193b4f3344a4a379c9dc13dbe6b10f59d62a4efc41340da17fd",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-restaurant-390.png",
+   "sha256": "b25832e7431e064769d0137e067ec4d2389b27e1a554218401e7a0447ec2962a",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-results-1024.png",
+   "sha256": "b7072c66b104de58687d6a43bbc9b1d8b7f0380a31fbaa6d8335b866c14a9a42",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-results-1512.png",
+   "sha256": "ba53c33e369b45ca44a6b6d2f9f4df122fa6d6df1e378a50aee408a71a3c25dc",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-results-390.png",
+   "sha256": "96d0779281d0e4fa5f4e768add033b97f9fde5e999d54da17411ce6f780d9daa",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-scenarios-1024.png",
+   "sha256": "a1811e2239670787f7b7d54435d7c2bd0c80b35969a0feaa4c64e53bde257f60",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-scenarios-1512.png",
+   "sha256": "85f4022fce9ddba94514c7467dc1e65b5e56356bf3a771ab1e45aacf3dd0888b",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-scenarios-390.png",
+   "sha256": "563646172ed6a70fd9d6f9501f8b0211344925a73901cbeb2bddd621a44b62a1",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-twin-1024.png",
+   "sha256": "f4bc3d84d0a7de4fe17354e06c1130dac5a3cfd05b00afc460d1dc62bad8f355",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-twin-1512.png",
+   "sha256": "f4e2d838a2cfcd0a43822e502460a7c0eda9cb22b7c8183854b1a2cb1bea5e77",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "brand-ui/lab-twin-390.png",
+   "sha256": "65c324d1d0d923a7a4370e09f932c6c3c08cc90343f20ffb7ee1069c4a105e59",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/F05-webgl-disabled-reduced-motion-desktop-vi.png",
+   "sha256": "471a9809d8010a1d5c2530a06e29b5caf91ce5a7d19c87222da5074269e539e8",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-fallback-problems.png",
+   "sha256": "0ba725c114ab1622eb2e732f27ad133ef54d1445335862fc6fb63115fc4d9bde",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-mesh-home.png",
+   "sha256": "074999068ac3df3cc6b79c7eb8183586ce3d500b60960dcde44cbb64eed92fd8",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-mesh-pick-closed.png",
+   "sha256": "b18bd4919a028b9233cb0f5328fb322edf787b6a96fbc1f071e87a97f35f40dc",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-runbar-notes-only.png",
+   "sha256": "242b33105842a0cbb44f62cca70ba1956f008eab7d25d26ad729d8e1da79723a",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-runbar-notes-panel.png",
+   "sha256": "d573323b975d88d891835c73806027e8837c0d68f82a3daa751f2c1dc12654ff",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-runbar-problem-and-note-panel.png",
+   "sha256": "3b5f9c4ffc2fb0c369d82f8be9971135df6689549df318205598f001fdb81b9c",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/U05-runbar-problem-and-note.png",
+   "sha256": "ccc6f4fdc52096d9aaba0c2f95b1d5ce332ad9d95fbd605ffeafb19bfefa792d",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/study-final-1440.png",
+   "sha256": "355464cb46fb66ca6610d266af7fd19506c3557dcf65a3ab29062d4c46cbea9b",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/study-final-390-table-rows.png",
+   "sha256": "2f111d43da9463d1b0951f4e983ef4631b5e4b5bd8400edfff5784ce44b1b424",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-e2e-browser/study-final-390.png",
+   "sha256": "6656600dee7daadce071bf3ee60e452a2c08e17b5c4b1788fbad5d63235a999b",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-coffee-completed-desktop-vi.png",
+   "sha256": "b8ca6a64bee477fce707c8cebce5f1f130ebcd20c4fc81a435b59247f7bbe02f",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-coffee-run-desktop-vi.png",
+   "sha256": "b49177a70c0b171fc8f79516460afc1f82fd9df7ff250e034230e8e26cb5cf6d",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-coffee-run-mobile-en.png",
+   "sha256": "9c2bbcf9805d92f16cd9a71a302679ccc2978d928824e44f9064600218240d77",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-coffee-run-mobile-ja.png",
+   "sha256": "d903c29b3d2d25176db3c69fa20a329639c90d0a9cc9b11af94cd455881dd6ed",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-coffee-run-mobile-vi.png",
+   "sha256": "93d331e11934403552cd80047bcf6d10b31c390822499f9a52193e2fa7a13cf2",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-engineering-desktop-en.png",
+   "sha256": "cd731a99d44ed871f9c1509842110e088369d0b8c143e6718db735f53729ce1e",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-engineering-desktop-ja.png",
+   "sha256": "54918cdf6df24b19cd5e660e383a44892f3ab86b007b5b1ab41ba081bf45206e",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-engineering-desktop-vi.png",
+   "sha256": "d6fc3f7eebd35ee29022c49487f5e4b94c3fd53a9d456d937f6bbe85e8194393",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-missing-cup-desktop-vi.png",
+   "sha256": "21413175e0e410b6456bbbe16d08e9c6860d4f6e5666c4379b2172e2aacbb4a5",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F05-webgl-disabled-reduced-motion-desktop-vi.png",
+   "sha256": "da30e225f0eed99cf935358f16fec38145576d858237cb00d1345ed76bc185bd",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-browser-memory.json",
+   "sha256": "3aa0a0b3a3b323dd5f1621b7bb6cd2b8ac48dc2f171e188f797f85390d925d01",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-compare-desktop-vi.png",
+   "sha256": "ccec9fd4c9266ae8003c608499e347c3f9105d5da2802300163fcee1d2e34d52",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-replay-trace-desktop-vi.png",
+   "sha256": "1b682ad314ced5e8c27b7ceaae51e32fab54b92fe41a73849dbb83690598db9c",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-session-lost-desktop-vi.png",
+   "sha256": "91540c5d29a5877a5173fc1794701678152795d9da02a116804683efe8a96939",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-telemetry-disconnected-desktop-vi.png",
+   "sha256": "0af2cc889de73f6067d8ec550853da30241a6438e494cd179f4e50b9e94f65e5",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-telemetry-frozen-sim-desktop-vi.png",
+   "sha256": "407ffeacae838d65ef4f2816c3eddaa1e8a106dc91beee4a77d21ad3596fe5e1",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/F06-telemetry-stale-heartbeat-desktop-vi.png",
+   "sha256": "18b38aca2b979d23fbaab6ccb979821187f30a22d7b373088411deac7fee16dd",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/V06-scheduled-cup-mock.png",
+   "sha256": "25b204bb5f84d91752d16cdc3f447e1015bbbf724f773105c29918da225c99f0",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-mock-e2e/plan01-render-independence.json",
+   "sha256": "e0762f7e54aac385161a8a910f612beea365b1ea96fc4d37bfa61261cadd71b5",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F05-coffee-completed-desktop-vi.png",
+   "sha256": "b8ca6a64bee477fce707c8cebce5f1f130ebcd20c4fc81a435b59247f7bbe02f",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F05-missing-cup-desktop-vi.png",
+   "sha256": "21413175e0e410b6456bbbe16d08e9c6860d4f6e5666c4379b2172e2aacbb4a5",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-browser-memory.json",
+   "sha256": "19a53390a00fddff470bad7570b47abcb2c1daa5709bdfcb50e9d1edee8fa0ad",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-compare-desktop-vi.png",
+   "sha256": "ccec9fd4c9266ae8003c608499e347c3f9105d5da2802300163fcee1d2e34d52",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-replay-trace-desktop-vi.png",
+   "sha256": "1b682ad314ced5e8c27b7ceaae51e32fab54b92fe41a73849dbb83690598db9c",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-session-lost-desktop-vi.png",
+   "sha256": "91540c5d29a5877a5173fc1794701678152795d9da02a116804683efe8a96939",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-telemetry-disconnected-desktop-vi.png",
+   "sha256": "cf1d6056d2be76922c7bbf26e68debcd3527e9e594d861986626e7d30f887f3d",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-telemetry-frozen-sim-desktop-vi.png",
+   "sha256": "fae166ea33104e10ef404bc5e45c84c99e5360fb9eeb3554793c29518f418506",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/F06-telemetry-stale-heartbeat-desktop-vi.png",
+   "sha256": "cc8044a47168561296d1ac870a33e8fe065d14b1aef3e033f0bcc679481957cc",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "screens/lab-offline-e2e/R02-offline-bv01.png",
+   "sha256": "27f088d74edcae554ea6fadab4df7961c4499fcce6aafd5d8e63b661eba3fe46",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "playwright/lab-e2e-browser/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "playwright/lab-e2e-browser/captures/mekoniq-lab-desktop.png",
+   "sha256": "ca5052548512636c651c6531a04e7d4cbabfb471be77d004f4d57722bddd5040",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "playwright/lab-e2e-browser/captures/mekoniq-lab-en.png",
+   "sha256": "275b3ce703532cc69df28f80bbd351335e386c3101bcabc64a5f52beb3450a17",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "playwright/lab-e2e-browser/captures/mekoniq-lab-ja.png",
+   "sha256": "513535820c1561fe103114cd7beeed64d59a7f7c8419102426a81a9abdb20965",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "playwright/lab-e2e-browser/captures/mekoniq-lab-mobile.png",
+   "sha256": "d3c0fb21940e93c916e45d19d4494d915bc49e28e770e72f6c9b22598d367eed",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "playwright/lab-e2e-browser/captures/mekoniq-lab-vi.png",
+   "sha256": "e4022a79039f0849626fa22d9f93833aa768491f13954379664396619e0d48bd",
+   "commandId": "lab-e2e-browser"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/arm-simulation/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/coffee-journey/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/fault-schedule/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/legacy-campaign/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/twin-inputs/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/twin-plan01/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/twin-recovery/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-mock-e2e/twin-workspace/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-mock-e2e"
+  },
+  {
+   "file": "playwright/lab-offline-e2e/coffee-journey/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "playwright/lab-offline-e2e/offline-bv01/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "playwright/lab-offline-e2e/twin-recovery/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-offline-e2e"
+  },
+  {
+   "file": "playwright/lab-runtime-e2e/.last-run.json",
+   "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+   "commandId": "lab-runtime-e2e"
+  },
+  {
+   "file": "playwright/lab-runtime-e2e/captures/mekoniq-lab-source-run.png",
+   "sha256": "f6a560aef2a4f4a5da2f8054d1d317b9d59ddc491043f38ed8c39a64e8723c55",
+   "commandId": "lab-runtime-e2e"
+  }
+ ]
+}

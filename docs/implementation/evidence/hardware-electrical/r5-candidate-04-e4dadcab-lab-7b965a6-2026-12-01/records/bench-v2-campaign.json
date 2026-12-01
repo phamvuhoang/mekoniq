@@ -288,7 +288,7 @@
       "MJ-BENCH-ARM": "xarm6-control-v1.json"
     }
   },
-  "sourceCommit": "9de1a285a19641e78b61fec33706494db8ce404c",
+  "sourceCommit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
   "hostArch": "arm64",
   "accepted": false,
   "execution": "actual_mujoco",

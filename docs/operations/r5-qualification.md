@@ -2,9 +2,14 @@
 
 R5 đóng R5.0–R5.5 (hồ sơ thiết bị, phần Điện, tài liệu và gói ứng viên, dừng khẩn và chẩn đoán, UI). Bảng case và gate nằm ở [`scripts/sim-extension-r5.mjs`](../../scripts/sim-extension-r5.mjs) (48 case, chín gate đóng R5, hai gate ngoài `G-BENCH1` và `G-SAFE1` luôn `blocked_external`). Mọi record `accepted:false`; chấp nhận chỉ là sidecar do người viết.
 
+## Trạng thái ngày 2026-12-02 (candidate 04 và Cloud Run `e4dadcab`)
+
+- **Record: `r5-candidate-04`** ở source `e4dadcab` / Lab `7b965a64` (`accepted:false`): 43/48 `tested`, 5 `not_run` (VIO01–04, CLD06); REG06 = `r4-candidate-06` (54/56). [`evidence/hardware-electrical/r5-candidate-04-…`](../implementation/evidence/hardware-electrical/r5-candidate-04-e4dadcab-lab-7b965a6-2026-12-01/README.md); archive `robot/evidence-archive/r5-chain-e4dadcab/`; CLD05 run `46532153404`. Chuỗi v10 chạy hai lần: lần đầu dừng ở bước 02 (bốn test trình duyệt), lần hai đạt hết 31 bước. CI lần 1 trên `7b965a64` trượt hai test nhạy thời gian, lần 2 xanh.
+- **Cloud Run:** revision `mekoniq-lab-runtime-00008-dkf` phục vụ `e4dadcab` (image CI CLD05 `sha256:2587aadd…`, registry `sha256:6df09ece…`), đường lùi `00007-q9t`, Vercel `dpl_3rC4ZL5pF52sWu2CSktVGo9cP8x8` / `dpl_Cs3oynGAt2TgLtQGfnvL2WSKz6fK`. [`cloud-run/mekoniq-r5-e4dadcab-2026-12-02/`](../implementation/evidence/cloud-run/mekoniq-r5-e4dadcab-2026-12-02/README.md). CLD06 chưa chạy trên revision này.
+
 ## Trạng thái ngày 2026-11-27 (R5 đóng)
 
-- **Record: `r5-candidate-03`** ở source `9de1a285` / Lab `a3b2f9f4` (`accepted:false`): 43/48 `tested`, 5 `not_run` (VIO01–04, CLD06). [`evidence/hardware-electrical/r5-candidate-03-…`](../implementation/evidence/hardware-electrical/r5-candidate-03-9de1a285-lab-a3b2f9f-2026-11-27/README.md); archive `robot/evidence-archive/r5-chain-9de1a285/`. Guard trong chuỗi R4/R5 13/13.
+- **Record: `r5-candidate-03`** ở source `9de1a285` / Lab `a3b2f9f4` (`accepted:false`): 43/48 `tested`, 5 `not_run` (VIO01–04, CLD06). `evidence/hardware-electrical/r5-candidate-03-…` (đã thay bằng candidate 04; còn trong lịch sử git); archive `robot/evidence-archive/r5-chain-9de1a285/`. Guard trong chuỗi R4/R5 13/13.
 - **CLD06:** deploy revision `00007-q9t` (`9de1a285`); bản bổ sung [`cloud-run/mekoniq-r5-cld06-2026-11-27/`](../implementation/evidence/cloud-run/mekoniq-r5-cld06-2026-11-27/README.md) thất bại chỉ ở `peakDecelerationMps2` (5.2 %); điều kiện đầu vào, quãng và thời gian dừng đạt.
 - **Đóng:** theo quyết định của người dùng trước khi chạy CLD06 (xem [phần quyết định](../implementation/evidence/cloud-run/mekoniq-r5-cld06-2026-11-27/README.md#quyết-định-phạm-vi-và-triển-khai)), R5 đóng là **"R5 không có I/O ảo, CLD06 chuyển sang R6"** (`checkR5Closing` với cut `G-VIO1,G-CLOUD3`; guard `LAB_R5_CLOSING=1 LAB_R5_CUT=G-VIO1,G-CLOUD3` 13/13). G-BENCH1, G-SAFE1 `blocked_external`. Không có acceptance.
 
@@ -41,7 +46,7 @@ Chỉ làm khi có lệnh deploy riêng của người dùng. Origin trình duy�
 4. `record-r5-cloud.mjs execute … --mac-reference <ref> --release-approved --out <dir>` (mục CLD06 ở trên); kết quả thất bại vẫn được ghi đầy đủ và đọc lại.
 5. Commit evidence, push `main` theo lệnh, smoke `lab.mekoniq.app` (pin) và `www.mekoniq.app/health/ready`.
 
-Hiện hành (27/11): revision `mekoniq-lab-runtime-00007-q9t` phục vụ `9de1a285`; đường lùi `00005-s68`, Vercel `dpl_3NxQwSoN1F5vP36f34yW6bBdzt9s` / `dpl_69k2Sq7zAyxzAJWguSRrAWDSA28E`.
+Hiện hành (02/12): revision `mekoniq-lab-runtime-00008-dkf` phục vụ `e4dadcab`; đường lùi `00007-q9t` (`9de1a285`, 27/11; trước đó `00005-s68`).
 
 ## Lịch sử
 
