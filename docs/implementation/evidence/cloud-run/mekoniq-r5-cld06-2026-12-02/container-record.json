@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "accepted": false,
+  "sourceCommit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+  "cld04": {
+    "status": "tested",
+    "platform": "linux/arm64",
+    "imageTag": "mekoniq-lab-runtime:r5-e4dadcab",
+    "imageId": "sha256:d0c552cc6393c44f2e2604767344768f9ef0f405216d6623a755dd59a6c33c7e",
+    "sourceCommit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+    "evidence": {
+      "file": "cld04.json",
+      "sha256": "022d9526b659ac27480f77bf6b8f0ac24a7df3346d58e65cd715b7edda10cc65"
+    },
+    "testLog": {
+      "file": "cld04-test.json",
+      "sha256": "40f8716284ee02fd0c8174300e467e859321a2a1610366ff9c5a55edc35367ba"
+    }
+  },
+  "cld05": {
+    "status": "tested",
+    "platform": "linux/amd64",
+    "sourceCommit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+    "imageId": "sha256:2587aadd41e54a228ce751a86d1b3b10f81bfed612b2b1f710d920032b031fae",
+    "workflowRun": "https://github.com/phamvuhoang/mekoniq/actions/runs/46532153404/attempts/1",
+    "tests": {
+      "pytest": {
+        "tests": 335,
+        "passed": 331,
+        "skipped": [
+          "tests/test_drive_engine.py::test_the_legacy_path_gives_the_three_recorded_digests",
+          "tests/test_worker_protocol_regression.py::test_worker_responses_match_the_pre_fix_wire_bytes[arm-no-drive]",
+          "tests/test_worker_protocol_regression.py::test_worker_responses_match_the_pre_fix_wire_bytes[mobile-cil]",
+          "tests/test_worker_protocol_regression.py::test_worker_responses_match_the_pre_fix_wire_bytes[mobile-no-drive]"
+        ]
+      },
+      "container": {
+        "passed": 1
+      }
+    },
+    "result": {
+      "file": "cld05/SHA256SUMS",
+      "sha256": "7a6df6615d063976af8bcad9d14c856f73c313ff62abbe9372e9e57a1fa7b1ad"
+    }
+  },
+  "cld06": {
+    "status": "not_run",
+    "reason": "deploy_order_pending"
+  }
+}

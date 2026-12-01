@@ -5,7 +5,7 @@ R5 đóng R5.0–R5.5 (hồ sơ thiết bị, phần Điện, tài liệu và g�
 ## Trạng thái ngày 2026-12-02 (candidate 04 và Cloud Run `e4dadcab`)
 
 - **Record: `r5-candidate-04`** ở source `e4dadcab` / Lab `7b965a64` (`accepted:false`): 43/48 `tested`, 5 `not_run` (VIO01–04, CLD06); REG06 = `r4-candidate-06` (54/56). [`evidence/hardware-electrical/r5-candidate-04-…`](../implementation/evidence/hardware-electrical/r5-candidate-04-e4dadcab-lab-7b965a6-2026-12-01/README.md); archive `robot/evidence-archive/r5-chain-e4dadcab/`; CLD05 run `46532153404`. Chuỗi v10 chạy hai lần: lần đầu dừng ở bước 02 (bốn test trình duyệt), lần hai đạt hết 31 bước. CI lần 1 trên `7b965a64` trượt hai test nhạy thời gian, lần 2 xanh.
-- **Cloud Run:** revision `mekoniq-lab-runtime-00008-dkf` phục vụ `e4dadcab` (image CI CLD05 `sha256:2587aadd…`, registry `sha256:6df09ece…`), đường lùi `00007-q9t`, Vercel `dpl_3rC4ZL5pF52sWu2CSktVGo9cP8x8` / `dpl_Cs3oynGAt2TgLtQGfnvL2WSKz6fK`. [`cloud-run/mekoniq-r5-e4dadcab-2026-12-02/`](../implementation/evidence/cloud-run/mekoniq-r5-e4dadcab-2026-12-02/README.md). CLD06 chưa chạy trên revision này.
+- **Cloud Run:** revision `mekoniq-lab-runtime-00008-dkf` phục vụ `e4dadcab` (image CI CLD05 `sha256:2587aadd…`, registry `sha256:6df09ece…`), đường lùi `00007-q9t`, Vercel `dpl_3rC4ZL5pF52sWu2CSktVGo9cP8x8` / `dpl_Cs3oynGAt2TgLtQGfnvL2WSKz6fK`. [`cloud-run/mekoniq-r5-e4dadcab-2026-12-02/`](../implementation/evidence/cloud-run/mekoniq-r5-e4dadcab-2026-12-02/README.md). CLD06 ghi nhận `CLD06_TOLERANCE_EXCEEDED:peakDecelerationMps2`. Guard đóng đạt 13/13. Các gate được cắt là `G-VIO1`, `G-CLOUD3`. [Bản bổ sung và số liệu Mac/cloud](../implementation/evidence/cloud-run/mekoniq-r5-cld06-2026-12-02/README.md)
 
 ## Trạng thái ngày 2026-11-27 (R5 đóng)
 
@@ -24,7 +24,7 @@ Ca cố định trước khi chạy cloud (`R5_CLD06` trong `scripts/cloud-run-q
 
 ## Chạy chuỗi ghi
 
-Chuỗi là `Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r4 → r5` ở **một tuple**, mỗi bước exit 0, dưới `caffeinate -dims`, màn hình mở khóa (xem [r4-qualification.md](r4-qualification.md)). Bước `owned-source-ci` dừng stack Supabase `mekoniq-w00-w04` (người dùng đã đồng ý cho candidate 01 và 02). Driver hiện tại: `robot/evidence-archive/r5-handover-2026-11-26/run-final-chain-v7.sh OUT SRC LAB` (bước 29 dưới umask 022; guard 27 và 31 phải exit 0, không có `|| true`); watcher `watch-chain.py <status.ndjson>` chỉ exit 0 khi sự kiện `finished` cuối là `["0","1"]`. Re-pin bằng `repin.sh` (pipefail, thư mục tạm riêng, từ chối nếu pin chạm ngoài `apps/lab`).
+Chuỗi là `Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r4 → r5` ở **một tuple**, mỗi bước exit 0, dưới `caffeinate -dims`, màn hình mở khóa (xem [r4-qualification.md](r4-qualification.md)). Bước `owned-source-ci` dừng stack Supabase `mekoniq-w00-w04` (người dùng đã đồng ý cho candidate 01 và 02). Candidate 04 dùng `robot/evidence-archive/r5-handover-e4dadcab/run-final-chain-v10.sh OUT SOURCE_SHA LAB_SHA`. Driver này cố định ID `r4-candidate-06` và `r5-candidate-04`. Khi ghi candidate mới, dùng ID mới và thư mục output mới. Bước 29 chạy dưới umask 022; guard đọc lại ở bước 27 và 31 phải exit 0. Watcher `watch-chain.py <status.ndjson>` chỉ exit 0 khi sự kiện `finished` cuối là `["0","1"]`. Re-pin bằng `repin.sh` (pipefail, thư mục tạm riêng, từ chối nếu pin chạm ngoài `apps/lab`).
 
 ## CLD04 / CLD05
 
