@@ -1,0 +1,5 @@
+ifcopenshell==0.9.0.post1
+shapely
+numpy
+rfc8785
+pytest
