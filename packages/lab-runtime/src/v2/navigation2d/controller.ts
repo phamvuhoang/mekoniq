@@ -15,6 +15,8 @@ export interface NavigationController{
  /** The way still to drive for robotId's live goal, as map points from `pose`: the planned steps once a plan exists, else the route on the static map alone
   * (planned once per goal and kept: the plan the goal will use whatever zones are granted). null without a goal or without a static route. Zone traffic asks it before entry. */
  route(robotId:string,pose:Pose2):P[]|null;
+ /** Why `route` returned null for the live goal's static plan ('no_path' or 'PLANNER_BUDGET_EXCEEDED'), else null. Read-only; it never plans. */
+ staticFailure?(robotId:string):'no_path'|'PLANNER_BUDGET_EXCEEDED'|null;
 }
 const DT=0.02,TURN_TOL=0.01,LEG_TOL=0.02,EPS=1e-9;
 /** A dynamic LiDAR point this close to the stopping corridor holds a translating robot. */
@@ -236,6 +238,7 @@ export function createNavigationController(scene:NavigationSceneV1,options:Navig
    for(let i=goal.steps?goal.stepIndex:0;i<steps.length;i++){const st=steps[i]!;if(st.kind==='translate')pts.push([st.to[0],st.to[1]]);}
    return pts;
   },
+  staticFailure(robotId){const g=goals.get(robotId);return g&&g.staticSteps===null?g.staticReason??'no_path':null;},
   setGoal({robotId,commandId,target}){
    if(!robots.has(robotId))throw new Error(`UNKNOWN_ROBOT ${robotId}`);
    goals.set(robotId,{commandId,target,startTick:null,steps:null,stepIndex:0,hold:0,best:Infinity,stagnant:0,lastPlanTick:-Infinity,zonesKey:'',waiting:false});
