@@ -50,7 +50,7 @@ describe.skipIf(!dockerUp||!image)('lab runtime container',()=>{
    const backend=(id:string)=>health!.backends.find(b=>b.id===id);
    expect(backend('mujoco_arm')).toMatchObject({installed:true,reachable:true});
    expect(health.backends.filter(b=>b.installed).map(b=>b.id).sort()).toEqual(['irsim_2d','mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
-   for(const id of ['webots_3d','irsim_2d'])expect(backend(id)?.installed??false,id).toBe(false);
+   expect(backend('webots_3d')?.installed??false,'webots_3d').toBe(false);expect(backend('irsim_2d')?.installed,'irsim_2d (R6)').toBe(true);
    expect(health.deployment.bind).toBe('public');
    // wrong key refused; the key pairs; the run goes through the bearer token only
    expect((await api('/sessions',{method:'POST',body:{token:'x'.repeat(40)}})).status).toBe(401);
@@ -105,7 +105,7 @@ describe.skipIf(!dockerUp||!image)('persistent mobile/cell image',()=>{
   const api=async(path:string,body?:unknown)=>{const startedAtEpochMs=Date.now();const r=await fetch(`http://127.0.0.1:${port}/lab/v2${path}`,{method:body===undefined?'GET':'POST',signal:AbortSignal.timeout(60_000),headers:{origin:ORIGIN,'content-type':'application/json',...token?{authorization:`Bearer ${token}`} :{}},...body!==undefined?{body:JSON.stringify(body)}:{}});const response=await r.json() as Record<string,any>;const id=observe({kind:'http',path,method:body===undefined?'GET':'POST',request:body,response,status:r.status,startedAtEpochMs,finishedAtEpochMs:Date.now()});bodies.set(response,id);return {status:r.status,body:response};};
   const healthy=async()=>{for(let n=0;n<120;n++){try{const r=await api('/health');if(r.status===200)return r.body;}catch{/* owned container may still be starting */}await sleep(500);}throw Error('HEALTH_TIMEOUT');};
   const ok=async(path:string,body?:unknown)=>{const r=await api(path,body);expect(r.status,JSON.stringify(r.body).slice(0,700)).toBeLessThan(300);return r.body;};
-  const health=await healthy();bind('health',health);expect(health.sourceCommit,'IMAGE_STALE').toBe(head);expect(health.engineeringCompilerProfiles).toEqual(['engineering-mujoco-3d-v1']);token=(await ok('/sessions',{token:key})).sessionToken;
+  const health=await healthy();bind('health',health);expect(health.sourceCommit,'IMAGE_STALE').toBe(head);expect(health.engineeringCompilerProfiles).toEqual(['engineering-irsim-2d-v1','engineering-mujoco-3d-v1']);token=(await ok('/sessions',{token:key})).sessionToken;
   const runtimeIdentity={sourceCommit:health.sourceCommit,schemaHash:health.schemaHash};
   const project=JSON.parse(await readFile('robotics/simulation-mujoco/fixtures/serve-payload-v1/serve-3d-project.json','utf8'));project.requestedProfile='engineering-mujoco-3d-v1';
   const receipt=await ok('/engineering/compile',{project});expect(receipt.state).toBe('compiled');const engineeringRef={bundleDigest:receipt.bundleDigest,projectDigest:receipt.projectDigest};
