@@ -1,0 +1,1749 @@
+{
+ "schemaVersion": 1,
+ "documentType": "sim-extension-qualification",
+ "release": "r2a",
+ "candidateId": "r2a-r4-closeout",
+ "accepted": false,
+ "acceptedBy": null,
+ "acceptedAt": null,
+ "note": "evidence input for review; implemented/tested/accepted are independent and no gate status is changed by this record; the MuJoCo arm is a plant with manufacturer-nominal and assumed parameters (not_calibrated) that grips by contact; a container run is not evidence for G-MA1/G-MA2 (D50); G-CLOUD1 is blocked_external until CL01 runs on a deployed service; no real arm, real amd64 machine, Cloud Run or hardware gate is in its scope",
+ "identity": {
+  "before": {
+   "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+   "dirty": false,
+   "dirtyReasons": [],
+   "toolClosures": {
+    "portable": "67585ccfca5419064ef22ad4114569389251c895a7277d3a596e9f0c221e47b6",
+    "native": "dc7b380324af5cdb76e85bd635396c2c834c79caee42cb91b444cf7179484d93"
+   },
+   "node": "v24.22.2",
+   "os": "darwin 25.5.0",
+   "arch": "arm64",
+   "lockSha256": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+   "locks": {
+    "algorithm": "41a51bd2654b09bc1a557194ccf1b433d37b0e248b3290463217b03e8daf5102",
+    "simulation3d": "2af9786fd7be987694aef3f0973003d7433deb051ca174ed14eca133452646c2",
+    "irsim": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+    "linkforge": "f45c10abeb0971cc436d29aee600b1f5fb5dcc7ccae202ddef7a0bf7ae98d56c",
+    "mujoco": "a3c78091c9042b3a9b0428eaa9b140eb2b9c3a1bb89e57033fb1f81f9f0b4d84"
+   },
+   "webots": {
+    "version": "Webots version: R2025a",
+    "executableSha256": "0ba7fdf2603a0b5cc2cac628e590c6f8afddbc85a8f1b1f5329056183c57a642"
+   },
+   "oracleProfileDigest": "5a79d629e9768464c215200804acc8bcdd93e839b41234cab2b715483d629b61",
+   "at": "2026-12-02T14:54:06.041Z"
+  },
+  "after": {
+   "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+   "dirty": false,
+   "dirtyReasons": [],
+   "toolClosures": {
+    "portable": "67585ccfca5419064ef22ad4114569389251c895a7277d3a596e9f0c221e47b6",
+    "native": "dc7b380324af5cdb76e85bd635396c2c834c79caee42cb91b444cf7179484d93"
+   },
+   "node": "v24.22.2",
+   "os": "darwin 25.5.0",
+   "arch": "arm64",
+   "lockSha256": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+   "locks": {
+    "algorithm": "41a51bd2654b09bc1a557194ccf1b433d37b0e248b3290463217b03e8daf5102",
+    "simulation3d": "2af9786fd7be987694aef3f0973003d7433deb051ca174ed14eca133452646c2",
+    "irsim": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+    "linkforge": "f45c10abeb0971cc436d29aee600b1f5fb5dcc7ccae202ddef7a0bf7ae98d56c",
+    "mujoco": "a3c78091c9042b3a9b0428eaa9b140eb2b9c3a1bb89e57033fb1f81f9f0b4d84"
+   },
+   "webots": {
+    "version": "Webots version: R2025a",
+    "executableSha256": "0ba7fdf2603a0b5cc2cac628e590c6f8afddbc85a8f1b1f5329056183c57a642"
+   },
+   "oracleProfileDigest": "5a79d629e9768464c215200804acc8bcdd93e839b41234cab2b715483d629b61",
+   "at": "2026-12-02T15:09:25.933Z"
+  },
+  "identityStable": true
+ },
+ "lab": {
+  "commit": "80de7069c9da31af4f487e9992a7b8ef02983989",
+  "dirty": false,
+  "pin": {
+   "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+   "artifactSha256": "9468714d316aee6cf9cf45fce20f0c404884ff34c023754097d29177adef4af5",
+   "portableToolsDigest": "67585ccfca5419064ef22ad4114569389251c895a7277d3a596e9f0c221e47b6",
+   "schemaHash": "34a87e4baacba993014c5bb354b30c3e2c9f4882f788fdadbd7ad30150fa0d8d"
+  }
+ },
+ "campaign": null,
+ "algorithm": null,
+ "r1Record": {
+  "file": "r1-record.json",
+  "sha256": "655612fd3b751ebecca0528d85019b4e80ee9c8067df871036453c6e22bbc1c8",
+  "candidate": "r1",
+  "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f"
+ },
+ "r11Record": {
+  "file": "r11-record.json",
+  "sha256": "90c537233959d974ac6f6bfc98eafbec589f086d65247887471676068d7ebca8",
+  "candidate": "r11",
+  "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f"
+ },
+ "image": {
+  "tag": "mekoniq-lab-runtime:record-34405",
+  "platform": "linux/arm64",
+  "id": "sha256:1064de606ac6f56424a933789fb9e94747eca96be8fd0a0c35ec6ea76bc216fc",
+  "revision": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+  "built": true,
+  "revisionIsRecordedCommit": true
+ },
+ "irsimRecord": {
+  "file": "irsim-record.json",
+  "sha256": "53a9b97ef530c747780c410819985e2490b1b38aa21067c60056ff4b6a101820",
+  "candidate": "irsim",
+  "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f"
+ },
+ "mockRegression": {
+  "file": "mock-regression.json",
+  "sha256": "181c4bc782da5be596f8d3fb92179bd0a6ba991d7160f31d4a9d3f090c2b2896",
+  "labCommit": "80de7069c9da31af4f487e9992a7b8ef02983989",
+  "source": "(outside the repositories)"
+ },
+ "suites": [
+  {
+   "id": "ma-static",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/xarm6-fixture.test.ts tests/unit/capabilities-mujoco-arm.test.ts tests/unit/arm-cell-scene.test.ts tests/unit/xarm6-cell-dock.test.ts tests/contracts/sim3d-mujoco-schema.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-static.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:14.236Z",
+   "finishedAt": "2026-12-02T14:54:18.342Z",
+   "exitCode": 0,
+   "log": "suites/ma-static.log",
+   "logSha256": "5cbff7f3261a3a3c30b2d318c940c9fee089079519c96a1768d5cbb7fafa561e",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-static.json",
+    "sha256": "3877dd7a08645996aa2308cacc68419fb8a6646db1a53fe051161bbe38e48127",
+    "summary": {
+     "passed": 41,
+     "failed": 0,
+     "skipped": 0,
+     "total": 41
+    }
+   }
+  },
+  {
+   "id": "ma-rtb",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/xarm6-rtb.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-rtb.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:18.342Z",
+   "finishedAt": "2026-12-02T14:54:21.559Z",
+   "exitCode": 0,
+   "log": "suites/ma-rtb.log",
+   "logSha256": "884ba591581e03291400076513a9a3f0be32ab1687c6a98e79725c2e543163fd",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-rtb.json",
+    "sha256": "870f697db64e06ed98bb14870e0e8a309fe32ec4dc9cb8a75b2ba1b3d830c4a0",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  },
+  {
+   "id": "ma-py",
+   "command": "PYTHONPATH=<workspace>/source/robotics/simulation-mujoco PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=<tmp>/mekoniq-pycache-34405 PYTHONNOUSERSITE=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <workspace>/source/.venv-mujoco/bin/python -m pytest -p no:cacheprovider robotics/simulation-mujoco/tests -q --junitxml=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-py.xml",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:21.560Z",
+   "finishedAt": "2026-12-02T14:54:49.896Z",
+   "exitCode": 0,
+   "log": "suites/ma-py.log",
+   "logSha256": "ee5b2db5adbb182b44a42e6966ee4af9146f5216da3110c3f9b0fb9c344cef37",
+   "repo": "source",
+   "kind": "pytest",
+   "result": {
+    "file": "suites/ma-py.xml",
+    "sha256": "93dbb9eb0aebfa6c1b2205e7b10203dc9263cf6ff286dc7ae11275894950ee56",
+    "summary": {
+     "passed": 335,
+     "failed": 0,
+     "skipped": 0,
+     "total": 335
+    }
+   }
+  },
+  {
+   "id": "ma-worker",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/mujoco-arm-worker.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-worker.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:49.897Z",
+   "finishedAt": "2026-12-02T14:54:52.376Z",
+   "exitCode": 0,
+   "log": "suites/ma-worker.log",
+   "logSha256": "291455cecc771073e172b978a037b9908d9856f434531ed40c2860d8b3bc9ea6",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-worker.json",
+    "sha256": "9ed62e13dfa2e6d0ed12d684542f9ae90aab236b40aeee7e2356dd9d52b8b525",
+    "summary": {
+     "passed": 3,
+     "failed": 0,
+     "skipped": 0,
+     "total": 3
+    }
+   }
+  },
+  {
+   "id": "ma-ports",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/mujoco-arm-ports.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-ports.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:52.377Z",
+   "finishedAt": "2026-12-02T14:54:59.753Z",
+   "exitCode": 0,
+   "log": "suites/ma-ports.log",
+   "logSha256": "db37c64fa70ac8f8d28412f0a2db1bf4862bbb8320e8580a795b58e631d79489",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-ports.json",
+    "sha256": "eded88589b75a3d38bfeff683eb5d23d42e940d7b0df638229bfac851bbe0e2f",
+    "summary": {
+     "passed": 18,
+     "failed": 0,
+     "skipped": 0,
+     "total": 18
+    }
+   }
+  },
+  {
+   "id": "ma-programs",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/mujoco-arm-programs.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-programs.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:59.753Z",
+   "finishedAt": "2026-12-02T14:55:03.194Z",
+   "exitCode": 0,
+   "log": "suites/ma-programs.log",
+   "logSha256": "ee0c54f3767267be2f1665a7f4c607929d3b46ad7111c70cbfbdf6e9f82503b3",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-programs.json",
+    "sha256": "eeeae04f51557a3bc2e99dc61561e2d92cbfbf7e5d2beca813705fa9ae379cc0",
+    "summary": {
+     "passed": 2,
+     "failed": 0,
+     "skipped": 0,
+     "total": 2
+    }
+   }
+  },
+  {
+   "id": "ma-contact",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/mock-arm-contact.test.ts tests/unit/arm-motion.test.ts tests/unit/arm-collision-geometry.test.ts tests/unit/arm-plant-report.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-contact.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:55:03.195Z",
+   "finishedAt": "2026-12-02T14:55:05.172Z",
+   "exitCode": 0,
+   "log": "suites/ma-contact.log",
+   "logSha256": "7c6553d9db0d5204f4b27bd5d3a8e8e161cac3bcae0711545fb64d43d5b049ab",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-contact.json",
+    "sha256": "2489cffbf7cfb442f23ee8513c0385694fc388fdb56cc809005333fd7f7a91d9",
+    "summary": {
+     "passed": 65,
+     "failed": 0,
+     "skipped": 0,
+     "total": 65
+    }
+   }
+  },
+  {
+   "id": "ma-bv01",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/mujoco-arm-bv01.test.ts tests/integration/mujoco-arm-gateway.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-bv01.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:55:05.173Z",
+   "finishedAt": "2026-12-02T14:56:11.308Z",
+   "exitCode": 0,
+   "log": "suites/ma-bv01.log",
+   "logSha256": "b6cf5bbefc8dfbf0bf2dc017651a48f0b3c3f7a070381839489cff9e67d8eaf0",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-bv01.json",
+    "sha256": "fcc7e8fca3efc7c2386c3265ce4588e9d309b28fb2197acf0c3b7f6d969f8644",
+    "summary": {
+     "passed": 15,
+     "failed": 0,
+     "skipped": 0,
+     "total": 15
+    }
+   }
+  },
+  {
+   "id": "ma-faults",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/mujoco-arm-faults.test.ts tests/integration/mujoco-arm-readiness.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/ma-faults.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:56:11.309Z",
+   "finishedAt": "2026-12-02T14:58:53.316Z",
+   "exitCode": 0,
+   "log": "suites/ma-faults.log",
+   "logSha256": "3a5ba5e5607c573f7baa2c66a4cf734b756a3f1dc1a652eb377166188678c8f9",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/ma-faults.json",
+    "sha256": "2510e4ce910c77f252382cc0c6a946f3e91d5552f8ff20d1ef0d1735432ca148",
+    "summary": {
+     "passed": 17,
+     "failed": 0,
+     "skipped": 0,
+     "total": 17
+    }
+   }
+  },
+  {
+   "id": "rt-remote",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/lab-runtime-remote.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/rt-remote.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:58:53.317Z",
+   "finishedAt": "2026-12-02T14:59:05.965Z",
+   "exitCode": 0,
+   "log": "suites/rt-remote.log",
+   "logSha256": "6bfae0a1a0f0b8402abe5a771461a9a58d6de6a41a67f16cd0ef972c4a472457",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/rt-remote.json",
+    "sha256": "52f9ee8df85abd9648b601c6c6e087fd807defc2c2874b7a6644ac82ff582112",
+    "summary": {
+     "passed": 16,
+     "failed": 0,
+     "skipped": 0,
+     "total": 16
+    }
+   }
+  },
+  {
+   "id": "rt-paced",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/paced-step.test.ts tests/integration/lab-v2-paced-step.test.ts tests/integration/irsim-plant-port.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/rt-paced.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:59:05.966Z",
+   "finishedAt": "2026-12-02T15:00:48.214Z",
+   "exitCode": 0,
+   "log": "suites/rt-paced.log",
+   "logSha256": "f35dd5476d895c7d057a51ebd3f548ed48c0c50bb2aed79de1722d902e3f892d",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/rt-paced.json",
+    "sha256": "b0dd0af8be70f1ca2bd3142140af8018dee6bd89ab09370f42168e2bf136a5b1",
+    "summary": {
+     "passed": 14,
+     "failed": 0,
+     "skipped": 0,
+     "total": 14
+    }
+   }
+  },
+  {
+   "id": "rt-container",
+   "command": "LAB_V2_CLEAN_EXPORT=1 LAB_CONTAINER_IMAGE=mekoniq-lab-runtime:record-34405 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/lab-runtime-container.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/rt-container.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T15:00:48.215Z",
+   "finishedAt": "2026-12-02T15:04:30.641Z",
+   "exitCode": 0,
+   "log": "suites/rt-container.log",
+   "logSha256": "8ece6df6800e56cfee27379a9074bc49dba97f794b4f2d90050a033b92f7a391",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/rt-container.json",
+    "sha256": "b47fe7bb632b2659ee4e7e736d641562e253d001f56dd686af1ad989db9bd533",
+    "summary": {
+     "passed": 2,
+     "failed": 0,
+     "skipped": 0,
+     "total": 2
+    }
+   }
+  },
+  {
+   "id": "regress",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/bv01-mock-golden.test.ts tests/integration/portable-tool-closure.test.ts tests/integration/lab-runtime-artifact.test.ts tests/unit/sim-extension-qualification.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/regress.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T15:04:30.643Z",
+   "finishedAt": "2026-12-02T15:05:06.888Z",
+   "exitCode": 0,
+   "log": "suites/regress.log",
+   "logSha256": "d5fe94cea7b888cd551e5882a72f0a7850e4b803487b7ec77301bedad73e3fb9",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/regress.json",
+    "sha256": "31e36eb88bbe76cba206afdc9e219628ef130f28bde8d3df68aed13f10cf7950",
+    "summary": {
+     "passed": 59,
+     "failed": 0,
+     "skipped": 0,
+     "total": 59
+    }
+   }
+  },
+  {
+   "id": "lab-rt-unit",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/node_modules/vitest/vitest.mjs run tests/unit/fetch-event-source.test.ts tests/unit/twin-runtime-remote.test.ts tests/unit/runtime-target.test.ts tests/unit/runtime-stream.test.ts tests/unit/runtime-compatibility.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-rt-unit.json --reporter=default",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:05:06.889Z",
+   "finishedAt": "2026-12-02T15:05:13.264Z",
+   "exitCode": 0,
+   "log": "suites/lab-rt-unit.log",
+   "logSha256": "caeec48793684afffa2a9adfca53f18546f0d4bdce0c874654ea62c0b24b8ed2",
+   "repo": "lab",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/lab-rt-unit.json",
+    "sha256": "71a7d1f81c664d46699c9f0e5fffed30c67bb1187ccccca7ead4d6f4b88cd1d7",
+    "summary": {
+     "passed": 61,
+     "failed": 0,
+     "skipped": 0,
+     "total": 61
+    }
+   }
+  },
+  {
+   "id": "lab-ui-unit",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/node_modules/vitest/vitest.mjs run tests/unit/twin-shell.test.ts tests/unit/twin-problems.test.ts tests/unit/twin-keys.test.ts tests/unit/twin-notes.test.ts tests/unit/sample-buffer.test.ts tests/unit/live-playback.test.ts tests/unit/twin3d-structure.test.ts tests/unit/workspace-conditional-items.test.ts tests/unit/twin-workspace.test.ts tests/unit/playwright-config.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-ui-unit.json --reporter=default",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:05:13.264Z",
+   "finishedAt": "2026-12-02T15:05:14.569Z",
+   "exitCode": 0,
+   "log": "suites/lab-ui-unit.log",
+   "logSha256": "edbf329e95353dd0d9051807ae664451ebc1e1572e35662a5251a63980d522f6",
+   "repo": "lab",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/lab-ui-unit.json",
+    "sha256": "0c0650a418f296e32886f13d5c2542516383942a4e4d79dc1c2f90268fbf8cc8",
+    "summary": {
+     "passed": 75,
+     "failed": 0,
+     "skipped": 0,
+     "total": 75
+    }
+   }
+  },
+  {
+   "id": "lab-arm-unit",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/node_modules/vitest/vitest.mjs run tests/unit/arm-mesh.test.ts tests/unit/mujoco-coffee.test.ts tests/unit/runtime-popover.test.ts tests/integration/mujoco-launcher.test.ts tests/integration/runtime-artifact.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-arm-unit.json --reporter=default",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:05:14.570Z",
+   "finishedAt": "2026-12-02T15:05:15.763Z",
+   "exitCode": 0,
+   "log": "suites/lab-arm-unit.log",
+   "logSha256": "f9c2732b4f6ea732e1bfd8260c84b1120fd67036a74414c05f17441d95a3cb2c",
+   "repo": "lab",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/lab-arm-unit.json",
+    "sha256": "ce72890ddc5464e17d9b447d46fad5ef9d6e1ebbe4312d94d4bd8e496ba59c5c",
+    "summary": {
+     "passed": 51,
+     "failed": 0,
+     "skipped": 0,
+     "total": 51
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-remote-origin",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-remote-origin.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-remote-origin LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-remote-origin MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs remote-origin.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:05:15.764Z",
+   "finishedAt": "2026-12-02T15:05:43.078Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-remote-origin.log",
+   "logSha256": "b7651b1d9ff4496312238ecbac22c100e96a0823bf7e5fefa43d56b6c7fb82b5",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-remote-origin.json",
+    "sha256": "1551ac7df97faf3e98be3e12647facde4b90683aa3de780accd33bab016a989c",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-twin-layout",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-twin-layout.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-layout LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-layout MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs twin-layout.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:05:43.080Z",
+   "finishedAt": "2026-12-02T15:06:08.539Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-twin-layout.log",
+   "logSha256": "b63bb4dbff6ba133ce4db4343bf6341e1a112c9107eb95c2fed226c97afe3f87",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-twin-layout.json",
+    "sha256": "9446fad45f3e84286e7f5335cb5219232e4b1d324c51ad852ea82126a71a1f3b",
+    "summary": {
+     "passed": 9,
+     "failed": 0,
+     "skipped": 0,
+     "total": 9
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-twin-polish",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-twin-polish.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-polish LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-polish MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs twin-polish.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:06:08.540Z",
+   "finishedAt": "2026-12-02T15:06:15.209Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-twin-polish.log",
+   "logSha256": "8d291e5f0c907d0bbf7785de3b8d4815f9c0a04f7e41ba353270321bd46535c5",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-twin-polish.json",
+    "sha256": "7a6ced47d2e8be339192ee665b5d9553f2e99ff2520785c27299eccfaff28ba0",
+    "summary": {
+     "passed": 10,
+     "failed": 0,
+     "skipped": 0,
+     "total": 10
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-twin-transport",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-twin-transport.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-transport LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-transport MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs twin-transport.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:06:15.210Z",
+   "finishedAt": "2026-12-02T15:06:33.465Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-twin-transport.log",
+   "logSha256": "e505ccb2ae1adcef984526772a0f5767f3ab25b672d322be5903d4cad55d86bb",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-twin-transport.json",
+    "sha256": "a698bbf89414b7b904318db65a8da1b7882f5730a558ee7cdcd2e6d79f566226",
+    "summary": {
+     "passed": 7,
+     "failed": 0,
+     "skipped": 0,
+     "total": 7
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-twin-workspace",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-twin-workspace.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-workspace LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-twin-workspace MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs twin-workspace.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:06:33.466Z",
+   "finishedAt": "2026-12-02T15:06:42.879Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-twin-workspace.log",
+   "logSha256": "4c9e12faee43b9b1f4809569d9ea4d7abd08f44972fa69e6c79d0c8a0009d251",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-twin-workspace.json",
+    "sha256": "9d338df8a7c4ad51dc8188c02a589036fa0c2302aa1148db5bed6f132f9511b3",
+    "summary": {
+     "passed": 5,
+     "failed": 0,
+     "skipped": 0,
+     "total": 5
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-brand-accessibility",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-brand-accessibility.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-brand-accessibility LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-brand-accessibility MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs brand-accessibility.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:06:42.881Z",
+   "finishedAt": "2026-12-02T15:06:51.474Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-brand-accessibility.log",
+   "logSha256": "7c0d9f6ebb406b28b3d564ab80db66f8e6a17739888b53a59856ba723aad6987",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-brand-accessibility.json",
+    "sha256": "ed78bd14bcd6e6b345943f3e29da7ff6872dd633413ad84aa29e0ceef873b279",
+    "summary": {
+     "passed": 9,
+     "failed": 0,
+     "skipped": 0,
+     "total": 9
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-arm-mesh",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-arm-mesh.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-arm-mesh LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-arm-mesh MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs arm-mesh.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:06:51.475Z",
+   "finishedAt": "2026-12-02T15:07:01.412Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-arm-mesh.log",
+   "logSha256": "ce4b5d27000b5d7ce95b78843001ef2de8a821c0a9be871e99bc48052a847dcb",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-arm-mesh.json",
+    "sha256": "7ed84d6aa1c8b1597af02fd2195b6d1a5f705b9f79df28a7413eaaf1adfbf69f",
+    "summary": {
+     "passed": 7,
+     "failed": 0,
+     "skipped": 0,
+     "total": 7
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-arm-cell",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-arm-cell.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-arm-cell LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-arm-cell MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-mock-e2e.mjs arm-cell.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:07:01.414Z",
+   "finishedAt": "2026-12-02T15:07:10.496Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-arm-cell.log",
+   "logSha256": "5a4f16d872009afa5900e835f7df58d929a095bc9bef3bb77d5605a36717bde2",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-arm-cell.json",
+    "sha256": "07e24f44bfbc993127465b3ef2eddecce057619504fb9e18b6a13c5da4d362c5",
+    "summary": {
+     "passed": 6,
+     "failed": 0,
+     "skipped": 0,
+     "total": 6
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-mujoco-coffee",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-mujoco-coffee.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-mujoco-coffee LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-mujoco-coffee MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-irsim-e2e.mjs --provider mujoco mujoco-coffee.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:07:10.497Z",
+   "finishedAt": "2026-12-02T15:08:06.175Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-mujoco-coffee.log",
+   "logSha256": "9d1506786bf51b92d2d42fe9475ec48f8ede1ff21711b6d211d84a12b2ec0b6f",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-mujoco-coffee.json",
+    "sha256": "70fb47c9edf71c76c7e714f9798dcc4f19ec5df10e5dd9de574f4dd15b9aade9",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-mujoco-mesh-fallback",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-mujoco-mesh-fallback.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-mujoco-mesh-fallback LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-mujoco-mesh-fallback MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-irsim-e2e.mjs --provider mujoco mujoco-mesh-fallback.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:08:06.176Z",
+   "finishedAt": "2026-12-02T15:08:30.278Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-mujoco-mesh-fallback.log",
+   "logSha256": "c83a9a247dff8ac0f8f02c5a43293d7ae703a9cf9a5e10dec4a455771e7e22aa",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-mujoco-mesh-fallback.json",
+    "sha256": "76ebe06dd27628253e3c76b2b18e6ff416506486705079609b3aa992e73aca35",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-irsim-journey",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-irsim-journey.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-irsim-journey LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-irsim-journey MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-irsim-e2e.mjs irsim-journey.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:08:30.279Z",
+   "finishedAt": "2026-12-02T15:08:59.156Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-irsim-journey.log",
+   "logSha256": "32933c5e50b921e78f64f296b05357f0301e9e8b9987efd59033331cd6601118",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-irsim-journey.json",
+    "sha256": "e633d2915e5e5a6adaa6ab0d0ed5d9610f62484546519038bfa917d3cea22bf3",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-webots-coffee",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/suites/lab-e2e-webots-coffee.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-webots-coffee LAB_EVIDENCE_DIR=<workspace>/evidence-archive/r6-chain-6cc68e05/r2a/screens/lab-e2e-webots-coffee MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-irsim-e2e.mjs --provider webots webots-coffee.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T15:08:59.157Z",
+   "finishedAt": "2026-12-02T15:09:25.085Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-webots-coffee.log",
+   "logSha256": "58deef360c3ce95584ef9cdd83985ef4fcb5323486707729049fbe9a7012c1c9",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-webots-coffee.json",
+    "sha256": "681fc1601112375ca4e553b367371711e7fabfb23f0da867c36d0d6014adb6a0",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  }
+ ],
+ "commands": [
+  {
+   "id": "rt-image",
+   "command": "sh deploy/lab-runtime/build.sh mekoniq-lab-runtime:record-34405 --platform linux/arm64",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:06.297Z",
+   "finishedAt": "2026-12-02T14:54:14.234Z",
+   "exitCode": 0,
+   "log": "suites/rt-image.log",
+   "logSha256": "58af67f3601aff17432d28c551d4776307097bf1ee13a2d9f676baae9ebfa1a6"
+  },
+  {
+   "id": "licenses",
+   "command": "<home>/.nvm/versions/node/v24.22.2/bin/node scripts/portable-licenses.mjs --check",
+   "cwd": "source",
+   "startedAt": "2026-12-02T15:09:25.086Z",
+   "finishedAt": "2026-12-02T15:09:25.476Z",
+   "exitCode": 0,
+   "log": "suites/licenses.log",
+   "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+ ],
+ "performance": null,
+ "cases": {
+  "MA01": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-static",
+    "suite:ma-rtb",
+    "suite:ma-py"
+   ]
+  },
+  "MA02": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-worker",
+    "suite:ma-py"
+   ]
+  },
+  "MA03": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-py",
+    "suite:ma-ports",
+    "suite:ma-worker"
+   ]
+  },
+  "MA04": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-programs",
+    "suite:ma-contact"
+   ]
+  },
+  "MA05": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-bv01"
+   ]
+  },
+  "MA06": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-faults"
+   ],
+   "note": "ruled 2026-11-13: with the pads' friction lowered the cup slips during the lift, so the transfer is refused at the lift check (TRANSFER_REJECTED, run needs_attention) and CUP_DROPPED latches when the cup leaves the pads; the case is an explicit failure at the lift check and/or CUP_DROPPED, never completed, the gripper never commanded open. The weakened-joint fault runs on a temporary copy of the worker root; the occupied-stand run ends in ARM_COLLISION before the worker's occupied refusal, which is proven at worker and ports level"
+  },
+  "MA07": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-bv01"
+   ]
+  },
+  "MA08": {
+   "status": "tested",
+   "evidence": [
+    "suite:ma-bv01",
+    "suite:ma-contact"
+   ]
+  },
+  "RT01": {
+   "status": "tested",
+   "evidence": [
+    "suite:rt-remote"
+   ]
+  },
+  "RT02": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-rt-unit"
+   ]
+  },
+  "RT03": {
+   "status": "tested",
+   "evidence": [
+    "suite:rt-paced"
+   ],
+   "note": "ruled 2026-11-13: on the fixed-step runner, paced and unpaced evidence are identical for the same action sequence and the unpaced golden is unchanged with no wall-clock call; a paced run cannot reproduce the 500-tick golden (a paced step carries at most 50 ticks)"
+  },
+  "RT04": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-e2e-remote-origin"
+   ]
+  },
+  "RT05": {
+   "status": "tested",
+   "evidence": [
+    "suite:rt-container"
+   ],
+   "note": "the image is built by the recorder for this machine's architecture from the recorded commit; a container run is never evidence for G-MA1/G-MA2 (D50); linux/amd64 has only run under emulation, where MJ-BV01 stops with PLANT_UNSTABLE (cause unknown), and real amd64 hardware is untested"
+  },
+  "CL01": {
+   "status": "not_run",
+   "evidence": [],
+   "reason": "blocked_external: no Cloud Run deployment has been ordered (D60); CL01 runs on a deployed service only, and its producer and record format belong to that deployment work"
+  },
+  "UI01": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-ui-unit",
+    "suite:lab-e2e-twin-layout"
+   ]
+  },
+  "UI02": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-ui-unit",
+    "suite:lab-e2e-twin-layout",
+    "suite:lab-e2e-twin-polish"
+   ]
+  },
+  "UI03": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-ui-unit",
+    "suite:lab-e2e-twin-transport",
+    "suite:lab-e2e-twin-polish"
+   ]
+  },
+  "UI04": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-ui-unit",
+    "suite:lab-e2e-brand-accessibility",
+    "suite:lab-e2e-twin-layout",
+    "suite:lab-e2e-twin-workspace"
+   ]
+  },
+  "UI05": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-arm-unit",
+    "suite:lab-e2e-arm-mesh",
+    "suite:lab-e2e-arm-cell",
+    "suite:lab-e2e-mujoco-mesh-fallback"
+   ],
+   "note": "ruled 2026-11-13: the launcher-level check is the MuJoCo launcher spec (mujoco-mesh-fallback); the plan's mock-launcher e2e was replaced by UI-only browser specs (arm-mesh, arm-cell). The 3D view also draws the cell's two supports (assumed geometry of the simulated cell) and an illustrative mount and legs that are not simulated"
+  },
+  "INT15": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-e2e-mujoco-coffee",
+    "suite:lab-arm-unit"
+   ]
+  },
+  "INT16": {
+   "status": "tested",
+   "evidence": [
+    "suite:regress",
+    "suite:ma-faults",
+    "suite:lab-e2e-irsim-journey",
+    "suite:lab-e2e-webots-coffee",
+    "record:mock-regression"
+   ],
+   "note": "the mock e2e on the new UI is the R-MOCK regression of the same commit (mock-regression.json)"
+  },
+  "REG03": {
+   "status": "tested",
+   "evidence": [
+    "record:linkforge-irsim",
+    "record:mock-regression",
+    "record:r1",
+    "record:r1.1"
+   ]
+  }
+ },
+ "gates": {
+  "G-MA1": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "MA01",
+    "MA02",
+    "MA03"
+   ]
+  },
+  "G-MA2": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "MA04",
+    "MA05",
+    "MA06",
+    "MA07",
+    "MA08"
+   ]
+  },
+  "G-RT1": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "RT01",
+    "RT02",
+    "RT03",
+    "RT04"
+   ]
+  },
+  "G-RT2": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "RT05"
+   ]
+  },
+  "G-UI1": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "UI01",
+    "UI02",
+    "UI03",
+    "UI04"
+   ]
+  },
+  "G-INT4": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "UI05",
+    "INT15",
+    "INT16"
+   ]
+  },
+  "G-REG3": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "REG03"
+   ]
+  },
+  "G-CLOUD1": {
+   "status": "blocked_external",
+   "accepted": false,
+   "cases": [
+    "CL01"
+   ]
+  }
+ },
+ "notRun": [
+  {
+   "id": "CL01",
+   "reason": "blocked_external: no Cloud Run deployment has been ordered (D60); CL01 runs on a deployed service only, and its producer and record format belong to that deployment work"
+  }
+ ],
+ "artifacts": [
+  {
+   "file": "irsim-record.json",
+   "sha256": "53a9b97ef530c747780c410819985e2490b1b38aa21067c60056ff4b6a101820",
+   "bytes": 357980
+  },
+  {
+   "file": "mock-regression.json",
+   "sha256": "181c4bc782da5be596f8d3fb92179bd0a6ba991d7160f31d4a9d3f090c2b2896",
+   "bytes": 60115
+  },
+  {
+   "file": "r1-record.json",
+   "sha256": "655612fd3b751ebecca0528d85019b4e80ee9c8067df871036453c6e22bbc1c8",
+   "bytes": 577759
+  },
+  {
+   "file": "r11-record.json",
+   "sha256": "90c537233959d974ac6f6bfc98eafbec589f086d65247887471676068d7ebca8",
+   "bytes": 18135
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-fallback-problems.png",
+   "sha256": "0ba725c114ab1622eb2e732f27ad133ef54d1445335862fc6fb63115fc4d9bde",
+   "bytes": 92826
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-mesh-home.png",
+   "sha256": "074999068ac3df3cc6b79c7eb8183586ce3d500b60960dcde44cbb64eed92fd8",
+   "bytes": 97842
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-mesh-pick-closed.png",
+   "sha256": "b18bd4919a028b9233cb0f5328fb322edf787b6a96fbc1f071e87a97f35f40dc",
+   "bytes": 92877
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-runbar-notes-only.png",
+   "sha256": "242b33105842a0cbb44f62cca70ba1956f008eab7d25d26ad729d8e1da79723a",
+   "bytes": 16464
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-runbar-notes-panel.png",
+   "sha256": "d573323b975d88d891835c73806027e8837c0d68f82a3daa751f2c1dc12654ff",
+   "bytes": 45639
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-runbar-problem-and-note-panel.png",
+   "sha256": "3b5f9c4ffc2fb0c369d82f8be9971135df6689549df318205598f001fdb81b9c",
+   "bytes": 52341
+  },
+  {
+   "file": "screens/lab-e2e-arm-mesh/U05-runbar-problem-and-note.png",
+   "sha256": "ccc6f4fdc52096d9aaba0c2f95b1d5ce332ad9d95fbd605ffeafb19bfefa792d",
+   "bytes": 16525
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-assembly-validated-desktop-en.png",
+   "sha256": "d1a791d78d6ed65e054c5a92d9fbb216be23a782b40909e544b5ea9e41de4e60",
+   "bytes": 800476
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-assembly-validated-desktop-ja.png",
+   "sha256": "fd9402739338844a351ff0e95d7e87311028e90e7ab19ec99c9b79b94e51e14e",
+   "bytes": 846650
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-assembly-validated-desktop-vi.png",
+   "sha256": "2a5e16590a0d7f9e90c3b3a7907b9f1e2020de34a158c395c2eaf8213121c4b3",
+   "bytes": 824998
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-assembly-validated-tablet-en.png",
+   "sha256": "e4af45005b8cbb78f4e20852ed9ce672d3a039f05e6f008e7ba75affa22704ee",
+   "bytes": 779170
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-assembly-validated-tablet-ja.png",
+   "sha256": "a62e7c15bebbc6691d54c89897a296c465f3fb1e5c46e3af15308f1d9d29facf",
+   "bytes": 819941
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-assembly-validated-tablet-vi.png",
+   "sha256": "c6bc81ed137caaa72eb502bd10c6fbdaab4c2cda5a9613a5f093f22f6c44ec0a",
+   "bytes": 800635
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-completed-desktop-en.png",
+   "sha256": "c4bf11923905a0786355cf5535340b8401266062390acb17374affd38cdf2f9e",
+   "bytes": 153159
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-completed-desktop-ja.png",
+   "sha256": "e7702c4d0558b69e8a125464c61cf070fa6b856f3d6e5b4c31c25ebb1bcaa6df",
+   "bytes": 159886
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-completed-desktop-vi.png",
+   "sha256": "a82287cb8da85feef3c6391630a2fa004ec317e9d33b76dda371fc7ba26bd113",
+   "bytes": 161158
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-completed-tablet-en.png",
+   "sha256": "5fe9122c6211263f7c8ace84134dc88d5bc17614b24fd18d44bfcf093a1842a4",
+   "bytes": 129121
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-completed-tablet-ja.png",
+   "sha256": "5fb2ec9af72c0c274dd9212ee42c76cbb68e1dfb6f32e6cc4d159f584fb8200f",
+   "bytes": 138034
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-completed-tablet-vi.png",
+   "sha256": "7cf6dffc2d63fd366f4c94d327a3834a5fcfa4bf26e838e104c91eb3f1a6fbdf",
+   "bytes": 135392
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-replay-desktop-en.png",
+   "sha256": "08c4796bda089bbb83afbe2c042a4560e7ef5c7a8c4a2d4a03a5f81a6c99c2c1",
+   "bytes": 145547
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-replay-desktop-ja.png",
+   "sha256": "9af25fc2c2372b8f608c86cde07ecfb18a75e9d67b44f246bd0ba76a7197636e",
+   "bytes": 153916
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-replay-desktop-vi.png",
+   "sha256": "1662bd0dc4ebe42351fee9ea6bb4fcbd1f0901d92fb04870a24923e8d843ecb1",
+   "bytes": 153770
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-replay-tablet-en.png",
+   "sha256": "9a78f0c2b144ab1dff3d39bf735c44d4c069a5caa2f8828fd43481f334ba77e4",
+   "bytes": 138405
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-replay-tablet-ja.png",
+   "sha256": "00fd63c1d6bb9565093b8c9a9ec308eb5a7b48b614e10553daadf4234035fc72",
+   "bytes": 148634
+  },
+  {
+   "file": "screens/lab-e2e-irsim-journey/irsim-twin-replay-tablet-vi.png",
+   "sha256": "57af0f368ba3d60a31ea0fbeff0c1b15ce716dc9f504c5d52336554cf44f6691",
+   "bytes": 143831
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-box-loopback-blocked.png",
+   "sha256": "98c3798e556ac2ab8dca6560688d6c9863011ce4f77917abf4b3421162307c1e",
+   "bytes": 177324
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-box-pin-mismatch.png",
+   "sha256": "a2558e9eac528626bba785c312c51a3050b807814aa1715def07980edb32b225",
+   "bytes": 147281
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-box-this-machine.png",
+   "sha256": "770da15d851e749200edb7155887ac2d6c06114dae6f564ff5907cd88a3fc4d7",
+   "bytes": 124740
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-box-web-page-initial.png",
+   "sha256": "6e5c611f8f7e98243fb8ed7485dd1600d1654a2c770fb32be7304f4e35c3db48",
+   "bytes": 151107
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-cell-fresh-mount.png",
+   "sha256": "63832ea1d45cce94075e5ada7dcf3a6edcd8cef5cae4c9aff9486777cac6cf07",
+   "bytes": 225810
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-cell-robot-left.png",
+   "sha256": "3d0559124b3dba8cb4e6b18314bd727b03f8e5144e6585692ac1c91e7fd6e0d5",
+   "bytes": 218169
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-cell-start.png",
+   "sha256": "d17c33bfe6b6fd961d00a6e628afeb97fad27f4df9ba03fedd827009ae2e1028",
+   "bytes": 226099
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-cup-on-tray-robot-docked.png",
+   "sha256": "498ecb909ef3c4623c7edd771b18c046761c2f26d7dc431567d29c9c61234431",
+   "bytes": 222843
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-engineering-identity.png",
+   "sha256": "15aff6dd8806d93233737305fb3d461f96dac7ba592a0e7f0daa196ef257fbd1",
+   "bytes": 261239
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-engineering-joints.png",
+   "sha256": "ea70f01fceafc1341b6b392b8bf78490b5158e7bfa3c8ced308ff290a9691f42",
+   "bytes": 278780
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-mujoco-1x-holding-fit.png",
+   "sha256": "1520720f76ed9445ba2ea251d7fa82440cf0fbc625bdf9f8ff854bfe4ffb16ed",
+   "bytes": 105452
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-mujoco-1x-holding.png",
+   "sha256": "f8b0f299754ea9f9395efef9dd70165f346738e5faa660935a2cc97edaa1db27",
+   "bytes": 217142
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/U06-report-plant.png",
+   "sha256": "5ee8c6a18d88a67f0bd8c907ee442c064646287ef1dd458f035a354d47008a13",
+   "bytes": 296292
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/final-I6-replay-mid-pick.png",
+   "sha256": "4622a23e0bdcbc40de728ae1ef4f75e958389320070a375b5f903548fdb18a2a",
+   "bytes": 218821
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/final-I6-saved-report-mid-pick.png",
+   "sha256": "f31d82fe27deda566c9b1e95b12b2779242feef6dba60ada3e0b15e7c1e20e5d",
+   "bytes": 218894
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-coffee/screens/mujoco-coffee.png",
+   "sha256": "7f571b70d0992ec79cda1af5b3faef97dfaf468cc39691c4b502cd7494d1cbaf",
+   "bytes": 217728
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-mesh-fallback/U06-mesh-fallback-notes.png",
+   "sha256": "ad3fb1b5746244ed4cf3c6ece465f4c23a81d670b9b19f7529cf142be92caf9e",
+   "bytes": 228217
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-mesh-fallback/final-I3-mujoco-completed-note-1024x700.png",
+   "sha256": "a9306951084dbb27015c512f29aa0a0c43d150465bf8814e6c945ce823eda4d3",
+   "bytes": 153116
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-mesh-fallback/final-I3-mujoco-completed-note-1280x800.png",
+   "sha256": "9afde7bb14991428bcd6afe5685f4e86ddd1c268b14908ffddfc956aabb35494",
+   "bytes": 199721
+  },
+  {
+   "file": "screens/lab-e2e-mujoco-mesh-fallback/final-I3-mujoco-completed-note-1440x900.png",
+   "sha256": "c368961c579d00173331d3b3403592536b04bd23b56eecaa8b66fea66ac60237",
+   "bytes": 228756
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-address-corrected.png",
+   "sha256": "036e32ed23053c2783d3d8bea37a23ff4de1682462cdda41fbbe41efb1994ad0",
+   "bytes": 152076
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-address-error.png",
+   "sha256": "92aa834972f3a3d281b143368b40871630542490d6eb55872ecd4fff9ee971f2",
+   "bytes": 159220
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-before-connect.png",
+   "sha256": "05601d3bb50b40067edf35c9f5285fe301207bba6488fa02c0e911115587a92f",
+   "bytes": 160797
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-completed.png",
+   "sha256": "83a0bd6184ba42abf79b407faa82a6df03c600b7eba40ce31f1d1b45deff6940",
+   "bytes": 208663
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-connected-run-bar.png",
+   "sha256": "96c3c0d86e4d9905291a6c7943e368f819b6cf0295762de557b59a0ff81a938d",
+   "bytes": 145553
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-paced-16x.png",
+   "sha256": "6ebb2e0cd8a10aa48a7c37e3c176cebd0a2439a3c7f3b9c253cf16eeb7c395a6",
+   "bytes": 174757
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-paced-1x.png",
+   "sha256": "2e5956d3f09e21ad999c31c54d37892725ed381c029ad9e47151b56dec09d78f",
+   "bytes": 164845
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-paced-2d-click.png",
+   "sha256": "0949c0020d7cfbced2806657fc6b97956dcf37c05cd045679d98e41613e915c8",
+   "bytes": 176723
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-pair-form-filled.png",
+   "sha256": "e5ba82a4e1a8dd9ece72eb418bbdd8a2979567b4208bb68ddbebe005bf3aaaf9",
+   "bytes": 151133
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-paused.png",
+   "sha256": "44cc8eef267c92aa477f5e96ed39af335f3a1cad55a3da8bdf01598edd5d8202",
+   "bytes": 173258
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/N03-pausing.png",
+   "sha256": "e95a910b0930c0a2cf25db5489ef35b57a332e9dd8f65a3709ab3f046e1e6f93",
+   "bytes": 171115
+  },
+  {
+   "file": "screens/lab-e2e-remote-origin/final-I5-chip-not-connected.png",
+   "sha256": "6766526a0398c2ee9ef6d9ecc26a996908618552d1ff231eebc96f9993c4a93f",
+   "bytes": 153872
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-caveat-desktop-vi.png",
+   "sha256": "0ec195481b1e97cc3a921245e891b5283392a0fc58b01401a77ae02815356b94",
+   "bytes": 281402
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-completed-engineering-desktop-vi.png",
+   "sha256": "bac1bc07674ee1c31c0a94b17aebccaa6f4920da3669012d0eeb140866d7f06d",
+   "bytes": 220797
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-completed-objects-desktop-vi.png",
+   "sha256": "ace79d37d016df7d5c032df2bdca5bb93fc1ca7604178612ff1acd8835a7411f",
+   "bytes": 203603
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-completed-report-desktop-vi.png",
+   "sha256": "5241b8cf459f86fbb1cac8b28deab4b914f1a07aaadc396246f8efc51c7d081e",
+   "bytes": 229114
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-completed-setup-desktop-vi.png",
+   "sha256": "fdc644590925dbbddc71d42e4767203f5d6038068c32421c567aa7f579377e30",
+   "bytes": 185311
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-display-desktop-vi.png",
+   "sha256": "f7e84f50e6ae981d5706f0ac5faebe1f6c8687207863413e34a4a89f0c2eee69",
+   "bytes": 198625
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-engineering-desktop-vi.png",
+   "sha256": "1bb140c3f6b85c74aa99af1857497cd950d3973b370e1f5273734f6816c82b72",
+   "bytes": 191198
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-first-open-desktop-vi.png",
+   "sha256": "8e9d8109a95fe9fac2f42a875bac0995b5efb507d6514dea6b07af7f56e23d6c",
+   "bytes": 150389
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-low-screen.png",
+   "sha256": "68b31ec06c23f5402ac879c9e72af825370ef3d19f9342afffe4d6192b3a60fa",
+   "bytes": 99230
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-objects-desktop-vi.png",
+   "sha256": "bfff4fe3b501c948c716b748d8a271e4cf0d40f0b4708f73e2eaff1d18ea3c9a",
+   "bytes": 182744
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-objects-phone-vi.png",
+   "sha256": "e639faa250d772fbd4d78fbf66f8df860f71ad7ab4974280db80a0be17b809d3",
+   "bytes": 46721
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-picker-desktop-vi.png",
+   "sha256": "65a66f940101e3a279274ad05a3df503691c171496f68199340dbc857d636e8e",
+   "bytes": 281869
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-problems-desktop-vi.png",
+   "sha256": "35c7adab932197c474758d3ba8d26f7cf7b2469a60b80147d2f8580a54b2cd49",
+   "bytes": 238038
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-report-desktop-vi.png",
+   "sha256": "b431fc08da3637c80284c223e1bafb20ba592e1ae6f8a30c48a931f8a8f30e67",
+   "bytes": 217197
+  },
+  {
+   "file": "screens/lab-e2e-twin-layout/U01-setup-desktop-vi.png",
+   "sha256": "881ffc93e6ef071e59df1b2390c6de8f353d8d3214bdbe318bad5255b2595eea",
+   "bytes": 174545
+  },
+  {
+   "file": "screens/lab-e2e-twin-polish/U07-1024x700-vi.png",
+   "sha256": "caadeca88196d842a6a44ef8d4f74fe600ffeff2feed566abfc6f1de2e5beab2",
+   "bytes": 112701
+  },
+  {
+   "file": "screens/lab-e2e-twin-polish/U07-engineering-arm-desktop-vi.png",
+   "sha256": "87e368636b6b0a045a025adfab935c468a612037d0b73c7a56c168e02353b630",
+   "bytes": 212340
+  },
+  {
+   "file": "screens/lab-e2e-twin-polish/U07-problems-desktop-vi.png",
+   "sha256": "8f8ba18f7c6697870370fe4658cebc52756d14ce6b11503ee9c2c6a67908ba3a",
+   "bytes": 177553
+  },
+  {
+   "file": "screens/lab-e2e-twin-polish/U07-replay-desktop-vi.png",
+   "sha256": "b2a5b980fe4f1ac1a893bca3027db06eb1e4007677d4764374d7e9ebc719c054",
+   "bytes": 207096
+  },
+  {
+   "file": "screens/lab-e2e-twin-polish/U07-run-bar-problem-desktop-vi.png",
+   "sha256": "17861049be7cc6f87f206d0cac756102446e102fcdebdeb91604f232024b354b",
+   "bytes": 137349
+  },
+  {
+   "file": "screens/lab-e2e-twin-transport/U03-replay-desktop-vi.png",
+   "sha256": "b94ed7e69eaa2a78c5ac5f665389eee61d278617d1200cfdca1b6620eaf89236",
+   "bytes": 207635
+  },
+  {
+   "file": "screens/lab-e2e-twin-transport/U03-shortcuts-desktop-vi.png",
+   "sha256": "2b339c0135438cfeb3edc08c94c363be05ed2654993ae6c5cb39b8601377b1c1",
+   "bytes": 140719
+  },
+  {
+   "file": "screens/lab-e2e-twin-transport/U03-watch-desktop.png",
+   "sha256": "589210d01e3db638dcf21ed248d5e1090da251dd222827f47766da8e5962542f",
+   "bytes": 82150
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-coffee-run-desktop-vi.png",
+   "sha256": "008f00da92a7be5554b0ad2172e0b83f4f7de4cb080a376a6f6afd75d282ee37",
+   "bytes": 145837
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-coffee-run-mobile-en.png",
+   "sha256": "2bd9df51ce74688525ae22758c3abf9ede6cb2bfb593a6fd355a29fcc9dad20c",
+   "bytes": 76475
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-coffee-run-mobile-ja.png",
+   "sha256": "d33b7b0e7b40b019cd3d6d04708e4c41f5798dac35024c707858ea2902326aef",
+   "bytes": 73619
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-coffee-run-mobile-vi.png",
+   "sha256": "c4351e2b79c0345fe0e445247e78fe930a7dc7e911e447ed6a3b66c00dc8dbb9",
+   "bytes": 77864
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-engineering-desktop-en.png",
+   "sha256": "d017d99d374d793bf662fb0a78ad93ca62c63ab49e258213a596fee8f5db0ffd",
+   "bytes": 171623
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-engineering-desktop-ja.png",
+   "sha256": "67d3f0746e330b268dd0d6f8c7eb3aaf655b945a5ed7cf9efc38a97cd0e0aa49",
+   "bytes": 162713
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-engineering-desktop-vi.png",
+   "sha256": "75ee74a18b1367cb994e7671d708430131cb3adb267929fd2988da650f16ed83",
+   "bytes": 175189
+  },
+  {
+   "file": "screens/lab-e2e-twin-workspace/F05-webgl-disabled-reduced-motion-desktop-vi.png",
+   "sha256": "c0e89efd9b48d839759f53d24187150dde1b8fdfc6126311f7018bde14411deb",
+   "bytes": 150253
+  },
+  {
+   "file": "screens/lab-e2e-webots-coffee/webots-coffee.png",
+   "sha256": "37f57db74454f0bf9bd632dd13c13b33087ec4396a077e81f62e9ee98d05d698",
+   "bytes": 198541
+  },
+  {
+   "file": "suites/lab-arm-unit.json",
+   "sha256": "ce72890ddc5464e17d9b447d46fad5ef9d6e1ebbe4312d94d4bd8e496ba59c5c",
+   "bytes": 18644
+  },
+  {
+   "file": "suites/lab-arm-unit.log",
+   "sha256": "f9c2732b4f6ea732e1bfd8260c84b1120fd67036a74414c05f17441d95a3cb2c",
+   "bytes": 827
+  },
+  {
+   "file": "suites/lab-e2e-arm-cell.json",
+   "sha256": "07e24f44bfbc993127465b3ef2eddecce057619504fb9e18b6a13c5da4d362c5",
+   "bytes": 9759
+  },
+  {
+   "file": "suites/lab-e2e-arm-cell.log",
+   "sha256": "5a4f16d872009afa5900e835f7df58d929a095bc9bef3bb77d5605a36717bde2",
+   "bytes": 1545
+  },
+  {
+   "file": "suites/lab-e2e-arm-mesh.json",
+   "sha256": "7ed84d6aa1c8b1597af02fd2195b6d1a5f705b9f79df28a7413eaaf1adfbf69f",
+   "bytes": 11238
+  },
+  {
+   "file": "suites/lab-e2e-arm-mesh.log",
+   "sha256": "ce4b5d27000b5d7ce95b78843001ef2de8a821c0a9be871e99bc48052a847dcb",
+   "bytes": 1911
+  },
+  {
+   "file": "suites/lab-e2e-brand-accessibility.json",
+   "sha256": "ed78bd14bcd6e6b345943f3e29da7ff6872dd633413ad84aa29e0ceef873b279",
+   "bytes": 12650
+  },
+  {
+   "file": "suites/lab-e2e-brand-accessibility.log",
+   "sha256": "7c0d9f6ebb406b28b3d564ab80db66f8e6a17739888b53a59856ba723aad6987",
+   "bytes": 1625
+  },
+  {
+   "file": "suites/lab-e2e-irsim-journey.json",
+   "sha256": "e633d2915e5e5a6adaa6ab0d0ed5d9610f62484546519038bfa917d3cea22bf3",
+   "bytes": 4165
+  },
+  {
+   "file": "suites/lab-e2e-irsim-journey.log",
+   "sha256": "32933c5e50b921e78f64f296b05357f0301e9e8b9987efd59033331cd6601118",
+   "bytes": 1035
+  },
+  {
+   "file": "suites/lab-e2e-mujoco-coffee.json",
+   "sha256": "70fb47c9edf71c76c7e714f9798dcc4f19ec5df10e5dd9de574f4dd15b9aade9",
+   "bytes": 4642
+  },
+  {
+   "file": "suites/lab-e2e-mujoco-coffee.log",
+   "sha256": "9d1506786bf51b92d2d42fe9475ec48f8ede1ff21711b6d211d84a12b2ec0b6f",
+   "bytes": 1440
+  },
+  {
+   "file": "suites/lab-e2e-mujoco-mesh-fallback.json",
+   "sha256": "76ebe06dd27628253e3c76b2b18e6ff416506486705079609b3aa992e73aca35",
+   "bytes": 4211
+  },
+  {
+   "file": "suites/lab-e2e-mujoco-mesh-fallback.log",
+   "sha256": "c83a9a247dff8ac0f8f02c5a43293d7ae703a9cf9a5e10dec4a455771e7e22aa",
+   "bytes": 1119
+  },
+  {
+   "file": "suites/lab-e2e-remote-origin.json",
+   "sha256": "1551ac7df97faf3e98be3e12647facde4b90683aa3de780accd33bab016a989c",
+   "bytes": 4378
+  },
+  {
+   "file": "suites/lab-e2e-remote-origin.log",
+   "sha256": "b7651b1d9ff4496312238ecbac22c100e96a0823bf7e5fefa43d56b6c7fb82b5",
+   "bytes": 958
+  },
+  {
+   "file": "suites/lab-e2e-twin-layout.json",
+   "sha256": "9446fad45f3e84286e7f5335cb5219232e4b1d324c51ad852ea82126a71a1f3b",
+   "bytes": 20557
+  },
+  {
+   "file": "suites/lab-e2e-twin-layout.log",
+   "sha256": "b63bb4dbff6ba133ce4db4343bf6341e1a112c9107eb95c2fed226c97afe3f87",
+   "bytes": 2142
+  },
+  {
+   "file": "suites/lab-e2e-twin-polish.json",
+   "sha256": "7a6ced47d2e8be339192ee665b5d9553f2e99ff2520785c27299eccfaff28ba0",
+   "bytes": 22597
+  },
+  {
+   "file": "suites/lab-e2e-twin-polish.log",
+   "sha256": "8d291e5f0c907d0bbf7785de3b8d4815f9c0a04f7e41ba353270321bd46535c5",
+   "bytes": 2378
+  },
+  {
+   "file": "suites/lab-e2e-twin-transport.json",
+   "sha256": "a698bbf89414b7b904318db65a8da1b7882f5730a558ee7cdcd2e6d79f566226",
+   "bytes": 15189
+  },
+  {
+   "file": "suites/lab-e2e-twin-transport.log",
+   "sha256": "e505ccb2ae1adcef984526772a0f5767f3ab25b672d322be5903d4cad55d86bb",
+   "bytes": 1819
+  },
+  {
+   "file": "suites/lab-e2e-twin-workspace.json",
+   "sha256": "9d338df8a7c4ad51dc8188c02a589036fa0c2302aa1148db5bed6f132f9511b3",
+   "bytes": 12123
+  },
+  {
+   "file": "suites/lab-e2e-twin-workspace.log",
+   "sha256": "4c9e12faee43b9b1f4809569d9ea4d7abd08f44972fa69e6c79d0c8a0009d251",
+   "bytes": 1365
+  },
+  {
+   "file": "suites/lab-e2e-webots-coffee.json",
+   "sha256": "681fc1601112375ca4e553b367371711e7fabfb23f0da867c36d0d6014adb6a0",
+   "bytes": 4166
+  },
+  {
+   "file": "suites/lab-e2e-webots-coffee.log",
+   "sha256": "58deef360c3ce95584ef9cdd83985ef4fcb5323486707729049fbe9a7012c1c9",
+   "bytes": 1093
+  },
+  {
+   "file": "suites/lab-rt-unit.json",
+   "sha256": "71a7d1f81c664d46699c9f0e5fffed30c67bb1187ccccca7ead4d6f4b88cd1d7",
+   "bytes": 21506
+  },
+  {
+   "file": "suites/lab-rt-unit.log",
+   "sha256": "caeec48793684afffa2a9adfca53f18546f0d4bdce0c874654ea62c0b24b8ed2",
+   "bytes": 1419
+  },
+  {
+   "file": "suites/lab-ui-unit.json",
+   "sha256": "0c0650a418f296e32886f13d5c2542516383942a4e4d79dc1c2f90268fbf8cc8",
+   "bytes": 25224
+  },
+  {
+   "file": "suites/lab-ui-unit.log",
+   "sha256": "edbf329e95353dd0d9051807ae664451ebc1e1572e35662a5251a63980d522f6",
+   "bytes": 852
+  },
+  {
+   "file": "suites/licenses.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0
+  },
+  {
+   "file": "suites/ma-bv01.json",
+   "sha256": "fcc7e8fca3efc7c2386c3265ce4588e9d309b28fb2197acf0c3b7f6d969f8644",
+   "bytes": 7245
+  },
+  {
+   "file": "suites/ma-bv01.log",
+   "sha256": "b6cf5bbefc8dfbf0bf2dc017651a48f0b3c3f7a070381839489cff9e67d8eaf0",
+   "bytes": 5813
+  },
+  {
+   "file": "suites/ma-contact.json",
+   "sha256": "2489cffbf7cfb442f23ee8513c0385694fc388fdb56cc809005333fd7f7a91d9",
+   "bytes": 22921
+  },
+  {
+   "file": "suites/ma-contact.log",
+   "sha256": "7c6553d9db0d5204f4b27bd5d3a8e8e161cac3bcae0711545fb64d43d5b049ab",
+   "bytes": 526
+  },
+  {
+   "file": "suites/ma-faults.json",
+   "sha256": "2510e4ce910c77f252382cc0c6a946f3e91d5552f8ff20d1ef0d1735432ca148",
+   "bytes": 8486
+  },
+  {
+   "file": "suites/ma-faults.log",
+   "sha256": "3a5ba5e5607c573f7baa2c66a4cf734b756a3f1dc1a652eb377166188678c8f9",
+   "bytes": 6666
+  },
+  {
+   "file": "suites/ma-ports.json",
+   "sha256": "eded88589b75a3d38bfeff683eb5d23d42e940d7b0df638229bfac851bbe0e2f",
+   "bytes": 7972
+  },
+  {
+   "file": "suites/ma-ports.log",
+   "sha256": "db37c64fa70ac8f8d28412f0a2db1bf4862bbb8320e8580a795b58e631d79489",
+   "bytes": 2015
+  },
+  {
+   "file": "suites/ma-programs.json",
+   "sha256": "eeeae04f51557a3bc2e99dc61561e2d92cbfbf7e5d2beca813705fa9ae379cc0",
+   "bytes": 1491
+  },
+  {
+   "file": "suites/ma-programs.log",
+   "sha256": "ee0c54f3767267be2f1665a7f4c607929d3b46ad7111c70cbfbdf6e9f82503b3",
+   "bytes": 6736
+  },
+  {
+   "file": "suites/ma-py.log",
+   "sha256": "ee5b2db5adbb182b44a42e6966ee4af9146f5216da3110c3f9b0fb9c344cef37",
+   "bytes": 421
+  },
+  {
+   "file": "suites/ma-py.xml",
+   "sha256": "93dbb9eb0aebfa6c1b2205e7b10203dc9263cf6ff286dc7ae11275894950ee56",
+   "bytes": 46405
+  },
+  {
+   "file": "suites/ma-rtb.json",
+   "sha256": "870f697db64e06ed98bb14870e0e8a309fe32ec4dc9cb8a75b2ba1b3d830c4a0",
+   "bytes": 1038
+  },
+  {
+   "file": "suites/ma-rtb.log",
+   "sha256": "884ba591581e03291400076513a9a3f0be32ab1687c6a98e79725c2e543163fd",
+   "bytes": 467
+  },
+  {
+   "file": "suites/ma-static.json",
+   "sha256": "3877dd7a08645996aa2308cacc68419fb8a6646db1a53fe051161bbe38e48127",
+   "bytes": 14931
+  },
+  {
+   "file": "suites/ma-static.log",
+   "sha256": "5cbff7f3261a3a3c30b2d318c940c9fee089079519c96a1768d5cbb7fafa561e",
+   "bytes": 593
+  },
+  {
+   "file": "suites/ma-worker.json",
+   "sha256": "9ed62e13dfa2e6d0ed12d684542f9ae90aab236b40aeee7e2356dd9d52b8b525",
+   "bytes": 1823
+  },
+  {
+   "file": "suites/ma-worker.log",
+   "sha256": "291455cecc771073e172b978a037b9908d9856f434531ed40c2860d8b3bc9ea6",
+   "bytes": 742
+  },
+  {
+   "file": "suites/regress.json",
+   "sha256": "31e36eb88bbe76cba206afdc9e219628ef130f28bde8d3df68aed13f10cf7950",
+   "bytes": 22284
+  },
+  {
+   "file": "suites/regress.log",
+   "sha256": "d5fe94cea7b888cd551e5882a72f0a7850e4b803487b7ec77301bedad73e3fb9",
+   "bytes": 3735
+  },
+  {
+   "file": "suites/rt-container.json",
+   "sha256": "b47fe7bb632b2659ee4e7e736d641562e253d001f56dd686af1ad989db9bd533",
+   "bytes": 1395
+  },
+  {
+   "file": "suites/rt-container.log",
+   "sha256": "8ece6df6800e56cfee27379a9074bc49dba97f794b4f2d90050a033b92f7a391",
+   "bytes": 1552
+  },
+  {
+   "file": "suites/rt-image.log",
+   "sha256": "58af67f3601aff17432d28c551d4776307097bf1ee13a2d9f676baae9ebfa1a6",
+   "bytes": 2705
+  },
+  {
+   "file": "suites/rt-paced.json",
+   "sha256": "b0dd0af8be70f1ca2bd3142140af8018dee6bd89ab09370f42168e2bf136a5b1",
+   "bytes": 5584
+  },
+  {
+   "file": "suites/rt-paced.log",
+   "sha256": "f35dd5476d895c7d057a51ebd3f548ed48c0c50bb2aed79de1722d902e3f892d",
+   "bytes": 1823
+  },
+  {
+   "file": "suites/rt-remote.json",
+   "sha256": "52f9ee8df85abd9648b601c6c6e087fd807defc2c2874b7a6644ac82ff582112",
+   "bytes": 6249
+  },
+  {
+   "file": "suites/rt-remote.log",
+   "sha256": "6bfae0a1a0f0b8402abe5a771461a9a58d6de6a41a67f16cd0ef972c4a472457",
+   "bytes": 748
+  }
+ ]
+}

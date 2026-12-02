@@ -1,0 +1,15 @@
+
+> mekoniq-platform@ test:acceptance /Users/hoangpham/source/prv/robot/source
+> node scripts/test-runner.mjs acceptance -- sim-extension
+
+
+ RUN  v4.1.12 /Users/hoangpham/source/prv/robot/source
+
+ ✓ tests/acceptance/sim-extension.acceptance.test.ts (13 tests) 46071ms
+   ✓ the record is complete and consistent with every file beside it (fail-closed check shared with the recorder)  46057ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  01:12:19
+   Duration  46.67s (transform 165ms, setup 0ms, import 507ms, tests 46.07s, environment 0ms)
+

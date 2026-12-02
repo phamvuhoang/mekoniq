@@ -1,0 +1,139 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-fleet-comparison",
+ "digest": "23e774f96f689edfe4e3800143a61c34c0ed24adc1b8263817b2c492d2e13016",
+ "venue": {
+  "id": "venue-r6-sample",
+  "revision": 1
+ },
+ "orderScriptHash": "0269ab50d60624b5a623a87c7e7aa29021754bcc6a49c0d0621fe5af41706f93",
+ "seed": 61,
+ "single": {
+  "scenario": {
+   "id": "IR-VEN01",
+   "revision": 1,
+   "hash": "b4dffc84b856b66f6f9722a5fbb2dc6ff0d0324a0516ae9b2c8886dad3e272ba"
+  },
+  "seed": 61,
+  "world": {
+   "id": "venue-r6-sample",
+   "revision": 1,
+   "hash": "9fe5f6a9412922b7149d0c6c31c2aa712f4e06fdc936e796f38d3ad45219757b"
+  },
+  "robots": 1,
+  "outcome": {
+   "status": "completed",
+   "served": "4",
+   "tick": 10837
+  },
+  "attention": [],
+  "orders": [
+   {
+    "actor": "guest-1",
+    "tableId": "t-01",
+    "placedTick": 10,
+    "handedOffTick": 1593,
+    "durationS": 31.66
+   },
+   {
+    "actor": "guest-2",
+    "tableId": "t-02",
+    "placedTick": 12,
+    "handedOffTick": 4132,
+    "durationS": 82.4
+   },
+   {
+    "actor": "guest-3",
+    "tableId": "t-03",
+    "placedTick": 14,
+    "handedOffTick": 6655,
+    "durationS": 132.82
+   },
+   {
+    "actor": "guest-4",
+    "tableId": "t-04",
+    "placedTick": 16,
+    "handedOffTick": 9160,
+    "durationS": 182.88
+   }
+  ],
+  "makespanS": 183,
+  "distanceM": {
+   "amr-1": 49.519
+  },
+  "totalDistanceM": 49.519,
+  "maxConcurrentMovers": 1,
+  "resultDigest": "9da74901ca6e50ca3f7811f13b87459154fef62d89875ef998c47a951c562338"
+ },
+ "double": {
+  "scenario": {
+   "id": "IR-VEN02",
+   "revision": 1,
+   "hash": "350d45b8692d2aa7dcc12c9e12be28f009aeae7b6bbaa08f8e3102c02ba756fd"
+  },
+  "seed": 61,
+  "world": {
+   "id": "venue-r6-sample",
+   "revision": 1,
+   "hash": "9fe5f6a9412922b7149d0c6c31c2aa712f4e06fdc936e796f38d3ad45219757b"
+  },
+  "robots": 2,
+  "outcome": {
+   "status": "needs_attention",
+   "served": "3",
+   "tick": 6381
+  },
+  "attention": [
+   {
+    "reason": "COMMAND_EXPIRED",
+    "robotId": "robot02"
+   }
+  ],
+  "orders": [
+   {
+    "actor": "guest-1",
+    "tableId": "t-01",
+    "placedTick": 10,
+    "handedOffTick": 1593,
+    "durationS": 31.66
+   },
+   {
+    "actor": "guest-2",
+    "tableId": "t-02",
+    "placedTick": 12,
+    "handedOffTick": null,
+    "durationS": null
+   },
+   {
+    "actor": "guest-3",
+    "tableId": "t-03",
+    "placedTick": 14,
+    "handedOffTick": 3875,
+    "durationS": 77.22
+   },
+   {
+    "actor": "guest-4",
+    "tableId": "t-04",
+    "placedTick": 16,
+    "handedOffTick": 6380,
+    "durationS": 127.28
+   }
+  ],
+  "makespanS": null,
+  "distanceM": {
+   "robot01": 27.243,
+   "robot02": 0
+  },
+  "totalDistanceM": 27.243,
+  "maxConcurrentMovers": 1,
+  "resultDigest": "39131c44427fcb9fca356f9b79da1f129be72d2d991024e230665c127075727f"
+ },
+ "repeat": {
+  "single": true,
+  "double": true
+ },
+ "notes": [
+  "FLEET_SCENARIO_MEASURE",
+  "FLEET_SOURCE_SERIALISES_MOVEMENT"
+ ]
+}

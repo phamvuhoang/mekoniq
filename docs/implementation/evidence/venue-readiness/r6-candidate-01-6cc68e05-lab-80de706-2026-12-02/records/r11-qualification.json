@@ -1,0 +1,539 @@
+{
+ "schemaVersion": 1,
+ "documentType": "sim-extension-qualification",
+ "release": "r1.1",
+ "candidateId": "r11-r4-closeout",
+ "accepted": false,
+ "acceptedBy": null,
+ "acceptedAt": null,
+ "note": "evidence input for review; implemented/tested/accepted are independent and no gate status is changed by this record; the arm is a Webots plant with assumed parameters (not_calibrated), gripping is an event, and no real arm, MuJoCo, Linux or hardware gate is in its scope",
+ "identity": {
+  "before": {
+   "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+   "dirty": false,
+   "dirtyReasons": [],
+   "toolClosures": {
+    "portable": "67585ccfca5419064ef22ad4114569389251c895a7277d3a596e9f0c221e47b6",
+    "native": "dc7b380324af5cdb76e85bd635396c2c834c79caee42cb91b444cf7179484d93"
+   },
+   "node": "v24.22.2",
+   "os": "darwin 25.5.0",
+   "arch": "arm64",
+   "lockSha256": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+   "locks": {
+    "algorithm": "41a51bd2654b09bc1a557194ccf1b433d37b0e248b3290463217b03e8daf5102",
+    "simulation3d": "2af9786fd7be987694aef3f0973003d7433deb051ca174ed14eca133452646c2",
+    "irsim": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+    "linkforge": "f45c10abeb0971cc436d29aee600b1f5fb5dcc7ccae202ddef7a0bf7ae98d56c",
+    "mujoco": "a3c78091c9042b3a9b0428eaa9b140eb2b9c3a1bb89e57033fb1f81f9f0b4d84"
+   },
+   "webots": {
+    "version": "Webots version: R2025a",
+    "executableSha256": "0ba7fdf2603a0b5cc2cac628e590c6f8afddbc85a8f1b1f5329056183c57a642"
+   },
+   "oracleProfileDigest": "5a79d629e9768464c215200804acc8bcdd93e839b41234cab2b715483d629b61",
+   "at": "2026-12-02T14:48:17.105Z"
+  },
+  "after": {
+   "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+   "dirty": false,
+   "dirtyReasons": [],
+   "toolClosures": {
+    "portable": "67585ccfca5419064ef22ad4114569389251c895a7277d3a596e9f0c221e47b6",
+    "native": "dc7b380324af5cdb76e85bd635396c2c834c79caee42cb91b444cf7179484d93"
+   },
+   "node": "v24.22.2",
+   "os": "darwin 25.5.0",
+   "arch": "arm64",
+   "lockSha256": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+   "locks": {
+    "algorithm": "41a51bd2654b09bc1a557194ccf1b433d37b0e248b3290463217b03e8daf5102",
+    "simulation3d": "2af9786fd7be987694aef3f0973003d7433deb051ca174ed14eca133452646c2",
+    "irsim": "428308122946981ae3da4e3080f55357a0c56ee6d9a73ccacff9929edb8322e4",
+    "linkforge": "f45c10abeb0971cc436d29aee600b1f5fb5dcc7ccae202ddef7a0bf7ae98d56c",
+    "mujoco": "a3c78091c9042b3a9b0428eaa9b140eb2b9c3a1bb89e57033fb1f81f9f0b4d84"
+   },
+   "webots": {
+    "version": "Webots version: R2025a",
+    "executableSha256": "0ba7fdf2603a0b5cc2cac628e590c6f8afddbc85a8f1b1f5329056183c57a642"
+   },
+   "oracleProfileDigest": "5a79d629e9768464c215200804acc8bcdd93e839b41234cab2b715483d629b61",
+   "at": "2026-12-02T14:54:05.029Z"
+  },
+  "identityStable": true
+ },
+ "lab": {
+  "commit": "80de7069c9da31af4f487e9992a7b8ef02983989",
+  "dirty": false,
+  "pin": {
+   "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+   "artifactSha256": "9468714d316aee6cf9cf45fce20f0c404884ff34c023754097d29177adef4af5",
+   "portableToolsDigest": "67585ccfca5419064ef22ad4114569389251c895a7277d3a596e9f0c221e47b6",
+   "schemaHash": "34a87e4baacba993014c5bb354b30c3e2c9f4882f788fdadbd7ad30150fa0d8d"
+  }
+ },
+ "campaign": null,
+ "algorithm": null,
+ "r1Record": {
+  "file": "r1-record.json",
+  "sha256": "655612fd3b751ebecca0528d85019b4e80ee9c8067df871036453c6e22bbc1c8",
+  "candidate": "r1",
+  "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f"
+ },
+ "irsimRecord": {
+  "file": "irsim-record.json",
+  "sha256": "53a9b97ef530c747780c410819985e2490b1b38aa21067c60056ff4b6a101820",
+  "candidate": "irsim",
+  "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f"
+ },
+ "mockRegression": {
+  "file": "mock-regression.json",
+  "sha256": "181c4bc782da5be596f8d3fb92179bd0a6ba991d7160f31d4a9d3f090c2b2896",
+  "labCommit": "80de7069c9da31af4f487e9992a7b8ef02983989",
+  "source": "(outside the repositories)"
+ },
+ "suites": [
+  {
+   "id": "arm-static",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/arm-fixture.test.ts tests/unit/capabilities-webots-arm.test.ts tests/contracts/sim-extension-contracts.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-static.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:48:17.183Z",
+   "finishedAt": "2026-12-02T14:48:19.134Z",
+   "exitCode": 0,
+   "log": "suites/arm-static.log",
+   "logSha256": "d09be02fea29db2541abd3b0646a0ead862280161c8c3bd52b9d92dce9962a6e",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/arm-static.json",
+    "sha256": "527f677c7df95f522a75f25e543c1b9c5a00ab61534659f10be8036226fffcf7",
+    "summary": {
+     "passed": 20,
+     "failed": 0,
+     "skipped": 0,
+     "total": 20
+    }
+   }
+  },
+  {
+   "id": "arm-py",
+   "command": "PYTHONPATH=<workspace>/source/robotics/simulation-3d PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=<tmp>/mekoniq-pycache-64608 PYTHONNOUSERSITE=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <workspace>/source/.venv-webots/bin/python -m pytest -p no:cacheprovider robotics/simulation-3d/tests -q --junitxml=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-py.xml",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:48:19.134Z",
+   "finishedAt": "2026-12-02T14:48:21.691Z",
+   "exitCode": 0,
+   "log": "suites/arm-py.log",
+   "logSha256": "6e34fe9936053b4f08a6fc0ebd49d55f32211073965e006a88a5c2ec42ae9ff0",
+   "repo": "source",
+   "kind": "pytest",
+   "result": {
+    "file": "suites/arm-py.xml",
+    "sha256": "ed695ec6574d6d4eaa474de4443a1a5e46e26d607529da35b17dfe973775e591",
+    "summary": {
+     "passed": 78,
+     "failed": 0,
+     "skipped": 0,
+     "total": 78
+    }
+   }
+  },
+  {
+   "id": "arm-worker",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/webots-arm-worker.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-worker.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:48:21.691Z",
+   "finishedAt": "2026-12-02T14:48:31.809Z",
+   "exitCode": 0,
+   "log": "suites/arm-worker.log",
+   "logSha256": "27ccbbb78268e95b0d514317f6ddfb4727c8e7b867bcf3a5986b450bf373c192",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/arm-worker.json",
+    "sha256": "3abaaa4adaebcf42fb8b9f813c2a34d4f1fafb63a619be76dbe23ab195d0e6bb",
+    "summary": {
+     "passed": 5,
+     "failed": 0,
+     "skipped": 0,
+     "total": 5
+    }
+   }
+  },
+  {
+   "id": "arm-programs",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/webots-arm-programs.test.ts tests/unit/webots-arm-ports.test.ts tests/unit/mock-arm-tracking.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-programs.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:48:31.810Z",
+   "finishedAt": "2026-12-02T14:48:42.091Z",
+   "exitCode": 0,
+   "log": "suites/arm-programs.log",
+   "logSha256": "06675a258c9bcd3c4d47dffa5a8023a58f339340594280279943d5a01936da06",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/arm-programs.json",
+    "sha256": "922361931a36a1a55bc46522cdbceb6bf91505ab4a7f7533e9860e42ed93d89d",
+    "summary": {
+     "passed": 25,
+     "failed": 0,
+     "skipped": 0,
+     "total": 25
+    }
+   }
+  },
+  {
+   "id": "arm-bv01",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/webots-arm-bv01.test.ts tests/integration/webots-arm-double.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-bv01.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:48:42.092Z",
+   "finishedAt": "2026-12-02T14:50:07.846Z",
+   "exitCode": 0,
+   "log": "suites/arm-bv01.log",
+   "logSha256": "62339f73b673815e25de499412c5b2b9c21ecd192de3b73a71156d5fe44ddafe",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/arm-bv01.json",
+    "sha256": "930f5dbffe1294fc52d9be2f1e78ce91a02e592f50b58d36fb38af235c8bee69",
+    "summary": {
+     "passed": 7,
+     "failed": 0,
+     "skipped": 0,
+     "total": 7
+    }
+   }
+  },
+  {
+   "id": "arm-faults",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/integration/webots-arm-faults.test.ts tests/integration/webots-arm-readiness.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-faults.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:50:07.847Z",
+   "finishedAt": "2026-12-02T14:53:22.926Z",
+   "exitCode": 0,
+   "log": "suites/arm-faults.log",
+   "logSha256": "0db0eff4e4037ad61ec407226c7978ad3fbacf6e9507ab9eb3127a8db88d146d",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/arm-faults.json",
+    "sha256": "c5361b539367ff48e894b30fabc6b25bca80d11dd8de2c0470237c2979973c1b",
+    "summary": {
+     "passed": 11,
+     "failed": 0,
+     "skipped": 0,
+     "total": 11
+    }
+   }
+  },
+  {
+   "id": "arm-regress",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/node_modules/vitest/vitest.mjs run tests/unit/bv01-mock-golden.test.ts tests/integration/lab-v2-arm.test.ts tests/security/webots-authority.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/arm-regress.json --reporter=default",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:53:22.927Z",
+   "finishedAt": "2026-12-02T14:53:36.605Z",
+   "exitCode": 0,
+   "log": "suites/arm-regress.log",
+   "logSha256": "ca6b50c45e1b592f78efdf3fb24a32ebff2d61ddf0134312f1ecc6fc8e54e5eb",
+   "repo": "source",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/arm-regress.json",
+    "sha256": "1d2e56ef582c385c3492a7aff85a19bbed78eaaa63c2220a6c00c7818db79499",
+    "summary": {
+     "passed": 16,
+     "failed": 0,
+     "skipped": 0,
+     "total": 16
+    }
+   }
+  },
+  {
+   "id": "lab-arm-unit",
+   "command": "LAB_V2_CLEAN_EXPORT=1 MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/node_modules/vitest/vitest.mjs run tests/unit/arm-chain.test.ts tests/unit/webots-coffee.test.ts tests/unit/twin-workspace.test.ts tests/integration/webots-launcher.test.ts tests/integration/runtime-artifact.test.ts --reporter=json --outputFile=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/lab-arm-unit.json --reporter=default",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T14:53:36.606Z",
+   "finishedAt": "2026-12-02T14:53:38.634Z",
+   "exitCode": 0,
+   "log": "suites/lab-arm-unit.log",
+   "logSha256": "b6b84bf02c6e3eac87eb918a48db9da90a31f794d2657baf91bfa75a8f37bbbc",
+   "repo": "lab",
+   "kind": "vitest",
+   "result": {
+    "file": "suites/lab-arm-unit.json",
+    "sha256": "2592445cf867c5df3419ce98ab5382684a15e4eb8c3ea1a9b04b6947eda635ce",
+    "summary": {
+     "passed": 30,
+     "failed": 0,
+     "skipped": 0,
+     "total": 30
+    }
+   }
+  },
+  {
+   "id": "lab-e2e-webots-coffee",
+   "command": "LAB_PW_JSON=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/suites/lab-e2e-webots-coffee.json LAB_IRSIM_SCREENSHOTS=<workspace>/evidence-archive/r6-chain-6cc68e05/r11/screens MEKONIQ_WEBOTS_HOME=/Applications/Webots.app <home>/.nvm/versions/node/v24.22.2/bin/node <workspace>/source/apps/lab/scripts/test-irsim-e2e.mjs --provider webots webots-coffee.spec.ts",
+   "cwd": "apps/lab",
+   "startedAt": "2026-12-02T14:53:38.634Z",
+   "finishedAt": "2026-12-02T14:54:04.203Z",
+   "exitCode": 0,
+   "log": "suites/lab-e2e-webots-coffee.log",
+   "logSha256": "f730448b914bbe7b47c9c2cc4bc8bd64f20748e3b3368924460ccbbe86666629",
+   "repo": "lab",
+   "kind": "playwright",
+   "result": {
+    "file": "suites/lab-e2e-webots-coffee.json",
+    "sha256": "8a919a276b4e45654ecec3744c0d40512fec68c78a023849dc039e53218df548",
+    "summary": {
+     "passed": 1,
+     "failed": 0,
+     "skipped": 0,
+     "total": 1
+    }
+   }
+  }
+ ],
+ "commands": [
+  {
+   "id": "licenses",
+   "command": "<home>/.nvm/versions/node/v24.22.2/bin/node scripts/portable-licenses.mjs --check",
+   "cwd": "source",
+   "startedAt": "2026-12-02T14:54:04.204Z",
+   "finishedAt": "2026-12-02T14:54:04.614Z",
+   "exitCode": 0,
+   "log": "suites/licenses.log",
+   "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+ ],
+ "performance": null,
+ "cases": {
+  "WA01": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-static",
+    "suite:arm-py"
+   ]
+  },
+  "WA02": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-worker"
+   ]
+  },
+  "WA03": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-worker",
+    "suite:arm-py"
+   ]
+  },
+  "WA04": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-programs"
+   ]
+  },
+  "WA05": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-bv01"
+   ]
+  },
+  "WA06": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-faults"
+   ]
+  },
+  "WA07": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-bv01"
+   ]
+  },
+  "WA08": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-bv01",
+    "suite:lab-arm-unit"
+   ]
+  },
+  "INT13": {
+   "status": "tested",
+   "evidence": [
+    "suite:lab-e2e-webots-coffee",
+    "suite:lab-arm-unit"
+   ]
+  },
+  "INT14": {
+   "status": "tested",
+   "evidence": [
+    "suite:arm-static",
+    "suite:arm-regress",
+    "suite:arm-faults"
+   ]
+  },
+  "REG02": {
+   "status": "tested",
+   "evidence": [
+    "record:linkforge-irsim",
+    "record:mock-regression",
+    "record:r1"
+   ]
+  }
+ },
+ "gates": {
+  "G-WA1": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "WA01",
+    "WA02",
+    "WA03"
+   ]
+  },
+  "G-WA2": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "WA04",
+    "WA05",
+    "WA06",
+    "WA07",
+    "WA08"
+   ]
+  },
+  "G-INT3": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "INT13",
+    "INT14"
+   ]
+  },
+  "G-REG2": {
+   "status": "tested",
+   "accepted": false,
+   "cases": [
+    "REG02"
+   ]
+  }
+ },
+ "notRun": [],
+ "artifacts": [
+  {
+   "file": "irsim-record.json",
+   "sha256": "53a9b97ef530c747780c410819985e2490b1b38aa21067c60056ff4b6a101820",
+   "bytes": 357980
+  },
+  {
+   "file": "mock-regression.json",
+   "sha256": "181c4bc782da5be596f8d3fb92179bd0a6ba991d7160f31d4a9d3f090c2b2896",
+   "bytes": 60115
+  },
+  {
+   "file": "r1-record.json",
+   "sha256": "655612fd3b751ebecca0528d85019b4e80ee9c8067df871036453c6e22bbc1c8",
+   "bytes": 577759
+  },
+  {
+   "file": "screens/webots-coffee.png",
+   "sha256": "37f57db74454f0bf9bd632dd13c13b33087ec4396a077e81f62e9ee98d05d698",
+   "bytes": 198541
+  },
+  {
+   "file": "suites/arm-bv01.json",
+   "sha256": "930f5dbffe1294fc52d9be2f1e78ce91a02e592f50b58d36fb38af235c8bee69",
+   "bytes": 3554
+  },
+  {
+   "file": "suites/arm-bv01.log",
+   "sha256": "62339f73b673815e25de499412c5b2b9c21ecd192de3b73a71156d5fe44ddafe",
+   "bytes": 1246
+  },
+  {
+   "file": "suites/arm-faults.json",
+   "sha256": "c5361b539367ff48e894b30fabc6b25bca80d11dd8de2c0470237c2979973c1b",
+   "bytes": 5138
+  },
+  {
+   "file": "suites/arm-faults.log",
+   "sha256": "0db0eff4e4037ad61ec407226c7978ad3fbacf6e9507ab9eb3127a8db88d146d",
+   "bytes": 2172
+  },
+  {
+   "file": "suites/arm-programs.json",
+   "sha256": "922361931a36a1a55bc46522cdbceb6bf91505ab4a7f7533e9860e42ed93d89d",
+   "bytes": 9910
+  },
+  {
+   "file": "suites/arm-programs.log",
+   "sha256": "06675a258c9bcd3c4d47dffa5a8023a58f339340594280279943d5a01936da06",
+   "bytes": 1102
+  },
+  {
+   "file": "suites/arm-py.log",
+   "sha256": "6e34fe9936053b4f08a6fc0ebd49d55f32211073965e006a88a5c2ec42ae9ff0",
+   "bytes": 179
+  },
+  {
+   "file": "suites/arm-py.xml",
+   "sha256": "ed695ec6574d6d4eaa474de4443a1a5e46e26d607529da35b17dfe973775e591",
+   "bytes": 9524
+  },
+  {
+   "file": "suites/arm-regress.json",
+   "sha256": "1d2e56ef582c385c3492a7aff85a19bbed78eaaa63c2220a6c00c7818db79499",
+   "bytes": 6468
+  },
+  {
+   "file": "suites/arm-regress.log",
+   "sha256": "ca6b50c45e1b592f78efdf3fb24a32ebff2d61ddf0134312f1ecc6fc8e54e5eb",
+   "bytes": 862
+  },
+  {
+   "file": "suites/arm-static.json",
+   "sha256": "527f677c7df95f522a75f25e543c1b9c5a00ab61534659f10be8036226fffcf7",
+   "bytes": 7010
+  },
+  {
+   "file": "suites/arm-static.log",
+   "sha256": "d09be02fea29db2541abd3b0646a0ead862280161c8c3bd52b9d92dce9962a6e",
+   "bytes": 485
+  },
+  {
+   "file": "suites/arm-worker.json",
+   "sha256": "3abaaa4adaebcf42fb8b9f813c2a34d4f1fafb63a619be76dbe23ab195d0e6bb",
+   "bytes": 2431
+  },
+  {
+   "file": "suites/arm-worker.log",
+   "sha256": "27ccbbb78268e95b0d514317f6ddfb4727c8e7b867bcf3a5986b450bf373c192",
+   "bytes": 919
+  },
+  {
+   "file": "suites/lab-arm-unit.json",
+   "sha256": "2592445cf867c5df3419ce98ab5382684a15e4eb8c3ea1a9b04b6947eda635ce",
+   "bytes": 10254
+  },
+  {
+   "file": "suites/lab-arm-unit.log",
+   "sha256": "b6b84bf02c6e3eac87eb918a48db9da90a31f794d2657baf91bfa75a8f37bbbc",
+   "bytes": 812
+  },
+  {
+   "file": "suites/lab-e2e-webots-coffee.json",
+   "sha256": "8a919a276b4e45654ecec3744c0d40512fec68c78a023849dc039e53218df548",
+   "bytes": 4175
+  },
+  {
+   "file": "suites/lab-e2e-webots-coffee.log",
+   "sha256": "f730448b914bbe7b47c9c2cc4bc8bd64f20748e3b3368924460ccbbe86666629",
+   "bytes": 1093
+  },
+  {
+   "file": "suites/licenses.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "case": "VEN04",
+ "venue": {
+  "id": "venue-r6-sample",
+  "revision": 1,
+  "digest": "9ce206fff349e6789a99792bfee81ca9cb8c602f46bce348db91a824ce497198"
+ },
+ "scene": {
+  "worldId": "venue-r6-sample",
+  "worldRevision": 1,
+  "sceneDigest": "cbd657b710d80be69af0cfc7488184a21b3f8305b043e9710bb29ed2194a48d9"
+ },
+ "bundleDigest": "2ba19e3d1b1c1b35264e1ca287d9bbc2d14411d884da853013c2da1fdf778b1b",
+ "scenario": {
+  "id": "IR-VEN-FD01",
+  "revision": 1,
+  "hash": "708ee12b8b6102ca702c44ed520797a011c301b08207370eb6111b268d359283",
+  "basedOn": {
+   "id": "FD01",
+   "revision": 1
+  }
+ },
+ "seed": 5,
+ "outcome": {
+  "status": "completed",
+  "served": "1",
+  "tick": 3456,
+  "simTimeNs": "69120000000"
+ }
+}

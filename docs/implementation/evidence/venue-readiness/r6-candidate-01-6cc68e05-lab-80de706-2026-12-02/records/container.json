@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "accepted": false,
+  "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+  "cld01": {
+    "status": "tested",
+    "platform": "linux/arm64",
+    "imageTag": "mekoniq-lab-runtime:r4-6cc68e05",
+    "imageId": "sha256:1064de606ac6f56424a933789fb9e94747eca96be8fd0a0c35ec6ea76bc216fc",
+    "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+    "result": {
+      "file": "cld01.json",
+      "sha256": "ecd9c4496647889a20001ec691d4cb13a7abce90c0920fed799526ca00739261"
+    }
+  },
+  "cld02": {
+    "status": "not_run",
+    "reason": "native_linux_x86_64_host_required (scripts/r4-cld02.sh); amd64 build skipped"
+  }
+}

@@ -1,0 +1,215 @@
+{
+ "schemaVersion": 1,
+ "accepted": false,
+ "release": "r6",
+ "candidateId": "r6-candidate-01",
+ "sourceCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+ "labCommit": "80de7069c9da31af4f487e9992a7b8ef02983989",
+ "identityStable": true,
+ "guardCommit": "6cc68e053b8588d292de31e8cbf347b5ed84751f",
+ "rawArchive": "robot/evidence-archive/r6-chain-6cc68e05/ (outside git; guards need the extracted archive)",
+ "cases": {
+  "total": 22,
+  "tested": 19,
+  "notRun": [
+   {
+    "id": "CLD07",
+    "reason": "artifact not_run: PUSH_ORDER_PENDING"
+   },
+   {
+    "id": "CLD08",
+    "reason": "artifact not_run: DEPLOY_ORDER_PENDING"
+   },
+   {
+    "id": "CLD09",
+    "reason": "artifact not_run: PUSH_ORDER_PENDING"
+   }
+  ]
+ },
+ "gates": {
+  "G-VEN1": "tested",
+  "G-CLR1": "tested",
+  "G-RDY1": "tested",
+  "G-IMP1": "tested",
+  "G-WEB4": "tested",
+  "G-REG7": "tested",
+  "G-CLOUD4": "not_run"
+ },
+ "externalGates": {
+  "G-SITE1": "blocked_external",
+  "G-HW-VEN": "blocked_external"
+ },
+ "records": {
+  "r6-candidate-01": {
+   "file": "qualification.json",
+   "sha256": "79488ab780b42f3eb74c8c9cdad4d5fdccaaaa6c10d26bcb5138893f14634592",
+   "rawPath": "r6-candidate-01/qualification.json"
+  },
+  "r5-r6-chain": {
+   "file": "records/r5-qualification.json",
+   "sha256": "560dcefea6e6225063024c09ca0a2d2b2c3071752b26eff5e08ec59191538022",
+   "rawPath": "r5-r6-chain/qualification.json"
+  },
+  "r4-r6-chain": {
+   "file": "records/r4-qualification.json",
+   "sha256": "4ea40247395876eaa6cca23674977f3ded5bdbe74b4ae50b070903ea0d1c3182",
+   "rawPath": "r4-r6-chain/qualification.json"
+  },
+  "irsim": {
+   "file": "records/irsim-qualification.json",
+   "sha256": "53a9b97ef530c747780c410819985e2490b1b38aa21067c60056ff4b6a101820",
+   "rawPath": "irsim/qualification.json"
+  },
+  "r1": {
+   "file": "records/r1-qualification.json",
+   "sha256": "655612fd3b751ebecca0528d85019b4e80ee9c8067df871036453c6e22bbc1c8",
+   "rawPath": "r1/qualification.json"
+  },
+  "r1.1": {
+   "file": "records/r11-qualification.json",
+   "sha256": "90c537233959d974ac6f6bfc98eafbec589f086d65247887471676068d7ebca8",
+   "rawPath": "r11/qualification.json"
+  },
+  "r2a": {
+   "file": "records/r2a-qualification.json",
+   "sha256": "6364667649de10ed8ac50982acd653d0343913d52c7b99ba23b63488fe7de076",
+   "rawPath": "r2a/qualification.json"
+  },
+  "r2b": {
+   "file": "records/r2b-qualification.json",
+   "sha256": "d6502ab7588fa5d0feb963d676b7a6296ada934278fdcbda68f36dcc74cc625a",
+   "rawPath": "r2b/qualification.json"
+  }
+ },
+ "campaigns": {
+  "cil-v2": {
+   "file": "records/cil-v2-campaign.json",
+   "sha256": "3f6266d25004b39c132b7d3cfc01f333442c79611db5839fdcf8e30ce21cbde4",
+   "rawPath": "cil-v2/campaign.json"
+  },
+  "bench-v2": {
+   "file": "records/bench-v2-campaign.json",
+   "sha256": "4bd1d442fa67b59d3ccdbb92b04fabbf85e2e666fec082f4359ebeb35a5de7f5",
+   "rawPath": "bench-v2/campaign.json"
+  },
+  "fault-v1": {
+   "file": "records/fault-v1-campaign.json",
+   "sha256": "b351e2a85f798e36d0ac0184a70475f5bdbec0f8324cca99b6eb281e75124af3",
+   "rawPath": "fault-v1/campaign.json"
+  },
+  "tray-v1": {
+   "file": "records/tray-v1-campaign.json",
+   "sha256": "437f70a1f6c499041ea47206fc5e9ee927beb86131c269ebf0acc04b9eaa7943",
+   "rawPath": "tray-v1/campaign.json"
+  },
+  "perception-gap-v1": {
+   "file": "records/perception-gap-v1-campaign.json",
+   "sha256": "0e23050cd6f98f8380fdc987ba1904bc9fa9a492a485f649d92a88386702786f",
+   "rawPath": "perception-gap-v1/campaign.json"
+  },
+  "mj-cell-recovery-v2": {
+   "file": "records/mj-cell-recovery-v2-campaign.json",
+   "sha256": "11a8cbe32e24ee5c28096ddf6e281c59bc6ef718abc5062c7a48257c8a3ec7c4",
+   "rawPath": "mj-cell-recovery-v2/campaign.json"
+  },
+  "stop-v1": {
+   "file": "records/stop-v1-campaign.json",
+   "sha256": "d46b4f7d5d7b8047fe4bf9d0460383938e4fb82302bea3364de78152a9d1478d",
+   "rawPath": "stop-v1/campaign.json"
+  },
+  "stop-v1-summary": {
+   "file": "records/stop-v1-summary.json",
+   "sha256": "f5a1624e23d1ff754cc151f2fb83fc87d672aae6cd28c748ec49827b020563cb",
+   "rawPath": "stop-v1/summary.json"
+  }
+ },
+ "other": {
+  "container": {
+   "file": "records/container.json",
+   "sha256": "327bd2ea45816b65ff16973235f2a5035e04f0edb9e026f979caaa55e9338af3",
+   "rawPath": "container/container.json"
+  },
+  "containerR5": {
+   "file": "records/container-r5.json",
+   "sha256": "19c6e78b24323bdf8c631a00a92696c7895b0392e9489a0338b0390ac66204c9",
+   "rawPath": "container-r5/container.json"
+  },
+  "mockRegression": {
+   "file": "records/regression-manifest.json",
+   "sha256": "181c4bc782da5be596f8d3fb92179bd0a6ba991d7160f31d4a9d3f090c2b2896",
+   "rawPath": "regression/manifest.json"
+  },
+  "calibrationRecord": {
+   "file": "records/calibration-record.json",
+   "sha256": "8cc01259b6eef7d239d273775bd35a9b6abcaa1d399e3a129e5fb74e4561c9ad",
+   "rawPath": "calibration/calibration-record.json"
+  }
+ },
+ "venueArtifacts": {
+  "venue-mission": {
+   "file": "records/venue-mission.json",
+   "sha256": "952dad445304732446e7ab4734a5be2e81edfc71cdedf4c930b148b042fc25ad",
+   "rawPath": "r6-candidate-01/suites/ven-irsim/artifacts/venue-mission.json"
+  },
+  "fleet-comparison": {
+   "file": "records/fleet-comparison.json",
+   "sha256": "ae9e758e3b861a3fa4275acec419d22c38055825f99a97350fa3ede1f7e50a05",
+   "rawPath": "r6-candidate-01/suites/ven-irsim/artifacts/fleet-comparison.json"
+  },
+  "readiness-report": {
+   "file": "records/readiness-report.json",
+   "sha256": "f1262560cfbf6ec04990e3e4ba66390579fb8af2439a219c2dd4587dc5995cee",
+   "rawPath": "r6-candidate-01/suites/ven-irsim/artifacts/readiness-report.json"
+  }
+ },
+ "chain": {
+  "driver": "robot/evidence-archive/r6-handover-6cc68e05/run-r6-chain-v1.sh",
+  "timeline": {
+   "file": "status.ndjson",
+   "sha256": "ffcae667c1636de338c23c507526e20209bd561a1a6b72c4a1c5e8c41d13f9ac"
+  },
+  "notes": [
+   "every step exit 0 in one run (finished [\"0\",\"1\"]), 2026-12-02 13:25Z to 23:29Z; in-chain guards 17c (r2b), 27 (R4) and 34 (R6) passed; 31 read the R5 record back with scripts/r5-readback.mjs",
+   "REG07 reads r5-r6-chain (same tuple): 42/48, G-VIO1 and G-CLOUD3 not_run (both cut when R5 closed; CLD05 not run at this tuple)",
+   "three earlier attempts failed and are kept: r6-chain-ef4b7c57 (01-container, test listings without irsim_2d), r6-chain-b22363ad (02-regression, two load flakes that pass alone), r6-chain-b22363ad-2 (17a, LinkForge crash case timed out at 5 s under load)"
+  ],
+  "logs": {
+   "17c-r2b-guard.log": {
+    "file": "logs/17c-r2b-guard.log",
+    "sha256": "e5bea72bb76e203ebf32142fee3700b8d014e6f5ed485cb27e5255ac66f85e39"
+   },
+   "26-r4.log": {
+    "file": "logs/26-r4.log",
+    "sha256": "b8bf0f4b939636795f34aaa1ecf0b72448edc98762b9b192d96349e7971ecb72"
+   },
+   "27-acceptance-guard.log": {
+    "file": "logs/27-acceptance-guard.log",
+    "sha256": "e9af3e50cb82b2e0aacbf2a6ef600171f4e88d62f7a411807a527a130e5893b6"
+   },
+   "29-container-r5.log": {
+    "file": "logs/29-container-r5.log",
+    "sha256": "1067d25a99ba898439fd64ae9ed51f48093cc97378115285347fde3f6f6b9e1f"
+   },
+   "30-r5.log": {
+    "file": "logs/30-r5.log",
+    "sha256": "49c3b1f0b873bf2cc7d37b0d10c66e839a6716a799199998225d252e98159a33"
+   },
+   "31-r5-readback.log": {
+    "file": "logs/31-r5-readback.log",
+    "sha256": "af454c4ee37aabbab6b6d4da4ba3680c77ba22d39f8809ed96001ce599de555a"
+   },
+   "32-r6.log": {
+    "file": "logs/32-r6.log",
+    "sha256": "ab6675ba2c989c90d635d494836498d54468b64e5da9ae655af03bb6ca5f2639"
+   },
+   "33-r6-readback.log": {
+    "file": "logs/33-r6-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   },
+   "34-r6-guard.log": {
+    "file": "logs/34-r6-guard.log",
+    "sha256": "57bde3d7abb80e6b1eb9318f092c7c69ae0a96c46c1147232773a746e468d8ae"
+   }
+  }
+ }
+}
