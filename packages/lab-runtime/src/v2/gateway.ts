@@ -24,6 +24,12 @@ import {STOP_FUNCTIONS,validateStopSchedule} from './control/stop-functions';
 import {ELECTRICAL_CAPABILITY,ENGINEERING_CAPABILITY,EngineeringError,type EngineeringService,type LockedEngineering} from '../engineering/gateway';
 import {BENCH_AMPLITUDES,BENCH_MAX_TICKS,BENCH_SIGNAL_KINDS,BENCH_WHEEL_DIRECTION,SUGGEST_OPTIONS} from './control/bench-signals';
 import {benchIdleLease,type BenchCatalog,type BenchInfo} from './control/bench-runner';
+import {admitVenue,type VenueSpatialModelV1} from '../venue/contracts';
+import {compareFleet} from '../venue/fleet';
+import {projectVenueWorld} from '../venue/projection';
+import type {RunReport} from './report';
+/** R6: venue admission and readiness reports (needs the engineering service for the report). */
+export const VENUE_CAPABILITY='venue_readiness_v1';
 /** Hooks into the v1 gateway so v2 shares its pairing token, body parser and response helper without importing it. */
 export interface V2Deps {
  worldExperiments?:boolean;sourceCommit:string;schemaHash:string;now:()=>number;catalog?:CapabilityCatalog;
@@ -137,7 +143,7 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    ...deps.modelMaturity?{modelMaturity:structuredClone(deps.modelMaturity),...deps.calibrationConfigDigests?{calibrationConfigDigests:{...deps.calibrationConfigDigests}}:{}}:{},
    ...deps.driveFaultContext?{faultCatalog:Object.entries(DRIVE_FAULTS).filter(([,f])=>!f.campaignOnly).map(([id,f])=>({id,layer:f.layer,target:f.target,appliedBy:f.appliedBy,params:structuredClone(f.params)}))}:{},
    // a capability is advertised only when the server can execute it now: irsim_navigation_v1 needs the live portable provider and engineering bundles
-   capabilities:[...deps.worldExperiments?['web_replay_package_v1','sim3d_world_experiments_v1','sim3d_belief_grasp_v1']:[],...deps.engineering?[ENGINEERING_CAPABILITY]:[],...deps.engineering?.electrical?[ELECTRICAL_CAPABILITY]:[],...deps.engineering&&enabled.has('irsim_2d')&&catalog.backends.some(b=>b.id==='irsim_2d'&&b.installed&&b.reachable)?['irsim_navigation_v1']:[],...deps.engineering&&enabled.has('webots_3d')&&catalog.backends.some(b=>b.id==='webots_3d'&&b.installed&&b.reachable)?['sim3d_navigation_v1']:[],
+   capabilities:[...deps.worldExperiments?['web_replay_package_v1','sim3d_world_experiments_v1','sim3d_belief_grasp_v1']:[],...deps.engineering?[ENGINEERING_CAPABILITY,VENUE_CAPABILITY]:[],...deps.engineering?.electrical?[ELECTRICAL_CAPABILITY]:[],...deps.engineering&&enabled.has('irsim_2d')&&catalog.backends.some(b=>b.id==='irsim_2d'&&b.installed&&b.reachable)?['irsim_navigation_v1']:[],...deps.engineering&&enabled.has('webots_3d')&&catalog.backends.some(b=>b.id==='webots_3d'&&b.installed&&b.reachable)?['sim3d_navigation_v1']:[],
     // the arm plant needs no engineering bundle: its scene is built from the run's project
     ...enabled.has('webots_arm')&&catalog.backends.some(b=>b.id==='webots_arm'&&b.installed&&b.reachable)?['sim3d_arm_v1']:[],
     ...deps.engineering&&enabled.has('mujoco_3d')&&catalog.backends.some(b=>b.id==='mujoco_3d'&&b.installed&&b.reachable)?['sim3d_mujoco_mobile_v1','sim3d_payload_experiments_v1']:[],
@@ -170,6 +176,30 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
   if(!session||deps.now()>=session.expiresAt)return deny(response,401,'SESSION_REQUIRED',[]);
   // a bearer session is never attached by the browser on its own, so it carries no CSRF risk
   const csrfValid=()=>bearer||deps.same(String(request.headers['x-csrf-token']??''),session.csrf);
+  // R6: venue admission (pure: issues and the projected world) and the readiness report of a compiled venue bundle, with the fleet comparison of two (or four) runs this session may read
+  const venueRoute=/^\/venue\/(admit|report)$/.exec(sub);
+  if(venueRoute){
+   if(method!=='POST')return deny(response,405,'METHOD_NOT_ALLOWED',[]);
+   if(!csrfValid())return deny(response,403,'CSRF_INVALID',[]);
+   if(venueRoute[1]==='admit'){
+    const body=await deps.readBody(request,2*1024*1024),extra=Object.keys(body).filter(k=>k!=='venue');
+    if(extra.length||!body.venue||typeof body.venue!=='object'){const issues=extra.map(k=>({path:'',code:classifyField(k),message:`Property "${k}" is not allowed`}));return deny(response,422,'INVALID_VENUE_REQUEST',codesOf(issues),issues);}
+    const check=admitVenue(body.venue);
+    return send(response,200,{ok:check.ok,issues:check.issues,world:check.ok?projectVenueWorld(body.venue as VenueSpatialModelV1).world:null});
+   }
+   if(!deps.engineering)return deny(response,400,'ENGINEERING_CAPABILITY_REQUIRED',['ENGINEERING_CAPABILITY_REQUIRED']);
+   const body=await deps.readBody(request,64*1024),extra=Object.keys(body).filter(k=>!['engineeringRef','robotId','fleet'].includes(k));
+   const fleetIds=body.fleet===undefined||body.fleet===null?null:body.fleet as Record<string,unknown>,FLEET_KEYS=['single','double','repeatSingle','repeatDouble'];
+   const badFleet=fleetIds!==null&&(typeof fleetIds!=='object'||Object.keys(fleetIds).some(k=>!FLEET_KEYS.includes(k))||typeof fleetIds.single!=='string'||typeof fleetIds.double!=='string'||Object.values(fleetIds).some(v=>typeof v!=='string'));
+   if(extra.length||badFleet||!body.engineeringRef||typeof body.robotId!=='string'){const issues=extra.map(k=>({path:'',code:classifyField(k),message:`Property "${k}" is not allowed`}));return deny(response,422,'INVALID_VENUE_REQUEST',codesOf(issues),issues);}
+   let fleet=null;
+   if(fleetIds){
+    const reports:Record<string,RunReport>={};
+    for(const [k,id] of Object.entries(fleetIds)){const e=runs.get(id as string);if(!e||!readable(e,sessionId))return deny(response,404,'RUN_NOT_FOUND',[]);reports[k]=await e.run.report() as RunReport;}
+    try{fleet=compareFleet(reports.single!,reports.double!,{single:reports.repeatSingle,double:reports.repeatDouble});}catch(e){const code=String((e as Error).message);return deny(response,409,code,[code]);}
+   }
+   try{return send(response,200,await deps.engineering.venueReport(sessionId,body.engineeringRef,body.robotId,fleet));}catch(e){return engineeringFailed(response,e);}
+  }
   const electricalRoute=/^\/engineering\/electrical(?:\/(compare)|\/([0-9a-f]{64})(\/package)?)?$/.exec(sub);
   if(electricalRoute){
    if(!deps.engineering?.electrical)return deny(response,400,'ELECTRICAL_CAPABILITY_REQUIRED',['ELECTRICAL_CAPABILITY_REQUIRED']);

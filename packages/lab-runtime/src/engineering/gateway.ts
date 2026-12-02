@@ -10,6 +10,11 @@ import {createBundleStore,type BundleManifest} from './bundle-store';
 import {loadCatalog,type CatalogResult} from './catalog';
 import {validateBundleReceipt,validateEngineeringProject,validateEngineeringRef} from './contracts';
 import {compileElectrical} from './electrical/compile';
+import type {ClearanceAssessmentV1} from '../venue/clearance';
+import type {VenueSpatialModelV1} from '../venue/contracts';
+import type {FleetComparisonV1} from '../venue/fleet';
+import {projectVenueWorld} from '../venue/projection';
+import {buildReadinessReport,type VenueReadinessReportV1} from '../venue/report';
 import {ELECTRICAL_SCHEMA_HASH,validateElectricalDesign,type ElectricalDesignV1} from './electrical/contracts';
 import {loadDriveBase,loadElectricalDocuments} from './electrical/documents-store';
 import {createElectricalStore} from './electrical/store';
@@ -180,6 +185,24 @@ export function createEngineeringService(options:EngineeringServiceOptions){
    const checked=validateNavigationDocument(scene);
    if(!entry||!checked.ok||checked.value.documentType!=='navigation-scene'||scene.inputs?.project?.digest!==r.projectDigest)throw new EngineeringError('ENGINEERING_IDENTITY_MISMATCH',409,['NAVIGATION_SCENE']);
    return {ref:r,project,runtimeProjection:{project:runtime,assets},navigation:{path:'navigation-scene.json',sha256:entry.sha256,sceneDigest:String(scene.sceneDigest)}};
+  },
+  /**
+   * R6-07: the readiness report of a compiled venue bundle this session may read, for one of its robots. Venue and clearance come from the bundle (never the request);
+   * `fleet` is the comparison the gateway built from run reports of this session. The fleet's venue must be this bundle's venue revision and world.
+   */
+  async venueReport(sessionId:string,ref:unknown,robotId:unknown,fleet:FleetComparisonV1|null):Promise<VenueReadinessReportV1>{
+   if(typeof robotId!=='string'||!ROBOT_ID.test(robotId))throw new EngineeringError('INVALID_ROBOT_ID',400);
+   if(!validateEngineeringRef(ref).ok)throw new EngineeringError('INVALID_ENGINEERING_REF',400);
+   const r=ref as EngineeringRef;
+   if(!await store.authorizeBundle(sessionId,r.bundleDigest))throw new EngineeringError('ENGINEERING_BUNDLE_FORBIDDEN',403);
+   const manifest=await store.readManifest(r.bundleDigest);
+   if(!manifest)throw new EngineeringError('ENGINEERING_CLOSURE_MISSING',409,['MANIFEST']);
+   if(manifest.projectDigest!==r.projectDigest)throw new EngineeringError('ENGINEERING_IDENTITY_MISMATCH',409);
+   if(!manifest.files.some(f=>f.path==='venue-spatial-model.json'))throw new EngineeringError('VENUE_NOT_IN_BUNDLE',409);
+   if(!manifest.files.some(f=>f.path===`venue-clearance/${robotId}.json`))throw new EngineeringError('ROBOT_NOT_IN_BUNDLE',404);
+   const venue=await readFileJson<VenueSpatialModelV1>(manifest,'venue-spatial-model.json'),assessment=await readFileJson<ClearanceAssessmentV1>(manifest,`venue-clearance/${robotId}.json`);
+   if(fleet&&(fleet.single.world.hash!==hashJson(projectVenueWorld(venue).world)||fleet.double.world.hash!==fleet.single.world.hash))throw new EngineeringError('FLEET_VENUE_MISMATCH',409);
+   try{return buildReadinessReport(venue,assessment,fleet,r.bundleDigest);}catch(e){throw new EngineeringError(String((e as Error).message).split(' ')[0]!,409);}
   },
   /**
    * Shadow validation of one robot of a compiled bundle. The physical model is re-derived from the bundle's own files (never from caller input), the URDF is the

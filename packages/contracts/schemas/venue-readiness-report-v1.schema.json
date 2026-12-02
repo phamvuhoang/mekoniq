@@ -699,7 +699,8 @@
                   "additionalProperties": false,
                   "required": [
                     "id",
-                    "revision"
+                    "revision",
+                    "hash"
                   ],
                   "properties": {
                     "id": {
@@ -707,6 +708,9 @@
                     },
                     "revision": {
                       "type": "integer"
+                    },
+                    "hash": {
+                      "type": "string"
                     }
                   }
                 },
@@ -883,7 +887,8 @@
                   "additionalProperties": false,
                   "required": [
                     "id",
-                    "revision"
+                    "revision",
+                    "hash"
                   ],
                   "properties": {
                     "id": {
@@ -891,6 +896,9 @@
                     },
                     "revision": {
                       "type": "integer"
+                    },
+                    "hash": {
+                      "type": "string"
                     }
                   }
                 },

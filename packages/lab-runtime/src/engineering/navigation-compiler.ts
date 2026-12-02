@@ -14,6 +14,7 @@ import type {EngineeringCompileInput,Problem} from './contracts';
 import {framePose} from './inertia';
 import type {CompilerPort} from './gateway';
 import {projectNavigationModel,robotHeightBandM,yawOf} from './navigation-model';
+import {assessClearance} from '../venue/clearance';
 import {venueSceneParts,venueWorldIssues} from '../venue/projection';
 import {projectPhysicalModel} from './physical-model';
 import {bytecodeEnv,isolatedPythonArgs} from './python-env';
@@ -138,6 +139,8 @@ export function createNavigationCompiler(o:NavigationCompilerOptions):CompilerPo
    const final=withSceneFiles(scene,worldFiles.map(f=>({path:f.path,sha256:f.sha256,bytes:f.bytes})));
    const extra:Record<string,unknown>={'navigation-scene.json':final,'navigation-policy.json':policy,...input.project.venue?{'venue-spatial-model.json':input.project.venue}:{}};
    physical.forEach(p=>{extra[`physical-model/${p.robotId}.json`]=p;});
+   // R6: the clearance check of every robot on the venue, from the same policy grid and height band the scene used (plan P-09..P-13)
+   if(input.project.venue)physical.forEach((p,i)=>{extra[`venue-clearance/${p.robotId}.json`]=assessClearance(input.project.venue!,models[i]!,policy,robotHeightBandM(p));});
    models.forEach(m=>{extra[`navigation-model/${m.robotId}.json`]=m;});
    const files=listed.map(f=>({path:f.path,sha256:f.sha256}));
    for(const [path,value] of Object.entries(extra)){
