@@ -13,6 +13,7 @@ import bundleSchema from '../../../contracts/schemas/engineering-bundle.schema.j
 import archiveSchema from '../../../contracts/schemas/engineering-project-archive.schema.json';
 import candidateSchema from '../../../contracts/schemas/engineering-candidate.schema.json';
 import venueSchema from '../../../contracts/schemas/venue-spatial-model-v1.schema.json';
+import venueReportSchema from '../../../contracts/schemas/venue-readiness-report-v1.schema.json';
 import {classifyField} from '../v2/contracts';
 export type {VenueSpatialModelV1,ActuatorModel,SensorModel,ProcessModel,ComponentRevision,EngineeringProject,EngineeringRef,EngineeringCompileInput,BundleReceipt,EngineeringArchive,EngineeringCandidate,Problem,ResolvedAssembly,CompiledScene};
 export type {Link,Joint,Port,Shape,Geometry,ModelRef,Instance,Connection,Assembly,Digest,Vec3,Pose,SourceRef,Scalar,EntityBinding,ResolvedModels,ModelDocument,Bom,BomLine,Placement,ResolvedPort,SceneFrame,WheelBinding} from '../../../contracts/generated/engineering';
@@ -20,7 +21,7 @@ export interface Checked{ok:boolean;problems:Problem[];}
 
 const ajv=new Ajv({allErrors:true,strict:true,discriminator:true});addFormats(ajv);
 // Cross-file $refs resolve by file name, exactly like the generator does.
-for(const [key,schema] of Object.entries({'lab-fault-schedule.schema.json':faultScheduleSchema,'cell-command.schema.json':cellCommandSchema,'cell-observation.schema.json':cellObservationSchema,'lab-project-v2.schema.json':projectV2Schema,'asset-revision.schema.json':assetSchema,'coffee-recipe.schema.json':recipeSchema,'engineering-component.schema.json':componentSchema,'engineering-project.schema.json':projectSchema,'engineering-bundle.schema.json':bundleSchema,'engineering-project-archive.schema.json':archiveSchema,'engineering-candidate.schema.json':candidateSchema,'venue-spatial-model-v1.schema.json':venueSchema}))ajv.addSchema(schema,key);
+for(const [key,schema] of Object.entries({'lab-fault-schedule.schema.json':faultScheduleSchema,'cell-command.schema.json':cellCommandSchema,'cell-observation.schema.json':cellObservationSchema,'lab-project-v2.schema.json':projectV2Schema,'asset-revision.schema.json':assetSchema,'coffee-recipe.schema.json':recipeSchema,'engineering-component.schema.json':componentSchema,'engineering-project.schema.json':projectSchema,'engineering-bundle.schema.json':bundleSchema,'engineering-project-archive.schema.json':archiveSchema,'engineering-candidate.schema.json':candidateSchema,'venue-spatial-model-v1.schema.json':venueSchema,'venue-readiness-report-v1.schema.json':venueReportSchema}))ajv.addSchema(schema,key);
 
 const problem=(code:string,path:string,detail:string):Problem=>({code,path,blocking:true,detail});
 function schemaProblems(errors:ErrorObject[]|null|undefined):Problem[]{
@@ -183,6 +184,7 @@ export const validateProcessModel=check<ProcessModel>('engineering-component.sch
 export const validateEngineeringProject=check<EngineeringProject>('engineering-project.schema.json',projectRules);
 /** Schema shape of a venue spatial model only; semantic admission (digest, frame, geometry, references) is venue/contracts.ts admitVenue. */
 export const validateVenueShape=check<VenueSpatialModelV1>('venue-spatial-model-v1.schema.json');
+export const validateVenueReport=check<import('../venue/report').VenueReadinessReportV1>('venue-readiness-report-v1.schema.json');
 export const validateEngineeringRef=check('engineering-bundle.schema.json#/definitions/EngineeringRef');
 export const validateBundleReceipt=check('engineering-bundle.schema.json#/definitions/BundleReceipt');
 export const validateEngineeringCompileInput=check<EngineeringCompileInput>('engineering-bundle.schema.json#/definitions/EngineeringCompileInput');

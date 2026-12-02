@@ -1,7 +1,8 @@
 // R6-03 VEN04 (G-VEN1): FD01 on a venue model through the real engineering service and the real IR-SIM worker. The run's own bundle carries the venue model;
 // its id, revision and digest are read back from the bundle and matched against the scene world. Skipped, with the reason, where .venv-irsim is not provisioned.
 import {afterAll,afterEach,expect,test} from 'vitest';
-import {rm} from 'node:fs/promises';
+import {mkdir,rm,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {admitVenue,type VenueSpatialModelV1} from '../../packages/lab-runtime/src/venue/contracts';
 import type {NavigationSceneV1} from '../../packages/lab-runtime/src/v2/navigation2d/contracts';
 import type {RunReport} from '../../packages/lab-runtime/src/v2/report';
@@ -9,10 +10,14 @@ import type {ScenarioRun} from '../../packages/lab-runtime/src/v2/scenario-runne
 import {createIRSimScenarioRun} from '../../packages/lab-runtime/src/v2/navigation2d/runner';
 import {finish,irsimAvailable,irsimBundle,irsimProviders,removeBundles,temp} from '../support/irsim-mission';
 import {readinessVenue,venueCompileInput} from '../support/venue';
+import {compareFleet} from '../../packages/lab-runtime/src/venue/fleet';
+import type {NavigationFixtureName} from '../support/navigation2d';
 
 const runs:ScenarioRun[]=[],dirs:string[]=[];
 afterAll(removeBundles);
 afterEach(async()=>{for(const r of runs.splice(0))await r.close().catch(()=>{});for(const d of dirs.splice(0))await rm(d,{recursive:true,force:true});});
+/** The recorder sets LAB_R6_ARTIFACT_DIR to keep the case artifacts; a plain test run writes nothing. */
+const artifact=async(name:string,value:unknown)=>{const d=process.env.LAB_R6_ARTIFACT_DIR;if(!d)return;await mkdir(d,{recursive:true});await writeFile(join(d,name),JSON.stringify(value,null,1)+'\n');};
 const file=async(b:Awaited<ReturnType<typeof irsimBundle>>,path:string)=>JSON.parse(Buffer.from(await b.service.bundleFile(b.locked.ref.bundleDigest,path)).toString('utf8'));
 
 test.skipIf(!irsimAvailable)('VEN04 FD01 on a venue model: the run bundle carries the venue, the scene world repeats its id and revision, one order served',async()=>{
@@ -29,4 +34,26 @@ test.skipIf(!irsimAvailable)('VEN04 FD01 on a venue model: the run bundle carrie
  const r=await run.report() as RunReport;
  expect(r.outcome).toMatchObject({status:'completed',served:'1'});
  expect(r.businessEvents.some(e=>e.type==='DeliveryHandedOff')).toBe(true);
+ await artifact('venue-mission.json',{case:'VEN04',venue:{id:bundled.id,revision:bundled.revision,digest:bundled.digest},scene:{worldId:scene.world.id,worldRevision:scene.world.revision,sceneDigest:scene.sceneDigest},
+  bundleDigest:b.locked.ref.bundleDigest,scenario:r.manifest.scenario,seed:5,outcome:r.outcome});
 },300_000);
+
+async function runOn(name:NavigationFixtureName,poses:[number,number,number][],scenarioId:string,seed:number){
+ const b=await irsimBundle(name,'owner',venueCompileInput(readinessVenue(),poses,name).project),dir=await temp('venue-fleet-');dirs.push(dir);
+ const run=await createIRSimScenarioRun({project:b.locked.runtimeProjection.project,scenarioId,scenarioRevision:1,seed,mode:'simulation',access:'simulated',backendSetId:'engineering-irsim-2d-v1',sourceCommit:'test-commit',engineering:b.locked},await irsimProviders(dir,b.service));runs.push(run);
+ await run.start();await finish(run,500,30000);const r=await run.report() as RunReport;await run.close();return r;
+}
+test.skipIf(!irsimAvailable)('RDY03 one and two robots on the same venue, order script and seed; each run repeated gives the same result digest',async()=>{
+ const one=[[1,1,0]] as [number,number,number][],two=[[1,1,0],[1,6,0]] as [number,number,number][];
+ const [s1,s2]=[await runOn('serve',one,'IR-VEN01',61),await runOn('serve',one,'IR-VEN01',61)];
+ const [d1,d2]=[await runOn('fleet',two,'IR-VEN02',61),await runOn('fleet',two,'IR-VEN02',61)];
+ const f=compareFleet(s1,d1,{single:s2,double:d2});
+ expect(f.repeat).toEqual({single:true,double:true});
+ expect([f.single.robots,f.double.robots,f.seed]).toEqual([1,2,61]);
+ expect(f.single.orders.map(o=>o.tableId)).toEqual(['t-01','t-02','t-03','t-04']);
+ expect(f.single.outcome).toMatchObject({status:'completed',served:'4'});
+ expect(f.single.makespanS).toBeGreaterThan(0);
+ // the two-robot figures are whatever the source does on this script (R6-D11); they are recorded, not judged here
+ expect(f.double.orders).toHaveLength(4);
+ await artifact('fleet-comparison.json',f);
+},900_000);

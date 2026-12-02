@@ -46,13 +46,13 @@ export function venueCompileInput(v:VenueSpatialModelV1,poses:[number,number,num
  return {input:prepareEngineeringCompileInput(project,resolved,[]),project};
 }
 
-/** The R6 readiness venue (10 x 7 m): kitchen x 0-3.5 with the pass and two parking bays, W-mid at x 3.5-3.7 with door D1 (y 3.0-4.2, 1.0 m clear, measured),
+/** The R6 readiness venue (10 x 7 m): kitchen x 0-3.5 with the pass and two parking bays, W-mid at x 3.5-3.7 with door D1 (y 3.0-4.2, 0.9 m clear, measured),
  * dining x 3.7-10 with four 0.8 m tables either side of a 1.8 m aisle; handoffs face the tables from the aisle. Also the source of the offline sample report. */
 export function readinessVenue(o:{clear?:number;basis?:Level['openings'][number]['clearWidthM']['basis'];state?:'open'|'closed'}={}):VenueSpatialModelV1{
  return venue({outline:rectP(0,0,10,7),
   spaces:[{id:'kitchen',name:'Kitchen',usage:'kitchen',polygon:rectP(0,0,3.5,7),sourceRef:ref('Kitchen','space')},{id:'dining',name:'Dining',usage:'dining',polygon:rectP(3.7,0,6.3,7),sourceRef:ref('Dining','space')}],
   walls:[wall('W-mid-s',rectP(3.5,0,0.2,3)),wall('W-mid-n',rectP(3.5,4.2,0.2,2.8))],
-  openings:[door('D1',[3.6,3],[3.6,4.2],o.clear??1,o.basis??'measured',o.state??'open','W-mid-s')],
+  openings:[door('D1',[3.6,3],[3.6,4.2],o.clear??0.9,o.basis??'measured',o.state??'open','W-mid-s')],
   obstacles:[obstacle('T1',rectP(5.1,1.1,0.8,0.8)),obstacle('T2',rectP(7.6,1.1,0.8,0.8)),obstacle('T3',rectP(5.1,5.1,0.8,0.8)),obstacle('T4',rectP(7.6,5.1,0.8,0.8))],
   stations:[station('bay-1','parking',[1,1],[1,1],0),station('bay-2','parking',[1,6],[1,6],0),station('pass','kitchen',[0.4,3.6],[1.4,3.6],0),
    station('t-01','table',[5.5,1.5],[5.5,2.75],-Math.PI/2),station('t-02','table',[8,1.5],[8,2.75],-Math.PI/2),station('t-03','table',[5.5,5.5],[5.5,4.25],Math.PI/2),station('t-04','table',[8,5.5],[8,4.25],Math.PI/2)]},{id:'venue-r6-sample'});
