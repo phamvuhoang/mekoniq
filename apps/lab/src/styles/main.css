@@ -2763,3 +2763,37 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .calibration-view table { margin: 4px 0 12px; }
 .calibration-view tr[data-bound="true"] td, .calibration-view tr[data-bound="true"] th { color: var(--amber); }
 .calibration-view .calibration-reasons { margin: 4px 0; padding-left: 20px; }
+
+/* R6 Venue page */
+.venue-page{display:grid;gap:16px}
+.venue-page .venue-toolbar,.venue-page .venue-tools,.venue-page .venue-params,.venue-page .venue-numeric,.venue-page .venue-fleet{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}
+.venue-page label{display:inline-flex;flex-direction:column;gap:2px;font-size:.85rem}
+.venue-page input[type=number]{width:7em}
+.venue-page .venue-file input{position:absolute;width:1px;height:1px;opacity:0}
+.venue-page .venue-file:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.venue-page .venue-hint,.venue-page .venue-empty,.venue-page .venue-history{color:var(--muted)}
+.venue-page .venue-svg{width:100%;max-height:70vh;border:1px solid var(--line);border-radius:var(--radius);background:var(--raised);cursor:crosshair}
+.venue-svg .vz-outline{fill:none;stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke}
+.venue-svg .vz-space{fill:#9dccff11;stroke:none}
+.venue-svg .vz-wall{fill:var(--muted)}
+.venue-svg .vz-obstacle{fill:var(--amber);fill-opacity:.35;stroke:var(--amber);vector-effect:non-scaling-stroke}
+.venue-svg .vz-door{fill:none;stroke:var(--blue);stroke-width:4;vector-effect:non-scaling-stroke}
+.venue-svg .vz-door.closed{stroke-dasharray:6 4}
+.venue-svg .vz-station{fill:var(--accent)}
+.venue-svg .vz-handoff{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+.venue-svg .vz-restriction{fill:none;stroke:var(--danger);stroke-width:3;vector-effect:non-scaling-stroke}
+.venue-svg .vz-click{fill:var(--danger)}
+.venue-page table{width:100%;border-collapse:collapse}
+.venue-page td,.venue-page th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.venue-page .venue-issues li[data-severity=blocking]{color:var(--danger)}
+.venue-report .vr-ident{display:grid;gap:4px;margin:8px 0}
+.venue-report .vr-ident div{display:flex;flex-wrap:wrap;gap:8px}
+.venue-report .vr-ident dt{font-weight:600;min-width:7em}
+.venue-report .vr-ident dd{margin:0}
+.venue-report section{margin-top:16px}
+.venue-report .vr-list li{margin:4px 0}
+@media print{
+  .venue-page > section:not(.venue-report-panel),.venue-report-actions,.runtime-strip,.page-heading{display:none !important}
+  .venue-report section{break-inside:avoid}
+  .venue-report-panel{border:0;padding:0}
+}

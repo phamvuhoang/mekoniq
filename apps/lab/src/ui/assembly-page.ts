@@ -173,6 +173,10 @@ ${samplesPanel(this.samples)}
     if (holder&&this.scene) void this.drawScene(holder,this.scene);
   }
   leave():void {this.disposeScene?.();this.disposeScene=null;}
+  /** The last probe's capabilities (null: not asked or no answer). */
+  capabilities():string[]|null {return this.caps;}
+  /** Asks the runtime once for another page (Venue) when this connection has not been probed; true when something new is known. */
+  async ensureCapabilities():Promise<boolean> {if (this.probing||this.probed===this.connection()||!this.autoProbe()) return false;await this.probe();return true;}
   click(action:string,value?:string):void {
     switch (action) {
       case 'asm-reference': this.openReference();break;

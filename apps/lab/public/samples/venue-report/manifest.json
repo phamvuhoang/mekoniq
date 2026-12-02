@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "documentType": "venue-report-sample",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "files": [
+    {
+      "path": "venue.json",
+      "sha256": "dea6c495700565f9492ad4102d4f3b5f51fc127d864f3526c2945e1083f362e6"
+    },
+    {
+      "path": "report.json",
+      "sha256": "9c406774b86f8ca7aa296cc5b34fd03404abe22dc60d1c543a4fe51e8858adfc"
+    }
+  ]
+}

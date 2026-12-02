@@ -127,6 +127,9 @@ export interface TwinRuntime {
  compileEngineering?(project:EngineeringProject):Promise<BundleReceipt>;
  /** Read access to a bundle this session compiled (or reclaimed): its manifest and content-addressed blobs. */
  engineeringManifest?(bundleDigest:string):Promise<EngineeringManifest>;
+ /** R6: present only against a runtime that advertises venue_readiness_v1. Admission is the runtime's; the report is built there from the bundle. */
+ admitVenue?(venue:unknown):Promise<{ok:boolean;issues:{code:string;severity:'blocking'|'warning';elementId:string|null;path:string;detail:string}[];world:unknown}>;
+ venueReport?(engineeringRef:EngineeringRef,robotId:string,fleet?:{single:string;double:string;repeatSingle?:string;repeatDouble?:string}):Promise<unknown>;
  /** R5: present only against a runtime that advertises electrical_bundle_v1. The server's bundle is all the page shows. */
  compileElectrical?(ref:EngineeringRef,design:ElectricalDesignV1):Promise<ElectricalBundleV1>;
  compareElectrical?(digests:string[]):Promise<TcoComparisonV1>;
@@ -203,6 +206,8 @@ export function httpTwinRuntime(target:RuntimeTarget={base:'/lab/v2',kind:'same_
   },
   health:()=>request<TwinHealth>('/health'),
   compileEngineering:project=>request<BundleReceipt>('/engineering/compile',{project}),
+  admitVenue:venue=>request('/venue/admit',{venue}),
+  venueReport:(engineeringRef,robotId,fleet)=>request<unknown>('/venue/report',{engineeringRef,robotId,...fleet?{fleet}:{}}),
   async validateEngineeringModel(engineeringRef,robotId){const r=await request<{report?:unknown}>('/engineering/validate',{engineeringRef,robotId});if(!validModelValidationReport(r.report))throw new TwinRuntimeError('MODEL_VALIDATION_SCHEMA_UNKNOWN',[],502);return r.report;},
   async readModelValidation(digest){
    if(!/^[0-9a-f]{64}$/.test(digest))throw new TwinRuntimeError('INVALID_REPORT_DIGEST',[],0);
