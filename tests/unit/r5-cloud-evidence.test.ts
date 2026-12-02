@@ -9,7 +9,7 @@ import {gzipSync,gunzipSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {spawn,spawnSync} from 'node:child_process';
 // @ts-expect-error plain ESM
-import {checkCloudRunR5Evidence,evaluateCld06,R5_CLOUD,R5_CLD06} from '../../scripts/cloud-run-qualification.mjs';
+import {checkCld06Rescore,checkCloudRunR5Evidence,evaluateCld06,rescoreCld06,R5_CLOUD,R5_CLD06,R6_CLD06} from '../../scripts/cloud-run-qualification.mjs';
 import {stopStartTick} from '../../packages/lab-runtime/src/v2/control/stop-functions';
 // @ts-expect-error plain ESM
 import {hostCldBundles,CLD_PROJECT} from '../../scripts/r5-readback.mjs';
@@ -187,3 +187,20 @@ test.each(['ok','digest','secret','chunk'])('HTTP diagnostic compiles the three 
   if(mode!=='digest')expect(paths).toContain(`POST /runs/${runId}/archive`);
  }finally{api.closeAllConnections();await new Promise<void>(r=>api.close(()=>r()));rmSync(dir,{recursive:true,force:true});}
 },120_000);
+// R6 re-score of CLD06 (user decision 2026-12-02): the same supplement, peak over 10 ticks, the R5 5-tick verdict kept as the diagnostic
+const rescored=(q:any,f:Record<string,any>,bin:Record<string,Buffer>)=>{const b:Record<string,string|Buffer>={...Object.fromEntries(Object.entries(f).map(([k,v])=>[k,JSON.stringify(v)])),...bin};
+ b['checksums.json']=JSON.stringify({algorithm:'sha256',files:Object.fromEntries(Object.entries(b).map(([k,v])=>[k,sha(v)]))});
+ const read=(p:string)=>b[p]===undefined?null:Buffer.from(b[p]),files=new Map(Object.keys(b).filter(k=>k!=='checksums.json').map(k=>[k,read(k)!]));
+ return {read,out:rescoreCld06(q,Buffer.from(JSON.stringify(q)),files,read('checksums.json'))};};
+test('CLD06 re-scored over 10 ticks binds the same supplement, keeps the R5 verdict as diagnostic, and a changed re-score does not read back',()=>{
+ const {q,f,bin}=fixture(),{read,out}=rescored(q,f,bin),r5=Buffer.from(JSON.stringify(q));
+ expect(out).toMatchObject({accepted:false,decelWindowTicks:10,cld06:{status:'tested'},diagnostic:{decelWindowTicks:5,status:'tested'}});
+ expect(R6_CLD06.relativeTolerance).toBe(R5_CLD06.relativeTolerance);
+ expect(checkCld06Rescore(read,r5,JSON.stringify(out))).toEqual([]);
+ expect(checkCld06Rescore(read,r5,JSON.stringify({...out,decelWindowTicks:5}))).toEqual(['RESCORE_MISMATCH']);
+});
+test('a cloud run braking 7 % harder fails the re-score too: the window changes the metric, not the tolerance',()=>{
+ const {q,f,bin}=fixture({},{decel:0.1605}),{read,out}=rescored(q,f,bin);
+ expect(out.cld06).toMatchObject({status:'failed',failure:'CLD06_TOLERANCE_EXCEEDED'});expect(out.diagnostic.status).toBe('failed');
+ expect(checkCld06Rescore(read,Buffer.from(JSON.stringify(q)),JSON.stringify(out))).toEqual(['CLD06_TOLERANCE_EXCEEDED']);
+});

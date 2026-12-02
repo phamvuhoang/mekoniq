@@ -1,0 +1,89 @@
+{
+ "schema": "mekoniq-cld06-rescore/1",
+ "accepted": false,
+ "candidateId": "r5-candidate-04",
+ "qualificationSha256": "91a271a2d6d2e252968beb1de69e1e5e731d7c9ba4721b4d32b717bf85df5396",
+ "supplementChecksumsSha256": "05695a79ac3a897db5a962008b9af981ff3c56a1a700e4aa5e2c693c13e179aa",
+ "decision": "user 2026-12-02: peak deceleration over a 10-tick window; the 5-tick peak stays a diagnostic",
+ "decelWindowTicks": 10,
+ "cld06": {
+  "status": "tested",
+  "failure": null,
+  "appliedTick": 601,
+  "cruiseSpeedMps": 0.488,
+  "relativeTolerance": 0.05,
+  "entry": {
+   "pass": true,
+   "mismatches": [],
+   "mismatchCount": 0,
+   "mac": {
+    "first": {
+     "tick": 576,
+     "v": 0.47682744795421833,
+     "w": 0.008168158605936782,
+     "yaw": 1.5681988503825548
+    },
+    "last": {
+     "tick": 600,
+     "v": 0.4783049076264398,
+     "w": -0.0014614840071480728,
+     "yaw": 1.56994007947656
+    }
+   },
+   "cloud": {
+    "first": {
+     "tick": 576,
+     "v": 0.4785515393351866,
+     "w": -0.028144155278386762,
+     "yaw": 1.5692977766667162
+    },
+    "last": {
+     "tick": 600,
+     "v": 0.48101090778448996,
+     "w": 0.005309093536798315,
+     "yaw": 1.5696115392955226
+    }
+   }
+  },
+  "comparison": {
+   "stopDistanceM": {
+    "mac": 0.8137758547027873,
+    "cloud": 0.8145234877593069,
+    "relative": 0.0009187211099948986,
+    "pass": true
+   },
+   "stopTimeMs": {
+    "mac": 3280,
+    "cloud": 3240,
+    "relative": 0.012195121951219513,
+    "pass": true
+   },
+   "peakDecelerationMps2": {
+    "mac": 0.16762264592569817,
+    "cloud": 0.1684090527750941,
+    "relative": 0.004691531058067902,
+    "pass": true
+   }
+  },
+  "exceeded": [],
+  "diagnostics": {
+   "restTickMac": 765,
+   "restTickCloud": 763,
+   "tickMac": 1501,
+   "tickCloud": 1506,
+   "distanceMacM": 3.0865613466196162,
+   "distanceCloudM": 2.6407642945654346
+  }
+ },
+ "diagnostic": {
+  "decelWindowTicks": 5,
+  "status": "failed",
+  "failure": "CLD06_TOLERANCE_EXCEEDED",
+  "peakDecelerationMps2": {
+   "mac": 0.17205201922728128,
+   "cloud": 0.1810250313551618,
+   "relative": 0.05215290217563292,
+   "pass": false
+  }
+ }
+}

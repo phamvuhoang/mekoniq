@@ -80,9 +80,14 @@ export function checkCloudRunEvidence(read,r2aBytes){
 export const checkCloudRunR4Evidence=(read,r4Bytes)=>checkedSupplement(read,r4Bytes,validateSupplement);
 /** checksums.json lists every file with its SHA-256; each is read and hashed before `validate(record, recordBytes, files)` sees it. */
 function checkedSupplement(read,recordBytes,validate){
+ const {files,issues,q}=checkedSupplementFiles(read,recordBytes);if(issues.length)return issues;
+ try{validate(q,recordBytes,files);return [];}catch(error){return [error.message];}
+}
+/** Every file checksums.json names, read and hash-checked; the issues instead when any is missing or changed. */
+export function checkedSupplementFiles(read,recordBytes){
  const errors=[];let checks,q;
- try{checks=JSON.parse(read('checksums.json'));q=JSON.parse(recordBytes);}catch{return ['RECORD_INVALID'];}
- if(!checks||checks.algorithm!=='sha256'||!checks.files||typeof checks.files!=='object'||Array.isArray(checks.files)||!q)return ['RECORD_INVALID'];
+ try{checks=JSON.parse(read('checksums.json'));q=JSON.parse(recordBytes);}catch{return {issues:['RECORD_INVALID']};}
+ if(!checks||checks.algorithm!=='sha256'||!checks.files||typeof checks.files!=='object'||Array.isArray(checks.files)||!q)return {issues:['RECORD_INVALID']};
  const files=new Map();
  for(const [path,digest] of Object.entries(checks.files)){
   if(!safe(path)){errors.push(`ARTIFACT_PATH_INVALID:${path}`);continue;}
@@ -92,8 +97,7 @@ function checkedSupplement(read,recordBytes,validate){
   if(sha(bytes)!==digest){errors.push(`ARTIFACT_HASH_MISMATCH:${path}`);continue;}
   files.set(path,bytes);
  }
- if(errors.length)return errors;
- try{validate(q,recordBytes,files);return [];}catch(error){return [error.message];}
+ return {files,issues:errors,q};
 }
 
 // ---- CLD06 (R5) --------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -157,8 +161,8 @@ export function cld06Records(report,files,side,prefix=''){
 }
 /** What the stream says from the tick before the 25-tick entry window to the confirmed rest: pose (hence speed, yaw rate, yaw), torque of every chain axis on every tick, and the stop
  * receipt on the applied tick. A missing sample is missing evidence, never a pass. Rest is the first tick from which restTicks consecutive speeds are below restSpeedMps. */
-export function cld06Trace(records,report,side){
- const c=R5_CLD06,A=c.appliedTick,by=new Map(records.map(r=>[r.tick,r])),need=(ok,t,what)=>must(ok,`CLD06_EVIDENCE_MISSING:${side}:${t}:${what}`);
+export function cld06Trace(records,report,side,c=R5_CLD06){
+ const A=c.appliedTick,by=new Map(records.map(r=>[r.tick,r])),need=(ok,t,what)=>must(ok,`CLD06_EVIDENCE_MISSING:${side}:${t}:${what}`);
  const pose=t=>{const p=by.get(t)?.base?.[0]?.poseMap;need(p?.positionM?.length===3&&p.positionM.every(Number.isFinite)&&p.quaternionXyzw?.length===4&&p.quaternionXyzw.every(Number.isFinite),t,'pose');return p;};
  const kin=t=>{const a=pose(t-1),b=pose(t),yaw=yawOf(b.quaternionXyzw);return {tick:t,v:Math.hypot(b.positionM[0]-a.positionM[0],b.positionM[1]-a.positionM[1])/DT,w:wrap(yaw-yawOf(a.quaternionXyzw))/DT,yaw};};
  const torque=t=>c.chainAxes.map(a=>{const d=by.get(t)?.drives?.find(x=>x.axisId===a);need(Number.isFinite(d?.torqueNm),t,'torque:'+a);return d.torqueNm;});
@@ -188,9 +192,10 @@ export function cld06Expected(report,trace,side,arch,commit){
 }
 /** Both runs, fixed before the cloud run: every tick of the 25 before the stop on both sides (v >= 95 % of the cruise reference, |omega| <= 0.05 rad/s), the speeds within 2 % of the Mac's
  * and the yaw within 0.02 rad (wrapped); then each metric |cloud - Mac| / Mac <= 5 %. Evidence is checked first and throws; the verdict is data: status, failure, the numbers. */
-export function evaluateCld06(mac,cloud,commit){
- const c=R5_CLD06,tm=cld06Trace(mac.records,mac.report,'mac'),tc=cld06Trace(cloud.records,cloud.report,'cloud');
- cld06Expected(mac.report,tm,'mac','arm64',commit);cld06Expected(cloud.report,tc,'cloud','x86_64',commit);
+export function evaluateCld06(mac,cloud,commit,c=R5_CLD06){
+ const tm5=cld06Trace(mac.records,mac.report,'mac'),tc5=cld06Trace(cloud.records,cloud.report,'cloud');
+ cld06Expected(mac.report,tm5,'mac','arm64',commit);cld06Expected(cloud.report,tc5,'cloud','x86_64',commit); // the reports' own metrics are R5's window
+ const tm=c===R5_CLD06?tm5:cld06Trace(mac.records,mac.report,'mac',c),tc=c===R5_CLD06?tc5:cld06Trace(cloud.records,cloud.report,'cloud',c);
  const mismatches=[],floor=c.minCruiseFraction*c.cruiseSpeedMps;
  tm.entry.forEach((a,i)=>{const b=tc.entry[i];
   for(const [side,x] of [['mac',a],['cloud',b]]){if(!(x.v>=floor))mismatches.push(`speed_below_cruise:${side}:${x.tick}`);if(!(Math.abs(x.w)<=c.maxAbsOmegaRadps))mismatches.push(`yaw_rate:${side}:${x.tick}`);}
@@ -233,3 +238,22 @@ export function readR5Supplement(q,r5Bytes,files){
 export function validateR5Supplement(q,r5Bytes,files){const v=readR5Supplement(q,r5Bytes,files);must(v.status==='tested',v.failure+(v.exceeded.length?':'+v.exceeded.join(','):''));}
 export const checkCloudRunR5Evidence=(read,r5Bytes)=>checkedSupplement(read,r5Bytes,validateR5Supplement);
 export const readR5SupplementVerdict=(read,r5Bytes)=>{let v=null;const issues=checkedSupplement(read,r5Bytes,(q,b,f)=>{v=readR5Supplement(q,b,f);});return {issues,verdict:v};};
+/** CLD06 re-scored in R6 (user decision 2026-12-02, after the diagnosis in robot/evidence-archive/r6-cld06-diagnosis-e4dadcab, so the window was chosen with the data seen):
+ * the same R5 supplement bytes, entry conditions and 5 % tolerance, peak deceleration over a 10-tick (200 ms) trailing window. The R5 verdict (5-tick peak) is read back unchanged and
+ * kept beside it as the diagnostic; the R5 record and supplement are never rewritten. */
+export const R6_CLD06={...R5_CLD06,decelWindowTicks:10};
+export function rescoreCld06(q,r5Bytes,files,checksumsBytes){
+ const r5=readR5Supplement(q,r5Bytes,files),j=k=>JSON.parse(files.get(k));
+ const mac=checkMacReference(q,r5Bytes,files,j('cld04.json')),report=j('stop-report.json');
+ const v=evaluateCld06(mac,{report,records:cld06Records(report,files,'cloud')},q.lab.pin.sourceCommit,R6_CLD06);
+ return {schema:'mekoniq-cld06-rescore/1',accepted:false,candidateId:q.candidateId,qualificationSha256:sha(r5Bytes),supplementChecksumsSha256:sha(checksumsBytes),
+  decision:'user 2026-12-02: peak deceleration over a 10-tick window; the 5-tick peak stays a diagnostic',decelWindowTicks:R6_CLD06.decelWindowTicks,
+  cld06:v,diagnostic:{decelWindowTicks:R5_CLD06.decelWindowTicks,status:r5.status,failure:r5.failure,peakDecelerationMps2:r5.comparison.peakDecelerationMps2}};
+}
+/** Reads a re-score back: the supplement passes every R5 binding again and the recomputed re-score equals the recorded bytes' content. */
+export function checkCld06Rescore(read,r5Bytes,rescoreBytes){
+ let out=null;const issues=checkedSupplement(read,r5Bytes,(q,b,f)=>{out=rescoreCld06(q,b,f,read('checksums.json'));});
+ if(issues.length)return issues;
+ let rec;try{rec=JSON.parse(rescoreBytes);}catch{return ['RESCORE_INVALID'];}
+ return same(rec,out)?(out.cld06.status==='tested'?[]:[out.cld06.failure]):['RESCORE_MISMATCH'];
+}
