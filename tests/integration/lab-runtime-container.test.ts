@@ -49,7 +49,7 @@ describe.skipIf(!dockerUp||!image)('lab runtime container',()=>{
    if(health.sourceCommit!==head)throw new Error(`IMAGE_STALE: the image was built from ${health.sourceCommit}, the repository HEAD is ${head}; commit, then rebuild with deploy/lab-runtime/build.sh ${image}`);
    const backend=(id:string)=>health!.backends.find(b=>b.id===id);
    expect(backend('mujoco_arm')).toMatchObject({installed:true,reachable:true});
-   expect(health.backends.filter(b=>b.installed).map(b=>b.id).sort()).toEqual(['mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
+   expect(health.backends.filter(b=>b.installed).map(b=>b.id).sort()).toEqual(['irsim_2d','mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
    for(const id of ['webots_3d','irsim_2d'])expect(backend(id)?.installed??false,id).toBe(false);
    expect(health.deployment.bind).toBe('public');
    // wrong key refused; the key pairs; the run goes through the bearer token only

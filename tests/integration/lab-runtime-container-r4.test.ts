@@ -55,7 +55,7 @@ describe.skipIf(!dockerUp||!image)('lab runtime container, R4.1, R4.2 and R4.4',
    const bundle=docker(['exec',name,'sha256sum','/app/runtime.mjs']);expect(bundle.ok).toBe(true);
    assertR4Runtime(manifest,health,bundle.out.split(/\s+/)[0]!);
    console.log('CLD01 identity',JSON.stringify({host,image,imageId,platform:info.Os+'/'+info.Architecture,sourceCommit:head,schemaHash:manifest.schemaHash,artifactSha256:manifest.artifactSha256}));
-   expect(health.backends.filter((b:{installed:boolean})=>b.installed).map((b:{id:string})=>b.id).sort()).toEqual(['mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
+   expect(health.backends.filter((b:{installed:boolean})=>b.installed).map((b:{id:string})=>b.id).sort()).toEqual(['irsim_2d','mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
    const paired=await api('/sessions',{method:'POST',body:{token:key}});expect(paired.status).toBe(201);
    const token=paired.body.sessionToken as string;
    const project=JSON.parse(await readFile('robotics/simulation-mujoco/fixtures/coffee-delivery-cell-v1/project.json','utf8'));
@@ -186,7 +186,7 @@ describe.skipIf(!dockerUp||!image)('lab runtime container, R4.1, R4.2 and R4.4',
    const bundle=docker(['exec',name,'sha256sum','/app/runtime.mjs']);expect(bundle.ok).toBe(true);
    assertR4Runtime(manifest,health,bundle.out.split(/\s+/)[0]!);
    console.log('CLD01 identity',JSON.stringify({host,image,imageId,platform:info.Os+'/'+info.Architecture,sourceCommit:head,schemaHash:manifest.schemaHash,artifactSha256:manifest.artifactSha256}));
-   expect(health.backends.filter((b:{installed:boolean})=>b.installed).map((b:{id:string})=>b.id).sort()).toEqual(['mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
+   expect(health.backends.filter((b:{installed:boolean})=>b.installed).map((b:{id:string})=>b.id).sort()).toEqual(['irsim_2d','mock_amr','mock_arm','mock_coffee','mujoco_3d','mujoco_arm']);
    const paired=await api('/sessions',{method:'POST',body:{token:key}});expect(paired.status).toBe(201);
    const token=paired.body.sessionToken as string;
    const project=JSON.parse(await readFile('robotics/simulation-mujoco/fixtures/coffee-delivery-cell-v1/project.json','utf8'));
