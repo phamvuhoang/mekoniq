@@ -1,6 +1,6 @@
 // R6 structural table (plan-r6 §3): 22 cases and the seven gates of R6 (Venue Readiness), each case naming the suites that must be green. Same immutable qualification core as R4/R5 (`qualify`).
 // What this table does NOT do: it does not record anything. REG07 reads the R5 record of the same tuple (the full chain Lab regression → … → r5 runs before r6). CLD07–CLD09 need the CI image on
-// native x86-64 (a push of main, which deploys Vercel production) and CLD08 a Cloud Run deploy order: until those exist they stay `not_run` here. Nothing here is `accepted`.
+// native x86-64 (a push of the branch r6/cld-native at the source commit, never main) and CLD08 a Cloud Run deploy order: until those exist they stay `not_run` here. Nothing here is `accepted`.
 // CLD06 (from R5) is not an R6 case: it is tracked in the R6 status beside G-CLOUD4 and never opens or closes it.
 import {statSync} from 'node:fs';
 import {join} from 'node:path';
@@ -31,7 +31,7 @@ export const CASES_R6={
  ...cases(['IMP01','IMP02','IMP03'],['imp-py','imp-source']),IMP04:{suites:['imp-source','web-unit','e2e-sample']},
  WEB14:{suites:['e2e-journey']},WEB15:{suites:['e2e-a11y']},WEB16:{suites:['e2e-sample']},
  REG07:{input:'r5Record'},
- CLD07:{notRun:'push_order_pending: the CI image on native x86-64 (.github/workflows/r6-cld-native.yml) runs only on a push of main, which deploys Vercel production'},
+ CLD07:{notRun:'push_order_pending: the CI image on native x86-64 (.github/workflows/r6-cld-native.yml) runs on a push of the branch r6/cld-native at this source commit, after the record'},
  CLD08:{notRun:'deploy_order_pending: Cloud Run serves the venue routes only after the user orders the deploy (scripts/record-r6-cloud.mjs)'},
  CLD09:{notRun:'push_order_pending: the image file inventory and the IFC refusal come from the same native x86-64 workflow run'},
 };
