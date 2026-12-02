@@ -53,6 +53,21 @@ function basePoses(m:RobotPhysicalModelV1):Map<string,FramePose>{
  visit(m.baseFrameId);
  return out;
 }
+/** Height of the robot above the floor (R6 plan P-07): [0, top − bottom] of every primitive collision shape at zero joint position; the lowest point (the wheels) stands on the floor. */
+export function robotHeightBandM(model:RobotPhysicalModelV1):[number,number]{
+ const poses=basePoses(model);let lo=Infinity,hi=-Infinity;
+ for(const l of model.links)for(const s of l.collision){
+  const at=composePose(poses.get(l.id)!,framePose(s.pose)),g=s.geometry as {kind:string;[k:string]:unknown},cz=at.position[2]!,R=(v:number[])=>qrotate(at.quaternionXyzw,v);
+  let ext=0;
+  if(g.kind==='box'){const z=(g.sizeM as number[]);for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])ext=Math.max(ext,Math.abs(R([a*z[0]!/2,b*z[1]!/2,c*z[2]!/2])[2]!));}
+  else if(g.kind==='sphere')ext=g.radiusM as number;
+  else if(g.kind==='cylinder'){const az=R([0,0,1])[2]!;ext=(g.radiusM as number)*Math.sqrt(Math.max(0,1-az*az))+(g.lengthM as number)/2*Math.abs(az);}
+  else continue;
+  lo=Math.min(lo,cz-ext);hi=Math.max(hi,cz+ext);
+ }
+ if(!Number.isFinite(lo))throw new EngineeringInputError([{code:'FOOTPRINT_GEOMETRY_UNSUPPORTED',path:'/links',blocking:true,detail:'no primitive collision shape gives the robot a height'}]);
+ return [0,+(hi-lo).toFixed(9)];
+}
 const scalarIn=(s:Scalar,unit:string,add:(c:string,p:string,d:string)=>void,path:string)=>{if(s.unit!==unit)add('UNIT_NOT_ALLOWED',path,`"${s.unit}" must be ${unit}`);return s.value;};
 
 /** NavigationModel2DV1 from a physical model and the server-owned policy. Throws EngineeringInputError; nothing is defaulted, a conservative approximation is always labelled. */

@@ -69,6 +69,10 @@
         "drive-hw-c-brake-v1",
         "drive-hw-c-coast-v1"
       ]
+    },
+    "venue": {
+      "description": "R6 venue spatial model (sealed). The runtime world must equal its projection; absent: the project and every derived scene keep their bytes.",
+      "$ref": "venue-spatial-model-v1.schema.json"
     }
   },
   "required": [

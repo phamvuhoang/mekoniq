@@ -92,6 +92,30 @@ export type EngineeringProfile =
   | 'engineering-webots-3d-v1'
   | 'engineering-mujoco-3d-v1';
 /**
+ * @minItems 2
+ * @maxItems 2
+ *
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "VenuePoint".
+ */
+export type VenuePoint = number[];
+/**
+ * @minItems 3
+ * @maxItems 256
+ *
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "VenuePolygon".
+ */
+export type VenuePolygon = VenuePoint[];
+/**
+ * @minItems 2
+ * @maxItems 2
+ *
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "VenueHeightBand".
+ */
+export type VenueHeightBand = number[];
+/**
  * This interface was referenced by `EngineeringContracts`'s JSON-Schema
  * via the `definition` "BundleReceipt".
  */
@@ -495,6 +519,170 @@ export interface EngineeringProject {
     | 'drive-coarse-encoder-v1'
     | 'drive-hw-c-brake-v1'
     | 'drive-hw-c-coast-v1';
+  venue?: VenueSpatialModelV1;
+}
+/**
+ * One storey of a venue owned by MEKONIQ (R6-D01): polygons in metres with provenance per element. It is the source of truth; the project's world and the navigation scene are projections of it. Every conclusion drawn from it is an observation in the model, never a statement about a real robot or about safety with people.
+ *
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "VenueSpatialModelV1".
+ */
+export interface VenueSpatialModelV1 {
+  schemaVersion: 1;
+  documentType: 'venue-spatial-model';
+  id: string;
+  revision: number;
+  digest: Digest;
+  name: string;
+  kind: 'as_designed' | 'as_observed';
+  basedOn: {
+    id: string;
+    revision: number;
+    digest: Digest;
+  } | null;
+  frame: {
+    unit: 'm';
+    up: 'z';
+    originNote: string;
+    fromSource: number[] | null;
+  };
+  /**
+   * @minItems 1
+   * @maxItems 32
+   */
+  sources: {
+    id: string;
+    kind: 'manual' | 'image_trace' | 'ifc' | 'dxf' | 'roomplan' | 'survey';
+    fileSha256: Digest | null;
+    bytes: number | null;
+    schema: string | null;
+    sourceUnit: string | null;
+    importer: {
+      name: string;
+      version: string;
+      lockDigest: Digest | null;
+    } | null;
+  }[];
+  /**
+   * @minItems 1
+   * @maxItems 1
+   */
+  levels: {
+    id: string;
+    name: string;
+    elevationM: number;
+    outline: VenuePolygon;
+    /**
+     * @minItems 0
+     * @maxItems 200
+     */
+    spaces: {
+      id: string;
+      name: string;
+      usage: string | null;
+      polygon: VenuePolygon;
+      sourceRef: SourceElementRef;
+    }[];
+    /**
+     * @minItems 0
+     * @maxItems 1000
+     */
+    walls: {
+      id: string;
+      polygon: VenuePolygon;
+      heightBandM: VenueHeightBand;
+      sourceRef: SourceElementRef;
+    }[];
+    /**
+     * @minItems 0
+     * @maxItems 200
+     */
+    openings: {
+      id: string;
+      kind: 'door' | 'gap';
+      /**
+       * @minItems 2
+       * @maxItems 2
+       */
+      segment: VenuePoint[];
+      clearWidthM: {
+        value: number;
+        basis: 'measured' | 'derived' | 'nominal' | 'assumed';
+      };
+      clearHeightM: number | null;
+      defaultState: 'open' | 'closed';
+      connects: string[] | null;
+      hostWallId: string | null;
+      sourceRef: SourceElementRef;
+    }[];
+    /**
+     * @minItems 0
+     * @maxItems 1000
+     */
+    obstacles: {
+      id: string;
+      kind: 'table' | 'chair' | 'counter' | 'fixture' | 'other';
+      polygon: VenuePolygon;
+      heightBandM: VenueHeightBand;
+      movable: boolean;
+      sourceRef: SourceElementRef;
+    }[];
+    /**
+     * @minItems 0
+     * @maxItems 64
+     */
+    zones: {
+      id: string;
+      kind: 'blocked' | 'speed_limit' | 'directed';
+      polygon: VenuePolygon;
+      params: {
+        [k: string]: number;
+      };
+    }[];
+    /**
+     * @minItems 0
+     * @maxItems 200
+     */
+    stations: {
+      id: string;
+      name: string;
+      kind: 'table' | 'kitchen' | 'parking' | 'dock' | 'coffee_pickup';
+      position: VenuePoint;
+      handoff: {
+        position: VenuePoint;
+        yawRad: number;
+      } | null;
+    }[];
+  }[];
+  /**
+   * @minItems 0
+   * @maxItems 32
+   */
+  verticals: {
+    id: string;
+    kind: 'stair' | 'lift' | 'ramp';
+    status: 'not_modelled';
+  }[];
+  /**
+   * @minItems 0
+   * @maxItems 500
+   */
+  issues: {
+    code: string;
+    severity: 'blocking' | 'warning';
+    elementId: string | null;
+    detail: string;
+  }[];
+}
+/**
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "SourceElementRef".
+ */
+export interface SourceElementRef {
+  sourceId: string;
+  elementId: string | null;
+  elementClass: string | null;
+  name: string | null;
 }
 /**
  * This interface was referenced by `EngineeringContracts`'s JSON-Schema

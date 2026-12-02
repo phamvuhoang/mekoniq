@@ -40,8 +40,9 @@ import navProject from '../../../../../robotics/simulation-3d/fixtures/serve-3d-
 import navScene from '../../../../../robotics/simulation-3d/fixtures/serve-3d-v1/navigation-scene.json';
 import navPhysical from '../../../../../robotics/simulation-3d/fixtures/serve-3d-v1/physical-model-amr-1.json';
 import engineeringProjectSchema from '../../../../contracts/schemas/engineering-project.schema.json';
+import venueSchema from '../../../../contracts/schemas/venue-spatial-model-v1.schema.json';
 import loadSchema from '../../../../contracts/schemas/load-profile-v1.schema.json';
-const SCHEMAS={'load-profile-v1.schema.json':loadSchema,'engineering-project.schema.json':engineeringProjectSchema,'lab-project-v2.schema.json':projectSchema,'engineering-component.schema.json':componentSchema,'lab-world-scene-v1.schema.json':worldSchema,'robot-physical-model-v1.schema.json':physicalSchema,'navigation-model-2d-v1.schema.json':navigationSchema,'navigation-scene-v1.schema.json':sceneSchema,'arm-cell-scene-v1.schema.json':cellSchema};
+const SCHEMAS={'load-profile-v1.schema.json':loadSchema,'engineering-project.schema.json':engineeringProjectSchema,'venue-spatial-model-v1.schema.json':venueSchema,'lab-project-v2.schema.json':projectSchema,'engineering-component.schema.json':componentSchema,'lab-world-scene-v1.schema.json':worldSchema,'robot-physical-model-v1.schema.json':physicalSchema,'navigation-model-2d-v1.schema.json':navigationSchema,'navigation-scene-v1.schema.json':sceneSchema,'arm-cell-scene-v1.schema.json':cellSchema};
 export type DocumentIssue={code:string;path:string;severity:'error'|'prerequisite'};
 const hash=(b:Uint8Array|string)=>createHash('sha256').update(b).digest('hex'),canonical=(v:unknown)=>hash(canonicalize(v));
 const pumaModel=toSI({id:pumaDh.id,convention:'modified_dh',provenance:'illustrative_reference',mekoniqRobotCode:null,units:pumaDh.units as ArmSourceModel['units'],joints:pumaDh.joints.map(j=>({name:j.name,alpha:j.alpha,a:j.a,d:j.d,thetaOffset:j.thetaOffset,min:j.min,max:j.max,maxVelocity:j.maxVelocity})),toolTranslation:pumaDh.toolTranslation as [number,number,number],tolerances:pumaManifest.tolerances});

@@ -13,7 +13,8 @@ import {EngineeringInputError,linkWorldPoses} from './assembly';
 import type {EngineeringCompileInput,Problem} from './contracts';
 import {framePose} from './inertia';
 import type {CompilerPort} from './gateway';
-import {projectNavigationModel,yawOf} from './navigation-model';
+import {projectNavigationModel,robotHeightBandM,yawOf} from './navigation-model';
+import {venueSceneParts,venueWorldIssues} from '../venue/projection';
 import {projectPhysicalModel} from './physical-model';
 import {bytecodeEnv,isolatedPythonArgs} from './python-env';
 
@@ -32,8 +33,16 @@ export function compileNavigationScene(input:EngineeringCompileInput,models:read
  for(const m of sorted)if(hashJson(m.inputs)!==hashJson(inputs))add('INPUT_IDENTITY_MISMATCH',`/robots/${m.robotId}`,'the model was projected from different inputs than this compile input');
  if(problems.length)throw new EngineeringInputError(problems);
 
- const walls=[['boundary-west',rect(0,0,WALL_M,w.height)],['boundary-east',rect(w.width-WALL_M,0,WALL_M,w.height)],['boundary-south',rect(0,0,w.width,WALL_M)],['boundary-north',rect(0,w.height-WALL_M,w.width,WALL_M)]] as [string,P[]][];
- const obstacles=w.obstacles.map(o=>({id:o.id,verticesM:rect(o.x,o.y,o.width,o.height)})).sort((a,b)=>a.id<b.id?-1:1);
+ // R6: a project with a venue gets its polygons from the venue (plan P-06); without one every byte below is the legacy rectangle path
+ const venue=input.project.venue;
+ if(venue){
+  const issues=venueWorldIssues(venue,w);
+  if(issues.length)throw new EngineeringInputError(issues.map(i=>({code:i.code,path:i.path,blocking:true,detail:i.detail})));
+ }
+ const venueParts=venue?venueSceneParts(venue,robotBandOf(input,sorted,schemaHash)):null;
+ if(venueParts?.issues.length)throw new EngineeringInputError(venueParts.issues.map(i=>({code:i.code,path:i.path,blocking:true,detail:i.detail})));
+ const walls=venueParts?[]:[['boundary-west',rect(0,0,WALL_M,w.height)],['boundary-east',rect(w.width-WALL_M,0,WALL_M,w.height)],['boundary-south',rect(0,0,w.width,WALL_M)],['boundary-north',rect(0,w.height-WALL_M,w.width,WALL_M)]] as [string,P[]][];
+ const obstacles=venueParts?venueParts.parts.map(p=>({id:p.id,verticesM:p.verticesM})):w.obstacles.map(o=>({id:o.id,verticesM:rect(o.x,o.y,o.width,o.height)})).sort((a,b)=>a.id<b.id?-1:1);
  const solids=[...walls.map(([,v])=>v),...obstacles.map(o=>o.verticesM)];
  const margin=policy.parameters.safetyMarginM,poses=linkWorldPoses(input.resolved);
  const admit=(m:NavigationModel2DV1,x:number,y:number,yaw:number,code:string,path:string,what:string)=>{
@@ -72,12 +81,17 @@ export function compileNavigationScene(input:EngineeringCompileInput,models:read
   robots:robots as NavigationSceneV1['robots'],
   world:{id:w.id,revision:w.revision,hash:inputs.world.hash,widthM:w.width,heightM:w.height,obstacles,boundaries:walls.map(([id,verticesM])=>({id,verticesM})).sort((a,b)=>a.id<b.id?-1:1)},
   actors:[],zones:[],clock:{tickMs:20},engine:options?options.engine:{id:'irsim_2d',version:'2.12.0',collisionMode:'stop'},...options?{world3d:options.world3d}:{},policy,files:[],
-  limitations:options?['known static map plus simulated LiDAR: not SLAM or localisation','obstacles are extruded to world3d.obstacleHeightM and walls to world3d.wallHeightM (assumed heights)','not_calibrated: every physical parameter of the 3D plant is assumed','table and kitchen points are semantic targets; robots stand at their handoff']:['known static map plus simulated LiDAR: not SLAM or localisation','obstacles extend over all heights: PLANAR_OCCLUSION_NO_HEIGHT_FILTER','collision_mode stop: a contact stops the plant, it is not a contact-dynamics result','table and kitchen points are semantic targets; robots stand at their handoff'],
+  limitations:venue?[...VENUE_LIMITATIONS(venue),...(options?['obstacles are extruded to world3d.obstacleHeightM and walls to world3d.wallHeightM (assumed heights)','not_calibrated: every physical parameter of the 3D plant is assumed']:['collision_mode stop: a contact stops the plant, it is not a contact-dynamics result'])]:options?['known static map plus simulated LiDAR: not SLAM or localisation','obstacles are extruded to world3d.obstacleHeightM and walls to world3d.wallHeightM (assumed heights)','not_calibrated: every physical parameter of the 3D plant is assumed','table and kitchen points are semantic targets; robots stand at their handoff']:['known static map plus simulated LiDAR: not SLAM or localisation','obstacles extend over all heights: PLANAR_OCCLUSION_NO_HEIGHT_FILTER','collision_mode stop: a contact stops the plant, it is not a contact-dynamics result','table and kitchen points are semantic targets; robots stand at their handoff'],
  },'sceneDigest');
  const checked=validateNavigationDocument(scene);
  if(!checked.ok)throw new EngineeringInputError(checked.issues.slice(0,20).map(i=>({code:i.code,path:i.path,blocking:true,detail:i.message})));
  return scene;
 }
+/** Union of the robots' height bands (plan P-07): a venue element that meets any robot's band is an obstacle for all of them. */
+function robotBandOf(input:EngineeringCompileInput,models:readonly NavigationModel2DV1[],schemaHash:string):[number,number]{
+ return [0,Math.max(...models.map(m=>robotHeightBandM(projectPhysicalModel(input,m.robotId,schemaHash))[1]))];
+}
+const VENUE_LIMITATIONS=(v:NonNullable<EngineeringCompileInput['project']['venue']>)=>[`venue ${v.id} revision ${v.revision} (${v.kind}) digest ${v.digest}: the scene is a projection of this model, not a survey of the venue`,'known static map plus simulated LiDAR: not SLAM or localisation','walls and obstacles are polygons filtered by the robot height band; openings are narrowed to their clear width; movable obstacles stand where they were declared; people are not modelled','table and kitchen points are semantic targets; robots stand at their handoff'];
 /** Horizontal part and vertical component of the rotated +z axis for a quaternion [x,y,z,w]; upright means no horizontal part and z > 0. */
 const zAxisInMap=(q:readonly number[])=>({tilt:Math.hypot(2*(q[0]!*q[2]!+q[3]!*q[1]!),2*(q[1]!*q[2]!-q[3]!*q[0]!)),z:1-2*(q[0]!*q[0]!+q[1]!*q[1]!)});
 
@@ -122,7 +136,7 @@ export function createNavigationCompiler(o:NavigationCompilerOptions):CompilerPo
    }finally{await unlink(request).catch(()=>{});}
    const worldFiles=listed.filter(f=>f.path.startsWith('irsim/'));
    const final=withSceneFiles(scene,worldFiles.map(f=>({path:f.path,sha256:f.sha256,bytes:f.bytes})));
-   const extra:Record<string,unknown>={'navigation-scene.json':final,'navigation-policy.json':policy};
+   const extra:Record<string,unknown>={'navigation-scene.json':final,'navigation-policy.json':policy,...input.project.venue?{'venue-spatial-model.json':input.project.venue}:{}};
    physical.forEach(p=>{extra[`physical-model/${p.robotId}.json`]=p;});
    models.forEach(m=>{extra[`navigation-model/${m.robotId}.json`]=m;});
    const files=listed.map(f=>({path:f.path,sha256:f.sha256}));

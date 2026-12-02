@@ -19,6 +19,8 @@ import {deriveControlProfile,deriveDriveModel} from './electrical/drive-derivati
 import type {BundleReceipt,EngineeringCompileInput,EngineeringProject,EngineeringRef,Problem,ResolvedAssembly} from './contracts';
 import {incompleteReport,validationCacheKey,type RobotModelValidator} from './linkforge';
 import {projectPhysicalModel} from './physical-model';
+import {admitVenue} from '../venue/contracts';
+import {venueWorldIssues} from '../venue/projection';
 import {createValidationStore} from './validation-store';
 import {NAVIGATION_SCHEMA_HASH,validateNavigationDocument} from '../v2/navigation2d/contracts';
 import type {ArtifactRef,ModelValidationReportV1} from '../v2/navigation2d/contracts';
@@ -75,6 +77,11 @@ export function createEngineeringService(options:EngineeringServiceOptions){
   const projectDigest=hashJson(project),profile=project.requestedProfile;
   const blocked=(problems:Problem[]):BundleReceipt=>({projectDigest,profile,problems:blockingFirst(problems),state:'blocked',bundleDigest:null,assemblyDigest:null,sceneDigest:null,runnable:false});
 
+  // R6: a venue is admitted (digest, geometry, references) and the runtime world must be exactly its projection, for every profile
+  if(project.venue){
+   const admitted=admitVenue(project.venue),issues=admitted.ok?venueWorldIssues(project.venue,project.runtimeProject.world):admitted.issues.filter(i=>i.severity==='blocking');
+   if(issues.length)return blocked(issues.map(i=>({code:i.code,path:`/venue${i.path}`.replace('/venue/runtimeProject','/runtimeProject'),blocking:true,detail:i.detail})));
+  }
   const cat=await loadedCatalog(),used=new Set(project.assembly.instances.map(i=>i.componentDigest));
   // catalog problems only matter for the components this project actually uses
   const scoped=cat.problems.filter(p=>p.blocking&&(p.path.startsWith('/catalog')||[...used].some(d=>p.path.startsWith(`/components/${d}`))));
