@@ -47,8 +47,8 @@ Plan này gắn mỗi yêu cầu R6-01…R6-12 với case, gate, lệnh kiểm v
 | P-15 | So đội: hai kịch bản đã đăng ký `IR-VEN01` (1 robot) và `IR-VEN02` (2 robot), **cùng** danh sách đơn (4 đơn tới bàn 0–3, tick cố định), xác nhận scripted, seed 61. Số đo lấy từ report của run: thời gian từng đơn, makespan, quãng đường. Chạy hai lần, digest kết quả phải trùng | D11, R6-08 |
 | P-16 | IFC: tool Python `robotics/venue-import` (IfcOpenShell 0.9.0.post1 + shapely, Python 3.11) trong `.venv-spatial` dựng từ `requirements.lock` có hash. Tool không nằm trong closure portable và không vào image runtime. Fixture IFC do `gen_tiny_ifc.py` của dự án tự sinh, kiểm byte bằng sha256 trong test. Runtime chỉ nhận JSON mô hình đã sinh | D09 |
 | P-17 | Vẽ lại trên ảnh: tỉ lệ = khoảng cách thật / khoảng cách pixel giữa hai điểm. Một kích thước kiểm độc lập lệch quá `max(2%, 0,05 m)` thì `TRACE_SCALE_MISMATCH`, kèm số đo và gợi ý đo lại. Ảnh không vào mô hình; chỉ sha256 và kích thước ảnh vào `sources[]` | R6-10 |
-| P-18 | Lab: trang mới `#venue` (Mặt bằng). Trình vẽ SVG dùng chung cho dựng tay và vẽ trên ảnh; nhập JSON mô hình (đầu ra IFC); chọn thiết kế robot từ kho engineering; gọi runtime `POST /lab/v2/venue/assess`; giải thích; so đội qua run IR-SIM thật; in bằng `@media print`; xuất JSON/HTML | R6-11 |
-| P-19 | Cloud: route `venue/admit` và `venue/assess` nằm trong runtime, nên có trong image. Không có route nhập IFC | D09 |
+| P-18 | Lab: trang mới `#venue` (Mặt bằng). Trình vẽ SVG dùng chung cho dựng tay và vẽ trên ảnh; nhập JSON mô hình (đầu ra IFC); chọn thiết kế robot từ kho engineering; gọi runtime `POST /lab/v2/venue/admit`, compile robot + mặt bằng, rồi `POST /lab/v2/venue/report` (báo cáo dựng từ bundle); giải thích; so đội qua run IR-SIM thật; in bằng `@media print`; xuất JSON/HTML | R6-11 |
+| P-19 | Cloud: route `venue/admit` và `venue/report` nằm trong runtime, nên có trong image. Báo cáo cần bundle `engineering-irsim-2d-v1`, mà bộ compile đó chạy worker Python IR-SIM: từ S11 image cài `.venv-irsim` theo lock (hash) và bật `MEKONIQ_LAB_IRSIM=1`. Không có route nhập IFC, tool IFC không vào image | D09 |
 
 ## 3. Ma trận yêu cầu → case → gate → lệnh → artifact
 
@@ -62,7 +62,7 @@ Plan này gắn mỗi yêu cầu R6-01…R6-12 với case, gate, lệnh kiểm v
 | R6-05 năm kết quả, đổi footprint | CLR02 | G-CLR1 | `-t CLR02` | idem |
 | R6-05 đóng cửa đổi đường và lý do | CLR03 | G-CLR1 | `-t CLR03` | idem |
 | R6-06 truy nguồn, cơ sở yếu sát ngưỡng | CLR04 | G-CLR1 | `-t CLR04` | idem |
-| R6-07 nội dung báo cáo, ba ngôn ngữ, giới hạn | RDY01 | G-RDY1 | `vitest tests/unit/venue-report.test.ts` + Lab `tests/unit/venue-report-view.test.ts` | idem |
+| R6-07 nội dung báo cáo, ba ngôn ngữ, giới hạn | RDY01 | G-RDY1 | `vitest tests/unit/venue-report.test.ts` + Lab `tests/unit/venue-editor.test.ts` (phần báo cáo) | idem |
 | R6-07 in và xuất | RDY02 | G-RDY1 | Lab Playwright `venue-print.spec.ts` (print media, PDF, tải JSON/HTML) | Playwright JSON |
 | R6-08 so 1 và 2 robot, lặp lại trùng | RDY03 | G-RDY1 | `vitest tests/integration/venue-irsim.test.ts -t RDY03` (Mac, `.venv-irsim`) | `fleet-comparison.json` |
 | R6-09 IFC giữ id và đơn vị | IMP01 | G-IMP1 | `.venv-spatial/bin/python -m pytest robotics/venue-import/tests -k imp01` (Mac) | pytest JSON |
@@ -74,7 +74,7 @@ Plan này gắn mỗi yêu cầu R6-01…R6-12 với case, gate, lệnh kiểm v
 | R6-11 báo cáo mẫu mở offline | WEB16 | G-WEB4 | Lab `venue-sample-offline.spec.ts` (chặn mạng ngoài) | idem |
 | R6-12 qualification một tuple | REG07 | G-REG7 | đọc lại `r5-candidate` **cùng tuple** (chuỗi đầy đủ; xem §5) | record lồng |
 | R6-11 image x86-64 có route venue, kết quả trùng Mac | CLD07 | G-CLOUD4 | workflow `r6-cld-native.yml` trên image CI x86-64 (cần push) | artifact workflow |
-| R6-11 Cloud Run phục vụ assess, digest trùng Mac | CLD08 | G-CLOUD4 | `scripts/record-r6-cloud.mjs` với revision đã deploy (cần lệnh deploy) | supplement |
+| R6-11 Cloud Run phục vụ `venue/report`, digest trùng Mac | CLD08 | G-CLOUD4 | `scripts/record-r6-cloud.mjs` với revision đã deploy (cần lệnh deploy) | supplement |
 | R6-11 image không có tool IFC, runtime từ chối IFC | CLD09 | G-CLOUD4 | kiểm image CI (danh mục file, `POST` thân IFC → 4xx) | artifact workflow |
 
 Ca bị skip là `not_run`. CLD07–CLD09 chỉ `tested` khi có bằng chứng từ x86-64 thật; Mac hay Linux arm64 không thay thế được.
@@ -98,7 +98,7 @@ Ca bị skip là `not_run`. CLD07–CLD09 chỉ `tested` khi có bằng chứng 
 ## 5. Qualification và cloud
 
 - REG07 theo luật repo: chuỗi đầy đủ trên tuple R6. Chuỗi gồm Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r4 → r5 → r6, cây sạch, retained inputs như driver R5 v10. Trước khi chạy phải đo lại đĩa và thời gian, kiểm port 4175/4176, Supabase, màn hình mở khóa.
-- G-CLOUD4 (CLD07–09) cần image CI x86-64. Workflow chạy khi push `main`, mà push `main` deploy Vercel production, nên **phải chờ quyết định push của người dùng**. CLD08 cần thêm lệnh deploy Cloud Run.
+- G-CLOUD4 (CLD07–09) cần image CI x86-64. Workflow `r6-cld-native.yml` chạy khi push **nhánh** `r6/cld-native` ở source commit (như `r5/cld05` của R5), không phải `main`; vẫn là một lần push nên **phải chờ quyết định của người dùng**. CLD08 cần thêm lệnh deploy Cloud Run. Bảng thực tế có 22 case (VEN 4, CLR 4, RDY 3, IMP 4, WEB 3, REG 1, CLD 3); runbook `docs/operations/r6-qualification.md`.
 - CLD06 (từ R5) được theo dõi riêng trong status R6. Kết quả của nó không mở hay đóng G-CLOUD4, và ngược lại.
 
 ## 6. Việc ngoài phạm vi
