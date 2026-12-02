@@ -1,6 +1,6 @@
 # R5 candidate 04 — source `e4dadcab`, Lab `7b965a64` (01–02/12/2026)
 
-`accepted:false` ở mọi nơi; chưa ai ký chấp nhận. Archive thô ở `robot/evidence-archive/r5-chain-e4dadcab/` (ngoài Git; guard cần thư mục đã giải nén); CLD05 (CI x86-64 thật, run GitHub Actions `46532153404`, nhánh `r5/cld05` ở `e4dadcab`) ở `robot/evidence-archive/r5-cld05-e4dadcab/`. Trong cây chỉ có JSON cấp trên và `index.json`. Identity ổn định (`sha256` record `91a271a2…`). Thay thế `r5-candidate-03` (`9de1a285` / `a3b2f9f4`, còn trong lịch sử git).
+Hoàng Pham(Henry) đã chấp nhận bảy gate `tested` lúc `2026-12-02T03:27:04Z`. [Phạm vi và điều kiện đã ký](acceptance.json). Bản ghi gốc giữ `accepted:false`. Archive thô ở `robot/evidence-archive/r5-chain-e4dadcab/` (ngoài Git; guard cần thư mục đã giải nén); CLD05 (CI x86-64 thật, run GitHub Actions `46532153404`, nhánh `r5/cld05` ở `e4dadcab`) ở `robot/evidence-archive/r5-cld05-e4dadcab/`. Cây bằng chứng gồm các JSON cấp trên, `index.json` và `acceptance.json`. Identity ổn định (`sha256` record `91a271a2…`). Thay thế `r5-candidate-03` (`9de1a285` / `a3b2f9f4`, còn trong lịch sử git).
 
 | Gate | Trạng thái |
 |---|---|

@@ -2,7 +2,7 @@
 
 CLD06 ghi nhận `CLD06_TOLERANCE_EXCEEDED:peakDecelerationMps2`. `checkR5Closing` trả `closed:true` với tên phát hành **R5 không có I/O ảo, CLD06 chuyển sang R6**. Áp dụng quyết định phạm vi ngày 27/11 cho kết quả đọc lại trên candidate 04, hai gate được cắt là `G-VIO1` và `G-CLOUD3`. [Quyết định phạm vi](../mekoniq-r5-cld06-2026-11-27/README.md#quyết-định-phạm-vi-và-triển-khai)
 
-Candidate giữ `accepted:false`. Việc ký acceptance thuộc người duyệt.
+Candidate giữ `accepted:false`. [Acceptance của candidate](../../hardware-electrical/r5-candidate-04-e4dadcab-lab-7b965a6-2026-12-01/acceptance.json) ghi phạm vi bảy gate đã được người duyệt chấp nhận.
 
 ## Đối tượng đo
 

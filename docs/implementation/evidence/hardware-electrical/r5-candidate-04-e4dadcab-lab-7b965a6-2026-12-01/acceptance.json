@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "documentType": "review-acceptance",
+  "candidateId": "r5-candidate-04",
+  "record": "qualification.json",
+  "recordSha256": "91a271a2d6d2e252968beb1de69e1e5e731d7c9ba4721b4d32b717bf85df5396",
+  "sourceCommit": "e4dadcab13f1d8e134bb5852e5fcd9cbe4467015",
+  "acceptedBy": "Hoàng Pham(Henry)",
+  "acceptedAt": "2026-12-02T03:27:04Z",
+  "gates": [
+    "G-DEV1",
+    "G-ELE1",
+    "G-DOC1",
+    "G-STP1",
+    "G-DGN1",
+    "G-WEB3",
+    "G-REG6"
+  ],
+  "basis": "Tôi chấp nhận 7 gate `tested` của `r5-candidate-04` dựa trên hồ sơ candidate, CI 5/5 và guard đóng 13/13, với các điều kiện loại trừ đã ghi trong bản nháp.",
+  "conditions": [
+    "G-VIO1 (VIO01–04, E14 cut) and G-CLOUD3 remain not_run in the immutable base record. CLD06 supplement on 00008-dkf: CLD06_TOLERANCE_EXCEEDED:peakDecelerationMps2. Closing cuts: G-VIO1, G-CLOUD3. This draft covers only the seven listed gates.",
+    "G-BENCH1 and G-SAFE1 stay blocked_external; every electrical and stop figure is assumed/candidate, hardwareValidated:false",
+    "the 76 mm grip limit is an assumption from one shallow grip; the crossing person's parameters were revised once after the first run",
+    "CI on 7b965a64 failed two timing tests on attempt 1 and passed on attempt 2; the first chain attempt failed at step 02 (four Lab browser tests) before the green run",
+    "On main fdfad3f4, attempt 1 failed the paced-step wall-clock check. On attempt 2 the verify job passed on the same SHA and the entire workflow was green. The cause of the intermittent timing failure remains open.",
+    "the qualification record itself stays accepted:false"
+  ],
+  "cloudSupplement": {
+    "path": "docs/implementation/evidence/cloud-run/mekoniq-r5-cld06-2026-12-02",
+    "checksumsSha256": "05695a79ac3a897db5a962008b9af981ff3c56a1a700e4aa5e2c693c13e179aa",
+    "closingGuard": "13/13",
+    "cut": [
+      "G-VIO1",
+      "G-CLOUD3"
+    ],
+    "issues": [
+      "CLD06_TOLERANCE_EXCEEDED:peakDecelerationMps2"
+    ]
+  },
+  "mainCI": {
+    "commit": "fdfad3f4a0b2917813709b11358c6a505067e4fa",
+    "runId": 46754266693,
+    "attempt1": {
+      "status": "failure",
+      "failedCase": "tests/integration/lab-v2-paced-step.test.ts — 75 paced steps of 20 ticks",
+      "integration": {
+        "tests": 1563,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 70
+      }
+    },
+    "attempt2": {
+      "conclusion": "success",
+      "jobsPassed": 5,
+      "rerunJobs": [
+        "verify"
+      ],
+      "completedAt": "2026-12-02T03:16:08Z",
+      "integration": {
+        "files": 218,
+        "tests": 1563,
+        "passed": 1493,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 70
+      },
+      "url": "https://github.com/phamvuhoang/mekoniq/actions/runs/46754266693/attempts/2"
+    }
+  }
+}

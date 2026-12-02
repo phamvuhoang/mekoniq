@@ -6,6 +6,7 @@ R5 đóng R5.0–R5.5 (hồ sơ thiết bị, phần Điện, tài liệu và g�
 
 - **Record: `r5-candidate-04`** ở source `e4dadcab` / Lab `7b965a64` (`accepted:false`): 43/48 `tested`, 5 `not_run` (VIO01–04, CLD06); REG06 = `r4-candidate-06` (54/56). [`evidence/hardware-electrical/r5-candidate-04-…`](../implementation/evidence/hardware-electrical/r5-candidate-04-e4dadcab-lab-7b965a6-2026-12-01/README.md); archive `robot/evidence-archive/r5-chain-e4dadcab/`; CLD05 run `46532153404`. Chuỗi v10 chạy hai lần: lần đầu dừng ở bước 02 (bốn test trình duyệt), lần hai đạt hết 31 bước. CI lần 1 trên `7b965a64` trượt hai test nhạy thời gian, lần 2 xanh.
 - **Cloud Run:** revision `mekoniq-lab-runtime-00008-dkf` phục vụ `e4dadcab` (image CI CLD05 `sha256:2587aadd…`, registry `sha256:6df09ece…`), đường lùi `00007-q9t`, Vercel `dpl_3rC4ZL5pF52sWu2CSktVGo9cP8x8` / `dpl_Cs3oynGAt2TgLtQGfnvL2WSKz6fK`. [`cloud-run/mekoniq-r5-e4dadcab-2026-12-02/`](../implementation/evidence/cloud-run/mekoniq-r5-e4dadcab-2026-12-02/README.md). CLD06 ghi nhận `CLD06_TOLERANCE_EXCEEDED:peakDecelerationMps2`. Guard đóng đạt 13/13. Các gate được cắt là `G-VIO1`, `G-CLOUD3`. [Bản bổ sung và số liệu Mac/cloud](../implementation/evidence/cloud-run/mekoniq-r5-cld06-2026-12-02/README.md)
+- Hoàng Pham(Henry) đã chấp nhận bảy gate `tested` lúc `2026-12-02T03:27:04Z`. [Acceptance và các điều kiện loại trừ](../implementation/evidence/hardware-electrical/r5-candidate-04-e4dadcab-lab-7b965a6-2026-12-01/acceptance.json).
 
 ## Trạng thái ngày 2026-11-27 (R5 đóng)
 
