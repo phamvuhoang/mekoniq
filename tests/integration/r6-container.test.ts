@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untyped JSON from the wire, checked by the assertions below */
 // CLD07 and CLD09 (R6-11) against the Lab runtime image: the shipped sample venue is admitted, the Serve robot (IR-SIM 2D profile) compiles with it through the public API and the
-// image builds the readiness report; with the host's own IR-SIM venv present the host compiles the same project and the bundle, clearance and report digests must be equal
+// image builds the readiness report; with the host's own IR-SIM venv present the host compiles the same project: the clearance digest must be equal and the host's report
+// built with the image's bundle digest must equal the image's report (bundle digests may differ only by the known URDF float pair)
 // (on the CI runner there is none: the Mac import compares the recorded output instead). CLD09: the image holds no IFC importer, and an IFC file posted where a model is expected is
 // refused. Writes everything it saw to LAB_CLD07_OUT. Skipped (never failed or passed) where `docker info` fails or LAB_CONTAINER_IMAGE is not set. Run:
 //   LAB_CONTAINER_IMAGE=mekoniq-lab-runtime:r6 pnpm test:integration -- tests/integration/r6-container.test.ts   (build: deploy/lab-runtime/build.sh mekoniq-lab-runtime:r6 --platform linux/arm64)
@@ -75,9 +76,11 @@ describe.skipIf(!dockerUp||!image)('lab runtime container, R6',()=>{
   if(existsSync('.venv-irsim/bin/python')){
    const {irsimBundle}=await import('../support/irsim-mission');
    const b=await irsimBundle('serve','owner',project),file=async(p:string)=>JSON.parse(Buffer.from(await b.service.bundleFile(b.locked.ref.bundleDigest,p)).toString('utf8')) as unknown;
-   const a=await file('venue-clearance/amr-1.json') as ClearanceAssessmentV1,host=buildReadinessReport(venue,a,null,b.locked.ref.bundleDigest);
+   // the bundles may differ only by the known URDF pair (quat_to_rpy pitch 0.12000000000000001 on macOS libm, 0.12 on glibc: test_engineering_native_parity.py), so the
+   // result is compared: the clearance assessment byte for byte, and the report the host builds from it with the image's bundle digest must be the image's report
+   const a=await file('venue-clearance/amr-1.json') as ClearanceAssessmentV1,host=buildReadinessReport(venue,a,null,ref.bundleDigest);
    seen.host={bundleDigest:b.locked.ref.bundleDigest,clearanceDigest:a.digest,reportDigest:host.digest};
-   expect(ref.bundleDigest).toBe(seen.host.bundleDigest);expect(report.body.clearance.digest).toBe(a.digest);expect(report.body.digest).toBe(host.digest);
+   expect(report.body.clearance.digest).toBe(a.digest);expect(report.body.digest).toBe(host.digest);
   }
   if(process.env.LAB_CLD07_OUT)await writeFile(process.env.LAB_CLD07_OUT,JSON.stringify(seen,null,1)+'\n',{flag:'wx'});
  },900_000);
