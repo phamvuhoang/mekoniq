@@ -1,0 +1,1161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.venue-readiness-report.v1",
+  "title": "VenueReadinessReportV1",
+  "description": "R6-07 readiness report of one venue model revision for one robot: Q1 reachability, Q2 restrictions with their limiting elements, Q3 what to re-measure, Q4 one vs two robots on a registered order script. Codes and numbers only; the Lab renders the text. It is an observation in the model (R6-D10): it does not prove the real robot can pass, does not replace a site survey and says nothing about people.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "digest",
+    "venue",
+    "bundleDigest",
+    "robot",
+    "policy",
+    "thresholds",
+    "clearance",
+    "reachability",
+    "restrictions",
+    "survey",
+    "fleet",
+    "assumptions",
+    "issues",
+    "limitations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "venue-readiness-report"
+    },
+    "digest": {
+      "$ref": "engineering-component.schema.json#/definitions/Digest"
+    },
+    "venue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "digest",
+        "kind",
+        "name",
+        "basedOn",
+        "sources"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_.:/-]+$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "digest": {
+          "$ref": "engineering-component.schema.json#/definitions/Digest"
+        },
+        "kind": {
+          "enum": [
+            "as_designed",
+            "as_observed"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "basedOn": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "revision",
+                "digest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[A-Za-z0-9_.:/-]+$"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "digest": {
+                  "$ref": "engineering-component.schema.json#/definitions/Digest"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "fileSha256"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fileSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bundleDigest": {
+      "anyOf": [
+        {
+          "$ref": "engineering-component.schema.json#/definitions/Digest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "robotId",
+        "navigationModelDigest",
+        "heightBandM",
+        "footprintMinWidthM",
+        "circumscribedRadiusM"
+      ],
+      "properties": {
+        "robotId": {
+          "type": "string"
+        },
+        "navigationModelDigest": {
+          "type": "string"
+        },
+        "heightBandM": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "footprintMinWidthM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "circumscribedRadiusM": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "hash",
+        "gridResolutionM",
+        "safetyMarginM"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "gridResolutionM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "safetyMarginM": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "straightM",
+        "rotateM",
+        "gridErrorM"
+      ],
+      "properties": {
+        "straightM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rotateM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gridErrorM": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "clearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "digest"
+      ],
+      "properties": {
+        "method": {
+          "const": "widest-path-grid-v1"
+        },
+        "digest": {
+          "$ref": "engineering-component.schema.json#/definitions/Digest"
+        }
+      }
+    },
+    "reachability": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stationId",
+          "name",
+          "kind",
+          "fromStationId",
+          "outcome",
+          "reason",
+          "reachable",
+          "routeLengthM"
+        ],
+        "properties": {
+          "stationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "fromStationId": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "blocked",
+              "aligned_only",
+              "free_rotation",
+              "needs_survey",
+              "no_route"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "narrower_than_robot",
+              "between_thresholds",
+              "rotation_clear",
+              "within_grid_error",
+              "weak_basis_near_threshold",
+              "planner_no_path",
+              "planner_budget",
+              "disconnected",
+              "handoff_missing"
+            ]
+          },
+          "reachable": {
+            "enum": [
+              "yes",
+              "no",
+              "survey"
+            ]
+          },
+          "routeLengthM": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "restrictions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "widthM",
+          "widthCapped",
+          "requiredStraightM",
+          "requiredRotateM",
+          "worstOutcome",
+          "limitingElements",
+          "portal",
+          "pairs"
+        ],
+        "properties": {
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "widthM": {
+            "type": "number",
+            "minimum": 0
+          },
+          "widthCapped": {
+            "type": "boolean"
+          },
+          "requiredStraightM": {
+            "type": "number",
+            "minimum": 0
+          },
+          "requiredRotateM": {
+            "type": "number",
+            "minimum": 0
+          },
+          "worstOutcome": {
+            "enum": [
+              "blocked",
+              "aligned_only",
+              "free_rotation",
+              "needs_survey",
+              "no_route"
+            ]
+          },
+          "limitingElements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "name",
+                "sourceRef"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "wall",
+                    "obstacle",
+                    "opening",
+                    "zone",
+                    "outline"
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceRef": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "sourceId",
+                        "elementId",
+                        "elementClass",
+                        "name"
+                      ],
+                      "properties": {
+                        "sourceId": {
+                          "type": "string"
+                        },
+                        "elementId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "elementClass": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "portal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "openingId",
+                  "name",
+                  "clearWidthM",
+                  "basis",
+                  "bandM",
+                  "state"
+                ],
+                "properties": {
+                  "openingId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clearWidthM": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "basis": {
+                    "enum": [
+                      "measured",
+                      "derived",
+                      "nominal",
+                      "assumed"
+                    ]
+                  },
+                  "bandM": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "state": {
+                    "enum": [
+                      "open",
+                      "closed"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pairs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "fromStationId",
+                "toStationId",
+                "outcome"
+              ],
+              "properties": {
+                "fromStationId": {
+                  "type": "string"
+                },
+                "toStationId": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "blocked",
+                    "aligned_only",
+                    "free_rotation",
+                    "needs_survey",
+                    "no_route"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "survey": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "openingId",
+          "elements",
+          "measure",
+          "decisive",
+          "thresholdsM",
+          "reason"
+        ],
+        "properties": {
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "openingId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "measure": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decisive": {
+            "type": "boolean"
+          },
+          "thresholdsM": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "reason": {
+            "enum": [
+              "narrower_than_robot",
+              "between_thresholds",
+              "rotation_clear",
+              "within_grid_error",
+              "weak_basis_near_threshold",
+              "planner_no_path",
+              "planner_budget",
+              "disconnected",
+              "handoff_missing"
+            ]
+          }
+        }
+      }
+    },
+    "fleet": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schemaVersion",
+            "documentType",
+            "digest",
+            "venue",
+            "orderScriptHash",
+            "seed",
+            "single",
+            "double",
+            "repeat",
+            "notes"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": 1
+            },
+            "documentType": {
+              "const": "venue-fleet-comparison"
+            },
+            "digest": {
+              "$ref": "engineering-component.schema.json#/definitions/Digest"
+            },
+            "venue": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "revision"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer"
+                }
+              }
+            },
+            "orderScriptHash": {
+              "type": "string"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "single": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scenario",
+                "seed",
+                "world",
+                "robots",
+                "outcome",
+                "attention",
+                "orders",
+                "makespanS",
+                "distanceM",
+                "totalDistanceM",
+                "maxConcurrentMovers",
+                "resultDigest"
+              ],
+              "properties": {
+                "scenario": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revision",
+                    "hash"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "hash": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "world": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revision",
+                    "hash"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "hash": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "robots": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "outcome": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "served",
+                    "tick"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "served": {
+                      "type": "string"
+                    },
+                    "tick": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "attention": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "reason",
+                      "robotId"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "robotId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "orders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "actor",
+                      "tableId",
+                      "placedTick",
+                      "handedOffTick",
+                      "durationS"
+                    ],
+                    "properties": {
+                      "actor": {
+                        "type": "string"
+                      },
+                      "tableId": {
+                        "type": "string"
+                      },
+                      "placedTick": {
+                        "type": "integer"
+                      },
+                      "handedOffTick": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "durationS": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "makespanS": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "distanceM": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "totalDistanceM": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "maxConcurrentMovers": {
+                  "type": "integer"
+                },
+                "resultDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "double": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scenario",
+                "seed",
+                "world",
+                "robots",
+                "outcome",
+                "attention",
+                "orders",
+                "makespanS",
+                "distanceM",
+                "totalDistanceM",
+                "maxConcurrentMovers",
+                "resultDigest"
+              ],
+              "properties": {
+                "scenario": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revision",
+                    "hash"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "hash": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "world": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revision",
+                    "hash"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "hash": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "robots": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "outcome": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "served",
+                    "tick"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "served": {
+                      "type": "string"
+                    },
+                    "tick": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "attention": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "reason",
+                      "robotId"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "robotId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "orders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "actor",
+                      "tableId",
+                      "placedTick",
+                      "handedOffTick",
+                      "durationS"
+                    ],
+                    "properties": {
+                      "actor": {
+                        "type": "string"
+                      },
+                      "tableId": {
+                        "type": "string"
+                      },
+                      "placedTick": {
+                        "type": "integer"
+                      },
+                      "handedOffTick": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "durationS": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "makespanS": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "distanceM": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "totalDistanceM": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "maxConcurrentMovers": {
+                  "type": "integer"
+                },
+                "resultDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "repeat": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "single",
+                "double"
+              ],
+              "properties": {
+                "single": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "double": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "FLEET_SCENARIO_MEASURE",
+                  "FLEET_SOURCE_SERIALISES_MOVEMENT"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "elements"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "OPENING_NOMINAL",
+              "OPENING_ASSUMED",
+              "OPENING_DERIVED",
+              "OBSTACLE_MOVABLE",
+              "STATION_NO_HANDOFF"
+            ]
+          },
+          "elements": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "severity",
+          "elementId",
+          "path",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "const": "warning"
+          },
+          "elementId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "REPORT_MODEL_OBSERVATION",
+          "REPORT_REVISION_KIND",
+          "REPORT_FOOTPRINT_HULL",
+          "REPORT_GRID",
+          "REPORT_NO_PEOPLE",
+          "REPORT_FLEET_SCENARIO"
+        ]
+      }
+    }
+  }
+}
