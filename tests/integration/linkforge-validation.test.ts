@@ -78,7 +78,7 @@ test.skipIf(!available)('flag off or a missing worker is not_run and never block
   expect(validateNavigationDocument(r)).toMatchObject({ ok: true });
   const dir = await temp('lf-bad-'), crash = join(dir, 'python');
   await writeFile(crash, '#!/bin/sh\necho boom >&2\nexit 3\n'); await chmod(crash, 0o755);
-  const bad = createLinkForgeValidator({ python: crash, workerRoot, timeoutMs: 5000, lockDigest: await lockDigest() });
+  const bad = createLinkForgeValidator({ python: crash, workerRoot, timeoutMs: 30000, lockDigest: await lockDigest() });   // the crash exits at once; 5 s timed out under a loaded full CI run (R6 chain 2026-12-02)
   const broken = await setup({ validator: bad });
   const failed = (await broken.service.validateRobotModel('s1', broken.ref, 'amr-1')).report;
   expect(failed).toMatchObject({ execution: 'failed', result: 'inconclusive' });
