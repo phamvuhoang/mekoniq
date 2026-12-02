@@ -45,6 +45,7 @@ const fixedOrder={robots:1,orders:[{actor:'guest-1',table:0,quantity:1,atTick:[1
 const bv01={robots:1,orders:[],coffee:{orders:[{actor:'guest-1',table:0,recipe:'espresso',atTick:[10,10] as const},{actor:'guest-2',table:0,recipe:'iced-milk-coffee',atTick:[20,20] as const}]},confirm:{mode:'scripted' as const,delayTicks:50},park:true,maxTicks:180000};
 const corridorGap={x:4.5,y:2.5,width:1,height:1};
 const irOrder={...fixedOrder,maxTicks:30000};
+const VEN4={orders:[0,1,2,3].map(k=>({actor:`guest-${k+1}`,table:k,quantity:1,atTick:[10+2*k,10+2*k] as const})),confirm:{mode:'scripted' as const,delayTicks:50},park:true};
 export const scenarioRegistry:ReadonlyMap<string,ScenarioDefinition>=new Map<string,ScenarioDefinition>([
  ['FD01',{id:'FD01',revision:1,title:'One order, one robot: kitchen -> table -> parking',robots:1,...FD01,maxTicks:90000}],
  ['FD07',{id:'FD07',revision:1,title:'Two robots contend for one narrow corridor',robots:2,...FD07,maxTicks:180000}],
@@ -70,6 +71,11 @@ export const scenarioRegistry:ReadonlyMap<string,ScenarioDefinition>=new Map<str
  ['IR-FD04-blocked',{id:'IR-FD04-blocked',revision:1,title:'A person stands on the destination handoff on the IR-SIM 2D plant: blocked after the no-progress window, never no_path',...irOrder,park:false,basedOn:{id:'FD04-blocked',revision:1}}],
  // the FD07 template exactly (two robots, T01/T02, scripted confirmations, park) under the 12,000-tick campaign bound (verification.md IR04 override, in this hash)
  ['IR-FD07',{id:'IR-FD07',revision:1,title:'Two robots with their own drives and LiDARs take turns through a reserved aisle on the IR-SIM 2D plant (movers serialized by the source; a customer walks elsewhere)',robots:2,...FD07,maxTicks:12000,basedOn:{id:'FD07',revision:1}}],
+ // R6 venue variants (plan P-15): laid out on any venue model, so no fixture world is pinned (scenario-fixtures has no entry for them). IR-VEN-FD01 is FD01 exactly;
+ // IR-VEN01/IR-VEN02 run the SAME four orders (tables 0-3, fixed ticks, scripted confirmations) with one and with two robots for the fleet comparison.
+ ['IR-VEN-FD01',{id:'IR-VEN-FD01',revision:1,title:'One order, one robot on a venue model on the IR-SIM 2D plant: kitchen -> table -> parking',robots:1,...FD01,maxTicks:30000,basedOn:{id:'FD01',revision:1}}],
+ ['IR-VEN01',{id:'IR-VEN01',revision:1,title:'Four orders to tables 0-3 on a venue model with one robot (IR-SIM 2D)',robots:1,...VEN4,maxTicks:30000}],
+ ['IR-VEN02',{id:'IR-VEN02',revision:1,title:'The same four orders on the same venue model with two robots (IR-SIM 2D)',robots:2,...VEN4,maxTicks:30000}],
  // Webots 3D variants: the same FD01 / FD07 business templates and tick bounds on the rigid-body plant. Its worker takes no scripted actors, so WB-FD07 has no customer walking elsewhere.
  ['MJ-FD01',{id:'MJ-FD01',revision:1,title:'One order, one payload AMR on MuJoCo: kitchen -> table -> parking',robots:1,...FD01,maxTicks:30000,basedOn:{id:'FD01',revision:1}}],
  ['WB-FD01',{id:'WB-FD01',revision:1,title:'One order, one robot on the Webots 3D plant: kitchen -> table -> parking',robots:1,...FD01,maxTicks:30000,basedOn:{id:'FD01',revision:1}}],

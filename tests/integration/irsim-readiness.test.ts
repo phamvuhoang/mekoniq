@@ -36,7 +36,7 @@ test('IR-FD01 revision 1 is FD01 under its own id; legacy scenarios keep their e
   expect(scenarioMatrix.find(r=>r.id===id),id).toMatchObject({runnerScenarios:[id],backendSupport:{mock:false,simulation:true,hardware:false}});
  }
  expect([scenarioRegistry.get('IR-FD03')!.maxTicks,scenarioRegistry.get('IR-FD07')!.maxTicks]).toEqual([30000,12000]);
- expect(defaultCatalog.sets[IR]).toEqual({mode:'simulation',access:'simulated',backends:['irsim_2d'],providers:{amr:'irsim_2d'},scenarioIds:['IR-FD01','IR-FD03','IR-FD04','IR-FD04-blocked','IR-FD07'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}});
+ expect(defaultCatalog.sets[IR]).toEqual({mode:'simulation',access:'simulated',backends:['irsim_2d'],providers:{amr:'irsim_2d'},scenarioIds:['IR-FD01','IR-FD03','IR-FD04','IR-FD04-blocked','IR-FD07','IR-VEN-FD01','IR-VEN01','IR-VEN02'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}});
  // the default runtime does not advertise the portable provider as available
  expect(irsimState(defaultCatalog)).toMatchObject({installed:false,reachable:false,compatible:false});
  expect(irsimState(defaultCatalog).reason).toMatch(/^IRSIM_DISABLED/);

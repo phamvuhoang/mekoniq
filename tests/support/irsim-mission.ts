@@ -6,6 +6,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createEngineeringService,type EngineeringService,type LockedEngineering} from '../../packages/lab-runtime/src/engineering/gateway';
+import type {EngineeringProject} from '../../packages/lab-runtime/src/engineering/contracts';
 import {createNavigationCompiler} from '../../packages/lab-runtime/src/engineering/navigation-compiler';
 import {lockDigestOf} from '../../packages/lab-runtime/src/engineering/linkforge';
 import {createIRSimScenarioRun,type IRSimRunProviders} from '../../packages/lab-runtime/src/v2/navigation2d/runner';
@@ -23,11 +24,11 @@ const bundleDirs:string[]=[];
 export const removeBundles=()=>Promise.all(bundleDirs.splice(0).map(d=>rm(d,{recursive:true,force:true})));
 
 /** Compiles the fixture once through the engineering service and admits it for `owner` (the gateway's admitRun: projections come from the bundle). */
-export async function irsimBundle(name:NavigationFixtureName='serve',owner='owner'):Promise<{service:EngineeringService;locked:LockedEngineering}>{
+export async function irsimBundle(name:NavigationFixtureName='serve',owner='owner',project?:EngineeringProject):Promise<{service:EngineeringService;locked:LockedEngineering}>{
  const f=navigationFixture(name).fixture,catalogRoot=await temp('irsim-cat-'),engineering=await temp('irsim-eng-');bundleDirs.push(catalogRoot,engineering);
  await writeFixtureCatalog(catalogRoot,f as never);
  const service=createEngineeringService({directory:engineering,catalogRoot,compiler:testCompiler,compilers:{'engineering-irsim-2d-v1':createNavigationCompiler({python:irPython,workerRoot,descriptionHelperRoot:resolve('robotics/simulation')})}});
- const receipt=await service.compileEngineeringProject(f.project,owner);
+ const receipt=await service.compileEngineeringProject(project??f.project,owner);
  if(receipt.state!=='compiled')throw new Error(`IRSIM_BUNDLE_NOT_COMPILED ${JSON.stringify(receipt.problems)}`);
  return {service,locked:await service.admitRun(owner,{bundleDigest:receipt.bundleDigest,projectDigest:receipt.projectDigest},'engineering-irsim-2d-v1',undefined)};
 }
