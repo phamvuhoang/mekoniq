@@ -182,7 +182,7 @@ describe('admission and the flag (no engine)', () => {
   });
 
   // the scenario list a runtime without the MuJoCo option has always served (lab-runtime-artifact, lab-v2-mock)
-  const BEFORE = ['FD01', 'FD07', 'FD02', 'FD03', 'FD04', 'FD04-blocked', 'FD04-reopen', 'FD05-payload', 'FD05-battery', 'FD05-capability', 'FD05-binding', 'BV01', 'FD02-cups', 'CAMPAIGN-FD02-FD07-BV01-BV03', 'IR-FD01', 'IR-FD03', 'IR-FD04', 'IR-FD04-blocked', 'IR-FD07', 'WB-FD01', 'WB-FD07', 'WB-BV01'];
+  const BEFORE = ['FD01', 'FD07', 'FD02', 'FD03', 'FD04', 'FD04-blocked', 'FD04-reopen', 'FD05-payload', 'FD05-battery', 'FD05-capability', 'FD05-binding', 'BV01', 'FD02-cups', 'CAMPAIGN-FD02-FD07-BV01-BV03', 'IR-FD01', 'IR-FD03', 'IR-FD04', 'IR-FD04-blocked', 'IR-FD07', 'IR-VEN-FD01', 'IR-VEN01', 'IR-VEN02', 'WB-FD01', 'WB-FD07', 'WB-BV01'];
   async function gateway(enabled: boolean, python = '/nonexistent/.venv-mujoco/bin/python') {
     const d = await mujocoTemp('mj-flag-'), mujoco = await mujocoFromOptions({ enabled, python, workerRoot: mujocoRoot, lockPath: join(mujocoRoot, 'requirements.lock'), directory: d });
     const sim = await portableSimulationFromOptions({ enabled: false, python: 'python3', workerRoot: resolve('robotics/navigation-2d'), lockPath: resolve('robotics/navigation-2d/requirements.lock'), directory: d, mujoco });
