@@ -1,0 +1,50 @@
+{
+ "baseline": "12d2f086",
+ "fixtures": {
+  "serve": {
+   "projectDigest": "604360a8d22406210dabae8dd9e12047ef4cb1378b3d562a3dbb40953a876f9a",
+   "sceneDigest": "fce23a16cdfe79f57eb2e2b79e9f6c952e7ad25da22cccf2deaba6785be77075"
+  },
+  "wide": {
+   "projectDigest": "4428ecf1e10a4630f7040ed49d18a0fd1ee90d7e48b501232b14252e4e26d1ab",
+   "sceneDigest": "c5014107c70f66375fc2bb78273570ad9e5575a26ee3219a72900870d31f9284"
+  },
+  "overhang": {
+   "projectDigest": "83b915827aabcdee68a66835d4cb7f8f7b5f79bcd0941f1409063c15e6b636b1",
+   "sceneDigest": "2215186a9c68709e69fea0670394637a260d7d5d0101aaa5e56a537848cdd509"
+  },
+  "two-robot": {
+   "projectDigest": "bfe78137f9fdcdb421d68aa79ac062550477302198e52c1a530ac9f5d8bf5c85",
+   "sceneDigest": "f89c9a6512c42b4c255393a4870a5c051edb0dc7c13115a66bc890137b9f11ae"
+  },
+  "enclosed-goal": {
+   "projectDigest": "6f84ded591bcb7a3461b6face11794566541873b45755152a856b06482e815b9",
+   "sceneDigest": "b4df3a0fb5278305743a22ed5db3c90a362562150b72cb453922da24e5b2c710"
+  },
+  "offset-axle": {
+   "projectDigest": "20a270d050d8f7a38651d770d3eb58046240c15d83dc573d9fcf56796669ef8c",
+   "sceneDigest": "07480b22d51f779cc2a4d09e80e7597803651cc0b6dfe854adfac03fdf6b0fdb"
+  },
+  "noisy": {
+   "projectDigest": "fd4ce33bf32771c32b665769cf0b96fd6ef731b86331fa5771714ca2a93368d7",
+   "sceneDigest": "dc63f80e2680c5ab866d4cc7532ec5e701e03e74b2d9b8d816a69855d9c4ef41"
+  },
+  "fleet": {
+   "projectDigest": "b143b9114c80205ad32ba3d0e471a070a822ed9f1ba1537bd333f3dedcf609e8",
+   "sceneDigest": "c3ab43dfec4d0187cdecccde19c8f26f65eec773b84e6930f261c70f2eae0ae3"
+  },
+  "enclosed-table": {
+   "projectDigest": "4f07aa3cdb8f94500b2050b662d817ad1ece584ce3ea233f4689958a5a73befc",
+   "sceneDigest": "41d75e3f55d1f94d4c2d878bfa40031c67d3b41ef6391cccd3c0e1de932bbf3a"
+  }
+ },
+ "fd01ProjectDigest": "c5b2bd522b7713be6728b18f79cc8ff4be223657a5345703465df742c7963682",
+ "fd01Valid": true,
+ "schemaSha256": {
+  "lab-project-v2.schema.json": "29737e456a2fc664d174e03c4dc501a369341d893ef7f9e0a099e15a5a77bd22",
+  "navigation-scene-v1.schema.json": "e01a08994a4e00c9ead49f6f230542a53a97795a35cd6c3beabc1c6f61c8dfdf",
+  "navigation-model-2d-v1.schema.json": "2b35b6d79bd21cc9b1d16bf7ddd49c27d051267c90d60f7ba39118a6044ac119",
+  "robot-physical-model-v1.schema.json": "3ff41bbf5b4c57dc66cbfa0e64556704a6a5ab5e6473b095b7ceb45dec8cb6ab",
+  "engineering-component.schema.json": "5e535859cfe6afa3f04fd46d137370b3b6d776762a657ba957f5c5ad041eae55"
+ }
+}
