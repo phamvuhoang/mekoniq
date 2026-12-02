@@ -10,6 +10,9 @@ import {assessClearance} from '../../packages/lab-runtime/src/venue/clearance';
 import type {VenueSpatialModelV1} from '../../packages/lab-runtime/src/venue/contracts';
 import {compareFleet,summariseRun} from '../../packages/lab-runtime/src/venue/fleet';
 import {buildReadinessReport,REPORT_LIMITATIONS} from '../../packages/lab-runtime/src/venue/report';
+import {worldHash} from '../../packages/lab-runtime/src/v2/assets';
+import {projectVenueWorld} from '../../packages/lab-runtime/src/venue/projection';
+const WORLD=worldHash(projectVenueWorld(readinessVenue()).world as {revision:number});
 import {navigationFixture} from '../support/navigation2d';
 import {readinessVenue,twoRoomVenue} from '../support/venue';
 
@@ -18,10 +21,10 @@ const report=(v:VenueSpatialModelV1,fleet:Parameters<typeof buildReadinessReport
 const valid=(r:unknown)=>validateVenueReport(r as never).problems;
 
 /** A run report reduced to what summariseRun reads (the real ones come from IR-SIM in RDY03). */
-function run(o:{robots:string[];seed?:number;world?:[string,number];handoff?:Record<string,number|null>;script?:[string,string,number][];status?:string}):RunReport{
+function run(o:{worldHash?:string;robots:string[];seed?:number;world?:[string,number];handoff?:Record<string,number|null>;script?:[string,string,number][];status?:string}):RunReport{
  const script=o.script??[['guest-1','t-01',10],['guest-2','t-02',12]],ticks=o.handoff??{};
  const events=script.flatMap(([a,,],i)=>ticks[a]===null?[]:[{type:'DeliveryHandedOff',kind:'allocation',id:`al-${i}`,at:new Date(Date.parse('2026-11-01T00:00:00Z')+20*(ticks[a]??1000+500*i)).toISOString(),state:{lineId:`line-${i}`}}]);
- return {manifest:{runId:'x',seed:o.seed??61,scenario:{id:o.robots.length===1?'IR-VEN01':'IR-VEN02',revision:1,hash:o.robots.length===1?'h1':'h2'},world:{id:o.world?.[0]??'venue-r6-sample',revision:o.world?.[1]??1,hash:'w'}},
+ return {manifest:{runId:'x',seed:o.seed??61,scenario:{id:o.robots.length===1?'IR-VEN01':'IR-VEN02',revision:1,hash:o.robots.length===1?'h1':'h2'},world:{id:o.world?.[0]??'venue-r6-sample',revision:o.world?.[1]??1,hash:o.worldHash??WORLD}},
   outcome:{status:o.status??'completed',served:String(events.length),tick:5000,simTimeNs:'100000000000'},attention:[],
   workload:script.map(([actor,tableId,atTick],i)=>({actor,tableId,quantity:1,atTick,lineId:`line-${i}`})),entities:[],businessEvents:events,effects:[],
   metrics:{maxConcurrentMovers:1,distanceM:Object.fromEntries(o.robots.map((r,i)=>[r,10+i])),collision:{available:false,contacts:null,minSeparationM:null}},
@@ -79,6 +82,9 @@ describe('RDY01 the fleet comparison (Q4)',()=>{
   const r=report(readinessVenue(),f);
   expect(valid(r)).toEqual([]);
   expect(r.limitations).toContain('REPORT_FLEET_SCENARIO');
+  // runs on another world of the same id and revision (a hand-edited world) are refused by the report
+  const off=compareFleet(run({robots:['amr-1'],worldHash:'f'.repeat(64)}),run({robots:['robot01','robot02'],worldHash:'f'.repeat(64)}));
+  expect(()=>report(readinessVenue(),off)).toThrow('REPORT_FLEET_VENUE_MISMATCH');
  });
  test('an order not served leaves its time and the makespan empty, never estimated',()=>{
   const s=summariseRun(run({robots:['robot01','robot02'],handoff:{'guest-1':1500,'guest-2':null},status:'needs_attention'}));

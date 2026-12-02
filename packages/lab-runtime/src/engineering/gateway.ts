@@ -13,7 +13,6 @@ import {compileElectrical} from './electrical/compile';
 import type {ClearanceAssessmentV1} from '../venue/clearance';
 import type {VenueSpatialModelV1} from '../venue/contracts';
 import type {FleetComparisonV1} from '../venue/fleet';
-import {projectVenueWorld} from '../venue/projection';
 import {buildReadinessReport,type VenueReadinessReportV1} from '../venue/report';
 import {ELECTRICAL_SCHEMA_HASH,validateElectricalDesign,type ElectricalDesignV1} from './electrical/contracts';
 import {loadDriveBase,loadElectricalDocuments} from './electrical/documents-store';
@@ -201,7 +200,6 @@ export function createEngineeringService(options:EngineeringServiceOptions){
    if(!manifest.files.some(f=>f.path==='venue-spatial-model.json'))throw new EngineeringError('VENUE_NOT_IN_BUNDLE',409);
    if(!manifest.files.some(f=>f.path===`venue-clearance/${robotId}.json`))throw new EngineeringError('ROBOT_NOT_IN_BUNDLE',404);
    const venue=await readFileJson<VenueSpatialModelV1>(manifest,'venue-spatial-model.json'),assessment=await readFileJson<ClearanceAssessmentV1>(manifest,`venue-clearance/${robotId}.json`);
-   if(fleet&&(fleet.single.world.hash!==hashJson(projectVenueWorld(venue).world)||fleet.double.world.hash!==fleet.single.world.hash))throw new EngineeringError('FLEET_VENUE_MISMATCH',409);
    try{return buildReadinessReport(venue,assessment,fleet,r.bundleDigest);}catch(e){throw new EngineeringError(String((e as Error).message).split(' ')[0]!,409);}
   },
   /**

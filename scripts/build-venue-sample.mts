@@ -7,12 +7,10 @@ import {join,resolve} from 'node:path';
 import {projectNavigationModel,robotHeightBandM} from '../packages/lab-runtime/src/engineering/navigation-model';
 import {projectPhysicalModel} from '../packages/lab-runtime/src/engineering/physical-model';
 import {defaultNavigationPolicy,NAVIGATION_SCHEMA_HASH} from '../packages/lab-runtime/src/v2/navigation2d/contracts';
-import {hashJson} from '../packages/lab-runtime/src/v2/hash';
 import {validateVenueReport} from '../packages/lab-runtime/src/engineering/contracts';
 import {assessClearance} from '../packages/lab-runtime/src/venue/clearance';
 import type {FleetComparisonV1} from '../packages/lab-runtime/src/venue/fleet';
-import {projectVenueWorld} from '../packages/lab-runtime/src/venue/projection';
-import {buildReadinessReport} from '../packages/lab-runtime/src/venue/report';
+import {buildReadinessReport,fleetMatchesVenue} from '../packages/lab-runtime/src/venue/report';
 import {navigationFixture} from '../tests/support/navigation2d';
 import {readinessVenue} from '../tests/support/venue';
 
@@ -20,7 +18,7 @@ const arg=(k:string)=>{const i=process.argv.indexOf(k);return i>0?process.argv[i
 const fleetFile=arg('--fleet'),out=arg('--out');
 if(!fleetFile||!out){console.error('usage: build-venue-sample.mts --fleet FILE --out DIR');process.exit(2);}
 const venue=readinessVenue(),fleet=JSON.parse(await readFile(resolve(fleetFile),'utf8')) as FleetComparisonV1;
-if(fleet.single.world.hash!==hashJson(projectVenueWorld(venue).world))throw new Error('FLEET_VENUE_MISMATCH: the fleet comparison was recorded on another venue world');
+if(!fleetMatchesVenue(fleet,venue))throw new Error('FLEET_VENUE_MISMATCH: the fleet comparison was recorded on another venue world');
 const policy=defaultNavigationPolicy(),{input}=navigationFixture('serve'),ph=projectPhysicalModel(input,'amr-1',NAVIGATION_SCHEMA_HASH);
 const report=buildReadinessReport(venue,assessClearance(venue,projectNavigationModel(ph,policy),policy,robotHeightBandM(ph)),fleet,null);
 const check=validateVenueReport(report);if(!check.ok)throw new Error(`REPORT_INVALID ${JSON.stringify(check.problems)}`);

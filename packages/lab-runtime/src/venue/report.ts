@@ -1,10 +1,12 @@
 // R6-07 / plan P-14: VenueReadinessReportV1, built in the runtime from (venue model, clearance assessment, fleet comparison). Codes and numbers only: the Lab renders
 // them in VI/JA/EN. Q1 reachability, Q2 restrictions, Q3 what to re-measure, Q4 one vs two robots. The report states its revision kind, assumptions and the fixed
 // limitations of R6-D10/D11; it never claims anything about people or the real robot.
+import {worldHash} from '../v2/assets';
 import {sealDocument} from '../v2/navigation2d/contracts';
 import type {ClearanceAssessmentV1,ClearanceOutcome,LimitingElement,PortalInfo,SurveyItem} from './clearance';
 import {admitVenue,type VenueIssue,type VenueSpatialModelV1} from './contracts';
 import type {FleetComparisonV1} from './fleet';
+import {projectVenueWorld} from './projection';
 
 /** R6-D10 and R6-D11 as codes; the English sentences are the reference text the Lab translates. */
 export const REPORT_LIMITATIONS={
@@ -34,9 +36,11 @@ const REACH:Record<ClearanceOutcome,Reachable>={free_rotation:'yes',aligned_only
 const RANK:Record<ClearanceOutcome,number>={no_route:0,blocked:1,needs_survey:2,aligned_only:3,free_rotation:4};
 const length=(r:[number,number][]|null)=>r&&r.length>1?Math.round(r.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-r[i]![0],p[1]-r[i]![1]),0)*1e3)/1e3:null;
 
+/** Both fleet runs ran on exactly this venue's projected world (the run manifest's world hash is worldHash of the project world). */
+export const fleetMatchesVenue=(fleet:FleetComparisonV1,venue:VenueSpatialModelV1)=>{const h=worldHash(projectVenueWorld(venue).world as {revision:number});return fleet.single.world.hash===h&&fleet.double.world.hash===h;};
 export function buildReadinessReport(venue:VenueSpatialModelV1,a:ClearanceAssessmentV1,fleet:FleetComparisonV1|null=null,bundleDigest:string|null=null):VenueReadinessReportV1{
  if(a.venue.digest!==venue.digest)throw new Error('REPORT_VENUE_MISMATCH');
- if(fleet&&(fleet.venue.id!==venue.id||fleet.venue.revision!==venue.revision))throw new Error('REPORT_FLEET_VENUE_MISMATCH');
+ if(fleet&&(fleet.venue.id!==venue.id||fleet.venue.revision!==venue.revision||!fleetMatchesVenue(fleet,venue)))throw new Error('REPORT_FLEET_VENUE_MISMATCH');
  const check=admitVenue(venue);if(!check.ok)throw new Error(`REPORT_VENUE_NOT_ADMITTED ${check.issues.filter(i=>i.severity==='blocking').map(i=>i.code).join(',')}`);
  const l=venue.levels[0]!,byId=new Map(l.stations.map(s=>[s.id,s]));
  const reachability=a.pairs.map(p=>{const s=byId.get(p.toStationId)!;return {stationId:s.id,name:s.name,kind:s.kind,fromStationId:p.fromStationId,outcome:p.outcome,reason:p.reason,reachable:REACH[p.outcome],routeLengthM:length(p.plannerRoute)};});

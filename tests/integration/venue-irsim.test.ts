@@ -11,6 +11,8 @@ import {createIRSimScenarioRun} from '../../packages/lab-runtime/src/v2/navigati
 import {finish,irsimAvailable,irsimBundle,irsimProviders,removeBundles,temp} from '../support/irsim-mission';
 import {readinessVenue,venueCompileInput} from '../support/venue';
 import {compareFleet} from '../../packages/lab-runtime/src/venue/fleet';
+import {buildReadinessReport} from '../../packages/lab-runtime/src/venue/report';
+import type {ClearanceAssessmentV1} from '../../packages/lab-runtime/src/venue/clearance';
 import type {NavigationFixtureName} from '../support/navigation2d';
 
 const runs:ScenarioRun[]=[],dirs:string[]=[];
@@ -55,5 +57,9 @@ test.skipIf(!irsimAvailable)('RDY03 one and two robots on the same venue, order 
  expect(f.single.makespanS).toBeGreaterThan(0);
  // the two-robot figures are whatever the source does on this script (R6-D11); they are recorded, not judged here
  expect(f.double.orders).toHaveLength(4);
- await artifact('fleet-comparison.json',f);
+ // the report accepts these real runs as runs of this venue (their manifest world hash is the venue projection's)
+ const v=readinessVenue(),b=await irsimBundle('serve','owner',venueCompileInput(v,one).project);
+ const report=buildReadinessReport(v,await file(b,'venue-clearance/amr-1.json') as ClearanceAssessmentV1,f,b.locked.ref.bundleDigest);
+ expect(report.fleet?.digest).toBe(f.digest);
+ await artifact('fleet-comparison.json',f);await artifact('readiness-report.json',report);
 },900_000);
