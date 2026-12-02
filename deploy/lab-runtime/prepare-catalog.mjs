@@ -1,9 +1,10 @@
 // Materialize only the committed portable mobile catalog. No Python/native compiler closure is needed.
 import {cp,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+// several fixtures (comma-separated) merge by digest: the MuJoCo Serve payload and, since R6, the IR-SIM Serve demo the Venue page compiles
 const [fixture,root,electrical]=process.argv.slice(2);
-if(!fixture||!root)throw Error('usage: prepare-catalog.mjs <components.json> <output> [<robotics/catalog without documents>]');
-const {components,models}=JSON.parse(await readFile(fixture,'utf8'));
+if(!fixture||!root)throw Error('usage: prepare-catalog.mjs <components.json>[,<components.json>...] <output> [<robotics/catalog without documents>]');
+const components={},models={};for(const f of fixture.split(',')){const x=JSON.parse(await readFile(f,'utf8'));Object.assign(components,x.components);Object.assign(models,x.models);}
 await mkdir(join(root,'components'),{recursive:true});await mkdir(join(root,'models'),{recursive:true});
 const entries=[];
 for(const [digest,component]of Object.entries(components)){

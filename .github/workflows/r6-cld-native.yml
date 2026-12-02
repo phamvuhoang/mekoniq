@@ -1,0 +1,46 @@
+name: R6 CLD07 + CLD09 native x86-64
+# Push the R6 source commit (not a Lab pin commit) to the branch r6/cld-native. The Mac then compares the artifact's container/cld07.json (output of
+# tests/integration/r6-container.test.ts) with its own compile of the same project (docs/operations/r6-qualification.md).
+on:
+  push:
+    branches: [r6/cld-native]
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Record hosted run identity
+        run: |
+          mkdir "$RUNNER_TEMP/r6-cld-native"
+          printf 'sha=%s\nrunner=%s\narch=%s\nurl=%s/%s/actions/runs/%s/attempts/%s\n' \
+            "$GITHUB_SHA" "$RUNNER_NAME" "$RUNNER_ARCH" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/r6-cld-native/run.txt"
+      - uses: actions/checkout@v4
+        with:
+          # the source commit is path-based (scripts/repo-identity.mjs): it needs the history
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Build the amd64 image and run the R6 container test against it
+        run: |
+          set -o pipefail
+          scripts/r6-cld-native.sh 2>&1 | tee "$RUNNER_TEMP/r6-cld-native/job.log"
+      - name: Checksum all available evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/r6-cld-native"
+          find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r6-cld-native-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r6-cld-native/
+          if-no-files-found: error

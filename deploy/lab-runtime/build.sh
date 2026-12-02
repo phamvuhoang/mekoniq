@@ -22,9 +22,11 @@ mkdir "$ctx/robotics"
 cp "$ctx/export/runtime.mjs" "$ctx/runtime.mjs"; cp -R "$ctx/export/schemas" "$ctx/schemas"; rm -rf "$ctx/export"
 # only the MuJoCo tool root, as committed, without its tests
 git -C "$root" archive HEAD robotics/simulation-mujoco | tar -x -C "$ctx" --exclude 'robotics/simulation-mujoco/tests'
+# R6: the IR-SIM 2D worker and the shared description helpers it compiles with (no tests, no campaigns); the IFC importer (robotics/venue-import) stays out of the image
+git -C "$root" archive HEAD robotics/navigation-2d robotics/simulation/compiler robotics/simulation/actors robotics/simulation/worlds | tar -x -C "$ctx" --exclude 'robotics/navigation-2d/tests' --exclude 'robotics/navigation-2d/campaigns' --exclude 'robotics/simulation/*/tests'
 # the electrical catalog (device profiles, electrical fixtures, parts) as committed; manufacturer documents are not part of the image
 git -C "$root" archive HEAD robotics/catalog | tar -x -C "$ctx" --exclude robotics/catalog/documents
-node "$here/prepare-catalog.mjs" "$ctx/robotics/simulation-mujoco/fixtures/serve-payload-v1/serve-3d-components.json" "$ctx/catalog" "$ctx/robotics/catalog"
+node "$here/prepare-catalog.mjs" "$ctx/robotics/simulation-mujoco/fixtures/serve-payload-v1/serve-3d-components.json,$ctx/robotics/navigation-2d/fixtures/serve-demo-v1/serve-components.json" "$ctx/catalog" "$ctx/robotics/catalog"
 rm -rf "$ctx/robotics/catalog"
 cp "$here/Dockerfile" "$ctx/Dockerfile"
 printf '%s\n' '**/__pycache__' '**/*.pyc' '**/tests' '**/.git' '**/.env*' > "$ctx/.dockerignore"

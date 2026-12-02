@@ -76,7 +76,7 @@ export async function engineeringFromOptions(o:EngineeringRuntimeOptions):Promis
  if(o.portable){
   try{
    await run(o.portable.python,['-c','import yaml, rfc8785'],{timeout:15_000,env:{...process.env,...bytecodeEnv()}});
-   compilers['engineering-irsim-2d-v1']=createNavigationCompiler({python:o.portable.python,workerRoot:resolve(o.portable.workerRoot),descriptionHelperRoot:resolve(o.portable.descriptionHelperRoot??simulationRoot)});
+   compilers['engineering-irsim-2d-v1']=createNavigationCompiler({python:o.portable.python,workerRoot:resolve(o.portable.workerRoot),descriptionHelperRoot:resolve(o.portable.descriptionHelperRoot??(o.simulationRoot?simulationRoot:join(o.portable.workerRoot,'..','simulation')))});
   }catch{/* the profile stays without a compiler: its receipts say so */}
  }
  if(o.mujoco)compilers['engineering-mujoco-3d-v1']=createMujocoCompiler({workerRoot:resolve(o.mujoco.workerRoot)});
