@@ -12,7 +12,7 @@ test('sample report: Q1-Q4, the one-versus-two comparison and the limitations, m
  const r=page.getByTestId('venue-report');
  await expect(r.getByTestId('vr-q1').locator('tbody tr')).toHaveCount(4);
  await expect(r.getByTestId('vr-q1')).toContainText('Reachable');
- await expect(r.getByTestId('vr-q2')).toContainText('Limiting elements');
+ await expect(r.getByTestId('vr-q2')).toContainText('Limiting elements: D1 (door “D1”) both sides');
  await expect(r.getByTestId('vr-q4').locator('tbody tr')).toHaveCount(2);
  await expect(r.getByTestId('vr-q4')).toContainText('COMMAND_EXPIRED');
  await expect(r.getByTestId('vr-limitations').locator('li')).toHaveCount(6);
