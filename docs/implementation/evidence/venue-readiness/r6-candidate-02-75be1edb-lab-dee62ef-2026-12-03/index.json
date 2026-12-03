@@ -1,0 +1,217 @@
+{
+ "schemaVersion": 1,
+ "accepted": false,
+ "release": "r6",
+ "candidateId": "r6-candidate-02",
+ "sourceCommit": "75be1edb8c9d4a8c4c595a9ba3ded7eb143477f1",
+ "labCommit": "dee62ef19d94305b24ceb40fb7d5894c3722b559",
+ "identityStable": true,
+ "guardCommit": "75be1edb8c9d4a8c4c595a9ba3ded7eb143477f1",
+ "rawArchive": "robot/evidence-archive/r6-chain-75be1edb-4/ (outside git; guards need the extracted archive)",
+ "cases": {
+  "total": 22,
+  "tested": 19,
+  "notRun": [
+   {
+    "id": "CLD07",
+    "reason": "artifact not_run: PUSH_ORDER_PENDING"
+   },
+   {
+    "id": "CLD08",
+    "reason": "artifact not_run: DEPLOY_ORDER_PENDING"
+   },
+   {
+    "id": "CLD09",
+    "reason": "artifact not_run: PUSH_ORDER_PENDING"
+   }
+  ]
+ },
+ "gates": {
+  "G-VEN1": "tested",
+  "G-CLR1": "tested",
+  "G-RDY1": "tested",
+  "G-IMP1": "tested",
+  "G-WEB4": "tested",
+  "G-REG7": "tested",
+  "G-CLOUD4": "not_run"
+ },
+ "externalGates": {
+  "G-SITE1": "blocked_external",
+  "G-HW-VEN": "blocked_external"
+ },
+ "records": {
+  "r6-candidate-02": {
+   "file": "qualification.json",
+   "sha256": "7ebc6578580c3712c58a6124eb1f9e12869538d61209d06c9f147bf65dec0912",
+   "rawPath": "r6-candidate-02/qualification.json"
+  },
+  "r5-r6-chain": {
+   "file": "records/r5-qualification.json",
+   "sha256": "0ef6d0a58b0e7f2cf31a6707d46d305e73b146bf423542bc78d5aa7becb96b88",
+   "rawPath": "r5-r6-chain/qualification.json"
+  },
+  "r4-r6-chain": {
+   "file": "records/r4-qualification.json",
+   "sha256": "8abbaad6cd9ed7ff5d043e0a8e41ddf435aa942966c6e5621a47fe67542c2cb1",
+   "rawPath": "r4-r6-chain/qualification.json"
+  },
+  "irsim": {
+   "file": "records/irsim-qualification.json",
+   "sha256": "877795452e80eff71bca7c26df8af118fe9b1673a9f6a44a0a9cf894289972d7",
+   "rawPath": "irsim/qualification.json"
+  },
+  "r1": {
+   "file": "records/r1-qualification.json",
+   "sha256": "a628f0f70af7081c047e2f74c0799af270eede326987cec836555226aa2b6131",
+   "rawPath": "r1/qualification.json"
+  },
+  "r1.1": {
+   "file": "records/r11-qualification.json",
+   "sha256": "83d48b9b30cb079f7ed9d496b23d55ac493ac5a0050a1ddf1203491f2c8ec0a4",
+   "rawPath": "r11/qualification.json"
+  },
+  "r2a": {
+   "file": "records/r2a-qualification.json",
+   "sha256": "0a5d4b7969921dea583f35cbeb89a8b92a34dae29ca0eba361eed9dbbaf246e1",
+   "rawPath": "r2a/qualification.json"
+  },
+  "r2b": {
+   "file": "records/r2b-qualification.json",
+   "sha256": "2908d35bba299917087f99de7e772a5da29d69babc13315d4af861a70f01d890",
+   "rawPath": "r2b/qualification.json"
+  }
+ },
+ "campaigns": {
+  "cil-v2": {
+   "file": "records/cil-v2-campaign.json",
+   "sha256": "e0675e25f1f6f1e01922345faf691d607a09576c551a18a0eead3b07138dbe34",
+   "rawPath": "cil-v2/campaign.json"
+  },
+  "bench-v2": {
+   "file": "records/bench-v2-campaign.json",
+   "sha256": "7f1859115547bb44dd08c0dc77e4695b10997f58dc13fe4ef3672b516f1c2e99",
+   "rawPath": "bench-v2/campaign.json"
+  },
+  "fault-v1": {
+   "file": "records/fault-v1-campaign.json",
+   "sha256": "9d3a2d08e783d1c106105704cd2ae938e3feb4ebf0ce6b7f1cb6a7d25179aff6",
+   "rawPath": "fault-v1/campaign.json"
+  },
+  "tray-v1": {
+   "file": "records/tray-v1-campaign.json",
+   "sha256": "ae67efed4b4e6b5e5af708b5925a02d89f68089f648a53a215ab6903a1ca95e2",
+   "rawPath": "tray-v1/campaign.json"
+  },
+  "perception-gap-v1": {
+   "file": "records/perception-gap-v1-campaign.json",
+   "sha256": "21bcc91a6ef8180207edf721d487877ad2a1367129785eb9b1519727c18cf5a9",
+   "rawPath": "perception-gap-v1/campaign.json"
+  },
+  "mj-cell-recovery-v2": {
+   "file": "records/mj-cell-recovery-v2-campaign.json",
+   "sha256": "2483d9ab98f5cc02af182bd63002ddafdabccc677e3f8a8714c55d38d7cff304",
+   "rawPath": "mj-cell-recovery-v2/campaign.json"
+  },
+  "stop-v1": {
+   "file": "records/stop-v1-campaign.json",
+   "sha256": "f94437216890fd02e9d6bd5751a02990f73f2742d586e6fe697c8575cbcc813f",
+   "rawPath": "stop-v1/campaign.json"
+  },
+  "stop-v1-summary": {
+   "file": "records/stop-v1-summary.json",
+   "sha256": "af46608fc229fae0ea9e643cc6b170670fd58ef52ff2753d717e830142997a9c",
+   "rawPath": "stop-v1/summary.json"
+  }
+ },
+ "other": {
+  "container": {
+   "file": "records/container.json",
+   "sha256": "9965bf1575c81e585707ae27cb9f8a42bdb2267b5e616bccfebdd3685bb610aa",
+   "rawPath": "container/container.json"
+  },
+  "containerR5": {
+   "file": "records/container-r5.json",
+   "sha256": "946411068b38095dc1739d461acdb95617cfe1e5335ee16a0dbf33e7ce22f159",
+   "rawPath": "container-r5/container.json"
+  },
+  "mockRegression": {
+   "file": "records/regression-manifest.json",
+   "sha256": "d6b93dbc59a953f7825ad95e7ae6e84d5f6d6f85e09f838779465743bd520f35",
+   "rawPath": "regression/manifest.json"
+  },
+  "calibrationRecord": {
+   "file": "records/calibration-record.json",
+   "sha256": "8cc01259b6eef7d239d273775bd35a9b6abcaa1d399e3a129e5fb74e4561c9ad",
+   "rawPath": "calibration/calibration-record.json"
+  }
+ },
+ "venueArtifacts": {
+  "venue-mission": {
+   "file": "records/venue-mission.json",
+   "sha256": "952dad445304732446e7ab4734a5be2e81edfc71cdedf4c930b148b042fc25ad",
+   "rawPath": "r6-candidate-02/suites/ven-irsim/artifacts/venue-mission.json"
+  },
+  "fleet-comparison": {
+   "file": "records/fleet-comparison.json",
+   "sha256": "ae9e758e3b861a3fa4275acec419d22c38055825f99a97350fa3ede1f7e50a05",
+   "rawPath": "r6-candidate-02/suites/ven-irsim/artifacts/fleet-comparison.json"
+  },
+  "readiness-report": {
+   "file": "records/readiness-report.json",
+   "sha256": "f1262560cfbf6ec04990e3e4ba66390579fb8af2439a219c2dd4587dc5995cee",
+   "rawPath": "r6-candidate-02/suites/ven-irsim/artifacts/readiness-report.json"
+  }
+ },
+ "chain": {
+  "driver": "robot/evidence-archive/r6-handover-75be1edb/run-r6-chain-v2.sh",
+  "timeline": {
+   "file": "status.ndjson",
+   "sha256": "0965cc79afc0a03663f91f87fa0915d0aef13fa2337faba5877568b8b229fb48"
+  },
+  "notes": [
+   "every step exit 0 in one run (finished ['0', '1']), 2026-12-03T02:43Z to 2026-12-03T14:32Z; in-chain guards 17c (r2b), 27 (R4) and 34 (R6) passed; 31 read the R5 record back with scripts/r5-readback.mjs",
+   "REG07 reads r5-r6-chain (same tuple): 42/48, G-VIO1 and G-CLOUD3 not_run (both cut when R5 closed; CLD05 not run at this tuple)",
+   "supersedes r6-candidate-01 (source 6cc68e05 / Lab 80de7069, in git history): 75be1edb only adds the r6-image artifact to .github/workflows/r6-cld-native.yml so CLD08 can deploy the exact CI-tested image (run 46995328470 kept no image.tar)",
+   "driver v2 = v1 with the candidate id changed and the commissioning venv at r6-handover-75be1edb/commissioning-python311 (recreated with the same pinned versions after the disk cleanup)",
+   "earlier attempts at this tuple are kept: r6-chain-75be1edb (reaped by host memory pressure), r6-chain-75be1edb-2 (commissioning venv missing, exit 2), r6-chain-75be1edb-3 (02-regression, bench-cli KCF02 HOST_TICK_LATE under load avg 12-14; passes alone 3/3); attempts at older tuples are listed in r6-candidate-01"
+  ],
+  "logs": {
+   "17c-r2b-guard.log": {
+    "file": "logs/17c-r2b-guard.log",
+    "sha256": "aa51e682d1754b9d876241aea979cded2e14f32ed819234b63f65d3fc580330d"
+   },
+   "26-r4.log": {
+    "file": "logs/26-r4.log",
+    "sha256": "b8bf0f4b939636795f34aaa1ecf0b72448edc98762b9b192d96349e7971ecb72"
+   },
+   "27-acceptance-guard.log": {
+    "file": "logs/27-acceptance-guard.log",
+    "sha256": "cece533c281947b94583be9d73d1055215abcf8159c7b27d2fb6e11f5b175c01"
+   },
+   "29-container-r5.log": {
+    "file": "logs/29-container-r5.log",
+    "sha256": "31bd53b00be5934960bd81262aa623ccccaabfc62acba3862d683df38ac74607"
+   },
+   "30-r5.log": {
+    "file": "logs/30-r5.log",
+    "sha256": "49c3b1f0b873bf2cc7d37b0d10c66e839a6716a799199998225d252e98159a33"
+   },
+   "31-r5-readback.log": {
+    "file": "logs/31-r5-readback.log",
+    "sha256": "af454c4ee37aabbab6b6d4da4ba3680c77ba22d39f8809ed96001ce599de555a"
+   },
+   "32-r6.log": {
+    "file": "logs/32-r6.log",
+    "sha256": "ab09eb64151e5fbd873d8689c9fad80151676268c4e5c3bbfff391267b67f444"
+   },
+   "33-r6-readback.log": {
+    "file": "logs/33-r6-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   },
+   "34-r6-guard.log": {
+    "file": "logs/34-r6-guard.log",
+    "sha256": "f8cc100f9cf321d4cf3aee290c36f20a31815167202174f0abc6d2005e5f5ac1"
+   }
+  }
+ }
+}
