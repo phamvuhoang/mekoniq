@@ -38,14 +38,14 @@ test('engineering-mujoco-arm-v1 runs only MJ-BV01 with an AMR mock, the MuJoCo a
   expect(set.execution).toEqual(defaultCatalog.sets['engineering-webots-arm-v1']!.execution);
 });
 
-test('the arm-only set refuses plain BV01 and WB-BV01; only it and the explicit cell set list mujoco_arm', () => {
+test('the arm-only set refuses plain BV01 and WB-BV01; only the MuJoCo sets list mujoco_arm', () => {
   for (const id of ['BV01', 'WB-BV01']) expect(resolveBackends(scenarioRegistry.get(id)!, 'simulation', 'engineering-mujoco-arm-v1')).toMatchObject({ ok: false, reasonCodes: ['SCENARIO_UNSUPPORTED_BY_SET'] });
   expect(resolveBackends(scenarioRegistry.get('BV01')!, 'mock', 'mock-default')).toMatchObject({ ok: true });
-  expect(Object.entries(defaultCatalog.sets).filter(([, v]) => v.backends.includes('mujoco_arm')).map(([k]) => k)).toEqual(['engineering-mujoco-arm-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1']);
+  expect(Object.entries(defaultCatalog.sets).filter(([, v]) => v.backends.includes('mujoco_arm')).map(([k]) => k)).toEqual(['engineering-mujoco-arm-v1','engineering-mujoco-arm-only-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1']);
 });
 
 test('every set and backend that existed before is exactly as it was', () => {
-  const after = Object.entries(defaultCatalog.sets).filter(([k]) => !['engineering-mujoco-arm-v1', 'engineering-mujoco-3d-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1'].includes(k)).map(([k, v]) => [k, v.mode, v.access, [...v.backends]]);
+  const after = Object.entries(defaultCatalog.sets).filter(([k]) => !['engineering-mujoco-arm-v1', 'engineering-mujoco-3d-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1','mock-arm','engineering-mujoco-arm-only-v1'].includes(k)).map(([k, v]) => [k, v.mode, v.access, [...v.backends]]);
   expect(after).toEqual(BEFORE);
   expect(defaultCatalog.backends.map((b) => b.id)).toEqual([...BACKENDS_BEFORE, 'mujoco_arm', 'mujoco_3d']);
   expect(defaultCatalog.backends.find((b) => b.id === 'webots_arm')).toEqual(WEBOTS_ARM_UNCONFIGURED);

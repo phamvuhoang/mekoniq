@@ -1,0 +1,47 @@
+// Spec TA §6.2/§6.5: the two arm-only sets, how an armTask scenario is routed to them, and the scenario groups the server reports.
+import {expect,test} from 'vitest';
+import {ARM_ONLY_SET_ID,defaultCatalog,MOCK_ARM_SET_ID,type CapabilityCatalog} from '../../packages/lab-runtime/src/v2/capabilities';
+import {admitScenario,offeredScenarios,requirementsByBackendSet,resolveBackends,scenarioGroup,scenarioGroups,scenarioMatrix,scenarioOffered} from '../../packages/lab-runtime/src/v2/scenario-matrix';
+import {scenarioRegistry} from '../../packages/lab-runtime/src/v2/scenario-registry';
+
+const arm=scenarioRegistry.get('ARM-PP01')!,mjArm=scenarioRegistry.get('MJ-ARM-PP01')!;
+const mujocoOn:CapabilityCatalog={...defaultCatalog,backends:defaultCatalog.backends.map(b=>{if(b.id!=='mujoco_arm'&&b.id!=='mujoco_3d')return b;const on={...b,installed:true,compatible:true,reachable:true};delete on.reason;return on;})};
+
+test('the two arm-only sets are exactly these',()=>{
+ expect([MOCK_ARM_SET_ID,ARM_ONLY_SET_ID]).toEqual(['mock-arm','engineering-mujoco-arm-only-v1']);
+ expect(defaultCatalog.sets['mock-arm']).toEqual({mode:'mock',access:'simulated',backends:['mock_arm'],providers:{arm:'mock_arm'},bundle:false,scenarioIds:['ARM-PP01']});
+ expect(defaultCatalog.sets[ARM_ONLY_SET_ID]).toEqual({mode:'simulation',access:'simulated',backends:['mujoco_arm'],providers:{arm:'mujoco_arm'},bundle:false,scenarioIds:['MJ-ARM-PP01'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}});
+});
+test('an arm task resolves only on a set that lists it, to the arm backend alone',()=>{
+ expect(resolveBackends(arm,'mock','mock-arm')).toEqual({ok:true,required:['mock_arm'],reasonCodes:[]});
+ expect(resolveBackends(mjArm,'simulation',ARM_ONLY_SET_ID)).toEqual({ok:true,required:['mujoco_arm'],reasonCodes:[]});
+ for(const [d,mode,set] of [[arm,'mock',undefined],[arm,'mock','mock-default'],[arm,'mock','mock-amr'],[mjArm,'simulation','engineering-mujoco-arm-v1'],[arm,'simulation',ARM_ONLY_SET_ID]] as const)
+  expect(resolveBackends(d,mode,set).ok).toBe(false);
+ expect(resolveBackends(arm,'mock','mock-default').reasonCodes).toEqual(['SCENARIO_UNSUPPORTED_BY_SET']);
+ expect(resolveBackends(arm,'mock').reasonCodes).toEqual(['SCENARIO_UNSUPPORTED_BY_SET']);
+ expect(resolveBackends(arm,'simulation','mock-arm').reasonCodes).toEqual(['MODE_BACKEND_MISMATCH']);
+ expect(resolveBackends(arm,'mock','nope').reasonCodes).toEqual(['BACKEND_SET_UNKNOWN']);
+ const noArm:CapabilityCatalog={...defaultCatalog,sets:{...defaultCatalog.sets,'mock-arm':{...defaultCatalog.sets['mock-arm']!,providers:{}}}};
+ expect(resolveBackends(arm,'mock','mock-arm',noArm).reasonCodes).toEqual(['SCENARIO_BACKEND_MISSING']);
+});
+test('a matrix row of an arm task is routed like its scenario, never by the mode formula',async()=>{
+ const row=scenarioMatrix.find(r=>r.id==='ARM-PP01')!;
+ expect(resolveBackends(row,'mock').reasonCodes).toEqual(['SCENARIO_UNSUPPORTED_BY_SET']);
+ expect(resolveBackends(row,'mock','mock-arm').required).toEqual(['mock_arm']);
+ expect(await admitScenario('ARM-PP01',{mode:'mock',backendSetId:'mock-arm',available:['mock_arm']})).toMatchObject({status:'admitted',required:['mock_arm']});
+ expect(await admitScenario('MJ-ARM-PP01',{mode:'simulation',backendSetId:ARM_ONLY_SET_ID,available:['mujoco_arm']})).toMatchObject({status:'admitted',required:['mujoco_arm']});
+});
+test('no existing scenario runs on the arm-only sets',()=>{for(const [id,d] of scenarioRegistry)if(!d.armTask)for(const s of ['mock-arm',ARM_ONLY_SET_ID])expect(resolveBackends(d,defaultCatalog.sets[s]!.mode as 'mock',s).ok,id).toBe(false);});
+test('requirements of every earlier scenario on every earlier set are what they were',()=>{
+ const old={...defaultCatalog,sets:Object.fromEntries(Object.entries(defaultCatalog.sets).filter(([k])=>k!=='mock-arm'&&k!==ARM_ONLY_SET_ID))};
+ for(const eng of [false,true]){const now=requirementsByBackendSet(defaultCatalog,{engineering:eng}),was=requirementsByBackendSet(old,{engineering:eng});
+  for(const [id,row] of Object.entries(was))for(const [set,v] of Object.entries(row))expect(now[id]![set],`${id}/${set}`).toEqual(v);}
+});
+test('ARM-PP01 on mock-arm is supported without the engineering capability',()=>{expect(requirementsByBackendSet(defaultCatalog)['ARM-PP01']!['mock-arm']).toEqual({supported:true,required:['mock_arm'],reasonCodes:[]});});
+test('scenario groups',()=>{const g=(id:string)=>scenarioGroup(scenarioRegistry.get(id)!,mujocoOn);
+ for(const id of ['ARM-PP01','MJ-ARM-PP01','MJ-BENCH-ARM'])expect(g(id),id).toBe('arm');
+ for(const id of ['BV01','MJ-BV01','WB-BV01','MJ-CELL-BV01'])expect(g(id),id).toBe('joint');
+ for(const id of ['FD01','IR-FD01','WB-FD01','MJ-FD01','MJ-TRAY01','MJ-BENCH-WHEEL'])expect(g(id),id).toBe('serve');
+ for(const c of [defaultCatalog,mujocoOn]){const all=scenarioGroups(c);expect(Object.keys(all)).toEqual(offeredScenarios(c).map(([id])=>id));expect(all.BV01).toBe('joint');}
+});
+test('MJ-ARM-PP01 is offered only with the MuJoCo arm on',()=>{expect(scenarioOffered('MJ-ARM-PP01',defaultCatalog)).toBe(false);expect(scenarioOffered('MJ-ARM-PP01',mujocoOn)).toBe(true);expect(scenarioOffered('ARM-PP01',defaultCatalog)).toBe(true);});

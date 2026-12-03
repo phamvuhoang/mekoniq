@@ -3,7 +3,7 @@ export type Mode='mock'|'simulation'|'hardware';
 export type Access='simulated'|'shadow'|'hil'|'live';
 export interface BackendCapability {id:string;modes:readonly Mode[];accesses:readonly Access[];installed:boolean;compatible:boolean;reachable:boolean;commissioned:boolean;reason?:string;}
 /** Server-owned provider roles of a set. Engineering sets (the ones with scenarioIds) resolve requirements from these roles; legacy sets keep the mode-only formula. */
-export interface BackendProviders {amr:string;arm?:string;coffee?:string}
+export interface BackendProviders {amr?:string;arm?:string;coffee?:string}
 /** Optional execution metadata (workers-runtime §6). Legacy sets omit it and keep their behaviour; it never grants anything by itself. */
 export interface BackendExecution {composition?:'single_world';host:'portable_python'|'linux_native';clock:'source_fixed_step'|'native';manualStep:boolean;speedMultipliers:readonly number[]}
 export interface BackendSet {mode:Mode;access:Access;backends:readonly string[];providers?:BackendProviders;/** Scenarios this set supports; absent means every scenario the mode supports. *//** false: the set runs from the request's own project (a plant arm builds its scene from it), so no compiled engineering bundle is required. */bundle?:false;scenarioIds?:readonly string[];execution?:BackendExecution;}
@@ -27,12 +27,15 @@ export const MUJOCO_ARM_UNCONFIGURED:BackendCapability={id:'mujoco_arm',modes:['
 export const MUJOCO_MOBILE_UNCONFIGURED:BackendCapability={...MUJOCO_ARM_UNCONFIGURED,id:'mujoco_3d',reason:'MUJOCO_DISABLED: the MuJoCo mobile provider is not configured on this runtime (MEKONIQ_LAB_MUJOCO=1)'};
 export const XARM_NATIVE_UNCONFIGURED:BackendCapability={id:'moveit_gazebo_arm',modes:['simulation'],accesses:['simulated'],installed:false,compatible:false,reachable:false,commissioned:true,reason:'XARM_NATIVE_NOT_QUALIFIED: prepared motion provider; native motion and G2 contact gates are independent'};
 export const BENCH_SET_ID='engineering-mujoco-bench-v1';
+export const MOCK_ARM_SET_ID='mock-arm',ARM_ONLY_SET_ID='engineering-mujoco-arm-only-v1';
 const hw=(id:string,accesses:readonly Access[]):BackendCapability=>({id,modes:['hardware'],accesses,installed:false,compatible:false,reachable:false,commissioned:false,reason:'Native provisioning is outside the local Lab runtime'});
 export const defaultCatalog:CapabilityCatalog={
  backends:[mockBeside('mock_amr'),mockBeside('mock_coffee'),mock('mock_arm'),sim('gazebo_nav2'),sim('linuxcnc_sim'),sim('coffee_io_sim'),XARM_NATIVE_UNCONFIGURED,unbuilt('engineering_coffee_process'),hw('valetudo_native',['shadow','hil','live']),hw('cell_native',['hil','live']),IRSIM_UNCONFIGURED,WEBOTS_UNCONFIGURED,WEBOTS_ARM_UNCONFIGURED,MUJOCO_ARM_UNCONFIGURED,MUJOCO_MOBILE_UNCONFIGURED],
  sets:{
   'mock-default':{mode:'mock',access:'simulated',backends:['mock_amr','mock_coffee','mock_arm'],providers:{amr:'mock_amr',arm:'mock_arm',coffee:'mock_coffee'}},
   'mock-amr':{mode:'mock',access:'simulated',backends:['mock_amr'],providers:{amr:'mock_amr'}},
+  /** The arm on its own (spec TA §6.2): no AMR and no coffee machine; only the armTask scenario it lists, on the request's own arm-only project. */
+  [MOCK_ARM_SET_ID]:{mode:'mock',access:'simulated',backends:['mock_arm'],providers:{arm:'mock_arm'},bundle:false,scenarioIds:['ARM-PP01']},
   'simulation-default':{mode:'simulation',access:'simulated',backends:['gazebo_nav2','linuxcnc_sim','coffee_io_sim'],providers:{amr:'gazebo_nav2',arm:'linuxcnc_sim',coffee:'coffee_io_sim'}},
   /** Plan 02 name for the coffee-to-table co-simulation set: the same three backends, all required (no partial run). */
   'coffee-simulation':{mode:'simulation',access:'simulated',backends:['gazebo_nav2','linuxcnc_sim','coffee_io_sim'],providers:{amr:'gazebo_nav2',arm:'linuxcnc_sim',coffee:'coffee_io_sim'}},
@@ -47,6 +50,8 @@ export const defaultCatalog:CapabilityCatalog={
   'engineering-webots-arm-v1':{mode:'simulation',access:'simulated',backends:['mock_amr','webots_arm','mock_coffee'],providers:{amr:'mock_amr',arm:'webots_arm',coffee:'mock_coffee'},scenarioIds:['WB-BV01'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},
   /** MuJoCo arm (M01): an xArm 6 with a gripper that picks a cup by contact; AMR and coffee machine stay mocks; only MJ-BV01 runs here. */
   'engineering-mujoco-arm-v1':{mode:'simulation',access:'simulated',backends:['mock_amr','mujoco_arm','mock_coffee'],providers:{amr:'mock_amr',arm:'mujoco_arm',coffee:'mock_coffee'},scenarioIds:['MJ-BV01'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},
+  /** The same arm on its own on the MuJoCo xArm 6 (spec TA §6.2): neither an AMR plant nor a coffee backend is required. */
+  [ARM_ONLY_SET_ID]:{mode:'simulation',access:'simulated',backends:['mujoco_arm'],providers:{arm:'mujoco_arm'},bundle:false,scenarioIds:['MJ-ARM-PP01'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},
   'engineering-mujoco-cell-v1':{mode:'simulation',access:'simulated',backends:['mujoco_3d','mujoco_arm','mock_coffee'],providers:{amr:'mujoco_3d',arm:'mujoco_arm',coffee:'mock_coffee'},scenarioIds:['MJ-CELL-BV01'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64],composition:'single_world'}},
   /** R4.2 bench runs (V06): the AMR's wheels or one arm axis on a scene the server builds from its fixtures, so no bundle; each bench scenario needs only the backend of its role (scenario-registry `bench`). */
   [BENCH_SET_ID]:{mode:'simulation',access:'simulated',backends:['mujoco_3d','mujoco_arm'],providers:{amr:'mujoco_3d',arm:'mujoco_arm'},scenarioIds:['MJ-BENCH-WHEEL','MJ-BENCH-ARM'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},

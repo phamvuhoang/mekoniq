@@ -140,6 +140,11 @@ export const scenarioMatrix:readonly MatrixRow[]=[
  {id:'CAMPAIGN-FD02-FD07-BV01-BV03',title:'Concurrent food, corridor and coffee deliveries sharing robots and the cell',requirementIds:['FD-01','FD-07','BV-01','BV-02','BV-07','SIM-10'],runnerScenarios:['CAMPAIGN-FD02-FD07-BV01-BV03'],fixtures:[R,CUP,'tests/fixtures/digital-twin/campaigns/food-beverage.json'],cell:true,
   tests:[MIX('the versioned food, corridor and coffee campaign executes both AMRs and queues the second coffee job without sharing a cup'),'tests/unit/lab-sil-cli.test.ts'],
   backendSupport:amr,oracle:'drinks count as served only after the final handoff; queue, travel, human wait and cell busy measured apart',measurements:PHYS,invariants:BEV},
+ {id:'ARM-PP01',title:'Arm cell alone: two pick-and-place cycles onto a receiver stand-in on the mock arm, no order and no AMR',requirementIds:['TA-01','TA-02','TA-03','TX-03'],runnerScenarios:['ARM-PP01'],fixtures:['robotics/simulation-mujoco/fixtures/arm-cell-v1/project.json'],cell:false,
+  tests:['tests/unit/armtask-runner-mock.test.ts'],backendSupport:business,oracle:'a job is completed only on the plant evidence for it, never on program completion; the first failed or unknown job ends the run and the rest stay skipped',measurements:[],invariants:[]},
+ {id:'MJ-ARM-PP01',title:'Arm cell alone on the MuJoCo xArm 6: the same two cycles with a contact grip (ARM-PP01 template), not calibrated',requirementIds:['TA-01','TA-02','TA-03','TX-03'],runnerScenarios:['MJ-ARM-PP01'],fixtures:['robotics/simulation-mujoco/fixtures/arm-cell-v1/project.json'],cell:false,
+  tests:['tests/integration/mujoco-arm-task.test.ts'],backendSupport:{mock:false,simulation:true,hardware:false},oracle:'a job is completed only on the plant evidence for it (grip by contact, release observed on the receiver), never on program completion; a lost worker leaves the job unknown, never resent',
+  measurements:['arm-tracking','arm-collision'],invariants:[]},
 ];
 export interface MatrixIssue {id:string;code:string}
 export function validateMatrix(rows:readonly MatrixRow[],o:{exists(path:string):boolean}):{ok:boolean;issues:MatrixIssue[]}{
@@ -160,8 +165,10 @@ const BACKENDS:Record<'mock'|'simulation',{amr:string;cell:string[]}>={mock:{amr
 const needsCell=(target:ScenarioDefinition|MatrixRow)=>'cell' in target?target.cell:!!target.coffee;
 export interface BackendResolution {ok:boolean;required:string[];reasonCodes:string[]}
 const ownedScenarios=(target:ScenarioDefinition|MatrixRow)=>'runnerScenarios' in target?[target.id,...target.runnerScenarios]:[target.id];
-/** IR-*, WB-* and MJ-* scenarios run only on a set that lists them; the legacy mode formula never maps them onto mock or Gazebo backends. */
-const providerVariant=(target:ScenarioDefinition|MatrixRow)=>ownedScenarios(target).some(id=>/^(IR|WB|MJ)-/.test(id));
+/** An armTask scenario, or the matrix row owning one: an arm and no AMR. */
+const isArmTask=(target:ScenarioDefinition|MatrixRow)=>'runnerScenarios' in target?target.runnerScenarios.some(id=>!!scenarioRegistry.get(id)?.armTask):!!target.armTask;
+/** IR-*, WB-*, MJ-* and armTask scenarios run only on a set that lists them; the legacy mode formula never maps them onto mock or Gazebo backends. */
+const providerVariant=(target:ScenarioDefinition|MatrixRow)=>isArmTask(target)||ownedScenarios(target).some(id=>/^(IR|WB|MJ)-/.test(id));
 /**
  * Non-throwing form of requiredBackends. Without a set id the answer is the legacy mode formula. With one, the set must exist and match the mode (no fallback);
  * engineering sets (those declaring scenarioIds) must support the scenario and supply every role it needs; legacy sets keep the legacy formula.
@@ -175,9 +182,9 @@ export function resolveBackends(target:ScenarioDefinition|MatrixRow,mode:'mock'|
  if(set.mode!==mode)return fail('MODE_BACKEND_MISMATCH');
  if(!set.scenarioIds)return legacy();
  if(!ownedScenarios(target).some(id=>set.scenarioIds!.includes(id)))return fail('SCENARIO_UNSUPPORTED_BY_SET');
- const roles=set.providers,cell=needsCell(target),bench='bench' in target?target.bench:undefined;
- // a bench drives one plant: it needs the backend of that role only (an arm bench runs without the mobile provider, and the other way round)
- if(bench){const id=roles?.[bench];return id?{ok:true,required:[id],reasonCodes:[]}:fail('SCENARIO_BACKEND_MISSING');}
+ const roles=set.providers,cell=needsCell(target),only=isArmTask(target)?'arm' as const:'bench' in target?target.bench:undefined;
+ // a bench or an arm task drives one plant: it needs the backend of that role only (an arm bench runs without the mobile provider, and the other way round)
+ if(only){const id=roles?.[only];return id?{ok:true,required:[id],reasonCodes:[]}:fail('SCENARIO_BACKEND_MISSING');}
  if(!roles?.amr||cell&&(!roles.arm||!roles.coffee))return fail('SCENARIO_BACKEND_MISSING');
  return {ok:true,required:[roles.amr,...cell?[roles.arm!,roles.coffee!]:[]],reasonCodes:[]};
 }
@@ -191,9 +198,17 @@ export function requiredBackends(target:ScenarioDefinition|MatrixRow,mode:'mock'
  * Mobile additionally requires a live engineering-backed capability, preserving arm-only runtimes. With the flag off they are neither offered by /health nor admitted, so the runtime is what it was before R2a. */
 export const scenarioOffered=(id:string,catalog:CapabilityCatalog=defaultCatalog)=>id==='MJ-CELL-BV01'?catalog.backends.some(b=>b.id==='mujoco_3d'&&b.installed)&&catalog.backends.some(b=>b.id==='mujoco_arm'&&b.installed):id==='MJ-FD01'||id==='MJ-TRAY01'||id==='MJ-BENCH-WHEEL'?catalog.backends.some(b=>b.id==='mujoco_3d'&&b.installed):!id.startsWith('MJ-')||catalog.backends.some(b=>b.id==='mujoco_arm'&&!b.reason?.startsWith('MUJOCO_DISABLED'));
 export const offeredScenarios=(catalog:CapabilityCatalog=defaultCatalog)=>[...scenarioRegistry].filter(([id])=>scenarioOffered(id,catalog));
-/** Health view: scenario id -> backend set id -> what that pairing needs. Only sets of a mode the scenario can run in are listed. */
+export type ScenarioGroup='arm'|'serve'|'joint';
+/** The Lab's picker group (spec TA §6.5, T-D07), decided from set providers and fields definitions already have: arm-only work, then the AMR bench, then whatever some set runs with its arm provider ('joint'), else the serving robot. */
+export function scenarioGroup(def:ScenarioDefinition,catalog:CapabilityCatalog=defaultCatalog):ScenarioGroup{
+ if(def.armTask||def.bench==='arm')return 'arm';
+ if(def.bench==='amr')return 'serve';
+ return Object.entries(catalog.sets).some(([id,s])=>{if(s.mode==='hardware'||!s.providers?.arm)return false;const r=resolveBackends(def,s.mode,id,catalog);return r.ok&&r.required.includes(s.providers.arm);})?'joint':'serve';
+}
+export function scenarioGroups(catalog:CapabilityCatalog=defaultCatalog):Record<string,ScenarioGroup>{return Object.fromEntries(offeredScenarios(catalog).map(([id,def])=>[id,scenarioGroup(def,catalog)]));}
+/** Health view: scenario id -> backend set id -> what that pairing needs. Only sets of a mode the scenario can run in are listed; engineering simulation sets need the engineering capability, a mock set never does. */
 export function requirementsByBackendSet(catalog:CapabilityCatalog=defaultCatalog,options:{engineering?:boolean}={}):Record<string,Record<string,{supported:boolean;required:string[];reasonCodes:string[]}>>{
- return Object.fromEntries(offeredScenarios(catalog).map(([id,def])=>[id,Object.fromEntries(Object.entries(catalog.sets).filter(([,s])=>s.mode==='mock'||s.mode==='simulation').map(([setId,s])=>{if(s.scenarioIds&&!options.engineering)return [setId,{supported:false,required:[],reasonCodes:['ENGINEERING_CAPABILITY_REQUIRED']}];const r=resolveBackends(def,s.mode as 'mock'|'simulation',setId,catalog);return [setId,{supported:r.ok,required:r.required,reasonCodes:r.reasonCodes}];}))]));
+ return Object.fromEntries(offeredScenarios(catalog).map(([id,def])=>[id,Object.fromEntries(Object.entries(catalog.sets).filter(([,s])=>s.mode==='mock'||s.mode==='simulation').map(([setId,s])=>{if(s.scenarioIds&&s.mode!=='mock'&&!options.engineering)return [setId,{supported:false,required:[],reasonCodes:['ENGINEERING_CAPABILITY_REQUIRED']}];const r=resolveBackends(def,s.mode as 'mock'|'simulation',setId,catalog);return [setId,{supported:r.ok,required:r.required,reasonCodes:r.reasonCodes}];}))]));
 }
 export interface Admission {status:'admitted'|'unavailable'|'unsupported';reasons:string[];required:string[];effects:never[]}
 /**
