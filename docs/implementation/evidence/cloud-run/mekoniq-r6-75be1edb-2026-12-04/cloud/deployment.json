@@ -1,0 +1,20 @@
+{
+ "schema": "mekoniq-cloud-run-deployment/2",
+ "accepted": false,
+ "project": "mekoniq",
+ "region": "asia-southeast1",
+ "service": "mekoniq-lab-runtime",
+ "url": "https://mekoniq-lab-runtime-ojykcqdkja-as.a.run.app",
+ "origin": "https://lab.mekoniq.app",
+ "platform": "linux/amd64",
+ "sourceCommit": "75be1edb8c9d4a8c4c595a9ba3ded7eb143477f1",
+ "labCommit": "dee62ef19d94305b24ceb40fb7d5894c3722b559",
+ "schemaHash": "34a87e4baacba993014c5bb354b30c3e2c9f4882f788fdadbd7ad30150fa0d8d",
+ "artifactSha256": "67737bf116cba7564a895d0f8d7ed96c9c399f16143304c0cfffeeac5fc0f0f5",
+ "qualification": {
+  "sha256": "7ebc6578580c3712c58a6124eb1f9e12869538d61209d06c9f147bf65dec0912",
+  "candidateId": "r6-candidate-02"
+ },
+ "revision": "mekoniq-lab-runtime-00009-9hr",
+ "image": "asia-southeast1-docker.pkg.dev/mekoniq/lab/mekoniq-lab-runtime@sha256:51a12eea37453e5098d292f1a3d722f4a6b09a569047b6453834f7d0438a8f21"
+}

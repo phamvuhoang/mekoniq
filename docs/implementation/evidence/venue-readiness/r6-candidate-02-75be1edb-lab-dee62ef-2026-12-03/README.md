@@ -13,7 +13,7 @@ Identity ổn định. Status: [status-2026-12-03.md](../../../venue-readiness/s
 | Gate | Trạng thái |
 |---|---|
 | G-VEN1, G-CLR1, G-RDY1, G-IMP1, G-WEB4, G-REG7 | `tested` |
-| G-CLOUD4 | `not_run` trong record. CLD07 và CLD09 có bằng chứng x86-64 ở supplement native, xem status. CLD08 chờ lệnh deploy |
+| G-CLOUD4 | `not_run` trong record. Supplement có đủ bằng chứng: [native](../../cloud-run/mekoniq-r6-native-75be1edb-2026-12-03/README.md) cho CLD07 và CLD09 trên x86-64 thật, [CLD08](../../cloud-run/mekoniq-r6-75be1edb-2026-12-04/README.md) trên Cloud Run `00009-9hr`; guard `cloud-run` qua |
 | G-SITE1, G-HW-VEN | `blocked_external` |
 
 19/22 case `tested`, 3 `not_run`, 0 `failed`.

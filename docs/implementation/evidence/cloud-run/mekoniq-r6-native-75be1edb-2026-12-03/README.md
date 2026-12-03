@@ -33,7 +33,7 @@ Lệnh: `LAB_SIMEXT_EVIDENCE_DIR=<r6-candidate-02> LAB_CLOUD_EVIDENCE_DIR=<suppl
 
 ## CLD08
 
-Trạng thái: `CLD08_NOT_RUN:deploy_order_pending`. CLD08 cần lệnh deploy Cloud Run của người dùng, sau đó chạy `record-r6-cloud.mjs execute`.
+Trong supplement này CLD08 là `CLD08_NOT_RUN:deploy_order_pending`. Sau lệnh deploy của người dùng, CLD08 được ghi ở [supplement CLD08](../mekoniq-r6-75be1edb-2026-12-04/README.md).
 
 ## File
 

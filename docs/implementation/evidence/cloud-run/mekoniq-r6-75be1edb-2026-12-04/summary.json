@@ -1,0 +1,40 @@
+{
+ "schema": "mekoniq-r6-cloud/1",
+ "accepted": false,
+ "qualification": {
+  "sha256": "7ebc6578580c3712c58a6124eb1f9e12869538d61209d06c9f147bf65dec0912",
+  "candidateId": "r6-candidate-02"
+ },
+ "sourceCommit": "75be1edb8c9d4a8c4c595a9ba3ded7eb143477f1",
+ "native": {
+  "platform": "linux/amd64",
+  "sourceCommit": "75be1edb8c9d4a8c4c595a9ba3ded7eb143477f1",
+  "imageId": "sha256:61d2b4b86de7c622e5263b47a69f43d91fbda1aadf86b9aeaef35838cf330ae1",
+  "workflowRun": "https://github.com/phamvuhoang/mekoniq/actions/runs/47127838992/attempts/1",
+  "result": {
+   "sha256": "d6f7ec50e2b9bee8f535ecb7b1bc9d023f0bc041e14d4a96749870d4c7f91eb2"
+  },
+  "issues": {
+   "CLD07": [],
+   "CLD09": []
+  },
+  "cld07": {
+   "imageBundleDigest": "f3a7cd5879152dc5c6d808945bc956304ea68b9b1de5d45706f075aad8417204",
+   "clearanceDigest": "01bba9323740d34608d0ce204b82dae8831cbadae06897cfde8636cebf46de23",
+   "reportDigest": "2cb0050f3b82ef22df751b1466d4ba24e8e7e8b7d86444e0b05ffd491367ef95"
+  },
+  "cld09": {
+   "inventory": [
+    "navigation-2d",
+    "simulation",
+    "simulation-mujoco"
+   ],
+   "ifc": {
+    "rawStatus": 415,
+    "rawError": "JSON_REQUIRED",
+    "jsonStatus": 422,
+    "jsonOk": null
+   }
+  }
+ }
+}

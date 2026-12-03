@@ -1,0 +1,26 @@
+{
+ "algorithm": "sha256",
+ "files": {
+  "cloud/deployment.json": "cb707b75dba7dad1ae7131fafd4587b7012cf24b9be7ac78ee6d104442de8aea",
+  "cloud/health.json": "1e912a452d5dc69d8d3b74591909e5a4d4fdbb0ad9a029f36158594470de59c3",
+  "cloud/promotion.json": "89cec74a580514971f872550899ac0d2c450ee0ef8ad7aa1ff811bf98b558ffa",
+  "cloud/revision.json": "0055ca8bb596fa3b03bd38d58c6264ac821d76bad759b92000f0d13c0290f673",
+  "cloud/service.json": "c6f4228b9ebc7b9132a7e22f8afef71207a1f65877a316754c321479fc0d4f46",
+  "cloud/smoke.json": "d33ff0cd061b247b6c90dca26fd2af3173abe97a46719d2d639c6cf6d0b313a5",
+  "native/SHA256SUMS": "d6f7ec50e2b9bee8f535ecb7b1bc9d023f0bc041e14d4a96749870d4c7f91eb2",
+  "native/build-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "native/build.log": "43e46e34fe2461b19b9ee90798c706195478daffb2d45ca53ed7f1b96bf11854",
+  "native/container/cld07.json": "fb014c65366a0a363b2ce0cc4c71cb16d341ffe19b976763b8c9b9bfa92d68f3",
+  "native/container/test.json": "c351994ddb29a1c74371220f85569620b975464e083518682c9fa87703761e75",
+  "native/container-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "native/container.log": "f5d9d43a3303d4707451123a218438241ad8786f3c08fd519b0de266025a75ca",
+  "native/host.txt": "71b1be91ba80813b6f7667fd367c16e5a2f40c65c48777e54928b09b3a32fb84",
+  "native/image.json": "5df90d003d5b3b444e73aaadaf6a683ebc7f0e5a0b24d165651a7384d64c417b",
+  "native/install-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "native/install.log": "c911738ea3485c2e1f16f1224ca2ad81fc229223a8d5921d60a49206bbdaf734",
+  "native/job.log": "7da2528c0b980ef4904097b7e163068ada48f8f5cf884c1298d15af877086472",
+  "native/qualification-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "native/run.txt": "4ec9ea85f2a6fcf28bb202127f59ce4147c6e4f882f3b1cd054be782d848775f",
+  "summary.json": "6e0b34f914ee7eab91ffa52d40615d6bb4e99d19e627cb3ff2d0c2db6e17539f"
+ }
+}

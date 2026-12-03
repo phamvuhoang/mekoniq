@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "accepted": false,
+  "sourceCommit": "75be1edb8c9d4a8c4c595a9ba3ded7eb143477f1",
+  "imageId": "sha256:61d2b4b86de7c622e5263b47a69f43d91fbda1aadf86b9aeaef35838cf330ae1",
+  "platform": "linux/amd64",
+  "archive": "image.tar",
+  "archiveSha256": "d4a56892a1329d679526b7d4fe14f71f4482ce618a434551adaa1b214c0a6f68",
+  "nativeImageSha256": "5df90d003d5b3b444e73aaadaf6a683ebc7f0e5a0b24d165651a7384d64c417b"
+}
