@@ -35,7 +35,8 @@ export interface QuoteV1{schemaVersion:1;documentType:'manufacturing-quote';date
  delta:{added:{ebomLineId:string;qty:number}[];removed:{ebomLineId:string;qty:number}[]};
  lines:{ebomLineId:string;qty:number;unitPrice:BomPrice|null;problem:QuoteLineProblem|null}[];
  materials:number|null;labour:number;cost:number|null;price:number|null;validUntil:string|null;status:'firm'|'incomplete'|'stale';missingLineIds:string[];digest:string}
-export const BLOCKER_CODES=['CAD_TREE_REFERENCE','NO_DOCUMENTED_OPTION','FABRICATION_FILE_MISSING','FABRICATION_FILE_UNCHECKED','KNOWN_GAP','CANDIDATE_READINESS_OPEN'] as const;
+export const BLOCKER_CODES=['CAD_TREE_REFERENCE','NO_DOCUMENTED_OPTION','FABRICATION_FILE_MISSING','FABRICATION_FILE_UNCHECKED','CAD_PROVENANCE_MISSING','CAD_PARAMETER_ASSUMED','CAD_MEASURE_NOT_RUN',
+ 'KNOWN_GAP','CANDIDATE_READINESS_OPEN'] as const;
 export interface ManufacturingPackageV1{schemaVersion:1;documentType:'manufacturing-package';status:'draft';hardwareValidated:false;controlAuthority:false;
  manufacturable:boolean;blockers:Problem[];date:string;
  inputs:{candidateManifestSha256:string;bundleDigest:string;designId:string;cadTree:{id:string;revision:number;digest:string};mbom:{id:string;revision:number;digest:string};
@@ -48,7 +49,7 @@ export const blocker=(code:typeof BLOCKER_CODES[number],path:string,detail:strin
 export const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0;
 
 const ajv=new Ajv({allErrors:true,strict:true});
-const NAMES=['cad-tree','mbom-plan','quote-policy','config-options','qc-template','manufacturing-quote','manufacturing-package'] as const;
+const NAMES=['cad-tree','mbom-plan','quote-policy','config-options','qc-template','manufacturing-quote','manufacturing-package','cad-export-manifest','cad-measure','cad-intake-policy'] as const;
 for(const n of NAMES)ajv.addSchema(JSON.parse(readFileSync(new URL(`../../../../../robotics/manufacturing/schemas/${n}-v1.schema.json`,import.meta.url),'utf8')) as object);
 
 /** SHA-256 of the RFC 8785 canonical JSON without the document's own `digest`. */
@@ -66,3 +67,4 @@ const check=(name:typeof NAMES[number],sealed:boolean)=>(doc:unknown):Problem[]=
 };
 export const validateCadTree=check('cad-tree',true),validateMbomPlan=check('mbom-plan',true),validateQuotePolicy=check('quote-policy',true),validateConfigOptions=check('config-options',true),
  validateQcTemplate=check('qc-template',true),validateQuote=check('manufacturing-quote',true),validateManufacturingPackage=check('manufacturing-package',false);
+export const validateCadManifest=check('cad-export-manifest',true),validateCadMeasure=check('cad-measure',true),validateCadPolicy=check('cad-intake-policy',true);
