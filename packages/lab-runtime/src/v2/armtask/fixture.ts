@@ -24,7 +24,7 @@ const sha256=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex');
 const fail=(detail:string)=>new Error(`ARM_CELL_FIXTURE_MISMATCH: ${detail}`);
 const read=(path:string)=>{try{return readFileSync(path);}catch{throw fail(`${path} is missing`);}};
 /** A fixture source of the interface, read only inside `fixtures`: absolute paths, `.`/`..` segments and links out of it read as nothing. */
-function confined(fixtures:string){
+export function confined(fixtures:string){
  const real=realpathSync(fixtures);
  return (path:string):Uint8Array|null=>{
   if(isAbsolute(path)||path.split(/[\\/]/).some(s=>s===''||s==='.'||s==='..'))return null;
