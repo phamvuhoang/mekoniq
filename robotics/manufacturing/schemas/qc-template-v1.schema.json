@@ -1,0 +1,205 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.qc-template.v1",
+  "title": "QcTemplateV1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "qc-template"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "revision": {
+      "const": 1
+    },
+    "candidateManifestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "templateKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "templateRevision": {
+            "const": 1
+          },
+          "group": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 11
+          },
+          "text": {
+            "$ref": "#/definitions/Text"
+          },
+          "measure": {
+            "enum": [
+              "pass_fail",
+              "value"
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lowLimit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "highLimit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitSource": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/R7Source"
+              },
+              {
+                "const": "missing"
+              }
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requiresAttachment": {
+            "type": "boolean"
+          },
+          "safety": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "blocked_external"
+            ]
+          }
+        },
+        "required": [
+          "templateKey",
+          "templateRevision",
+          "group",
+          "text",
+          "measure",
+          "unit",
+          "lowLimit",
+          "highLimit",
+          "limitSource",
+          "reference",
+          "instrument",
+          "requiresAttachment",
+          "safety",
+          "status"
+        ]
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "id",
+    "revision",
+    "candidateManifestSha256",
+    "items",
+    "digest"
+  ],
+  "definitions": {
+    "Text": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vi": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "en": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "vi",
+        "en"
+      ]
+    },
+    "R7Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "assumed",
+            "quoted",
+            "measured"
+          ]
+        },
+        "locator": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "kind",
+        "locator"
+      ]
+    }
+  }
+}
