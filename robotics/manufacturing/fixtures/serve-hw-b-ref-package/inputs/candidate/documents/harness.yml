@@ -1,0 +1,388 @@
+# bundle b3c6d3ea3b4c89cf7f60ecd6eb9e1f0d7816bdb16e97146e5ef4abfc84962fa8 electrical-compiler/1
+metadata:
+  title: "MEKONIQ harness b3c6d3ea3b4c"
+  source: "bundle b3c6d3ea3b4c89cf7f60ecd6eb9e1f0d7816bdb16e97146e5ef4abfc84962fa8 electrical-compiler/1"
+connectors:
+  "battery":
+    pincount: 2
+    pinlabels: ["OUT/NEG", "OUT/POS"]
+  "bumper-front-sw":
+    pincount: 2
+    pinlabels: ["C/1", "C/2"]
+  "bumper-left-sw":
+    pincount: 2
+    pinlabels: ["C/1", "C/2"]
+  "bumper-right-sw":
+    pincount: 2
+    pinlabels: ["C/1", "C/2"]
+  "buzzer":
+    pincount: 2
+    pinlabels: ["C/1", "C/2"]
+  "charger-sn":
+    pincount: 3
+    pinlabels: ["C/BK", "C/BN", "C/BU"]
+  "cliff-left-sn":
+    pincount: 3
+    pinlabels: ["C/BK", "C/BN", "C/BU"]
+  "cliff-right-sn":
+    pincount: 3
+    pinlabels: ["C/BK", "C/BN", "C/BU"]
+  "contactor":
+    pincount: 2
+    pinlabels: ["C/A1", "C/A2"]
+  "controller":
+    pincount: 4
+    pinlabels: ["CAN/CANH", "CAN/CANL", "PWR/GND", "PWR/VIN"]
+  "cover-sw":
+    pincount: 2
+    pinlabels: ["C/1", "C/2"]
+  "dock-sn":
+    pincount: 3
+    pinlabels: ["C/BK", "C/BN", "C/BU"]
+  "drive":
+    pincount: 6
+    pinlabels: ["J3/1", "J3/3", "J5/1", "J5/3", "PWR-L/1", "PWR-L/2"]
+  "fuse-drive":
+    pincount: 2
+    pinlabels: ["F/IN", "F/OUT"]
+  "fuse-logic":
+    pincount: 2
+    pinlabels: ["F/IN", "F/OUT"]
+  "io-module":
+    pincount: 16
+    pinlabels: ["CAN/CANH", "CAN/CANL", "IO/COM", "IO/DI0", "IO/DI1", "IO/DI10", "IO/DI11", "IO/DI12", "IO/DI13", "IO/DI14", "IO/DI15", "IO/DI2", "IO/DO0", "IO/DO1", "PWR/GND", "PWR/VIN"]
+  "lamp":
+    pincount: 2
+    pinlabels: ["C/1", "C/2"]
+  "safety-relay":
+    pincount: 4
+    pinlabels: ["C/A1", "C/A2", "C/S33", "C/S34"]
+cables:
+  "W1":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["yellow"]
+  "W2":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["yellow"]
+  "W3":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["green"]
+  "W4":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["green"]
+  "W5":
+    wirecount: 1
+    gauge: "2.5 mm2"
+    colors: ["red"]
+  "W6":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+  "W7":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.8
+  "W8":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.8
+  "W9":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.8
+  "W10":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.4
+  "W11":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.4
+  "W12":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.8
+  "W13":
+    wirecount: 1
+    gauge: "2.5 mm2"
+    colors: ["red"]
+    length: 0.6
+  "W14":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.4
+  "W15":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["red"]
+    length: 0.4
+  "W16":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.8
+  "W17":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.8
+  "W18":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.8
+  "W19":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.4
+  "W20":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.4
+  "W21":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.8
+  "W22":
+    wirecount: 1
+    gauge: "2.5 mm2"
+    colors: ["black"]
+    length: 0.6
+  "W23":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.4
+  "W24":
+    wirecount: 1
+    gauge: "0.5 mm2"
+    colors: ["black"]
+    length: 0.4
+  "W25":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W26":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W27":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W28":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W29":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W30":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W31":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W32":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W33":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W34":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W35":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W36":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["white"]
+  "W37":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W38":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W39":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W40":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W41":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W42":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W43":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+  "W44":
+    wirecount: 1
+    gauge: "0.25 mm2"
+    colors: ["black"]
+connections:
+  - - "controller": [1]
+    - "W1": [1]
+    - "drive": [3]
+  - - "drive": [3]
+    - "W2": [1]
+    - "io-module": [1]
+  - - "controller": [2]
+    - "W3": [1]
+    - "drive": [4]
+  - - "drive": [4]
+    - "W4": [1]
+    - "io-module": [2]
+  - - "battery": [2]
+    - "W5": [1]
+    - "fuse-drive": [1]
+  - - "battery": [2]
+    - "W6": [1]
+    - "fuse-logic": [1]
+  - - "charger-sn": [2]
+    - "W7": [1]
+    - "fuse-logic": [2]
+  - - "cliff-left-sn": [2]
+    - "W8": [1]
+    - "fuse-logic": [2]
+  - - "cliff-right-sn": [2]
+    - "W9": [1]
+    - "fuse-logic": [2]
+  - - "contactor": [1]
+    - "W10": [1]
+    - "fuse-logic": [2]
+  - - "controller": [4]
+    - "W11": [1]
+    - "fuse-logic": [2]
+  - - "dock-sn": [2]
+    - "W12": [1]
+    - "fuse-logic": [2]
+  - - "drive": [5]
+    - "W13": [1]
+    - "fuse-drive": [2]
+  - - "fuse-logic": [2]
+    - "W14": [1]
+    - "io-module": [16]
+  - - "fuse-logic": [2]
+    - "W15": [1]
+    - "safety-relay": [1]
+  - - "battery": [1]
+    - "W16": [1]
+    - "charger-sn": [3]
+  - - "battery": [1]
+    - "W17": [1]
+    - "cliff-left-sn": [3]
+  - - "battery": [1]
+    - "W18": [1]
+    - "cliff-right-sn": [3]
+  - - "battery": [1]
+    - "W19": [1]
+    - "contactor": [2]
+  - - "battery": [1]
+    - "W20": [1]
+    - "controller": [3]
+  - - "battery": [1]
+    - "W21": [1]
+    - "dock-sn": [3]
+  - - "battery": [1]
+    - "W22": [1]
+    - "drive": [6]
+  - - "battery": [1]
+    - "W23": [1]
+    - "io-module": [15]
+  - - "battery": [1]
+    - "W24": [1]
+    - "safety-relay": [2]
+  - - "drive": [2]
+    - "W25": [1]
+    - "drive": [2]
+  - - "bumper-front-sw": [1]
+    - "W26": [1]
+    - "io-module": [4]
+  - - "bumper-left-sw": [1]
+    - "W27": [1]
+    - "io-module": [5]
+  - - "bumper-right-sw": [1]
+    - "W28": [1]
+    - "io-module": [6]
+  - - "buzzer": [1]
+    - "W29": [1]
+    - "io-module": [13]
+  - - "charger-sn": [1]
+    - "W30": [1]
+    - "io-module": [7]
+  - - "cliff-left-sn": [1]
+    - "W31": [1]
+    - "io-module": [8]
+  - - "cliff-right-sn": [1]
+    - "W32": [1]
+    - "io-module": [9]
+  - - "cover-sw": [1]
+    - "W33": [1]
+    - "io-module": [10]
+  - - "dock-sn": [1]
+    - "W34": [1]
+    - "io-module": [11]
+  - - "io-module": [12]
+    - "W35": [1]
+    - "safety-relay": [3]
+  - - "io-module": [14]
+    - "W36": [1]
+    - "lamp": [1]
+  - - "drive": [1]
+    - "W37": [1]
+    - "drive": [1]
+  - - "bumper-front-sw": [2]
+    - "W38": [1]
+    - "io-module": [3]
+  - - "bumper-left-sw": [2]
+    - "W39": [1]
+    - "io-module": [3]
+  - - "bumper-right-sw": [2]
+    - "W40": [1]
+    - "io-module": [3]
+  - - "buzzer": [2]
+    - "W41": [1]
+    - "io-module": [3]
+  - - "cover-sw": [2]
+    - "W42": [1]
+    - "io-module": [3]
+  - - "io-module": [3]
+    - "W43": [1]
+    - "lamp": [2]
+  - - "io-module": [3]
+    - "W44": [1]
+    - "safety-relay": [4]
+# Tài liệu sinh tự động từ dữ liệu thiết kế; không thay thế đo điện hay đánh giá an toàn. / Generated from design data; it does not replace electrical measurement or a safety assessment.

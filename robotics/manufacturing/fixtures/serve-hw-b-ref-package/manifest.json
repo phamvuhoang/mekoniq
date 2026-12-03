@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "documentType": "manufacturing-package",
+  "status": "draft",
+  "hardwareValidated": false,
+  "controlAuthority": false,
+  "manufacturable": false,
+  "blockers": [
+    {
+      "code": "CAD_TREE_REFERENCE",
+      "path": "/cadTree/origin",
+      "blocking": false,
+      "detail": "serve-cad-ref-v1 is generated from the Lab assembly, not exported from CAD"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/battery-24v-pack-v1",
+      "blocking": false,
+      "detail": "battery-24v-pack-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/buzzer-24v-v1",
+      "blocking": false,
+      "detail": "buzzer-24v-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/contactor-v1",
+      "blocking": false,
+      "detail": "contactor-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/controller-ref-v1",
+      "blocking": false,
+      "detail": "controller-ref-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/estop-button-v1",
+      "blocking": false,
+      "detail": "estop-button-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/fuse-20a-v1",
+      "blocking": false,
+      "detail": "fuse-20a-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/fuse-5a-v1",
+      "blocking": false,
+      "detail": "fuse-5a-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/io-module-can-ref-v1",
+      "blocking": false,
+      "detail": "io-module-can-ref-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE,DESCRIPTION_FILE_MISSING"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/lamp-24v-v1",
+      "blocking": false,
+      "detail": "lamp-24v-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/safety-relay-v1",
+      "blocking": false,
+      "detail": "safety-relay-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/sensor-pnp-24v-v1",
+      "blocking": false,
+      "detail": "sensor-pnp-24v-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/switch-dry-contact-v1",
+      "blocking": false,
+      "detail": "switch-dry-contact-v1: ORDER_CODE_MISSING,DATASHEET_MISSING,MANUAL_MISSING,ASSUMED_SOURCE"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/zlac8015d-v1",
+      "blocking": false,
+      "detail": "zlac8015d-v1: ASSUMED_SOURCE,DESCRIPTION_FILE_MISSING"
+    },
+    {
+      "code": "NO_DOCUMENTED_OPTION",
+      "path": "/profiles/zllg65asm250-v1",
+      "blocking": false,
+      "detail": "zllg65asm250-v1: MANUAL_MISSING"
+    },
+    {
+      "code": "FABRICATION_FILE_MISSING",
+      "path": "/cadTree/nodes/2",
+      "blocking": false,
+      "detail": "chassis: no fabrication file"
+    },
+    {
+      "code": "FABRICATION_FILE_MISSING",
+      "path": "/cadTree/nodes/4",
+      "blocking": false,
+      "detail": "support: no fabrication file"
+    },
+    {
+      "code": "FABRICATION_FILE_MISSING",
+      "path": "/cadTree/nodes/5",
+      "blocking": false,
+      "detail": "tray: no fabrication file"
+    },
+    {
+      "code": "KNOWN_GAP",
+      "path": "/mbom/knownGaps/0",
+      "blocking": false,
+      "detail": "cad/lidar: LiDAR is not in the HW-B electrical design: no power or data wiring and no power QC item"
+    },
+    {
+      "code": "CANDIDATE_READINESS_OPEN",
+      "path": "/candidate/readiness/0",
+      "blocking": false,
+      "detail": "bench-devices blocked_external: G-BENCH1: no device of this configuration has been measured on a bench"
+    },
+    {
+      "code": "CANDIDATE_READINESS_OPEN",
+      "path": "/candidate/readiness/1",
+      "blocking": false,
+      "detail": "safety-assessment blocked_external: G-SAFE1: risk assessment, design and testing of the safety functions are done by a qualified person and signed; nothing here replaces that"
+    },
+    {
+      "code": "CANDIDATE_READINESS_OPEN",
+      "path": "/candidate/readiness/2",
+      "blocking": false,
+      "detail": "unverified:UNVERIFIED_ASSUMED_SOURCE pending: 26 item(s); see documents/bench-checklist.md"
+    },
+    {
+      "code": "CANDIDATE_READINESS_OPEN",
+      "path": "/candidate/readiness/3",
+      "blocking": false,
+      "detail": "unverified:UNVERIFIED_BUS_EXPOSURE pending: 11 item(s); see documents/bench-checklist.md"
+    },
+    {
+      "code": "CANDIDATE_READINESS_OPEN",
+      "path": "/candidate/readiness/4",
+      "blocking": false,
+      "detail": "unverified:UNVERIFIED_FIRMWARE pending: 3 item(s); see documents/bench-checklist.md"
+    },
+    {
+      "code": "CANDIDATE_READINESS_OPEN",
+      "path": "/candidate/readiness/5",
+      "blocking": false,
+      "detail": "unverified:UNVERIFIED_PRICE pending: 28 item(s); see documents/bench-checklist.md"
+    }
+  ],
+  "date": "2026-12-03",
+  "inputs": {
+    "candidateManifestSha256": "452e9d24e36bf97ec34748db3ef39035d07c0dc99a35b77c921a4b6859bc9699",
+    "bundleDigest": "b3c6d3ea3b4c89cf7f60ecd6eb9e1f0d7816bdb16e97146e5ef4abfc84962fa8",
+    "designId": "serve-hw-b-v1",
+    "cadTree": {
+      "id": "serve-cad-ref-v1",
+      "revision": 1,
+      "digest": "e31a3993b69907933f6546ecfdf0d5009fbb8f0b62becdaa48bd91340981118d"
+    },
+    "mbom": {
+      "id": "serve-mbom-hw-b-ref-v1",
+      "revision": 1,
+      "digest": "7ff629c565a8b5d619e94246678465696d5fb5f4fa6197f50af0f251c30564de"
+    },
+    "policy": {
+      "id": "quote-policy-ref-v1",
+      "revision": 1,
+      "digest": "f5ae9b3a0ed707272fb75ff1f826ee2f045a8d2b85dfc883760b7414c43351e1"
+    },
+    "options": {
+      "id": "serve-options-ref-v1",
+      "revision": 1,
+      "digest": "ae47e3d5ecfa04e083fbdc509b6187b9022f459a4ee20d7236ae3d972d7a7ccc"
+    },
+    "fileDigests": null
+  },
+  "files": [
+    {
+      "path": "assembly-guide.md",
+      "sha256": "fd373834cdc066f0647e8507c98ea3dd816c811d5509b416b28f44204e4347f9",
+      "bytes": 11058
+    },
+    {
+      "path": "drift.md",
+      "sha256": "cf92e5a4a9180e02629a20623bf851c5dc4ffd7833c4b554fd5852413a5d4dd8",
+      "bytes": 4376
+    },
+    {
+      "path": "ebom.csv",
+      "sha256": "122efc9fd5abde2efbb4afa7174712b4849d590f29a4abbc67445e8cf8f5b2db",
+      "bytes": 2348
+    },
+    {
+      "path": "inputs/cad-tree.json",
+      "sha256": "6a2cfaf0cb2db4edf6082cd2dd4d04f41688f34ebcdc33706319c4a350ed0798",
+      "bytes": 3284
+    },
+    {
+      "path": "inputs/candidate/checksums.json",
+      "sha256": "dc7d8c54fad842fd656c15e52877c85e21f8be9a98306d516ffbdfe9ef959b60",
+      "bytes": 2873
+    },
+    {
+      "path": "inputs/candidate/documents/bench-checklist.md",
+      "sha256": "1bf332fe3468869eb37de691ac5dac1fef668646b1cab07673492e6dd8eae406",
+      "bytes": 11778
+    },
+    {
+      "path": "inputs/candidate/documents/bom.csv",
+      "sha256": "a075eff67d66107ce42ff44cef61539e26a31eb805b2b8fd6756d85b8a8a271e",
+      "bytes": 2173
+    },
+    {
+      "path": "inputs/candidate/documents/checks.md",
+      "sha256": "9b454fba08de36fe381ec95137a2c98c47bd57fdfd45298dbe41da0ef7f792f3",
+      "bytes": 8593
+    },
+    {
+      "path": "inputs/candidate/documents/harness.yml",
+      "sha256": "a76c6c5d63972d16b86fa55236f1674871affe5e29eadeff2a7ed387d31499e8",
+      "bytes": 8016
+    },
+    {
+      "path": "inputs/candidate/documents/io-allocation.md",
+      "sha256": "0d39e0e52369806f8f2d7476c1d4f5edbb835fb7d3c65af4bedf6c0df100bdb4",
+      "bytes": 1613
+    },
+    {
+      "path": "inputs/candidate/documents/pinout.csv",
+      "sha256": "d13e0f09827c5b784c187c061c13077a9b418b8eaa870da171e51fd26c3b8706",
+      "bytes": 4703
+    },
+    {
+      "path": "inputs/candidate/documents/wire-list.csv",
+      "sha256": "edf7987c9fc28e8f73dae4a92858e41d4899dc69691b14382b3f47395ff5f1dc",
+      "bytes": 8280
+    },
+    {
+      "path": "inputs/candidate/drive-model.derived.json",
+      "sha256": "bee78e32876cdb990b4dbc39c442e8905890314d7e66d7349ca91a9eb705b9a3",
+      "bytes": 3506
+    },
+    {
+      "path": "inputs/candidate/drive-model.diff.md",
+      "sha256": "8ce3a1e70e536ddf4bffc43a8c7964ac848ff18b926207ff7596dc237b33a304",
+      "bytes": 620
+    },
+    {
+      "path": "inputs/candidate/electrical-bundle.json",
+      "sha256": "45653139ddf5611611d3d03c1e5cb06580c42497af7b5bc1473c2dab26460155",
+      "bytes": 120342
+    },
+    {
+      "path": "inputs/candidate/electrical-design.json",
+      "sha256": "95afe4b8a9f027938905f0eaf5b00fe744bbfc9b47d0d562f643bb11e3512e07",
+      "bytes": 25695
+    },
+    {
+      "path": "inputs/candidate/manifest.json",
+      "sha256": "452e9d24e36bf97ec34748db3ef39035d07c0dc99a35b77c921a4b6859bc9699",
+      "bytes": 6716
+    },
+    {
+      "path": "inputs/candidate/profiles/battery-24v-pack-v1.json",
+      "sha256": "31b2cdaab9f0207a24bc1418c8f1befbe7ceea815084d3a16488ba3f7764e710",
+      "bytes": 1612
+    },
+    {
+      "path": "inputs/candidate/profiles/buzzer-24v-v1.json",
+      "sha256": "f9f7e48cbd320387269bf69a6168f89ecadfb45bef41e6a2a6ecdc3f9816dffd",
+      "bytes": 1583
+    },
+    {
+      "path": "inputs/candidate/profiles/contactor-v1.json",
+      "sha256": "6622322d03d79913488410f4f51d4ef8b4b77553d5ca5fc363f78851974dfb7d",
+      "bytes": 2512
+    },
+    {
+      "path": "inputs/candidate/profiles/controller-ref-v1.json",
+      "sha256": "651d8471fab9009095f32b4b484f378cece909279ccb26f51f5ae61c2262a184",
+      "bytes": 3543
+    },
+    {
+      "path": "inputs/candidate/profiles/estop-button-v1.json",
+      "sha256": "3a4157b39ee6b584bd93876d0b93fb33db11844f0b047bf04cd58fc5bc8f22f7",
+      "bytes": 2522
+    },
+    {
+      "path": "inputs/candidate/profiles/fuse-20a-v1.json",
+      "sha256": "80c3825dd576b93d5bd15fe23019394b4f429720b0d2dc4a91e13a0e1e4c520a",
+      "bytes": 2946
+    },
+    {
+      "path": "inputs/candidate/profiles/fuse-5a-v1.json",
+      "sha256": "7ae110b132d61eb809cf8fa21bb0b5fc093be952bf2b270f887408541a4d2bfd",
+      "bytes": 2939
+    },
+    {
+      "path": "inputs/candidate/profiles/io-module-can-ref-v1.json",
+      "sha256": "e9c0ae99290fc0ef8f053dcf866a728c7f7c817ff86091b13917613dbaa9782a",
+      "bytes": 33457
+    },
+    {
+      "path": "inputs/candidate/profiles/lamp-24v-v1.json",
+      "sha256": "8a805dc21c052ae12ac77fe2cb10e92068c78b4ab599a7016f93203dc0a54321",
+      "bytes": 1575
+    },
+    {
+      "path": "inputs/candidate/profiles/safety-relay-v1.json",
+      "sha256": "013423b422e959ce4c7048c02e9d8a6409d5dc68197511c3eb6a8f567b1fbef8",
+      "bytes": 6259
+    },
+    {
+      "path": "inputs/candidate/profiles/sensor-pnp-24v-v1.json",
+      "sha256": "d3ec69b547392807fc73765211d81aa40a5114bca8390ea554c941c235195896",
+      "bytes": 2073
+    },
+    {
+      "path": "inputs/candidate/profiles/switch-dry-contact-v1.json",
+      "sha256": "9def0b99a4ef4503234d36e0f7e2c04b692e23d2b97d8d81e7802c5865729dd0",
+      "bytes": 1606
+    },
+    {
+      "path": "inputs/candidate/profiles/zlac8015d-v1.json",
+      "sha256": "2c7e62c124d4a3eaa820b558cbab3dcd328e57d50425e3049c5ace80676fe31d",
+      "bytes": 30897
+    },
+    {
+      "path": "inputs/candidate/profiles/zllg65asm250-v1.json",
+      "sha256": "a0c8820786ee2613c4902755555bccb9bd757a70fd1f85614b2b956b30117888",
+      "bytes": 2942
+    },
+    {
+      "path": "inputs/candidate/safety-requirements.json",
+      "sha256": "eedce849c405b80acfefabf43a4a0092503cb02a9b694503a5fa15164b9c9942",
+      "bytes": 2163
+    },
+    {
+      "path": "inputs/candidate/wiring-policy.json",
+      "sha256": "18ac54235230042e691fca57d26c3c9b4dcda0290d686d385ea9190258665a93",
+      "bytes": 4651
+    },
+    {
+      "path": "inputs/config-options.json",
+      "sha256": "2faa0a5509bf924b67f56993cc0344c36b16b9353394c277812dad32c9c918d2",
+      "bytes": 890
+    },
+    {
+      "path": "inputs/mbom.json",
+      "sha256": "c9468833208a8c911fe39fbf91e0eb5846fad59805495553f20911044e4b2a8a",
+      "bytes": 7050
+    },
+    {
+      "path": "inputs/quote-policy.json",
+      "sha256": "2f7a88d0c1834754c63605d4f04bb0ef3a0659c835550ffee0b7915e6d9abcab",
+      "bytes": 778
+    },
+    {
+      "path": "mbom.csv",
+      "sha256": "ed76288ee4c9474ee67af0669c95afd3ab7e6a77aae82a21277ab07915f4b039",
+      "bytes": 1204
+    },
+    {
+      "path": "qc-checklist.csv",
+      "sha256": "a7a95f796288fbd899b1e47dc58be9159b4ef74a102783207441b10b07e5ac83",
+      "bytes": 18375
+    },
+    {
+      "path": "qc-checklist.md",
+      "sha256": "18cfee65420e43fff1e556d222c69fd4f932f27b0ca27196872e94421152fa9a",
+      "bytes": 20356
+    },
+    {
+      "path": "qc-template.json",
+      "sha256": "a20e828f1bba04b1ca739c39481831e219bf6920edac054ce1489b66f9caa7a0",
+      "bytes": 53833
+    },
+    {
+      "path": "quote.json",
+      "sha256": "231bfd65452cabc6bd4c8dcac8713351b3ac688655472f0454d59d08294b7c41",
+      "bytes": 5236
+    },
+    {
+      "path": "quote.md",
+      "sha256": "97c11a9bfc1b32b67b01f298c9797a5e8e0680cc75c40af892ac9f079c52b11e",
+      "bytes": 3112
+    }
+  ]
+}

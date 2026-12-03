@@ -1,0 +1,124 @@
+# bundle b3c6d3ea3b4c89cf7f60ecd6eb9e1f0d7816bdb16e97146e5ef4abfc84962fa8 electrical-compiler/1
+device,connector,pin,name,role,net
+battery,OUT,POS,POS,power,pwr/rail-24v
+battery,OUT,NEG,NEG,return,ret/rail-24v
+bumper-front-sw,C,1,1,di,sig/bumper-front
+bumper-front-sw,C,2,2,return,sigret/io-module.IO/COM
+bumper-left-sw,C,1,1,di,sig/bumper-left
+bumper-left-sw,C,2,2,return,sigret/io-module.IO/COM
+bumper-right-sw,C,1,1,di,sig/bumper-right
+bumper-right-sw,C,2,2,return,sigret/io-module.IO/COM
+buzzer,C,1,+,power,sig/buzzer
+buzzer,C,2,-,return,sigret/io-module.IO/COM
+charger-sn,C,BN,BN +V,power,pwr/rail-24v
+charger-sn,C,BU,BU 0 V,return,ret/rail-24v
+charger-sn,C,BK,BK out,do,sig/charger-present
+cliff-left-sn,C,BN,BN +V,power,pwr/rail-24v
+cliff-left-sn,C,BU,BU 0 V,return,ret/rail-24v
+cliff-left-sn,C,BK,BK out,do,sig/cliff-left
+cliff-right-sn,C,BN,BN +V,power,pwr/rail-24v
+cliff-right-sn,C,BU,BU 0 V,return,ret/rail-24v
+cliff-right-sn,C,BK,BK out,do,sig/cliff-right
+contactor,C,A1,A1,power,safety/req-estop-contactor (review)
+contactor,C,A2,A2,return,safety/req-estop-contactor (review)
+contactor,C,1L1,1L1,power,safety/req-estop-contactor (review)
+contactor,C,2T1,2T1,power,safety/req-estop-contactor (review)
+controller,PWR,VIN,VIN,power,pwr/rail-24v
+controller,PWR,GND,GND,return,ret/rail-24v
+controller,CAN,CANH,CANH,bus,bus/can0/CAN_H
+controller,CAN,CANL,CANL,bus,bus/can0/CAN_L
+controller,CAN,GND,CAN GND,return,
+cover-sw,C,1,1,di,sig/cover-switch
+cover-sw,C,2,2,return,sigret/io-module.IO/COM
+dock-sn,C,BN,BN +V,power,pwr/rail-24v
+dock-sn,C,BU,BU 0 V,return,ret/rail-24v
+dock-sn,C,BK,BK out,do,sig/dock-detect
+drive,PWR-L,1,DC,power,pwr/rail-24v
+drive,PWR-L,2,GND,return,ret/rail-24v
+drive,PWR-L,3,U,motor_phase,
+drive,PWR-L,4,V,motor_phase,
+drive,PWR-L,5,W,motor_phase,
+drive,PWR-R,1,U,motor_phase,
+drive,PWR-R,2,V,motor_phase,
+drive,PWR-R,3,W,motor_phase,
+drive,PWR-R,4,DC,power,
+drive,PWR-R,5,GND,return,
+drive,J3,1,BGND-L,return,sigret/drive.J3/1
+drive,J3,2,-BR-L,brake,
+drive,J3,3,BDC-L,brake,sig/brake-release
+drive,J3,4,BGND-R,return,
+drive,J3,5,-BR-R,brake,
+drive,J3,6,BDC-R,brake,
+drive,J3,7,OUTPUT1,do,
+drive,J3,8,OUTPUT2,do,
+drive,J4,1,AOUT-L,encoder,
+drive,J4,2,BOUT-L,encoder,
+drive,J4,3,AOUT-R,encoder,
+drive,J4,4,BOUT-R,encoder,
+drive,J4,5,+5V,power,
+drive,J4,6,GND,return,
+drive,J4,7,INPUT1,di,
+drive,J4,8,INPUT2,di,
+drive,J5,1,CANH,bus,bus/can0/CAN_H
+drive,J5,2,A,bus,
+drive,J5,3,CANL,bus,bus/can0/CAN_L
+drive,J5,4,B,bus,
+drive,J2,1,ENC-L,encoder,
+drive,J6,1,ENC-R,encoder,
+estop-button,C,S1,S1,sto,safety/req-estop-contactor (review)
+estop-button,C,S2,S2,sto,safety/req-estop-contactor (review)
+estop-button,C,S3,S3,sto,
+estop-button,C,S4,S4,sto,
+fuse-drive,F,IN,IN,power,pwr/rail-24v
+fuse-drive,F,OUT,OUT,power,pwr/rail-24v
+fuse-logic,F,IN,IN,power,pwr/rail-24v
+fuse-logic,F,OUT,OUT,power,pwr/rail-24v
+hub-left,POWER,1,U,motor_phase,
+hub-left,POWER,2,V,motor_phase,
+hub-left,POWER,3,W,motor_phase,
+hub-left,SIGNAL,1,ENC,encoder,
+hub-right,POWER,1,U,motor_phase,
+hub-right,POWER,2,V,motor_phase,
+hub-right,POWER,3,W,motor_phase,
+hub-right,SIGNAL,1,ENC,encoder,
+io-module,PWR,VIN,VIN,power,pwr/rail-24v
+io-module,PWR,GND,GND,return,ret/rail-24v
+io-module,CAN,CANH,CANH,bus,bus/can0/CAN_H
+io-module,CAN,CANL,CANL,bus,bus/can0/CAN_L
+io-module,CAN,GND,CAN GND,return,
+io-module,IO,DI0,DI0,di,sig/bumper-front
+io-module,IO,DI1,DI1,di,sig/bumper-left
+io-module,IO,DI2,DI2,di,sig/estop-status
+io-module,IO,DI3,DI3,di,
+io-module,IO,DI4,DI4,di,
+io-module,IO,DI5,DI5,di,
+io-module,IO,DI6,DI6,di,
+io-module,IO,DI7,DI7,di,
+io-module,IO,DI8,DI8,di,
+io-module,IO,DI9,DI9,di,
+io-module,IO,DI10,DI10,di,sig/bumper-right
+io-module,IO,DI11,DI11,di,sig/charger-present
+io-module,IO,DI12,DI12,di,sig/cliff-left
+io-module,IO,DI13,DI13,di,sig/cliff-right
+io-module,IO,DI14,DI14,di,sig/cover-switch
+io-module,IO,DI15,DI15,di,sig/dock-detect
+io-module,IO,DO0,DO0,do,sig/buzzer
+io-module,IO,DO1,DO1,do,sig/lamp-status
+io-module,IO,DO2,DO2,do,
+io-module,IO,DO3,DO3,do,
+io-module,IO,COM,COM,return,sigret/io-module.IO/COM
+lamp,C,1,+,power,sig/lamp-status
+lamp,C,2,-,return,sigret/io-module.IO/COM
+safety-relay,C,A1,A1,power,pwr/rail-24v
+safety-relay,C,A2,A2,return,ret/rail-24v
+safety-relay,C,S11,S11,sto,
+safety-relay,C,S12,S12,sto,
+safety-relay,C,S21,S21,sto,
+safety-relay,C,S22,S22,sto,
+safety-relay,C,13,13,sto,
+safety-relay,C,14,14,sto,
+safety-relay,C,23,23,sto,
+safety-relay,C,24,24,sto,
+safety-relay,C,S33,S33,di,sig/estop-status
+safety-relay,C,S34,S34,di,sigret/io-module.IO/COM
+# Tài liệu sinh tự động từ dữ liệu thiết kế; không thay thế đo điện hay đánh giá an toàn. / Generated from design data; it does not replace electrical measurement or a safety assessment.

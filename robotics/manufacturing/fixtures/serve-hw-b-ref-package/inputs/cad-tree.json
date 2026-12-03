@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "documentType": "cad-tree",
+  "id": "serve-cad-ref-v1",
+  "revision": 1,
+  "origin": {
+    "kind": "reference_from_assembly",
+    "tool": "author-serve-cad-ref",
+    "project": {
+      "id": "serve-serve-3d",
+      "revision": 1
+    },
+    "assemblyDigest": "1bc981cfcab59b5a8aa060db2fba8d745a2ba8eb58518a86825dc4fa9afe371e"
+  },
+  "nodes": [
+    {
+      "nodeId": "serve",
+      "parentNodeId": null,
+      "partNumber": "MKQ-SRV",
+      "revision": "A",
+      "qty": 1,
+      "kind": "assembly",
+      "componentDigest": null,
+      "instanceIds": [],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    },
+    {
+      "nodeId": "caster",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-CASTER",
+      "revision": "A",
+      "qty": 2,
+      "kind": "buy",
+      "componentDigest": "3a95e23a85170d4d72f6ef70180bbc9bb6af4d1e385d69aa0a837b80903474b9",
+      "instanceIds": [
+        "caster-front",
+        "caster-rear"
+      ],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    },
+    {
+      "nodeId": "chassis",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-CHASSIS",
+      "revision": "A",
+      "qty": 1,
+      "kind": "make",
+      "componentDigest": "ac0759549d13c6027e5f4d20095b7ff5566320677cc8ba86e38496f958c5fc18",
+      "instanceIds": [
+        "chassis"
+      ],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    },
+    {
+      "nodeId": "lidar",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-LIDAR",
+      "revision": "A",
+      "qty": 1,
+      "kind": "buy",
+      "componentDigest": "ccb41c58602005b21b277f5260422d48bea6145d7121f7ed8e4c519a71778fa2",
+      "instanceIds": [
+        "lidar"
+      ],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    },
+    {
+      "nodeId": "support",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-SUPPORT",
+      "revision": "A",
+      "qty": 2,
+      "kind": "make",
+      "componentDigest": "4080c1c5f1ac90b8a111795cfda1640f9fa60ba8fad9cb24de64dd8ff46cdc88",
+      "instanceIds": [
+        "support-left",
+        "support-right"
+      ],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    },
+    {
+      "nodeId": "tray",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-TRAY",
+      "revision": "A",
+      "qty": 3,
+      "kind": "make",
+      "componentDigest": "5590e4c9a1944597d0812fbff08f11e9380e2f2bf1c74d97ccecb44c85b4c926",
+      "instanceIds": [
+        "tray-1",
+        "tray-2",
+        "tray-3"
+      ],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    },
+    {
+      "nodeId": "wheel",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-WHEEL",
+      "revision": "A",
+      "qty": 2,
+      "kind": "buy",
+      "componentDigest": "5326435150fc961d1e137b8943c3bdd545b3747b455b3532336ef9a320f8549a",
+      "instanceIds": [
+        "wheel-left",
+        "wheel-right"
+      ],
+      "file": null,
+      "material": null,
+      "process": null,
+      "supplier": null
+    }
+  ],
+  "digest": "e31a3993b69907933f6546ecfdf0d5009fbb8f0b62becdaa48bd91340981118d"
+}
