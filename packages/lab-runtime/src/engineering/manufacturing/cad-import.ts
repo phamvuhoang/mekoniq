@@ -1,6 +1,7 @@
 // S-CAD (spec MKQ-ENG-SCAD-01): the one door a CAD part enters the manufacturing package through — a STEP file plus a manifest that declares where it came from.
 // Pure: it reads documents and digests, never a file, and never runs the source script a manifest points at (T-D22).
-import {problem,validateCadManifest,type Problem,type Sourced} from './contracts';
+import {checkCadTree} from './cad-tree';
+import {cmp,problem,sealMfg,validateCadManifest,validateCadTree,type CadNode,type CadTreeV1,type Problem,type Sourced} from './contracts';
 
 export interface CadParameter{name:string;value:number;unit:string|null;basis:'pinned_document'|'derived'|'assumed';source:{path:string;sha256:string;locator:string}|null}
 export interface CadHole{diameterMm:number;centerMm:[number,number,number];axis:[number,number,number]}
@@ -51,4 +52,36 @@ export function checkCadManifest(doc:unknown,fileDigests:Record<string,string>|n
   }
  });
  return out;
+}
+
+/** A base tree plus a manifest gives a new tree (spec 5.2). An existing node is filled, never overwritten; a field the manifest leaves null keeps the base value. */
+export function importCad(base:CadTreeV1,manifest:CadExportManifestV1,fileDigests:Record<string,string>):{ok:true;tree:CadTreeV1;report:{nodeId:string;status:'filled'|'added'}[]}|{ok:false;problems:Problem[]}{
+ const invalid=validateCadTree(base),broken=invalid.length?invalid:checkCadTree(base),manifestProblems=checkCadManifest(manifest,fileDigests);
+ if(broken.length||manifestProblems.length)return {ok:false,problems:[...broken,...manifestProblems]};
+ const problems:Problem[]=[],bad=(code:string,path:string,d:string)=>problems.push(problem(code,path,d));
+ if(manifest.id===base.id&&manifest.revision===base.revision)bad('CAD_TREE_ID_REUSED','/id',`the new tree needs its own id or revision, not ${base.id} revision ${base.revision}`);
+ const nodes=base.nodes.map(n=>({...n})),byId=new Map(nodes.map(n=>[n.nodeId,n])),declared=new Set(manifest.parts.map(p=>p.nodeId));
+ const added:CadNode[]=[],report:{nodeId:string;status:'filled'|'added'}[]=[],ids=(a:string[])=>JSON.stringify([...a].sort(cmp));
+ manifest.parts.forEach((p,i)=>{
+  const n=byId.get(p.nodeId);
+  if(!n){
+   if(p.parentNodeId===null||!(byId.has(p.parentNodeId)||declared.has(p.parentNodeId)))bad('CAD_PARENT_UNKNOWN',`/parts/${i}/parentNodeId`,`${p.nodeId}: parent ${p.parentNodeId} is not a node of the tree`);
+   added.push({nodeId:p.nodeId,parentNodeId:p.parentNodeId,partNumber:p.partNumber,revision:p.revision,qty:p.qty,kind:p.kind,componentDigest:null,instanceIds:[],file:p.file,material:p.material,process:p.process,supplier:null});
+   return void report.push({nodeId:p.nodeId,status:'added'});
+  }
+  for(const k of ['partNumber','kind','qty','instanceIds','parentNodeId'] as const){
+   const same=k==='instanceIds'?ids(n[k])===ids(p[k]):n[k]===p[k];
+   if(!same)bad('CAD_NODE_MISMATCH',`/parts/${i}/${k}`,`${p.nodeId}: the tree has ${JSON.stringify(n[k])}, the manifest ${JSON.stringify(p[k])}`);
+  }
+  if(n.file&&p.file&&n.revision===p.revision&&n.file.sha256!==p.file.sha256)bad('CAD_REVISION_REUSED',`/parts/${i}/revision`,`${p.nodeId}: revision ${p.revision} already names another file`);
+  Object.assign(n,{revision:p.revision,file:p.file??n.file,material:p.material??n.material,process:p.process??n.process});
+  report.push({nodeId:p.nodeId,status:'filled'});
+ });
+ if(problems.length)return {ok:false,problems};
+ const all=[...nodes,...added.sort((a,b)=>cmp(a.nodeId,b.nodeId))];
+ // only a tree whose every made and assembled node came through the manifest may call itself a CAD export (T-D24)
+ const kind=all.every(n=>n.kind==='buy'||declared.has(n.nodeId))?'cad_export':base.origin.kind;
+ const tree=sealMfg<CadTreeV1>({schemaVersion:1,documentType:'cad-tree',id:manifest.id,revision:manifest.revision,origin:{...base.origin,kind,tool:'import-cad'},nodes:all});
+ const after=[...validateCadTree(tree),...checkCadTree(tree)];
+ return after.length?{ok:false,problems:after}:{ok:true,tree,report};
 }

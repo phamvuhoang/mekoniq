@@ -16,3 +16,12 @@ export const measureOf=(part:CadManifestPart,over:Partial<CadMeasureV1>={}):CadM
  tool:{name:'cad_intake',version:'1',cadquery:'2.8.0',ocp:'8.0.1.1.0',lockSha256:h('d')},units:'mm',solids:d.solids,bboxMinMm:[-d.bboxMm[0]/2,-d.bboxMm[1]/2,0],bboxMm:[...d.bboxMm],volumeMm3:d.volumeMm3,areaMm2:1,
  centroidMm:[0,0,d.bboxMm[2]/2],inertiaUnitDensity:[1,1,1,0,0,0],holes:d.holes.map(x=>({diameterMm:x.diameterMm,axis:[...x.axis],centerMm:[...x.centerMm],lengthMm:d.bboxMm[2]})),partialCylinders:[],...over});};
 export const PART=plate(),MEASURE=measureOf(PART);
+
+export const tray=plate({nodeId:'tray',partNumber:'MKQ-SRV-TRAY',qty:3,instanceIds:['tray-1','tray-2','tray-3'],file:{path:'cad/tray.step',sha256:h('1'),format:'step'},source:{path:'cad/tray.py',sha256:h('2')}});
+export const bracket=plate({nodeId:'lidar-bracket',partNumber:'MKQ-SRV-LIDAR-BRACKET',file:{path:'cad/lidar-bracket.step',sha256:h('3'),format:'step'},source:{path:'cad/lidar-bracket.py',sha256:h('4')}});
+export const TRAY_AND_BRACKET=manifestOf([tray,bracket],{id:'serve-cad-poc-v1'});
+export const digestsFor=(m:CadExportManifestV1)=>Object.fromEntries(m.parts.flatMap(p=>[p.file,p.source].flatMap(f=>f?[[f.path,f.sha256]]:[])));
+/** Covers every make and assembly node of the reference tree, so the result may call itself a CAD export. */
+const made=(nodeId:string,qty:number,instanceIds:string[],c:string)=>plate({nodeId,partNumber:'MKQ-SRV-'+nodeId.toUpperCase(),qty,instanceIds,file:{path:`cad/${nodeId}.step`,sha256:h(c),format:'step'},source:null});
+export const FULL_COVER=manifestOf([plate({nodeId:'serve',parentNodeId:null,partNumber:'MKQ-SRV',kind:'assembly',file:null,source:null,declared:null,parameters:[]}),
+ made('chassis',1,['chassis'],'5'),made('support',2,['support-left','support-right'],'6'),made('tray',3,['tray-1','tray-2','tray-3'],'7')],{id:'serve-cad-full-v1'});
