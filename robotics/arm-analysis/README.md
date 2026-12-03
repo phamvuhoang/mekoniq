@@ -14,7 +14,7 @@ node scripts/lab-arm.mjs verify --oracle <thư mục>         # 0 chỉ khi đ�
 
 Giới hạn: cả ba phía đọc khối lượng và quán tính từ cùng một fixture. Oracle bắt được lỗi tính; nó **không** bắt được khối lượng sai.
 
-`verify` so `component.json`, `physics.json`, scene dựng lại, MJCF biên dịch lại và `requirements.lock`. Nó **không** so mã TypeScript hay mã Python của công cụ: sau khi sửa `arm-statics.ts`, `arm-kinematics.ts` hay `arm_analysis/`, phải chạy lại `oracle`.
+`verify` so `component.json`, `physics.json`, scene dựng lại, MJCF biên dịch lại, `requirements.lock`, và đúng những gì đã đem so (`compared`: mọi cấu hình cùng số của phía TypeScript, tải, tool, gia tốc trọng trường; cùng `dhToleranceM`). Nó **không** so mã Python của công cụ: sau khi sửa `arm_analysis/`, phải chạy lại `oracle`.
 
 Không để `__pycache__` hay `.pytest_cache` dưới `robotics/`: công cụ import `mujoco_worker` từ một gốc portable.
 

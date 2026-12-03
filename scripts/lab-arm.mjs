@@ -9,6 +9,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
+import {isDeepStrictEqual} from 'node:util';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -40,7 +41,7 @@ if(command==='verify'){
  if(!existsSync(python))blocked('MUJOCO_VENV_MISSING','node scripts/bootstrap-portable-simulation.mjs mujoco');
  // the bundle is rebuilt from this tree, so a changed fixture, scene builder or compiler is seen
  const dir=await mkdtemp(join(tmpdir(),'arm-verify-'));
- let now;
+ let now,asked;
  try{
   const input=await writeInput(dir);
   // -I -B: nothing of the environment, and no __pycache__ in the portable tool root compile.py lives in
@@ -48,8 +49,12 @@ if(command==='verify'){
   const r=spawnSync(python,['-I','-B','-c',code,workerRoot],{cwd:input.bundleDir,encoding:'utf8',timeout:120_000});
   if(r.status!==0){await rm(dir,{recursive:true,force:true});blocked('ORACLE_RECOMPILE_FAILED',(r.stderr??'').trim().split('\n').at(-1));}
   now={componentSha256:input.componentSha256,physicsSha256:input.physicsSha256,sceneDigest:input.sceneDigest,mjcfSha256:r.stdout.trim(),lockSha256:createHash('sha256').update(readFileSync(join(tool,'requirements.lock'))).digest('hex')};
+  // through JSON, as the output went: -0 is written 0
+  const {configurations,payload,toolM,gravityMps2,dhToleranceM}=JSON.parse(JSON.stringify(input));
+  asked={configurations,payload,toolM,gravityMps2,dhToleranceM};
  }finally{await rm(dir,{recursive:true,force:true});}
- const stale=Object.keys(now).filter(k=>doc.inputs[k]!==now[k]);
+ const was={...doc.compared,dhToleranceM:doc.dhToleranceM};
+ const stale=[...Object.keys(now).filter(k=>doc.inputs[k]!==now[k]),...Object.keys(asked).filter(k=>!isDeepStrictEqual(was[k],asked[k]))];
  if(stale.length)refuse(...stale.map(k=>`ORACLE_STALE ${k}`));
  console.log(JSON.stringify({status:'pass',inputs:now}));process.exit(0);
 }

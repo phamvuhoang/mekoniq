@@ -13,7 +13,7 @@ const H='a'.repeat(64),PAIRS=['pinocchio_mujoco','ts_pinocchio','ts_mujoco'];
 const rows=()=>[...['flangePose','tcpPose','gravity','gravityPayload'].flatMap(id=>PAIRS.map(pair=>({id,pair,tolerance:1e-9}))),{id:'flangeJacobian',pair:'pinocchio_mujoco',tolerance:1e-9},{id:'massMatrix',pair:'pinocchio_mujoco',tolerance:1e-9},
  {id:'flangePositionDh',pair:'tsdh_mujoco',tolerance:1e-5},{id:'tcpPositionDh',pair:'tsdh_mujoco',tolerance:1e-5},{id:'gravityConstant',pair:'ts_mujoco',tolerance:0}].map(r=>({...r,unit:'m',maxAbs:0,configuration:null,ok:true}));
 const doc=()=>({schemaVersion:1,documentType:'kinematic-oracle',accepted:false,calibration:'not_calibrated',inputs:{componentSha256:H,physicsSha256:H,sceneDigest:H,mjcfSha256:H,lockSha256:H},
- tool:{name:'arm_analysis',version:'1',python:'3.11',pinocchio:'4.1.0',mujoco:'3.17.0',numpy:'2'},toleranceAbs:1e-9,dhToleranceM:1e-5,configurations:29,mutation:null as string|null,quantities:rows(),conclusion:'pass',limits:'x'});
+ tool:{name:'arm_analysis',version:'1',python:'3.11',pinocchio:'4.1.0',mujoco:'3.17.0',numpy:'2'},toleranceAbs:1e-9,dhToleranceM:1e-5,configurations:29,compared:{configurations:[{id:'x',q:[0,0,0,0,0,0],ts:{}}],payload:{massKg:0.32,comInToolM:[0,0,0]},toolM:[0,0,0.172],gravityMps2:9.81},mutation:null as string|null,quantities:rows(),conclusion:'pass',limits:'x'});
 const verify=async(d:unknown)=>{const dir=await tmp();writeFileSync(join(dir,'kinematic-oracle-v1.json'),JSON.stringify(d));return lab(['verify','--oracle',dir]);};
 
 test.each<[string,(d:ReturnType<typeof doc>)=>void]>([

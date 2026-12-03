@@ -3,7 +3,7 @@
  "title": "kinematic-oracle-v1",
  "type": "object",
  "additionalProperties": false,
- "required": ["schemaVersion", "documentType", "accepted", "calibration", "inputs", "tool", "toleranceAbs", "dhToleranceM", "configurations", "mutation", "quantities", "conclusion", "limits"],
+ "required": ["schemaVersion", "documentType", "accepted", "calibration", "inputs", "tool", "toleranceAbs", "dhToleranceM", "configurations", "compared", "mutation", "quantities", "conclusion", "limits"],
  "properties": {
   "schemaVersion": {"const": 1},
   "documentType": {"const": "kinematic-oracle"},
@@ -30,6 +30,17 @@
   "toleranceAbs": {"const": 1e-9},
   "dhToleranceM": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-5},
   "configurations": {"type": "integer", "minimum": 1},
+  "compared": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["configurations", "payload", "toolM", "gravityMps2"],
+   "properties": {
+    "configurations": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["id", "q", "ts"], "properties": {"id": {"type": "string"}, "q": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}, "ts": {"type": "object"}}}},
+    "payload": {"type": "object", "additionalProperties": false, "required": ["massKg", "comInToolM"], "properties": {"massKg": {"type": "number"}, "comInToolM": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}},
+    "toolM": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+    "gravityMps2": {"type": "number"}
+   }
+  },
   "mutation": {"enum": [null, "armature", "axis", "payload"]},
   "quantities": {
    "type": "array",

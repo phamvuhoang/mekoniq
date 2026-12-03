@@ -99,6 +99,8 @@ def run(doc, mutate=None):
         "toleranceAbs": TOLERANCE_ABS,
         "dhToleranceM": doc["dhToleranceM"],
         "configurations": len(doc["configurations"]),
+        # what was compared, verbatim: `verify` holds it against what the tree asks today, so a shortened list, a moved waypoint or new TypeScript numbers are stale
+        "compared": {key: doc[key] for key in ("configurations", "payload", "toolM", "gravityMps2")},
         "mutation": mutate,
         "quantities": rows,
         "conclusion": "pass" if mutate is None and all(r["ok"] for r in rows) else "fail",  # a mutated run never passes

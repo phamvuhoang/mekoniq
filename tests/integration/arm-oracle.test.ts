@@ -10,7 +10,9 @@ import Ajv from 'ajv';
 const python=resolve('.venv-armkin/bin/python'),tool=resolve('robotics/arm-analysis');
 const oracle=(out:string,extra:string[]=[])=>spawnSync(process.execPath,['scripts/lab-arm.mjs','oracle','--out',out,...extra],{encoding:'utf8',timeout:300_000});
 type Row={id:string;pair:string;maxAbs:number;tolerance:number;ok:boolean;configuration:string|null};
-type Doc={conclusion:string;mutation:string|null;accepted:boolean;calibration:string;configurations:number;toleranceAbs:number;quantities:Row[];inputs:Record<string,string>};
+type Compared={configurations:unknown[];payload:{massKg:number};toolM:number[];gravityMps2:number};
+type Input={configurations:{id:string;q:number[];ts:{dh:{flangePositionM:number[]}}}[]};
+type Doc={compared:Compared;dhToleranceM:number;conclusion:string;mutation:string|null;accepted:boolean;calibration:string;configurations:number;toleranceAbs:number;quantities:Row[];inputs:Record<string,string>};
 const read=(out:string)=>JSON.parse(readFileSync(join(out,'kinematic-oracle-v1.json'),'utf8')) as Doc;
 const EXPECTED_ROWS=[...['flangePose','tcpPose','gravity','gravityPayload'].flatMap(q=>['pinocchio_mujoco','ts_pinocchio','ts_mujoco'].map(p=>`${q}:${p}`)),
  'flangeJacobian:pinocchio_mujoco','massMatrix:pinocchio_mujoco','flangePositionDh:tsdh_mujoco','tcpPositionDh:tsdh_mujoco','gravityConstant:ts_mujoco'].sort();
@@ -56,6 +58,19 @@ describe.skipIf(!existsSync(python))('the three-sided oracle on the real engines
  test.each(['componentSha256','physicsSha256','sceneDigest','mjcfSha256','lockSha256'])('review focus 4: an output with another %s is stale, not a pass',async(field)=>{
   const r=verify(await edited(d=>{d.inputs[field]='0'.repeat(64);}));expect(r.status,r.stdout+r.stderr).toBe(1);expect(r.stdout.trim()).toBe(`ORACLE_STALE ${field}`);
  });
+ /** The tool itself on an edited copy of the passing run's input: it passes, but it did not compare what this tree asks. */
+ const rerun=async(change:(i:Input)=>void)=>{
+  const dir=await fresh(),input=JSON.parse(readFileSync(join(out,'oracle-input.json'),'utf8')) as Input;change(input);writeFileSync(join(dir,'input.json'),JSON.stringify(input));
+  const r=spawnSync(python,['-B','-E','-s','-m','arm_analysis','oracle','--input',join(dir,'input.json'),'--out',join(dir,'kinematic-oracle-v1.json')],{cwd:tool,encoding:'utf8',timeout:120_000});
+  expect(r.status,r.stdout+r.stderr).toBe(0);return verify(dir);
+ };
+ test.each<[string,(i:Input)=>void]>([
+  ['that compared one configuration only',i=>{i.configurations.length=1;}],
+  ['from before a waypoint moved',i=>{const k=i.configurations.findIndex(c=>c.id==='cell/high');i.configurations[k]={...i.configurations[0]!,id:'cell/high'};}],
+  ['from before the TypeScript numbers changed',i=>{i.configurations[0]!.ts.dh.flangePositionM[0]!+=1e-7;}],
+ ])('review focus 4: an output %s is stale',async(_,change)=>{const r=await rerun(change);expect(r.status,r.stdout+r.stderr).toBe(1);expect(r.stdout.trim()).toBe('ORACLE_STALE configurations');});
+ test.each<[string,(d:Doc)=>void]>([['toolM',d=>{d.compared.toolM=[0,0,0.17];}],['payload',d=>{d.compared.payload.massKg=0.5;}],['gravityMps2',d=>{d.compared.gravityMps2=9.8;}],['dhToleranceM',d=>{d.dhToleranceM=9e-6;}]])(
+  'review focus 4: an output with another %s is stale',async(field,change)=>{const r=verify(await edited(change));expect(r.status,r.stdout+r.stderr).toBe(1);expect(r.stdout.trim()).toBe(`ORACLE_STALE ${field}`);});
  test('a mutated output never verifies',async()=>{const r=verify((await mutated('axis')).out);expect(r.status).toBe(1);expect(r.stdout).toContain('ORACLE_NOT_PASS');});
  test('an existing output is not overwritten',()=>{
   const before=readFileSync(join(out,'kinematic-oracle-v1.json')),r=oracle(out);expect(r.status).toBe(2);expect(r.stdout).toContain('OUT_EXISTS');expect(readFileSync(join(out,'kinematic-oracle-v1.json'))).toEqual(before);
