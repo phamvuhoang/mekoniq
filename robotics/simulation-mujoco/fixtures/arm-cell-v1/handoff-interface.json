@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "documentType": "handoff-interface",
+  "id": "coffee-bar-handoff-v1",
+  "revision": 1,
+  "provenance": "assumed",
+  "calibration": "not_calibrated",
+  "accepted": false,
+  "frame": "station",
+  "payload": {
+    "kind": "cup",
+    "radiusM": 0.04,
+    "heightM": 0.1,
+    "maxMassKg": 0.32
+  },
+  "receiver": {
+    "region": {
+      "halfExtentM": [
+        0.1,
+        0.1
+      ]
+    },
+    "topHeightM": 0.5178425907561599,
+    "topHeightToleranceM": 0.0010000000000000009,
+    "centerToleranceM": 0.012718273243733516,
+    "yawToleranceRad": 0.02,
+    "atRest": {
+      "maxLinearMps": 0.01,
+      "maxAngularRadps": 0.02,
+      "holdTicks": 10
+    },
+    "body": [
+      {
+        "id": "upper-tray",
+        "minM": [
+          -0.28875415273208366,
+          -0.2493210725045103,
+          0.7946851815123197
+        ],
+        "maxM": [
+          0.18340741031783447,
+          0.2493210725045103,
+          1.0946715995514023
+        ]
+      },
+      {
+        "id": "support-left",
+        "minM": [
+          -0.10364160688211986,
+          0.21807784702903976,
+          0.2072043168906662
+        ],
+        "maxM": [
+          0.06772794469544392,
+          0.2819221529709602,
+          1.1063234553778134
+        ]
+      },
+      {
+        "id": "support-right",
+        "minM": [
+          -0.10364160688211978,
+          -0.2819221529709602,
+          0.2072043168906662
+        ],
+        "maxM": [
+          0.06772794469544398,
+          -0.21807784702903976,
+          1.1063234553778134
+        ]
+      },
+      {
+        "id": "lower-body",
+        "minM": [
+          -0.18215851224156848,
+          -0.2880721744282443,
+          -0.0010000000000000286
+        ],
+        "maxM": [
+          0.45398583661492,
+          0.28807217442824434,
+          0.251
+        ]
+      }
+    ]
+  },
+  "giver": {
+    "placeInStation": {
+      "position": [
+        0.015556349186000022,
+        -0.015556349186000015,
+        0.56984259075616
+      ],
+      "quaternionXyzw": [
+        0.27059805007303495,
+        0.6532814824379856,
+        -0.27059805007303495,
+        0.6532814824379856
+      ]
+    },
+    "placeToleranceM": 0.04228172675626649,
+    "withdrawal": [
+      "placeApproach",
+      "high",
+      "home"
+    ]
+  },
+  "transfer": {
+    "comMarginM": 0.005,
+    "maxRelativeMps": 0.01,
+    "holdTicks": 25,
+    "releaseTimeoutTicks": 200
+  },
+  "sequence": [
+    "receiver_ready",
+    "place",
+    "release_observed",
+    "receipt",
+    "giver_withdrawn",
+    "depart_allowed"
+  ],
+  "sources": [
+    {
+      "field": "payload.radiusM",
+      "kind": "fixture",
+      "path": "xarm6-g2-v1/cell-layout.json",
+      "sha256": "6cf6f92a0f06fba166af911d04aa764e62fcea61e276e3384a32c15a63b631f1",
+      "locator": "cup.radiusM"
+    },
+    {
+      "field": "payload.heightM",
+      "kind": "fixture",
+      "path": "xarm6-g2-v1/cell-layout.json",
+      "sha256": "6cf6f92a0f06fba166af911d04aa764e62fcea61e276e3384a32c15a63b631f1",
+      "locator": "cup.heightM"
+    },
+    {
+      "field": "payload.maxMassKg",
+      "kind": "fixture",
+      "path": "xarm6-g2-v1/cell-layout.json",
+      "sha256": "6cf6f92a0f06fba166af911d04aa764e62fcea61e276e3384a32c15a63b631f1",
+      "locator": "cup.emptyMassKg + cup.drinkMassKg"
+    },
+    {
+      "field": "receiver.region.halfExtentM",
+      "kind": "fixture",
+      "path": "xarm6-g2-v1/cell-layout.json",
+      "sha256": "6cf6f92a0f06fba166af911d04aa764e62fcea61e276e3384a32c15a63b631f1",
+      "locator": "tray.sizeM[0], tray.sizeM[1] halved"
+    },
+    {
+      "field": "receiver.topHeightM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/empty-load.json",
+      "sha256": "58251fa7d1f98e32bb3807d30bdd849c897edee21709f98baf3fa125ea68f682",
+      "locator": "z of supports[amr-1/tray-1].poseInBody on tray-1/plate, placed by the joint chain of coffee-delivery-cell-v1/mobile-physical.json at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap, chassis/base at wheel radius above the floor (modelRef.sha256 pins the model)"
+    },
+    {
+      "field": "receiver.topHeightToleranceM",
+      "kind": "derived",
+      "locator": "(giver.placeInStation.position[2] - payload.heightM / 2 - receiver.topHeightM) / 2: half the clearance between the cup bottom at the place pose and the support top"
+    },
+    {
+      "field": "receiver.centerToleranceM",
+      "kind": "derived",
+      "locator": "coffee-delivery-cell-v1/handoff-policy.json dock.xyToleranceM + |drive frame -> tray-1/plate centre| x dock.yawToleranceRad, the lever arm from the joint chain of coffee-delivery-cell-v1/mobile-physical.json at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap, chassis/base at wheel radius above the floor"
+    },
+    {
+      "field": "receiver.yawToleranceRad",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "dock.yawToleranceRad"
+    },
+    {
+      "field": "receiver.atRest.maxLinearMps",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "dock.maxLinearMps"
+    },
+    {
+      "field": "receiver.atRest.maxAngularRadps",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "dock.maxAngularRadps"
+    },
+    {
+      "field": "receiver.atRest.holdTicks",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "dock.holdTicks"
+    },
+    {
+      "field": "receiver.body.0.minM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "upper-tray: min corner of the axis-aligned box of the collision shapes of tray-2/plate, tray-3/plate in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; minus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.0.maxM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "upper-tray: max corner of the axis-aligned box of the collision shapes of tray-2/plate, tray-3/plate in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; plus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.1.minM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "support-left: min corner of the axis-aligned box of the collision shapes of support-left/rod in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; minus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.1.maxM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "support-left: max corner of the axis-aligned box of the collision shapes of support-left/rod in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; plus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.2.minM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "support-right: min corner of the axis-aligned box of the collision shapes of support-right/rod in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; minus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.2.maxM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "support-right: max corner of the axis-aligned box of the collision shapes of support-right/rod in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; plus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.3.minM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "lower-body: min corner of the axis-aligned box of the collision shapes of caster-front/ball, caster-rear/ball, chassis/base, lidar/head, wheel-left/hub, wheel-left/rim, wheel-right/hub, wheel-right/rim in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; minus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "receiver.body.3.maxM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/mobile-physical.json",
+      "sha256": "830ba57f4f51272b533fd2c6a2c8743ba4857341af0e7af90f4525145b7249b9",
+      "locator": "lower-body: max corner of the axis-aligned box of the collision shapes of caster-front/ball, caster-rear/ball, chassis/base, lidar/head, wheel-left/hub, wheel-left/rim, wheel-right/hub, wheel-right/rim in the station frame, at coffee-delivery-cell-v1/handoff-policy.json dock.poseDriveMap; plus dock.xyToleranceM + (farthest box corner from the drive frame) x dock.yawToleranceRad in x and y, receiver.topHeightToleranceM in z"
+    },
+    {
+      "field": "giver.placeInStation.position",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/programs.json",
+      "sha256": "076e79f74516ee6bfd8eb4c9392a957576968460cf3a7684019bbb02e813448d",
+      "locator": "targets.place.position in the station frame"
+    },
+    {
+      "field": "giver.placeInStation.quaternionXyzw",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/programs.json",
+      "sha256": "076e79f74516ee6bfd8eb4c9392a957576968460cf3a7684019bbb02e813448d",
+      "locator": "targets.place.quaternionXyzw in the station frame"
+    },
+    {
+      "field": "giver.placeToleranceM",
+      "kind": "derived",
+      "locator": "min(receiver.region.halfExtentM) - payload.radiusM - transfer.comMarginM - receiver.centerToleranceM"
+    },
+    {
+      "field": "transfer.comMarginM",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "receiver.comMarginM"
+    },
+    {
+      "field": "transfer.maxRelativeMps",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "receiver.maxRelativeMps"
+    },
+    {
+      "field": "transfer.holdTicks",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/handoff-policy.json",
+      "sha256": "b6566897ea9ece2edf8c6a2dda88be4e668666367f87fdf9bc7665213ee04157",
+      "locator": "receiver.holdTicks"
+    },
+    {
+      "field": "transfer.releaseTimeoutTicks",
+      "kind": "constant",
+      "module": "simulation3d/mujoco-arm-ports",
+      "export": "MUJOCO_ARM_RELEASE_TIMEOUT_TICKS"
+    },
+    {
+      "field": "giver.withdrawal",
+      "kind": "fixture",
+      "path": "coffee-delivery-cell-v1/programs.json",
+      "sha256": "076e79f74516ee6bfd8eb4c9392a957576968460cf3a7684019bbb02e813448d",
+      "locator": "programs.choreography.cup-place: the waypoints after the release step"
+    }
+  ],
+  "digest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2"
+}

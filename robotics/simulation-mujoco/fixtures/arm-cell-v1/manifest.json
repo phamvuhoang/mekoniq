@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "arm-cell-v1",
+  "revision": 1,
+  "accepted": false,
+  "armModel": {
+    "fixture": "xarm6-g2-v1",
+    "componentSha256": "0e2f40ef5a4569ea3e76879ed078fffd55d514b42c25c60072ebd7d27af3445a",
+    "physicsSha256": "2c756a02a780b8475fcd0c50062595443f1198c8cced13b0219d362de26c18dd"
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "0a592b1dd5097f131f50396099fa07ac5833b7b385b8fa3892bbb8a126d67fa7",
+      "bytes": 1298
+    },
+    {
+      "path": "cell-layout.json",
+      "sha256": "6c42730472d4170af70c28705c69b66c210f2ce1317f7d80ad2336ec056ffcbb",
+      "bytes": 992
+    },
+    {
+      "path": "handoff-interface.json",
+      "sha256": "eb1c1b8b37869ae7216d4d692b71b294b977bed43b6b1884641cb4cc4a66d97d",
+      "bytes": 12673
+    },
+    {
+      "path": "programs.json",
+      "sha256": "076e79f74516ee6bfd8eb4c9392a957576968460cf3a7684019bbb02e813448d",
+      "bytes": 7591
+    },
+    {
+      "path": "project.json",
+      "sha256": "7f4f66b5682534ac02106fb2f3b9ac4df1bf1ab3e8b6cbdb37552d8569042541",
+      "bytes": 1376
+    },
+    {
+      "path": "receiver-standin.json",
+      "sha256": "66eb18ea7011edef603e9e0be70a424d6bcf24a53eafde816bb76455ba19799f",
+      "bytes": 1444
+    }
+  ]
+}
