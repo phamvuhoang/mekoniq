@@ -3947,6 +3947,7 @@ export interface HandoffInterfaceV1 {
   revision: number;
   provenance: 'assumed';
   calibration: 'not_calibrated';
+  accepted: false;
   frame: 'station';
   payload: {
     kind: 'cup';

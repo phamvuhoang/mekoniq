@@ -11,6 +11,7 @@
     "revision": { "type": "integer", "minimum": 1 },
     "provenance": { "const": "assumed" },
     "calibration": { "const": "not_calibrated" },
+    "accepted": { "const": false },
     "frame": { "const": "station" },
     "payload": {
       "type": "object",
@@ -92,7 +93,7 @@
     "sources": { "type": "array", "minItems": 0, "maxItems": 128, "items": { "$ref": "#/definitions/HandoffSourceV1" } },
     "digest": { "$ref": "engineering-component.schema.json#/definitions/Digest" }
   },
-  "required": ["schemaVersion", "documentType", "id", "revision", "provenance", "calibration", "frame", "payload", "receiver", "giver", "transfer", "sequence", "sources", "digest"],
+  "required": ["schemaVersion", "documentType", "id", "revision", "provenance", "calibration", "accepted", "frame", "payload", "receiver", "giver", "transfer", "sequence", "sources", "digest"],
   "definitions": {
     "HandoffVec3V1": { "title": "HandoffVec3V1", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
     "HandoffSourceV1": {

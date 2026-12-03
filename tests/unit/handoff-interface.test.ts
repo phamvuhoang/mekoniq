@@ -7,7 +7,7 @@ const bytes = new TextEncoder().encode('{"fixture":true}'), sha256 = createHash(
 type Draft = Omit<HandoffInterfaceV1, 'digest'>;
 function doc(o: { placeToleranceM?: number } = {}): Draft {
   const d: Draft = {
-    schemaVersion: 1, documentType: 'handoff-interface', id: 'coffee-bar-handoff-v1', revision: 1, provenance: 'assumed', calibration: 'not_calibrated', frame: 'station',
+    schemaVersion: 1, documentType: 'handoff-interface', id: 'coffee-bar-handoff-v1', revision: 1, provenance: 'assumed', calibration: 'not_calibrated', accepted: false, frame: 'station',
     payload: { kind: 'cup', radiusM: 0.04, heightM: 0.1, maxMassKg: 0.32 },
     receiver: { region: { halfExtentM: [0.1, 0.1] }, topHeightM: 0.5, topHeightToleranceM: 0.001, centerToleranceM: 0.0127, yawToleranceRad: 0.02,
       atRest: { maxLinearMps: 0.01, maxAngularRadps: 0.02, holdTicks: 10 }, body: [{ id: 'upper-tray', minM: [-0.2, -0.2, 0.7], maxM: [0.2, 0.2, 0.9] }] },
@@ -39,6 +39,7 @@ test.each<[string, (d: HandoffInterfaceV1) => unknown, string]>([
   ['a changed number without a new digest', d => ({ ...d, transfer: { ...d.transfer, holdTicks: 26 } }), 'HANDOFF_DIGEST_MISMATCH'],
   ['a number without a source', d => seal({ ...d, sources: d.sources.slice(1) }), 'HANDOFF_SOURCE_MISSING'],
   ['a number with two sources', d => seal({ ...d, sources: [...d.sources, d.sources[0]!] }), 'HANDOFF_SOURCE_DUPLICATE'],
+  ['an accepted document', d => seal({ ...d, accepted: true } as never), 'HANDOFF_SCHEMA_INVALID'],
   ['an unknown property', d => seal({ ...d, extra: 1 } as never), 'HANDOFF_SCHEMA_INVALID'],
   ['an unknown nested property', d => seal({ ...d, receiver: { ...d.receiver, region: { ...d.receiver.region, extra: 1 } } } as never), 'HANDOFF_SCHEMA_INVALID'],
   ['a reordered sequence', d => seal({ ...d, sequence: [...d.sequence].reverse() } as never), 'HANDOFF_SCHEMA_INVALID'],
