@@ -1,7 +1,7 @@
-// A1 Task 3 (KIN01, KIN02): Pinocchio, MuJoCo on the compiler's own MJCF and the runtime's TypeScript agree. Without .venv-armkin every test is skipped: not_run, never a pass.
+// A1 (KIN01 to KIN04): Pinocchio, MuJoCo on the compiler's own MJCF and the runtime's TypeScript agree, and a wrong model or an old output is not a pass. Without .venv-armkin every test is skipped: not_run, never a pass.
 import {afterAll,beforeAll,describe,expect,test} from 'vitest';
 import {spawnSync} from 'node:child_process';
-import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+import {cpSync,existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -18,7 +18,13 @@ const EXPECTED_ROWS=[...['flangePose','tcpPose','gravity','gravityPayload'].flat
 describe.skipIf(!existsSync(python))('the three-sided oracle on the real engines',()=>{
  let out='',run:ReturnType<typeof oracle>;
  beforeAll(async()=>{out=await mkdtemp(join(tmpdir(),'arm-oracle-'));run=oracle(out);},320_000);
- afterAll(async()=>{await rm(out,{recursive:true,force:true});});
+ const made:string[]=[],runs=new Map<string,{out:string;r:ReturnType<typeof oracle>}>();
+ const fresh=async()=>{const d=await mkdtemp(join(tmpdir(),'arm-oracle-'));made.push(d);return d;};
+ const mutated=async(name:string)=>{let hit=runs.get(name);if(!hit){const dir=await fresh();runs.set(name,hit={out:dir,r:oracle(dir,['--mutate',name])});}return hit;};
+ const verify=(dir:string)=>spawnSync(process.execPath,['scripts/lab-arm.mjs','verify','--oracle',dir],{encoding:'utf8',timeout:120_000});
+ /** A copy of the passing output with one field changed. */
+ const edited=async(change:(d:Doc)=>void)=>{const dir=await fresh(),d=read(out);change(d);writeFileSync(join(dir,'kinematic-oracle-v1.json'),JSON.stringify(d));return dir;};
+ afterAll(async()=>{for(const d of [out,...made])await rm(d,{recursive:true,force:true});});
 
  test('KIN01+KIN02: every quantity agrees on the compiler output',()=>{
   expect(run.status,run.stdout+run.stderr).toBe(0);const d=read(out);expect(d.conclusion).toBe('pass');expect(d.mutation).toBeNull();
@@ -31,6 +37,26 @@ describe.skipIf(!existsSync(python))('the three-sided oracle on the real engines
   expect(check(read(out)),JSON.stringify(check.errors)).toBe(true);
   expect(check({...read(out),toleranceAbs:1e-3})).toBe(false);
  });
+ test.each([['armature','massMatrix'],['axis','flangePose'],['payload','gravityPayload']])('KIN03: mutation %s is caught on %s',async(mutate,quantity)=>{
+  const {out:dir,r}=await mutated(mutate);expect(r.status,r.stdout+r.stderr).toBe(1);const d=read(dir);
+  expect(d.conclusion).toBe('fail');expect(d.mutation).toBe(mutate);expect(d.quantities.filter(q=>!q.ok&&q.pair==='pinocchio_mujoco').map(q=>q.id)).toContain(quantity);
+ });
+ test('KIN03: dropping the armature shifts the mass diagonal by the fixture value',async()=>{expect(read((await mutated('armature')).out).quantities.find(q=>q.id==='massMatrix')!.maxAbs).toBeCloseTo(0.1,9);});
+ test('KIN04: a second run on this machine writes the same bytes',async()=>{
+  const again=await fresh(),r=oracle(again);expect(r.status,r.stdout+r.stderr).toBe(0);
+  expect(readFileSync(join(again,'kinematic-oracle-v1.json'),'utf8')).toBe(readFileSync(join(out,'kinematic-oracle-v1.json'),'utf8'));
+ });
+ test('KIN04: the lock digest follows the lock bytes',async()=>{
+  const copy=await fresh(),result=join(copy,'out.json');cpSync(tool,join(copy,'tool'),{recursive:true});
+  writeFileSync(join(copy,'tool/requirements.lock'),readFileSync(join(tool,'requirements.lock'),'utf8')+'# one more line\n');
+  const r=spawnSync(python,['-B','-E','-s','-m','arm_analysis','oracle','--input',join(out,'oracle-input.json'),'--out',result],{cwd:join(copy,'tool'),encoding:'utf8',timeout:120_000});
+  expect(r.status,r.stderr).toBe(0);expect((JSON.parse(readFileSync(result,'utf8')) as Doc).inputs.lockSha256).not.toBe(read(out).inputs.lockSha256);
+ });
+ test('the passing output verifies against the bytes of this tree',()=>{const r=verify(out);expect(r.status,r.stdout+r.stderr).toBe(0);expect(r.stdout).toContain('"status":"pass"');});
+ test.each(['componentSha256','physicsSha256','sceneDigest','mjcfSha256','lockSha256'])('review focus 4: an output with another %s is stale, not a pass',async(field)=>{
+  const r=verify(await edited(d=>{d.inputs[field]='0'.repeat(64);}));expect(r.status,r.stdout+r.stderr).toBe(1);expect(r.stdout.trim()).toBe(`ORACLE_STALE ${field}`);
+ });
+ test('a mutated output never verifies',async()=>{const r=verify((await mutated('axis')).out);expect(r.status).toBe(1);expect(r.stdout).toContain('ORACLE_NOT_PASS');});
  test('an existing output is not overwritten',()=>{
   const before=readFileSync(join(out,'kinematic-oracle-v1.json')),r=oracle(out);expect(r.status).toBe(2);expect(r.stdout).toContain('OUT_EXISTS');expect(readFileSync(join(out,'kinematic-oracle-v1.json'))).toEqual(before);
  });

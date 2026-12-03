@@ -1,30 +1,64 @@
 #!/usr/bin/env node
 // Arm cell analysis, offline (A1, spec MKQ-ENG-A1-01).
-//   node scripts/lab-arm.mjs oracle --out DIR     three-sided kinematic and dynamic oracle on the compiler output: 0 pass, 1 mismatch, 2 blocked (needs .venv-armkin: node scripts/bootstrap-portable-simulation.mjs armkin)
+//   node scripts/lab-arm.mjs oracle --out DIR [--mutate armature|axis|payload]
+//       three-sided kinematic and dynamic oracle on the compiler output: 0 pass, 1 mismatch or mutated, 2 blocked (needs .venv-armkin: node scripts/bootstrap-portable-simulation.mjs armkin)
+//   node scripts/lab-arm.mjs verify --oracle DIR
+//       is the output a pass about the bytes of this tree? 0 yes, 1 ORACLE_SCHEMA_INVALID | ORACLE_NOT_PASS | ORACLE_STALE <field>, 2 blocked (recompiling needs .venv-mujoco)
 import {spawnSync} from 'node:child_process';
-import {existsSync} from 'node:fs';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {existsSync,readFileSync} from 'node:fs';
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const usage=(m)=>{console.error(`${m}\nusage: lab-arm.mjs oracle --out DIR [--mutate armature|axis|payload]`);process.exit(2);};
+const usage=(m)=>{console.error(`${m}\nusage: lab-arm.mjs oracle --out DIR [--mutate armature|axis|payload] | verify --oracle DIR`);process.exit(2);};
 const blocked=(code,detail)=>{console.log(JSON.stringify({status:'blocked',code,...detail?{detail}:{}}));process.exit(2);};
+const OPTIONS={oracle:['--out','--mutate'],verify:['--oracle']};
 const [command,...args]=process.argv.slice(2),o={};
+if(!Object.hasOwn(OPTIONS,command??''))usage(`UNKNOWN_COMMAND:${command??''}`);
 for(let i=0;i<args.length;i+=2){
  const a=args[i],v=args[i+1];
- if(!['--out','--mutate'].includes(a)||!v||v.startsWith('--')||Object.hasOwn(o,a.slice(2)))usage(`BAD_ARGUMENT:${a}`);
+ if(!OPTIONS[command].includes(a)||!v||v.startsWith('--')||Object.hasOwn(o,a.slice(2)))usage(`BAD_ARGUMENT:${a}`);
  o[a.slice(2)]=v;
 }
-if(command!=='oracle')usage(`UNKNOWN_COMMAND:${command??''}`);
+const workerRoot=join(root,'robotics/simulation-mujoco'),tool=join(root,'robotics/arm-analysis');
+// loaded only when needed: the blocked answers need nothing installed
+const writeInput=async(dir)=>{const {tsImport}=await import('tsx/esm/api');const {writeOracleInput}=await tsImport(join(root,'packages/lab-runtime/src/v2/armcell/oracle-input.ts'),import.meta.url);return writeOracleInput(workerRoot,dir);};
+if(command==='verify'){
+ if(!o.oracle)usage('ORACLE_REQUIRED');
+ const refuse=(...lines)=>{for(const l of lines)console.log(l);process.exit(1);};
+ let doc;try{doc=JSON.parse(readFileSync(join(resolve(o.oracle),'kinematic-oracle-v1.json'),'utf8'));}catch(e){blocked('ORACLE_OUTPUT_UNREADABLE',String(e?.message??e));}
+ const {default:Ajv}=await import('ajv');
+ const valid=new Ajv({allErrors:true,strict:true,allowUnionTypes:true}).compile(JSON.parse(readFileSync(join(tool,'schemas/kinematic-oracle-v1.schema.json'),'utf8')));
+ if(!valid(doc))refuse(`ORACLE_SCHEMA_INVALID ${valid.errors.map(e=>`${e.instancePath} ${e.message}`).join('; ')}`);
+ // the conclusion is not taken on trust: every quantity listed once, within the tolerance the spec gives it
+ const cap=(r)=>r.id==='gravityConstant'?0:r.id.endsWith('Dh')?1e-5:1e-9;
+ if(doc.mutation!==null||doc.conclusion!=='pass'||new Set(doc.quantities.map(r=>`${r.id}:${r.pair}`)).size!==doc.quantities.length||doc.quantities.some(r=>!r.ok||!(r.tolerance<=cap(r))||!(r.maxAbs<=r.tolerance)))
+  refuse(`ORACLE_NOT_PASS mutation=${doc.mutation} conclusion=${doc.conclusion}`);
+ const python=join(root,'.venv-mujoco/bin/python');
+ if(!existsSync(python))blocked('MUJOCO_VENV_MISSING','node scripts/bootstrap-portable-simulation.mjs mujoco');
+ // the bundle is rebuilt from this tree, so a changed fixture, scene builder or compiler is seen
+ const dir=await mkdtemp(join(tmpdir(),'arm-verify-'));
+ let now;
+ try{
+  const input=await writeInput(dir);
+  // -I -B: nothing of the environment, and no __pycache__ in the portable tool root compile.py lives in
+  const code="import hashlib,json,sys\nsys.path.insert(0,sys.argv[1])\nfrom mujoco_worker.compile import compile_cell\nr=lambda n:json.load(open(n,'rb'))\nprint(hashlib.sha256(compile_cell(r('arm-cell-scene.json'),r('component.json'),r('physics.json'),'blobs')[0].encode()).hexdigest())";
+  const r=spawnSync(python,['-I','-B','-c',code,workerRoot],{cwd:input.bundleDir,encoding:'utf8',timeout:120_000});
+  if(r.status!==0){await rm(dir,{recursive:true,force:true});blocked('ORACLE_RECOMPILE_FAILED',(r.stderr??'').trim().split('\n').at(-1));}
+  now={componentSha256:input.componentSha256,physicsSha256:input.physicsSha256,sceneDigest:input.sceneDigest,mjcfSha256:r.stdout.trim(),lockSha256:createHash('sha256').update(readFileSync(join(tool,'requirements.lock'))).digest('hex')};
+ }finally{await rm(dir,{recursive:true,force:true});}
+ const stale=Object.keys(now).filter(k=>doc.inputs[k]!==now[k]);
+ if(stale.length)refuse(...stale.map(k=>`ORACLE_STALE ${k}`));
+ console.log(JSON.stringify({status:'pass',inputs:now}));process.exit(0);
+}
 if(!o.out)usage('OUT_REQUIRED');
 const out=resolve(o.out),result=join(out,'kinematic-oracle-v1.json'),input=join(out,'oracle-input.json'),python=join(root,'.venv-armkin/bin/python');
 if(!existsSync(python))blocked('ARMKIN_VENV_MISSING','node scripts/bootstrap-portable-simulation.mjs armkin');
 if(existsSync(result))blocked('OUT_EXISTS',result);
-// loaded only now: the blocked answers above need nothing installed
-const {tsImport}=await import('tsx/esm/api');
-const {writeOracleInput}=await tsImport(join(root,'packages/lab-runtime/src/v2/armcell/oracle-input.ts'),import.meta.url);
 await mkdir(out,{recursive:true});
-await writeFile(input,JSON.stringify(await writeOracleInput(join(root,'robotics/simulation-mujoco'),out)));
+await writeFile(input,JSON.stringify(await writeInput(out)));
 // -B: the tool imports mujoco_worker from a portable tool root, which must never get a __pycache__
-const r=spawnSync(python,['-B','-E','-s','-m','arm_analysis','oracle','--input',input,'--out',result,...o.mutate?['--mutate',o.mutate]:[]],{cwd:join(root,'robotics/arm-analysis'),stdio:'inherit',timeout:240_000});
+const r=spawnSync(python,['-B','-E','-s','-m','arm_analysis','oracle','--input',input,'--out',result,...o.mutate?['--mutate',o.mutate]:[]],{cwd:tool,stdio:'inherit',timeout:240_000});
 process.exit(r.status??2);

@@ -7,10 +7,14 @@ Công cụ của kỹ sư: không nằm trong closure portable, không trong ima
 ```sh
 node scripts/bootstrap-portable-simulation.mjs armkin      # .venv-armkin từ requirements.lock (có hash)
 node scripts/lab-arm.mjs oracle --out <thư mục>            # 0 đạt, 1 lệch, 2 blocked
+node scripts/lab-arm.mjs oracle --out <thư mục> --mutate armature|axis|payload   # phép thử âm: làm hỏng phía Pinocchio, luôn exit 1
+node scripts/lab-arm.mjs verify --oracle <thư mục>         # 0 chỉ khi đầu ra đạt và còn khớp byte hiện tại (cần .venv-mujoco để biên dịch lại)
 (cd robotics/arm-analysis && PYTHONDONTWRITEBYTECODE=1 ../../.venv-armkin/bin/python -B -E -s -m pytest -p no:cacheprovider tests -q)
 ```
 
 Giới hạn: cả ba phía đọc khối lượng và quán tính từ cùng một fixture. Oracle bắt được lỗi tính; nó **không** bắt được khối lượng sai.
+
+`verify` so `component.json`, `physics.json`, scene dựng lại, MJCF biên dịch lại và `requirements.lock`. Nó **không** so mã TypeScript hay mã Python của công cụ: sau khi sửa `arm-statics.ts`, `arm-kinematics.ts` hay `arm_analysis/`, phải chạy lại `oracle`.
 
 Không để `__pycache__` hay `.pytest_cache` dưới `robotics/`: công cụ import `mujoco_worker` từ một gốc portable.
 

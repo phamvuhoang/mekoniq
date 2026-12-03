@@ -49,8 +49,8 @@ def _difference(a, b):
     return float(np.max(np.abs(x - y)))
 
 
-def run(doc):
-    sides = {"mujoco": mujoco_side.load(doc), "pinocchio": pinocchio_side.load(doc)}
+def run(doc, mutate=None):
+    sides = {"mujoco": mujoco_side.load(doc), "pinocchio": pinocchio_side.load(doc, mutate)}
     found = {}  # (id, pair) -> [(difference, configuration)]
     units = {}
 
@@ -99,9 +99,9 @@ def run(doc):
         "toleranceAbs": TOLERANCE_ABS,
         "dhToleranceM": doc["dhToleranceM"],
         "configurations": len(doc["configurations"]),
-        "mutation": None,
+        "mutation": mutate,
         "quantities": rows,
-        "conclusion": "pass" if all(r["ok"] for r in rows) else "fail",
+        "conclusion": "pass" if mutate is None and all(r["ok"] for r in rows) else "fail",  # a mutated run never passes
         "limits": LIMITS,
     }
 
