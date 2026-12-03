@@ -3,7 +3,8 @@
 import {readFileSync} from 'node:fs';
 import Ajv,{type ErrorObject} from 'ajv';
 import {hashJson} from '../../v2/hash';
-import type {BomPrice,Problem} from '../contracts';
+import type {Problem} from '../contracts';
+import type {BomPrice} from '../../../../contracts/generated/engineering';
 import {problem} from '../electrical/contracts';
 
 export type {Problem};
