@@ -47,7 +47,7 @@ export async function buildManufacturingPackage(i:ManufacturingInputs,selectedOp
  const ebom=buildEbom(tree,bundle,mbom.realisedBy);
  const cov=ebom.problems.length?{assignment:new Map<string,string>(),problems:[]}:checkMbom(mbom,tree,bundle,ebom.lines);
  const fileProblems:Problem[]=[];
- tree.nodes.forEach((n,k)=>{const have=n.file&&i.fileDigests?.[n.file.path];
+ tree.nodes.forEach((n,k)=>{const have=n.file?i.fileDigests?.[n.file.path]:undefined;
   if(n.kind==='make'&&n.file&&have!==undefined&&have!==n.file.sha256)fileProblems.push(problem('FABRICATION_FILE_MISMATCH',`/cadTree/nodes/${k}/file`,`${n.nodeId}: ${n.file.path} is ${have.slice(0,8)}, the tree says ${n.file.sha256.slice(0,8)}`));});
  const refused=[...ebom.problems,...cov.problems,...fileProblems];
  if(refused.length)return {ok:false,problems:refused};
