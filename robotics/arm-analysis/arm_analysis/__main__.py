@@ -27,13 +27,25 @@ def main(argv=None):
         say(status="blocked", code="OUT_EXISTS")
         return 2
     try:
-        import mujoco  # noqa: F401
-        import pinocchio  # noqa: F401
+        from . import compare  # imports pinocchio and mujoco
     except ImportError as e:
         say(status="blocked", code="ARMKIN_IMPORT_FAILED", detail=str(e))
         return 2
-    say(status="blocked", code="ARMKIN_COMPARISON_MISSING")
-    return 2
+    if a.mutate:
+        say(status="blocked", code="ARMKIN_MUTATION_MISSING")
+        return 2
+    try:
+        doc = json.loads(Path(a.input).read_bytes())
+        compare.check_input(doc)
+    except (OSError, ValueError, KeyError, TypeError, compare.InputMismatch) as e:
+        say(status="blocked", code="ORACLE_INPUT_MISMATCH", detail=str(e))
+        return 2
+    result = compare.run(doc)
+    with open(a.out, "xb") as f:
+        f.write(compare.encode(result))
+    worst = [f'{r["id"]}:{r["pair"]}' for r in result["quantities"] if not r["ok"]]
+    say(status=result["conclusion"], out=a.out, failed=worst)
+    return 0 if result["conclusion"] == "pass" else 1
 
 
 if __name__ == "__main__":

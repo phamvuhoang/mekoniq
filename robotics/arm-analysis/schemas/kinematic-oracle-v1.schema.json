@@ -1,0 +1,56 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "kinematic-oracle-v1",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["schemaVersion", "documentType", "accepted", "calibration", "inputs", "tool", "toleranceAbs", "dhToleranceM", "configurations", "mutation", "quantities", "conclusion", "limits"],
+ "properties": {
+  "schemaVersion": {"const": 1},
+  "documentType": {"const": "kinematic-oracle"},
+  "accepted": {"const": false},
+  "calibration": {"const": "not_calibrated"},
+  "inputs": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["componentSha256", "physicsSha256", "sceneDigest", "mjcfSha256", "lockSha256"],
+   "properties": {
+    "componentSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "physicsSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sceneDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "mjcfSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "lockSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  },
+  "tool": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["name", "version", "python", "pinocchio", "mujoco", "numpy"],
+   "properties": {"name": {"const": "arm_analysis"}, "version": {"type": "string"}, "python": {"type": "string"}, "pinocchio": {"type": "string"}, "mujoco": {"type": "string"}, "numpy": {"type": "string"}}
+  },
+  "toleranceAbs": {"const": 1e-9},
+  "dhToleranceM": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-5},
+  "configurations": {"type": "integer", "minimum": 1},
+  "mutation": {"enum": [null, "armature", "axis", "payload"]},
+  "quantities": {
+   "type": "array",
+   "minItems": 17,
+   "maxItems": 17,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "pair", "unit", "maxAbs", "configuration", "tolerance", "ok"],
+    "properties": {
+     "id": {"enum": ["flangePose", "tcpPose", "flangeJacobian", "gravity", "gravityPayload", "massMatrix", "flangePositionDh", "tcpPositionDh", "gravityConstant"]},
+     "pair": {"enum": ["pinocchio_mujoco", "ts_pinocchio", "ts_mujoco", "tsdh_mujoco"]},
+     "unit": {"type": "string"},
+     "maxAbs": {"type": "number", "minimum": 0},
+     "configuration": {"type": ["string", "null"]},
+     "tolerance": {"type": "number", "minimum": 0, "maximum": 1e-5},
+     "ok": {"type": "boolean"}
+    }
+   }
+  },
+  "conclusion": {"enum": ["pass", "fail"]},
+  "limits": {"type": "string", "minLength": 1}
+ }
+}
