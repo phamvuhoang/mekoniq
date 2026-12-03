@@ -3,7 +3,7 @@ import {ELECTRICAL_COMPILER_VERSION} from './compile';
 
 export const ELECTRICAL_DOCUMENTS=['io-allocation.md','wire-list.csv','pinout.csv','bom.csv','checks.md','bench-checklist.md','harness.yml'] as const;
 export type ElectricalDocumentName=typeof ELECTRICAL_DOCUMENTS[number];
-const LIMIT='Tài liệu sinh tự động từ dữ liệu thiết kế; không thay thế đo điện hay đánh giá an toàn. / Generated from design data; it does not replace electrical measurement or a safety assessment.';
+export const LIMIT='Tài liệu sinh tự động từ dữ liệu thiết kế; không thay thế đo điện hay đánh giá an toàn. / Generated from design data; it does not replace electrical measurement or a safety assessment.';
 const enc=new TextEncoder();
 const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0;
 /** RFC 4180: quote when the field has a comma, a quote or a line break; numbers are printed with String(), never a locale. */

@@ -1,0 +1,29 @@
+ebomLineId,origin,kind,partNumber,componentId,qty,price,currency,quotedOn,realises,instanceIds
+cad/caster,cad,buy,MKQ-SRV-CASTER,,2,,,,,caster-front caster-rear
+cad/chassis,cad,make,MKQ-SRV-CHASSIS,,1,,,,,chassis
+cad/lidar,cad,buy,MKQ-SRV-LIDAR,,1,,,,,lidar
+cad/serve,cad,assembly,MKQ-SRV,,1,,,,,
+cad/support,cad,make,MKQ-SRV-SUPPORT,,2,,,,,support-left support-right
+cad/tray,cad,make,MKQ-SRV-TRAY,,3,,,,,tray-1 tray-2 tray-3
+eld/drive/zltech-zlac8015d:05595687,electrical,device,ZLAC8015D,zltech-zlac8015d,1,,,,,drive
+eld/part/ref-battery-24v-pack:005b0563,electrical,device,BAT-REF,ref-battery-24v-pack,1,,,,,battery
+eld/part/ref-buzzer-24v:e114b3e8,electrical,device,BUZ-REF,ref-buzzer-24v,1,,,,,buzzer
+eld/part/ref-contactor:35b69295,electrical,device,CONT-REF,ref-contactor,1,,,,,contactor
+eld/part/ref-controller-ref:0f558007,electrical,device,CTRL-REF,ref-controller-ref,1,,,,,controller
+eld/part/ref-estop-button:af99cf79,electrical,device,ESTOP-REF,ref-estop-button,1,,,,,estop-button
+eld/part/ref-fuse-20a:d8d77e1c,electrical,device,FUSE-20A,ref-fuse-20a,1,,,,,fuse-drive
+eld/part/ref-fuse-5a:e6582950,electrical,device,FUSE-5A,ref-fuse-5a,1,,,,,fuse-logic
+eld/part/ref-io-module-can-ref:9db73067,electrical,device,IOM-REF,ref-io-module-can-ref,1,,,,,io-module
+eld/part/ref-lamp-24v:1d66e96f,electrical,device,LAMP-REF,ref-lamp-24v,1,,,,,lamp
+eld/part/ref-safety-relay:7559048e,electrical,device,SAFRLY-REF,ref-safety-relay,1,,,,,safety-relay
+eld/part/ref-sensor-pnp-24v:81878906,electrical,device,SNS-REF,ref-sensor-pnp-24v,4,,,,,charger-sn cliff-left-sn cliff-right-sn dock-sn
+eld/part/ref-switch-dry-contact:5cc95cdd,electrical,device,SW-REF,ref-switch-dry-contact,4,,,,,bumper-front-sw bumper-left-sw bumper-right-sw cover-sw
+eld/part/zltech-zllg65asm250:96166548,electrical,device,ZLLG65ASM250-L,zltech-zllg65asm250,2,,,,cad/wheel,hub-left hub-right
+wire/0.25mm2:black,electrical,wire,,wire-0.25mm2:black,1,,,,,
+wire/0.25mm2:green,electrical,wire,,wire-0.25mm2:green,1,,,,,
+wire/0.25mm2:white,electrical,wire,,wire-0.25mm2:white,1,,,,,
+wire/0.25mm2:yellow,electrical,wire,,wire-0.25mm2:yellow,1,,,,,
+wire/0.5mm2:black,electrical,wire,,wire-0.5mm2:black,5,,,,,
+wire/0.5mm2:red,electrical,wire,,wire-0.5mm2:red,5,,,,,
+wire/2.5mm2:black,electrical,wire,,wire-2.5mm2:black,1,,,,,
+wire/2.5mm2:red,electrical,wire,,wire-2.5mm2:red,1,,,,,

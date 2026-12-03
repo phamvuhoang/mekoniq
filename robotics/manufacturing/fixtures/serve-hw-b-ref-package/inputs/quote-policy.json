@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "documentType": "quote-policy",
+  "id": "quote-policy-ref-v1",
+  "revision": 1,
+  "currency": "VND",
+  "labourPerHour": {
+    "value": 60000,
+    "source": {
+      "kind": "assumed",
+      "locator": "R7.1 reference quote policy, not a commercial decision"
+    }
+  },
+  "overheadFraction": {
+    "value": 0.15,
+    "source": {
+      "kind": "assumed",
+      "locator": "R7.1 reference quote policy, not a commercial decision"
+    }
+  },
+  "marginFraction": {
+    "value": 0.25,
+    "source": {
+      "kind": "assumed",
+      "locator": "R7.1 reference quote policy, not a commercial decision"
+    }
+  },
+  "roundTo": 10000,
+  "maxQuoteAgeDays": 90,
+  "validityDays": 30,
+  "digest": "f5ae9b3a0ed707272fb75ff1f826ee2f045a8d2b85dfc883760b7414c43351e1"
+}

@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "documentType": "manufacturing-quote",
+  "date": "2026-12-03",
+  "currency": "VND",
+  "configuration": {
+    "candidateManifestSha256": "452e9d24e36bf97ec34748db3ef39035d07c0dc99a35b77c921a4b6859bc9699",
+    "options": []
+  },
+  "delta": {
+    "added": [],
+    "removed": []
+  },
+  "lines": [
+    {
+      "ebomLineId": "cad/caster",
+      "qty": 2,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "cad/chassis",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "cad/lidar",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "cad/serve",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "cad/support",
+      "qty": 2,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "cad/tray",
+      "qty": 3,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/drive/zltech-zlac8015d:05595687",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-battery-24v-pack:005b0563",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-buzzer-24v:e114b3e8",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-contactor:35b69295",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-controller-ref:0f558007",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-estop-button:af99cf79",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-fuse-20a:d8d77e1c",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-fuse-5a:e6582950",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-io-module-can-ref:9db73067",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-lamp-24v:1d66e96f",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-safety-relay:7559048e",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-sensor-pnp-24v:81878906",
+      "qty": 4,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/ref-switch-dry-contact:5cc95cdd",
+      "qty": 4,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "eld/part/zltech-zllg65asm250:96166548",
+      "qty": 2,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/0.25mm2:black",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/0.25mm2:green",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/0.25mm2:white",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/0.25mm2:yellow",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/0.5mm2:black",
+      "qty": 5,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/0.5mm2:red",
+      "qty": 5,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/2.5mm2:black",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    },
+    {
+      "ebomLineId": "wire/2.5mm2:red",
+      "qty": 1,
+      "unitPrice": null,
+      "problem": "PRICE_MISSING"
+    }
+  ],
+  "materials": null,
+  "labour": 235000,
+  "cost": null,
+  "price": null,
+  "validUntil": null,
+  "status": "incomplete",
+  "missingLineIds": [
+    "cad/caster",
+    "cad/chassis",
+    "cad/lidar",
+    "cad/serve",
+    "cad/support",
+    "cad/tray",
+    "eld/drive/zltech-zlac8015d:05595687",
+    "eld/part/ref-battery-24v-pack:005b0563",
+    "eld/part/ref-buzzer-24v:e114b3e8",
+    "eld/part/ref-contactor:35b69295",
+    "eld/part/ref-controller-ref:0f558007",
+    "eld/part/ref-estop-button:af99cf79",
+    "eld/part/ref-fuse-20a:d8d77e1c",
+    "eld/part/ref-fuse-5a:e6582950",
+    "eld/part/ref-io-module-can-ref:9db73067",
+    "eld/part/ref-lamp-24v:1d66e96f",
+    "eld/part/ref-safety-relay:7559048e",
+    "eld/part/ref-sensor-pnp-24v:81878906",
+    "eld/part/ref-switch-dry-contact:5cc95cdd",
+    "eld/part/zltech-zllg65asm250:96166548",
+    "wire/0.25mm2:black",
+    "wire/0.25mm2:green",
+    "wire/0.25mm2:white",
+    "wire/0.25mm2:yellow",
+    "wire/0.5mm2:black",
+    "wire/0.5mm2:red",
+    "wire/2.5mm2:black",
+    "wire/2.5mm2:red"
+  ],
+  "digest": "76efa0119f24260cae61c15104face9ed73d4b3b3f99689ae1f15f2f029a1ae9"
+}

@@ -1,0 +1,33 @@
+{
+  "algorithm": "sha256",
+  "files": {
+    "documents/bench-checklist.md": "1bf332fe3468869eb37de691ac5dac1fef668646b1cab07673492e6dd8eae406",
+    "documents/bom.csv": "a075eff67d66107ce42ff44cef61539e26a31eb805b2b8fd6756d85b8a8a271e",
+    "documents/checks.md": "9b454fba08de36fe381ec95137a2c98c47bd57fdfd45298dbe41da0ef7f792f3",
+    "documents/harness.yml": "a76c6c5d63972d16b86fa55236f1674871affe5e29eadeff2a7ed387d31499e8",
+    "documents/io-allocation.md": "0d39e0e52369806f8f2d7476c1d4f5edbb835fb7d3c65af4bedf6c0df100bdb4",
+    "documents/pinout.csv": "d13e0f09827c5b784c187c061c13077a9b418b8eaa870da171e51fd26c3b8706",
+    "documents/wire-list.csv": "edf7987c9fc28e8f73dae4a92858e41d4899dc69691b14382b3f47395ff5f1dc",
+    "drive-model.derived.json": "bee78e32876cdb990b4dbc39c442e8905890314d7e66d7349ca91a9eb705b9a3",
+    "drive-model.diff.md": "8ce3a1e70e536ddf4bffc43a8c7964ac848ff18b926207ff7596dc237b33a304",
+    "electrical-bundle.json": "45653139ddf5611611d3d03c1e5cb06580c42497af7b5bc1473c2dab26460155",
+    "electrical-design.json": "95afe4b8a9f027938905f0eaf5b00fe744bbfc9b47d0d562f643bb11e3512e07",
+    "manifest.json": "452e9d24e36bf97ec34748db3ef39035d07c0dc99a35b77c921a4b6859bc9699",
+    "profiles/battery-24v-pack-v1.json": "31b2cdaab9f0207a24bc1418c8f1befbe7ceea815084d3a16488ba3f7764e710",
+    "profiles/buzzer-24v-v1.json": "f9f7e48cbd320387269bf69a6168f89ecadfb45bef41e6a2a6ecdc3f9816dffd",
+    "profiles/contactor-v1.json": "6622322d03d79913488410f4f51d4ef8b4b77553d5ca5fc363f78851974dfb7d",
+    "profiles/controller-ref-v1.json": "651d8471fab9009095f32b4b484f378cece909279ccb26f51f5ae61c2262a184",
+    "profiles/estop-button-v1.json": "3a4157b39ee6b584bd93876d0b93fb33db11844f0b047bf04cd58fc5bc8f22f7",
+    "profiles/fuse-20a-v1.json": "80c3825dd576b93d5bd15fe23019394b4f429720b0d2dc4a91e13a0e1e4c520a",
+    "profiles/fuse-5a-v1.json": "7ae110b132d61eb809cf8fa21bb0b5fc093be952bf2b270f887408541a4d2bfd",
+    "profiles/io-module-can-ref-v1.json": "e9c0ae99290fc0ef8f053dcf866a728c7f7c817ff86091b13917613dbaa9782a",
+    "profiles/lamp-24v-v1.json": "8a805dc21c052ae12ac77fe2cb10e92068c78b4ab599a7016f93203dc0a54321",
+    "profiles/safety-relay-v1.json": "013423b422e959ce4c7048c02e9d8a6409d5dc68197511c3eb6a8f567b1fbef8",
+    "profiles/sensor-pnp-24v-v1.json": "d3ec69b547392807fc73765211d81aa40a5114bca8390ea554c941c235195896",
+    "profiles/switch-dry-contact-v1.json": "9def0b99a4ef4503234d36e0f7e2c04b692e23d2b97d8d81e7802c5865729dd0",
+    "profiles/zlac8015d-v1.json": "2c7e62c124d4a3eaa820b558cbab3dcd328e57d50425e3049c5ace80676fe31d",
+    "profiles/zllg65asm250-v1.json": "a0c8820786ee2613c4902755555bccb9bd757a70fd1f85614b2b956b30117888",
+    "safety-requirements.json": "eedce849c405b80acfefabf43a4a0092503cb02a9b694503a5fa15164b9c9942",
+    "wiring-policy.json": "18ac54235230042e691fca57d26c3c9b4dcda0290d686d385ea9190258665a93"
+  }
+}
