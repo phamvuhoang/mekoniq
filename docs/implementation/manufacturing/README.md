@@ -46,10 +46,10 @@ Báo giá tham chiếu `incomplete`: mọi giá trong BOM R5 đều `null`.
 
 | Gate | Nội dung | Trạng thái |
 |---|---|---|
-| G-MFG1 | gói chế tạo xác định, kiểm lệch từ chối, blocker tính đúng, verify sinh lại (test đơn vị, Mac + CI Linux) | pending |
-| G-MFG2 | báo giá theo cấu hình: chênh lệch BOM, giá có ngày, không giá mặc định (test đơn vị, Mac + CI Linux) | pending |
-| G-MFG-CAD | cây CAD xuất từ CAD thật của Serve | blocked_external |
-| G-MFG-DOC | ít nhất một phương án R5 đạt `documented` | blocked_external |
+| G-MFG1 | gói chế tạo xác định, kiểm lệch từ chối, blocker tính đúng, verify sinh lại (test đơn vị, Mac + CI Linux) | tested tại `c38fbd6d`, CI run 47130166563 (lần 2; lần 1 trượt test thời gian `lab-v2-bv01-sil` và runner macOS bị hủy), 2026-12-03 |
+| G-MFG2 | báo giá theo cấu hình: chênh lệch BOM, giá có ngày, không giá mặc định (test đơn vị, Mac + CI Linux) | tested tại `c38fbd6d`, CI run 47130166563, 2026-12-03 |
+| G-MFG-CAD | cây CAD xuất từ CAD thật của Serve | blocked_external: chưa có CAD thật của Serve, gói dùng cây tham chiếu sinh từ assembly |
+| G-MFG-DOC | ít nhất một phương án R5 đạt `documented` | blocked_external: chưa phương án nào có tài liệu nhà sản xuất (14 NO_DOCUMENTED_OPTION) |
 
 Không gate nào được ghi `accepted`; chấp nhận chỉ do người duyệt ký.
 
