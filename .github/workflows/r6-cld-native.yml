@@ -11,7 +11,7 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - name: Record hosted run identity
         run: |
@@ -43,4 +43,14 @@ jobs:
         with:
           name: r6-cld-native-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/r6-cld-native/
+          if-no-files-found: error
+      # the tested image itself, saved by configuration ID (scripts/save-r4-native-image.sh: image.tar + handoff.json); CLD08 deploys exactly this ID
+      - name: Save the tested image by ID
+        if: success()
+        run: scripts/save-r4-native-image.sh "$RUNNER_TEMP/r6-cld-native" "$RUNNER_TEMP/r6-image" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: r6-image-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r6-image/
           if-no-files-found: error
