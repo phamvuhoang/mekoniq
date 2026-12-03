@@ -6,7 +6,6 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 // @ts-expect-error plain ESM script without declarations
 import {WORKERS} from '../../scripts/bootstrap-portable-simulation.mjs';
-// @ts-expect-error plain ESM script without declarations
 import {PORTABLE_TOOL_PATHS} from '../../scripts/native-sim/tool-identity.mjs';
 
 const root=resolve('.'),tool=join(root,'robotics/arm-analysis'),tmp=mkdtempSync(join(tmpdir(),'armkin-'));
