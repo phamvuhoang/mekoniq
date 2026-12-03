@@ -1,6 +1,17 @@
 // Server-owned scenario catalog. Definitions are declarative data (orders, confirmation policy); there is no user-supplied script.
 import type {LabProjectV2} from '../../../contracts/generated/lab-v2';
 import {hashJson} from './hash';
+/** Approved arm programs an armTask job may name, and the bounds of one armTask. */
+export const ARM_TASK_PROGRAMS=['cup-pick','cup-place'] as const;
+export const ARM_TASK_LIMITS={feeds:8,jobs:16,maxTicks:30000} as const;
+export interface ArmTaskDefinition {
+ /** Props entering the cell: spawned on a named support at a tick. */
+ feeds:readonly {propId:string;supportId:string;atTick:number}[];
+ /** Jobs given to the arm, in order; each is one approved program on a fed prop. */
+ jobs:readonly {jobId:string;program:typeof ARM_TASK_PROGRAMS[number];propId:string;notBeforeTick:number}[];
+ /** Stand-in receiver: present from a tick, how long a place job waits for it, and whether it takes the prop away so the tray is empty for the next cycle. */
+ receiver:{presentFromTick:number;waitTicks:number;collect:boolean};
+}
 export interface ScenarioDefinition {
  id:string;revision:number;title:string;
  /** AMR entities used, taken in entity-id order; each gets the parking point at the same index (point-id order). */
@@ -35,6 +46,8 @@ export interface ScenarioDefinition {
  /** A single-axis bench (R4-A §6, `bench:true` of plan V06): no orders, no missions, no custody; the plant is built by the server from its fixture. The value names the provider role
   * (catalog `providers`) whose plant the bench drives, so a set needs only that backend. The request's BenchRequestV1 says which axis and which signal. */
  bench?:'amr'|'arm';
+ /** An arm-only task (spec TA §6.2): jobs for one arm, no AMR, orders, coffee, rig, bench, fleet or batch. `robots` may be 0 only with this. */
+ armTask?:ArmTaskDefinition;
 }
 // FD03/FD04 obstacles are world coordinates of the fixture layouts (restaurant-v2: kitchen lane x~1, table T01 at 3,1.1; corridor: gap at x 4.5-5.5,
 // y 2.5-3.5). On another layout they land elsewhere; the run still reports what the model did, but the scenario intent then does not hold.
@@ -43,6 +56,12 @@ const FD07={orders:[{actor:'guest-1',table:0,quantity:1,atTick:[10,10] as const}
 const fixedOrder={robots:1,orders:[{actor:'guest-1',table:0,quantity:1,atTick:[10,10] as const}],confirm:{mode:'scripted' as const,delayTicks:50},park:true,maxTicks:90000};
 /** BV01's script, roles and bound; WB-BV01 and MJ-BV01 are exactly this on the Webots and the MuJoCo arm. */
 const bv01={robots:1,orders:[],coffee:{orders:[{actor:'guest-1',table:0,recipe:'espresso',atTick:[10,10] as const},{actor:'guest-2',table:0,recipe:'iced-milk-coffee',atTick:[20,20] as const}]},confirm:{mode:'scripted' as const,delayTicks:50},park:true,maxTicks:180000};
+/** Two pick-and-place cycles, BV01's share of the arm without orders or an AMR; MJ-ARM-PP01 is exactly this on the MuJoCo xArm 6. */
+const armPP01={robots:0,orders:[],confirm:{mode:'scripted' as const,delayTicks:0},park:false,maxTicks:8000,armTask:{
+ feeds:[{propId:'cup-1',supportId:'nozzle-stand',atTick:1},{propId:'cup-2',supportId:'nozzle-stand',atTick:1}],
+ jobs:[{jobId:'pick-1',program:'cup-pick' as const,propId:'cup-1',notBeforeTick:25},{jobId:'place-1',program:'cup-place' as const,propId:'cup-1',notBeforeTick:25},
+  {jobId:'pick-2',program:'cup-pick' as const,propId:'cup-2',notBeforeTick:25},{jobId:'place-2',program:'cup-place' as const,propId:'cup-2',notBeforeTick:25}],
+ receiver:{presentFromTick:0,waitTicks:500,collect:true}}};
 const corridorGap={x:4.5,y:2.5,width:1,height:1};
 const irOrder={...fixedOrder,maxTicks:30000};
 const VEN4={orders:[0,1,2,3].map(k=>({actor:`guest-${k+1}`,table:k,quantity:1,atTick:[10+2*k,10+2*k] as const})),confirm:{mode:'scripted' as const,delayTicks:50},park:true};
@@ -92,12 +111,26 @@ export const scenarioRegistry:ReadonlyMap<string,ScenarioDefinition>=new Map<str
  // R4.2 bench runs (V06): the AMR's two wheels on the serve-payload-v1 plant (load empty, empty floor) and one axis of the xArm 6 at home with no cup in play; at most 500 ticks. Only engineering-mujoco-bench-v1 runs them.
  ['MJ-BENCH-WHEEL',{id:'MJ-BENCH-WHEEL',revision:1,title:'Bench: both wheels of the payload AMR on one test signal (straight line)',robots:1,orders:[],confirm:{mode:'scripted',delayTicks:0},park:false,maxTicks:500,bench:'amr'}],
  ['MJ-BENCH-ARM',{id:'MJ-BENCH-ARM',revision:1,title:'Bench: one xArm 6 axis (J1-J6 or the gripper) on one test signal, the others holding',robots:1,orders:[],confirm:{mode:'scripted',delayTicks:0},park:false,maxTicks:500,bench:'arm'}],
+ // Arm only (A0): the same arm task on the kinematic mock (gripping is an event) and on the MuJoCo xArm 6.
+ ['ARM-PP01',{id:'ARM-PP01',revision:1,title:'Arm cell: two pick-and-place cycles onto a receiver stand-in (mock)',...armPP01}],
+ ['MJ-ARM-PP01',{id:'MJ-ARM-PP01',revision:1,title:'Arm cell: two pick-and-place cycles onto a receiver stand-in on the MuJoCo xArm 6, contact grip',...armPP01,basedOn:{id:'ARM-PP01',revision:1}}],
 ]);
 export const scenarioHash=(d:ScenarioDefinition)=>hashJson(d);
 const ID=/^[A-Za-z0-9_.:-]{1,200}$/,int=(n:unknown,min:number,max:number)=>Number.isSafeInteger(n)&&(n as number)>=min&&(n as number)<=max;
+/** armTask rules: no AMR or other workload, bounded arrays, every tick inside maxTicks, jobs only on fed props. Without `collect` a second place would land on the first prop. */
+function armTaskOk(d:ScenarioDefinition,t:ArmTaskDefinition){
+ const fed=new Set(t.feeds.map(f=>f.propId));
+ return d.robots===0&&!d.orders.length&&!d.coffee&&!d.rig&&!d.bench&&!d.fleet&&!d.batch&&d.maxTicks<=ARM_TASK_LIMITS.maxTicks
+  &&t.feeds.length<=ARM_TASK_LIMITS.feeds&&fed.size===t.feeds.length&&t.feeds.every(f=>ID.test(f.propId)&&ID.test(f.supportId)&&int(f.atTick,0,d.maxTicks))
+  &&t.jobs.length>=1&&t.jobs.length<=ARM_TASK_LIMITS.jobs&&new Set(t.jobs.map(j=>j.jobId)).size===t.jobs.length
+  &&t.jobs.every(j=>ID.test(j.jobId)&&ARM_TASK_PROGRAMS.includes(j.program)&&fed.has(j.propId)&&int(j.notBeforeTick,0,d.maxTicks))
+  &&int(t.receiver.presentFromTick,0,d.maxTicks)&&int(t.receiver.waitTicks,0,d.maxTicks)&&typeof t.receiver.collect==='boolean'
+  &&(t.receiver.collect||t.jobs.filter(j=>j.program==='cup-place').length<=1);
+}
 /** Shape check for definitions handed in by in-process providers (tests); the built-in ones pass it too. Mock duration is capped at 8 h sim. */
 export function checkScenario(d:ScenarioDefinition):void {
- const ok=ID.test(d.id)&&int(d.revision,1,2**31)&&int(d.robots,1,8)&&int(d.maxTicks,1,1440000)&&['scripted','human'].includes(d.confirm.mode)&&int(d.confirm.delayTicks,0,1440000)&&typeof d.park==='boolean'&&(d.orders.length+(d.coffee?.orders.length??0)>=1||(d.bench==='amr'||d.bench==='arm')&&!d.orders.length&&!d.coffee&&!d.rig&&d.maxTicks<=500||!!d.rig&&!d.orders.length&&!d.coffee&&d.rig.goals.length>=1&&d.rig.goals.length<=8&&d.rig.goals.every(g=>int(g.robot,0,d.robots-1)&&ID.test(g.pointId)&&int(g.atTick,0,d.maxTicks))&&typeof d.rig.note==='string')&&d.orders.length<=50&&(d.coffee?.orders.length??0)<=20
+ const ok=ID.test(d.id)&&int(d.revision,1,2**31)&&int(d.maxTicks,1,1440000)&&['scripted','human'].includes(d.confirm.mode)&&int(d.confirm.delayTicks,0,1440000)&&typeof d.park==='boolean'
+  &&(d.armTask?armTaskOk(d,d.armTask):int(d.robots,1,8)&&(d.orders.length+(d.coffee?.orders.length??0)>=1||(d.bench==='amr'||d.bench==='arm')&&!d.orders.length&&!d.coffee&&!d.rig&&d.maxTicks<=500||!!d.rig&&!d.orders.length&&!d.coffee&&d.rig.goals.length>=1&&d.rig.goals.length<=8&&d.rig.goals.every(g=>int(g.robot,0,d.robots-1)&&ID.test(g.pointId)&&int(g.atTick,0,d.maxTicks))&&typeof d.rig.note==='string'))&&d.orders.length<=50&&(d.coffee?.orders.length??0)<=20
   &&d.orders.every(o=>ID.test(o.actor)&&int(o.table,0,199)&&int(o.quantity,1,10)&&int(o.atTick[0],0,d.maxTicks)&&int(o.atTick[1],o.atTick[0],d.maxTicks))
   &&(d.coffee?.orders??[]).every(o=>ID.test(o.actor)&&ID.test(o.recipe)&&int(o.table,0,199)&&int(o.atTick[0],0,d.maxTicks)&&int(o.atTick[1],o.atTick[0],d.maxTicks))
   &&(d.batch===undefined||typeof d.batch==='boolean')&&(d.mixFoodCoffee===undefined||typeof d.mixFoodCoffee==='boolean'&&(!d.mixFoodCoffee||!!d.batch&&!!d.coffee&&d.orders.length>0))&&(d.requestRobot===undefined||typeof d.requestRobot==='boolean')&&(d.loadMinor===undefined||/^[0-9]{1,12}$/.test(d.loadMinor))
