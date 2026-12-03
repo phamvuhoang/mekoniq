@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- tests edit documents into shapes the types forbid */
 import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {importCad,type CadExportManifestV1} from '../../packages/lab-runtime/src/engineering/manufacturing/cad-import';
@@ -32,8 +33,7 @@ test('CIN02: null in the manifest leaves null in the tree, and a value is copied
  expect(node(ok(reseal(m=>{m.parts[0].material='AA5052';m.parts[0].revision='B';},TRAY_AND_BRACKET)).tree,'tray')).toMatchObject({material:'AA5052',revision:'B'});
 });
 test.each([['qty',(p:any)=>{p.qty=4;}],['partNumber',(p:any)=>{p.partNumber='MKQ-OTHER';}],['kind',(p:any)=>{p.kind='buy';p.file=null;p.declared=null;}],
- ['instanceIds',(p:any)=>{p.instanceIds=['tray-1'];}],['parentNodeId',(p:any)=>{p.parentNodeId='chassis';}]] as [string,(p:any)=>void][])
- ('CIN02: an existing node whose %s differs is refused, not overwritten',(field,mutate)=>{expect(problems(reseal(m=>mutate(m.parts[0]),TRAY_AND_BRACKET))).toContainEqual(expect.objectContaining({code:'CAD_NODE_MISMATCH',path:`/parts/0/${field}`}));});
+ ['instanceIds',(p:any)=>{p.instanceIds=['tray-1'];}],['parentNodeId',(p:any)=>{p.parentNodeId='chassis';}]] as [string,(p:any)=>void][])('CIN02: an existing node whose %s differs is refused, not overwritten',(field,mutate)=>{expect(problems(reseal(m=>mutate(m.parts[0]),TRAY_AND_BRACKET))).toContainEqual(expect.objectContaining({code:'CAD_NODE_MISMATCH',path:`/parts/0/${field}`}));});
 test('a new node under an unknown parent, or with no parent, is refused',()=>{
  for(const parent of ['nowhere',null])expect(problems(reseal(m=>{m.parts[1].parentNodeId=parent;},TRAY_AND_BRACKET))).toContainEqual(expect.objectContaining({code:'CAD_PARENT_UNKNOWN',path:'/parts/1/parentNodeId'}));
 });

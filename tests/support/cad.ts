@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- tests edit documents into shapes the types forbid */
 // Shared S-CAD test inputs: a synthetic one-plate manifest, its measure, and the reseal helper.
 import {sealMfg} from '../../packages/lab-runtime/src/engineering/manufacturing/contracts';
 import type {CadExportManifestV1,CadManifestPart,CadMeasureV1} from '../../packages/lab-runtime/src/engineering/manufacturing/cad-import';
