@@ -3,6 +3,7 @@ import {expect,test} from 'vitest';
 import {ARM_ONLY_SET_ID,defaultCatalog,MOCK_ARM_SET_ID,type CapabilityCatalog} from '../../packages/lab-runtime/src/v2/capabilities';
 import {admitScenario,offeredScenarios,requirementsByBackendSet,resolveBackends,scenarioGroup,scenarioGroups,scenarioMatrix,scenarioOffered} from '../../packages/lab-runtime/src/v2/scenario-matrix';
 import {scenarioRegistry} from '../../packages/lab-runtime/src/v2/scenario-registry';
+import {hashJson} from '../../packages/lab-runtime/src/v2/hash';
 
 const arm=scenarioRegistry.get('ARM-PP01')!,mjArm=scenarioRegistry.get('MJ-ARM-PP01')!;
 const mujocoOn:CapabilityCatalog={...defaultCatalog,backends:defaultCatalog.backends.map(b=>{if(b.id!=='mujoco_arm'&&b.id!=='mujoco_3d')return b;const on={...b,installed:true,compatible:true,reachable:true};delete on.reason;return on;})};
@@ -36,6 +37,14 @@ test('requirements of every earlier scenario on every earlier set are what they 
  const old={...defaultCatalog,sets:Object.fromEntries(Object.entries(defaultCatalog.sets).filter(([k])=>k!=='mock-arm'&&k!==ARM_ONLY_SET_ID))};
  for(const eng of [false,true]){const now=requirementsByBackendSet(defaultCatalog,{engineering:eng}),was=requirementsByBackendSet(old,{engineering:eng});
   for(const [id,row] of Object.entries(was))for(const [set,v] of Object.entries(row))expect(now[id]![set],`${id}/${set}`).toEqual(v);}
+});
+// the 31 scenarios and 13 mock/simulation sets that existed at 3f8123f0, before the arm sets, and the digest of their table computed with that code (MuJoCo on, so MJ-* are offered).
+// Selected by name: later scenarios and sets stay outside it.
+const EARLIER_IDS=['FD01','FD07','FD02','FD03','FD04','FD04-blocked','FD04-reopen','FD05-payload','FD05-battery','FD05-capability','FD05-binding','BV01','FD02-cups','CAMPAIGN-FD02-FD07-BV01-BV03','IR-FD01','IR-FD03','IR-FD04','IR-FD04-blocked','IR-FD07','IR-VEN-FD01','IR-VEN01','IR-VEN02','MJ-FD01','WB-FD01','WB-FD07','WB-BV01','MJ-CELL-BV01','MJ-BV01','MJ-TRAY01','MJ-BENCH-WHEEL','MJ-BENCH-ARM'];
+const EARLIER_SETS=['mock-default','mock-amr','simulation-default','coffee-simulation','engineering-rigid-v1','engineering-contact-v1','engineering-irsim-2d-v1','engineering-webots-3d-v1','engineering-webots-arm-v1','engineering-mujoco-arm-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1','engineering-mujoco-3d-v1'];
+test.each([[false,'86b2c118463b3db0e2abf11b6d1eaee2cfde7c6531dc2408cb516b93b80a9846'],[true,'ec8a12b89aa2d0960afb4d378eb319c8a8d43aca8ecdb3addbc3bbc423775756']])('the table of earlier scenarios on earlier sets is the frozen one (engineering %s)',(engineering,digest)=>{
+ const now=requirementsByBackendSet(mujocoOn,{engineering});
+ expect(hashJson(Object.fromEntries(EARLIER_IDS.map(id=>[id,Object.fromEntries(EARLIER_SETS.map(set=>[set,now[id]![set]!]))])))).toBe(digest);
 });
 test('ARM-PP01 on mock-arm is supported without the engineering capability',()=>{expect(requirementsByBackendSet(defaultCatalog)['ARM-PP01']!['mock-arm']).toEqual({supported:true,required:['mock_arm'],reasonCodes:[]});});
 test('scenario groups',()=>{const g=(id:string)=>scenarioGroup(scenarioRegistry.get(id)!,mujocoOn);

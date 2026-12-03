@@ -181,7 +181,7 @@ describe('admission and the flag (no engine)', () => {
     await expect(createScenarioRun(mujocoInput(coffeeProject(), 1, 'MJ-BV01', 'engineering-webots-arm-v1'), { directory: await mujocoTemp('adm-'), assets: [amrAsset], enabledBackends: ['mock_amr', 'mock_coffee', 'mock_arm', 'webots_arm'], coffeePorts: noPorts })).rejects.toThrow('SCENARIO_UNSUPPORTED_BY_SET');
   });
 
-  // the scenario list a runtime without the MuJoCo option has always served (lab-runtime-artifact, lab-v2-mock)
+  // the scenario list a runtime without the MuJoCo option serves, in registry order with every MJ-* hidden (lab-runtime-artifact, lab-v2-mock)
   const BEFORE = ['FD01', 'FD07', 'FD02', 'FD03', 'FD04', 'FD04-blocked', 'FD04-reopen', 'FD05-payload', 'FD05-battery', 'FD05-capability', 'FD05-binding', 'BV01', 'FD02-cups', 'CAMPAIGN-FD02-FD07-BV01-BV03', 'IR-FD01', 'IR-FD03', 'IR-FD04', 'IR-FD04-blocked', 'IR-FD07', 'IR-VEN-FD01', 'IR-VEN01', 'IR-VEN02', 'WB-FD01', 'WB-FD07', 'WB-BV01', 'ARM-PP01'];
   async function gateway(enabled: boolean, python = '/nonexistent/.venv-mujoco/bin/python') {
     const d = await mujocoTemp('mj-flag-'), mujoco = await mujocoFromOptions({ enabled, python, workerRoot: mujocoRoot, lockPath: join(mujocoRoot, 'requirements.lock'), directory: d });
@@ -197,7 +197,7 @@ describe('admission and the flag (no engine)', () => {
     };
     return { health, create };
   }
-  test('flag off: MJ-BV01 is neither offered nor admitted, and /health lists exactly the scenarios it listed before', async () => {
+  test('flag off: MJ-BV01 is neither offered nor admitted, and /health lists exactly the scenarios that need no MuJoCo', async () => {
     const { health, create } = await gateway(false);
     expect(health.scenarioIds).toEqual(BEFORE);
     expect(Object.keys(health.scenarioRequirements)).toEqual(BEFORE); expect(Object.keys(health.scenarioRequirementsByBackendSet)).toEqual(BEFORE);

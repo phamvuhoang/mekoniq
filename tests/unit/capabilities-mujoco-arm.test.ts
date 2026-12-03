@@ -38,7 +38,7 @@ test('engineering-mujoco-arm-v1 runs only MJ-BV01 with an AMR mock, the MuJoCo a
   expect(set.execution).toEqual(defaultCatalog.sets['engineering-webots-arm-v1']!.execution);
 });
 
-test('the arm-only set refuses plain BV01 and WB-BV01; only the MuJoCo sets list mujoco_arm', () => {
+test('the MuJoCo coffee-arm set refuses plain BV01 and WB-BV01; only the MuJoCo sets list mujoco_arm', () => {
   for (const id of ['BV01', 'WB-BV01']) expect(resolveBackends(scenarioRegistry.get(id)!, 'simulation', 'engineering-mujoco-arm-v1')).toMatchObject({ ok: false, reasonCodes: ['SCENARIO_UNSUPPORTED_BY_SET'] });
   expect(resolveBackends(scenarioRegistry.get('BV01')!, 'mock', 'mock-default')).toMatchObject({ ok: true });
   expect(Object.entries(defaultCatalog.sets).filter(([, v]) => v.backends.includes('mujoco_arm')).map(([k]) => k)).toEqual(['engineering-mujoco-arm-v1','engineering-mujoco-arm-only-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1']);
