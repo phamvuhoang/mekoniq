@@ -37,3 +37,7 @@ describe('lab-manufacturing CLI',()=>{
  },60_000);
  test('bad usage',()=>{expect(mfg('nope').status).toBe(2);expect(mfg('build','--date','2026-12-03').status).toBe(2);});
 });
+
+test('an unreadable input is a refusal, not a blocker exit',()=>{
+ const r=mfg('check',...refArgs('/nonexistent-r7-candidate'));expect(r.status).toBe(2);expect(r.stderr).toContain('REFUSED');
+},60_000);

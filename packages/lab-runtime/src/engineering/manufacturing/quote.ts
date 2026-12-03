@@ -7,12 +7,15 @@ import {subassembliesOf} from './mbom';
 
 type Delta=QuoteV1['delta'];
 const addDays=(iso:string,days:number)=>{const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y!,m!-1,d!+days)).toISOString().slice(0,10);};
+// float noise (100000*1.1 = 110000.00000000001) must not push a rounding up or a .5 rounding by a step
+const exact=(x:number)=>Number(x.toFixed(6));
 const md=(s:string)=>s.replace(/\|/g,'\\|').replace(/\r?\n/g,' ');
 
 export function configureEbom(base:readonly EbomLine[],options:ConfigOptionsV1|null,selected:readonly string[],mbom:MbomPlanV1):{lines:EbomLine[];added:OptionAdd[];delta:Delta;problems:Problem[]}{
  const problems:Problem[]=[],bad=(path:string,d:string)=>problems.push(problem('OPTION_INVALID',path,d));
  const lines=new Map(base.map(l=>[l.ebomLineId,{...l,instanceIds:[...l.instanceIds]}])),subs=new Set(subassembliesOf(mbom).map(s=>s.id)),added:OptionAdd[]=[];
- for(const id of selected){
+ selected.forEach((id,k)=>{if(selected.indexOf(id)!==k)bad('/options',`option ${id} is selected twice`);});
+ for(const id of new Set(selected)){
   const o=options?.options.find(x=>x.id===id);
   if(!o){bad('/options',`option ${id} is not in the options file`);continue;}
   o.remove.forEach((r,i)=>{const l=lines.get(r.ebomLineId);
@@ -47,8 +50,8 @@ export function priceQuote(input:{lines:readonly EbomLine[];added:readonly Optio
  let materials:number|null=null,cost:number|null=null,price:number|null=null,validUntil:string|null=null;
  if(!missingLineIds.length&&lines.length){
   materials=lines.reduce((n,l)=>n+l.unitPrice!.amount*l.qty,0);
-  cost=materials+labour+Math.round(policy.overheadFraction.value*(materials+labour));
-  price=Math.ceil(cost*(1+policy.marginFraction.value)/policy.roundTo)*policy.roundTo;
+  cost=materials+labour+Math.round(exact(policy.overheadFraction.value*(materials+labour)));
+  price=Math.ceil(exact(cost*(1+policy.marginFraction.value))/policy.roundTo)*policy.roundTo;
   const oldest=lines.map(l=>l.unitPrice!.quotedOn).sort()[0]!,a=addDays(oldest,policy.maxQuoteAgeDays),b=addDays(date,policy.validityDays);
   validUntil=a<b?a:b;
  }

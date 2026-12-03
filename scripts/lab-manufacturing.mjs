@@ -10,6 +10,9 @@ import {createHash} from 'node:crypto';
 import {dirname,join,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {tsImport} from 'tsx/esm/api';
+// any crash (unreadable input, malformed tree) is a refusal (2), never confused with 1 = blockers
+const crash=(e)=>{console.error(`REFUSED INPUT_UNREADABLE ${e?.message??e}`);process.exit(2);};
+process.on('uncaughtException',crash);process.on('unhandledRejection',crash);
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const usage=(m)=>{console.error(`${m}\nusage: lab-manufacturing.mjs check|build|quote|verify --candidate DIR --cad FILE --mbom FILE --policy FILE [--options FILE] --date YYYY-MM-DD [--files DIR] [--out DIR] [--update] [--option ID] [--package DIR]`);process.exit(2);};
 const [command,...args]=process.argv.slice(2),o={option:[]};

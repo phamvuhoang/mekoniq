@@ -34,6 +34,7 @@ const parse=<T>(bytes:Uint8Array,path:string,validate:(d:unknown)=>Problem[]):{d
 const DRIFT_CHECKS=['CAD_TREE_INVALID','CAD_ASSEMBLY_MISMATCH','REALISATION_QTY_MISMATCH','MBOM_DESIGN_MISMATCH','MBOM_INVALID','MBOM_LINE_UNCONSUMED','MBOM_LINE_DUPLICATED','MBOM_LINE_UNKNOWN','FABRICATION_FILE_MISMATCH'];
 
 export async function buildManufacturingPackage(i:ManufacturingInputs,selectedOptions:readonly string[]=[]):Promise<BuildResult>{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(i.date)||new Date(Date.parse(i.date+'T00:00:00Z')||0).toISOString().slice(0,10)!==i.date)return {ok:false,problems:[problem('INPUT_INVALID','/date',`${i.date} is not a calendar date`)]};
  const cand=new Map(i.candidate.map(f=>[f.path,f.bytes]));
  const bad=await verifyHardwareCandidate(async p=>cand.get(p)??null,async()=>[...cand.keys()]);
  if(bad.length)return {ok:false,problems:[problem('CANDIDATE_INVALID','/candidate',bad.slice(0,5).join('; '))]};
@@ -78,7 +79,7 @@ export async function buildManufacturingPackage(i:ManufacturingInputs,selectedOp
   {path:'assembly-guide.md',bytes:enc.encode(renderAssemblyGuide({ebom:ebom.lines,mbom,assignment:cov.assignment,netlist:bundle.netlist}))},
   {path:'qc-template.json',bytes:json(qc)},{path:'qc-checklist.csv',bytes:enc.encode(renderQcCsv(qc))},{path:'qc-checklist.md',bytes:enc.encode(renderQcMarkdown(qc))},
   {path:'quote.json',bytes:json(baseQuote)},{path:'quote.md',bytes:enc.encode(renderQuoteMarkdown(baseQuote))},
-  {path:'drift.md',bytes:enc.encode([LIMIT,'','# Kiểm lệch / Drift checks','','| Kiểm / Check | Kết quả / Result |','|---|---|',...DRIFT_CHECKS.map(c=>`| ${c} | đạt / pass |`),'',
+  {path:'drift.md',bytes:enc.encode([LIMIT,'','# Kiểm lệch / Drift checks','','| Kiểm / Check | Kết quả / Result |','|---|---|',...DRIFT_CHECKS.map(c=>`| ${c} | ${c==='FABRICATION_FILE_MISMATCH'&&i.fileDigests===null?'không chạy / not run (no --files)':'đạt / pass'} |`),'',
    '## Blocker','','| Mã / Code | Đường dẫn / Path | Chi tiết / Detail |','|---|---|---|',...blockers.map(b=>`| ${b.code} | \`${md(b.path)}\` | ${md(b.detail)} |`),'',
    `manufacturable: ${blockers.length===0}`,'',LIMIT,''].join('\n'))},
   {path:'inputs/cad-tree.json',bytes:i.cadTree},{path:'inputs/mbom.json',bytes:i.mbom},{path:'inputs/quote-policy.json',bytes:i.policy},
@@ -106,6 +107,8 @@ export async function verifyManufacturingPackage(read:(p:string)=>Promise<Uint8A
  if(!sumBytes)return ['FILE_MISSING checksums.json'];
  let sums:Record<string,string>;
  try{sums=(JSON.parse(dec.decode(sumBytes)) as {files?:Record<string,string>}).files??{};}catch{return ['CHECKSUMS_INVALID'];}
+ // keys come from an untrusted file: a path that could leave the package is never read
+ if(Object.keys(sums).some(p=>p.startsWith('/')||p.includes('\\')||p.split('/').includes('..')))return ['CHECKSUMS_INVALID'];
  const declared=new Map(manifest.files.map(f=>[f.path,f])),present=new Set(await list()),have=new Map<string,Uint8Array>();
  for(const f of manifest.files)if(sums[f.path]!==f.sha256)problems.push(`CHECKSUM_DISAGREES_WITH_MANIFEST ${f.path}`);
  for(const p of Object.keys(sums).sort(cmp))if(p!=='manifest.json'&&!declared.has(p))problems.push(`MANIFEST_DOES_NOT_LIST ${p}`);
@@ -116,8 +119,11 @@ export async function verifyManufacturingPackage(read:(p:string)=>Promise<Uint8A
   if(sha(b)!==digest)problems.push(`CHECKSUM_MISMATCH ${p}`);
  }
  for(const p of [...present].sort(cmp))if(p!=='checksums.json'&&sums[p]===undefined)problems.push(`FILE_EXTRA ${p}`);
+ // without its inputs a package cannot be regenerated, so their absence is a problem in itself, never a skipped check
+ const required=['inputs/cad-tree.json','inputs/mbom.json','inputs/quote-policy.json','inputs/candidate/manifest.json',...(manifest.inputs.options?['inputs/config-options.json']:[])];
+ for(const p of required)if(sums[p]===undefined)problems.push(`FILE_MISSING ${p}`);
  const input=(p:string)=>have.get('inputs/'+p)??null,cadTree=input('cad-tree.json'),mbom=input('mbom.json'),policy=input('quote-policy.json');
- if(!cadTree||!mbom||!policy)return problems;
+ if(!cadTree||!mbom||!policy||!have.has('inputs/candidate/manifest.json')){if(!problems.length)problems.push('FILE_MISSING inputs');return problems;}
  const candidate=[...have].filter(([p])=>p.startsWith('inputs/candidate/')).map(([p,bytes])=>({path:p.slice('inputs/candidate/'.length),bytes}));
  const r=await buildManufacturingPackage({candidate,cadTree,mbom,policy,options:input('config-options.json'),date:manifest.date,fileDigests:manifest.inputs.fileDigests});
  if(!r.ok)return [...problems,...r.problems.map(p=>`REGENERATION_REFUSED ${p.code} ${p.path}`)];

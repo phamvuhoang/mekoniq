@@ -68,3 +68,15 @@ describe('quote',()=>{
   expect(text).toContain('incomplete');for(const id of q.missingLineIds)expect(text).toContain(id);expect(text).toContain('cad/tray');
  });
 });
+
+describe('review fixes',()=>{
+ test('rounding up is not pushed a step by float noise',async()=>{
+  const p=structuredClone(await refPolicy());p.marginFraction.value=0.1;p.overheadFraction.value=0;
+  const q=priceQuote({lines:[line('a',1,40_000)],added:[],delta:{added:[],removed:[]},mbom:await oneStep(),policy:p,date:'2026-12-03',candidateManifestSha256:C,options:[]});
+  expect(q).toMatchObject({cost:100_000,price:110_000});
+ });
+ test('a repeated option is refused',async()=>{
+  const {lines,mbom}=await base(),r=configureEbom(lines,await refOptions(),['tray-2','tray-2'],mbom);
+  expect(r.problems.map(p=>p.code)).toEqual(['OPTION_INVALID']);
+ });
+});

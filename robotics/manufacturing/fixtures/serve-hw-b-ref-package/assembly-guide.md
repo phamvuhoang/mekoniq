@@ -139,12 +139,6 @@ _60 min (assumed: R7.1 reference labour, not measured)_
 | W-043 | `sigret/io-module.IO/COM:io-module.IO/COM~lamp.C/2` | io-module.IO/COM | lamp.C/2 | 0.25 | black | chưa xác định / unknown |  |
 | W-044 | `sigret/io-module.IO/COM:io-module.IO/COM~safety-relay.C/S34` | io-module.IO/COM | safety-relay.C/S34 | 0.25 | black | chưa xác định / unknown |  |
 
-### Chuỗi an toàn / Safety chain
-
-Công cụ không phân bổ hay tự đấu chuỗi an toàn; đấu theo thiết kế an toàn đã được người có chuyên môn duyệt. / The tool never allocates or wires the safety chain; wire it from a safety design reviewed by a qualified person.
-
-- `safety/req-estop-contactor`: contactor.C/1L1, contactor.C/2T1, contactor.C/A1, contactor.C/A2, estop-button.C/S1, estop-button.C/S2 ⚠ người có chuyên môn kiểm trước khi cấp điện / checked by a qualified person before power-on
-
 ## SA-40-tray — Tháp khay / Tray stack
 
 | EBOM | Mã / Part | SL / Qty |
@@ -181,6 +175,12 @@ Gắn LiDAR lên giá.
 Mount the LiDAR on its bracket.
 
 _10 min (assumed: R7.1 reference labour, not measured)_
+
+### Chuỗi an toàn / Safety chain
+
+Công cụ không phân bổ hay tự đấu chuỗi an toàn; đấu theo thiết kế an toàn đã được người có chuyên môn duyệt. / The tool never allocates or wires the safety chain; wire it from a safety design reviewed by a qualified person.
+
+- `safety/req-estop-contactor`: contactor.C/1L1, contactor.C/2T1, contactor.C/A1, contactor.C/A2, estop-button.C/S1, estop-button.C/S2 ⚠ người có chuyên môn kiểm trước khi cấp điện / checked by a qualified person before power-on
 
 ## Chưa có dữ liệu / No data
 

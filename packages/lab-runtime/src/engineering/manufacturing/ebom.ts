@@ -23,8 +23,10 @@ export function buildEbom(tree:CadTreeV1,bundle:ElectricalBundleV1,realisedBy:Mb
  for(const l of mech)if(!matched.has(l.lineId))drift(`/bom/${l.lineId}`,`assembly line ${l.lineId} has no CAD node`);
  const electrical:EbomLine[]=bundle.bom.lines.filter(l=>ELECTRICAL.test(l.lineId)).map(l=>({ebomLineId:l.lineId,origin:'electrical',partNumber:l.sku,componentId:l.componentId,componentDigest:l.componentDigest,
   kind:l.lineId.startsWith('eld/')?'device':l.lineId.startsWith('mate/')?'connector':'wire',qty:l.qty,price:l.price,instanceIds:[...l.instanceIds],realises:null}));
- const realised=new Set<string>();
+ const realised=new Set<string>(),seenNode=new Set<string>(),seenLine=new Set<string>();
  realisedBy.forEach((r,i)=>{
+  if(seenNode.has(r.cadNodeId)||seenLine.has(r.ebomLineId))return void problems.push(problem('MBOM_INVALID',`/realisedBy/${i}`,`${r.cadNodeId} → ${r.ebomLineId}: a node or a line may appear in realisedBy only once`));
+  seenNode.add(r.cadNodeId);seenLine.add(r.ebomLineId);
   const n=tree.nodes.find(x=>x.nodeId===r.cadNodeId),e=electrical.find(x=>x.ebomLineId===r.ebomLineId);
   if(!n||!e)return void problems.push(problem('MBOM_LINE_UNKNOWN',`/realisedBy/${i}`,`${n?'':`CAD node ${r.cadNodeId} `}${e?'':`EBOM line ${r.ebomLineId} `}not found`.trim()));
   if(n.qty!==e.qty)return void problems.push(problem('REALISATION_QTY_MISMATCH',`/realisedBy/${i}`,`${r.cadNodeId} qty ${n.qty} but ${r.ebomLineId} qty ${e.qty}`));

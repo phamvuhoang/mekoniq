@@ -36,3 +36,14 @@ describe('assembly guide',()=>{
  test('limit lines',async()=>{const {text}=await guide();expect(text.startsWith(LIMIT+'\n')).toBe(true);expect(text.endsWith(LIMIT+'\n')).toBe(true);});
  test('deterministic',async()=>expect((await guide()).text).toBe((await guide()).text));
 });
+
+test('wires split across sub-assemblies still get one step each',async()=>{
+ const {bundle}=await hwbCandidate(),tree=await refTree(),mbom=structuredClone(await refMbom());
+ const sa30=mbom.subassemblies.find(s=>s.id==='SA-30-electrical')!;sa30.consumes=sa30.consumes.filter(c=>!('ebomLinePrefix' in c));
+ sa30.consumes.push({ebomLinePrefix:'wire/0.'});mbom.finalAssembly.consumes.push({ebomLinePrefix:'wire/2.5'});
+ const ebom=buildEbom(tree,bundle,mbom.realisedBy).lines,{assignment,problems}=checkMbom(mbom,tree,bundle,ebom);expect(problems).toEqual([]);
+ const text=renderAssemblyGuide({ebom,mbom,assignment,netlist:bundle.netlist});
+ for(const w of bundle.netlist.wires)expect(text.split('\n').filter(r=>r.includes(`\`${w.id}\``))).toHaveLength(1);
+ expect(text.match(/^\| W-001 \|/gm)).toHaveLength(1);expect(text.match(/### Chuỗi an toàn/g)).toHaveLength(1);
+ const fa=text.slice(text.indexOf('## FA '));expect(bundle.netlist.wires.filter(w=>w.csaMm2===2.5).every(w=>fa.includes(`\`${w.id}\``))).toBe(true);
+});

@@ -43,3 +43,9 @@ describe('EBOM',()=>{
   expect(buildEbom(t,bundle,[]).problems.map(p=>p.code)).toEqual(['CAD_TREE_INVALID']);
  });
 });
+
+test('one line cannot realise two nodes, nor one node twice',async()=>{
+ const {bundle}=await hwbCandidate(),t=await refTree();
+ expect(buildEbom(t,bundle,[{cadNodeId:'wheel',ebomLineId:HUB_LINE},{cadNodeId:'support',ebomLineId:HUB_LINE}]).problems.map(p=>p.code)).toEqual(['MBOM_INVALID']);
+ expect(buildEbom(t,bundle,[{cadNodeId:'wheel',ebomLineId:HUB_LINE},{cadNodeId:'wheel',ebomLineId:'eld/drive/zltech-zlac8015d:05595687'}]).problems.map(p=>p.code)).toContain('MBOM_INVALID');
+});

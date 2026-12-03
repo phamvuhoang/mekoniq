@@ -1,8 +1,8 @@
 {
   "algorithm": "sha256",
   "files": {
-    "assembly-guide.md": "fd373834cdc066f0647e8507c98ea3dd816c811d5509b416b28f44204e4347f9",
-    "drift.md": "cf92e5a4a9180e02629a20623bf851c5dc4ffd7833c4b554fd5852413a5d4dd8",
+    "assembly-guide.md": "cacabab6e38a5797243cf7a9b0cda83ca851471b36dbfb3bfef393ff67c290a9",
+    "drift.md": "820817d15ea3663fcaab520ac39cc31b4d7e7ca1cb1c7f11001cdd270ceed589",
     "ebom.csv": "122efc9fd5abde2efbb4afa7174712b4849d590f29a4abbc67445e8cf8f5b2db",
     "inputs/cad-tree.json": "6a2cfaf0cb2db4edf6082cd2dd4d04f41688f34ebcdc33706319c4a350ed0798",
     "inputs/candidate/checksums.json": "dc7d8c54fad842fd656c15e52877c85e21f8be9a98306d516ffbdfe9ef959b60",
@@ -37,7 +37,7 @@
     "inputs/config-options.json": "2faa0a5509bf924b67f56993cc0344c36b16b9353394c277812dad32c9c918d2",
     "inputs/mbom.json": "c9468833208a8c911fe39fbf91e0eb5846fad59805495553f20911044e4b2a8a",
     "inputs/quote-policy.json": "2f7a88d0c1834754c63605d4f04bb0ef3a0659c835550ffee0b7915e6d9abcab",
-    "manifest.json": "875dc16a844e9d538c7e9179dd8db305d6738f1098bf936324f096107e3c0bdc",
+    "manifest.json": "14d4a804d3f0699824c690aae5d1435591929778172bfa50b934bb43c2d6d935",
     "mbom.csv": "ed76288ee4c9474ee67af0669c95afd3ab7e6a77aae82a21277ab07915f4b039",
     "qc-checklist.csv": "a7a95f796288fbd899b1e47dc58be9159b4ef74a102783207441b10b07e5ac83",
     "qc-checklist.md": "18cfee65420e43fff1e556d222c69fd4f932f27b0ca27196872e94421152fa9a",

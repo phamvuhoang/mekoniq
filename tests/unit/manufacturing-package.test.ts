@@ -77,3 +77,27 @@ describe('verify',()=>{
  test('a missing input',async()=>{const {m,read,list}=reader(await built());m.delete('inputs/mbom.json');expect(await verifyManufacturingPackage(read,list)).toContain('FILE_MISSING inputs/mbom.json');});
  test('a broken manifest',async()=>{const {m,read,list}=reader(await built());m.set('manifest.json',enc.encode('{}'));expect(await verifyManufacturingPackage(read,list)).toContain('MANIFEST_INVALID');});
 });
+
+describe('review fixes',()=>{
+ const built=async()=>{const r=await buildManufacturingPackage(await inputs());if(!r.ok)throw new Error('refused');return r.files;};
+ test('verify refuses a package whose inputs were removed and manifest rewritten',async()=>{
+  const {m,read,list}=reader(await built());
+  for(const p of [...m.keys()])if(p.startsWith('inputs/'))m.delete(p);
+  const man=JSON.parse(dec.decode(m.get('manifest.json')!));man.files=man.files.filter((f:{path:string})=>!f.path.startsWith('inputs/'));man.manufacturable=true;man.blockers=[];
+  const mb=json(man);m.set('manifest.json',mb);
+  const files:Record<string,string>={};for(const [p,b] of m)if(p!=='checksums.json')files[p]=sha(b);m.set('checksums.json',json({algorithm:'sha256',files}));
+  const p=await verifyManufacturingPackage(read,list);
+  expect(p).toContain('FILE_MISSING inputs/cad-tree.json');expect(p).toContain('FILE_MISSING inputs/candidate/manifest.json');expect(p).toContain('FILE_MISSING inputs/config-options.json');
+ });
+ test('verify refuses checksum paths that leave the package',async()=>{
+  const {m,read,list}=reader(await built()),sums=JSON.parse(dec.decode(m.get('checksums.json')!));sums.files['../../etc/hosts']='0'.repeat(64);m.set('checksums.json',json(sums));
+  let asked=false;const r=async(p:string)=>{if(p.includes('..'))asked=true;return read(p);};
+  expect(await verifyManufacturingPackage(r,list)).toEqual(['CHECKSUMS_INVALID']);expect(asked).toBe(false);
+ });
+ test('an impossible date is refused',async()=>expect(await fail(await inputs({date:'2026-13-45'}))).toEqual(['INPUT_INVALID']));
+ test('drift.md does not claim an unrun file check passed',async()=>{
+  const r=await buildManufacturingPackage(await inputs());if(!r.ok)throw new Error('refused');
+  const d=dec.decode(r.files.find(f=>f.path==='drift.md')!.bytes);
+  expect(d).toMatch(/\| FABRICATION_FILE_MISMATCH \| không chạy \/ not run/);
+ });
+});
