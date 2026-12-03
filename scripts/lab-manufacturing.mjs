@@ -43,7 +43,7 @@ let fileDigests=null;
 if(o.files){
  // a fabrication file path comes from the CAD tree, so it is resolved and must stay inside --files
  fileDigests={};
- let nodes=[];try{nodes=JSON.parse(new TextDecoder().decode(cadTree)).nodes??[];}catch{}
+ let nodes=[];try{nodes=JSON.parse(new TextDecoder().decode(cadTree)).nodes??[];}catch{/* an unparseable tree is refused by the build as INPUT_INVALID */}
  for(const n of nodes){
   if(!n?.file?.path)continue;
   const p=resolve(o.files,n.file.path);

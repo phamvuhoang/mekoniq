@@ -6,7 +6,6 @@ import {LIMIT} from '../electrical/documents';
 import {verifyHardwareCandidate} from '../electrical/package';
 import {deviceEvidenceLevel} from '../electrical/profiles';
 import type {DeviceProfileV1,ElectricalBundleV1,ElectricalDesignV1,HardwareCandidateV1} from '../electrical/contracts';
-import {checkCadTree} from './cad-tree';
 import {blocker,cmp,problem,validateCadTree,validateConfigOptions,validateManufacturingPackage,validateMbomPlan,validateQuotePolicy,
  type CadTreeV1,type ConfigOptionsV1,type EbomLine,type ManufacturingPackageV1,type MbomPlanV1,type Problem,type QuotePolicyV1,type QuoteV1} from './contracts';
 import {buildEbom} from './ebom';
