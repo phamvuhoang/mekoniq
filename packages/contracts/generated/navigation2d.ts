@@ -527,6 +527,37 @@ export type BenchSignal =
  * via the `definition` "ControlEvidenceV1".
  */
 export type ControlEvidenceV1 = DriveTickRecord | TuningResultV1 | FaultReportV1 | ControlOracleV1 | FaultOracleV1;
+/**
+ * @minItems 3
+ * @maxItems 3
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "HandoffVec3V1".
+ */
+export type HandoffVec3V1 = number[];
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "HandoffSourceV1".
+ */
+export type HandoffSourceV1 =
+  | {
+      field: string;
+      kind: 'fixture';
+      path: string;
+      sha256: Digest;
+      locator: string;
+    }
+  | {
+      field: string;
+      kind: 'constant';
+      module: string;
+      export: string;
+    }
+  | {
+      field: string;
+      kind: 'derived';
+      locator: string;
+    };
 
 export interface Navigation2DContracts {}
 /**
@@ -3904,4 +3935,72 @@ export interface StopReportV1 {
    * @maxItems 8
    */
   limits: string[];
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "HandoffInterfaceV1".
+ */
+export interface HandoffInterfaceV1 {
+  schemaVersion: 1;
+  documentType: 'handoff-interface';
+  id: EngineeringId;
+  revision: number;
+  provenance: 'assumed';
+  calibration: 'not_calibrated';
+  frame: 'station';
+  payload: {
+    kind: 'cup';
+    radiusM: number;
+    heightM: number;
+    maxMassKg: number;
+  };
+  receiver: {
+    region: {
+      /**
+       * @minItems 2
+       * @maxItems 2
+       */
+      halfExtentM: number[];
+    };
+    topHeightM: number;
+    topHeightToleranceM: number;
+    centerToleranceM: number;
+    yawToleranceRad: number;
+    atRest: {
+      maxLinearMps: number;
+      maxAngularRadps: number;
+      holdTicks: number;
+    };
+    /**
+     * @minItems 1
+     * @maxItems 16
+     */
+    body: {
+      id: EngineeringId;
+      minM: HandoffVec3V1;
+      maxM: HandoffVec3V1;
+    }[];
+  };
+  giver: {
+    placeInStation: ArmCellPoseV1;
+    placeToleranceM: number;
+    /**
+     * @minItems 1
+     * @maxItems 8
+     */
+    withdrawal: string[];
+  };
+  transfer: {
+    comMarginM: number;
+    maxRelativeMps: number;
+    holdTicks: number;
+    releaseTimeoutTicks: number;
+  };
+  sequence: ['receiver_ready', 'place', 'release_observed', 'receipt', 'giver_withdrawn', 'depart_allowed'];
+  /**
+   * @minItems 0
+   * @maxItems 128
+   */
+  sources: HandoffSourceV1[];
+  digest: Digest;
 }

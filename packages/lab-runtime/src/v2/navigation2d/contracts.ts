@@ -16,10 +16,11 @@ import sim3dSchema from '../../../../contracts/schemas/sim3d-worker-v1.schema.js
 import armScene3dSchema from '../../../../contracts/schemas/arm-scene-3d-v1.schema.json';
 import armCellSceneSchema from '../../../../contracts/schemas/arm-cell-scene-v1.schema.json';
 import driveIoSchema from '../../../../contracts/schemas/drive-io-v1.schema.json';
-import type {AlgorithmResultV1,ArmCellSceneV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1} from '../../../../contracts/generated/navigation2d';
+import handoffInterfaceSchema from '../../../../contracts/schemas/handoff-interface-v1.schema.json';
+import type {AlgorithmResultV1,ArmCellSceneV1,HandoffInterfaceV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1} from '../../../../contracts/generated/navigation2d';
 import {inertiaProblems} from '../../engineering/inertia';
 import {hashJson} from '../hash';
-export type {AlgorithmResultV1,ArmCellSceneV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1};
+export type {AlgorithmResultV1,ArmCellSceneV1,HandoffInterfaceV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1};
 export type {LoadProfileV1,PhysicsEvidenceV1,PhysicsTickRecord,ContactAggregate,LoadObservation} from '../../../../contracts/generated/navigation2d';
 export type {StopMetricsV1,StopPolicyV1,StopOracleV1,StopReportV1} from '../../../../contracts/generated/navigation2d';
 export type {InputIdentity,ArtifactRef,Vec2,SensorMount,Lidar2DProjection} from '../../../../contracts/generated/navigation2d';
@@ -31,7 +32,7 @@ export interface NavigationIssue{path:string;code:string;message:string;}
 export type NavigationDocument=RobotPhysicalModelV1|NavigationModel2DV1|NavigationSceneV1|ModelValidationReportV1;
 export type NavigationCheck={ok:true;value:NavigationDocument}|{ok:false;issues:NavigationIssue[]};
 
-const FILES:Record<string,object>={'world-evidence-v1.schema.json':worldEvidenceSchema,'lab-world-scene-v1.schema.json':worldSchema,'load-profile-v1.schema.json':loadSchema,'physics-evidence-v1.schema.json':physicsSchema,'engineering-component.schema.json':componentSchema,'robot-physical-model-v1.schema.json':physicalSchema,'navigation-model-2d-v1.schema.json':modelSchema,'navigation-scene-v1.schema.json':sceneSchema,'model-validation-report-v1.schema.json':reportSchema,'irsim-worker-v1.schema.json':workerSchema,'navigation-run-evidence-v1.schema.json':evidenceSchema,'algorithm-result-v1.schema.json':algorithmSchema,'sim3d-worker-v1.schema.json':sim3dSchema,'arm-scene-3d-v1.schema.json':armScene3dSchema,'arm-cell-scene-v1.schema.json':armCellSceneSchema,'drive-io-v1.schema.json':driveIoSchema};
+const FILES:Record<string,object>={'world-evidence-v1.schema.json':worldEvidenceSchema,'lab-world-scene-v1.schema.json':worldSchema,'load-profile-v1.schema.json':loadSchema,'physics-evidence-v1.schema.json':physicsSchema,'engineering-component.schema.json':componentSchema,'robot-physical-model-v1.schema.json':physicalSchema,'navigation-model-2d-v1.schema.json':modelSchema,'navigation-scene-v1.schema.json':sceneSchema,'model-validation-report-v1.schema.json':reportSchema,'irsim-worker-v1.schema.json':workerSchema,'navigation-run-evidence-v1.schema.json':evidenceSchema,'algorithm-result-v1.schema.json':algorithmSchema,'sim3d-worker-v1.schema.json':sim3dSchema,'arm-scene-3d-v1.schema.json':armScene3dSchema,'arm-cell-scene-v1.schema.json':armCellSceneSchema,'drive-io-v1.schema.json':driveIoSchema,'handoff-interface-v1.schema.json':handoffInterfaceSchema};
 const ajv=new Ajv({allErrors:true,strict:true,discriminator:true});addFormats(ajv);
 for(const [key,schema] of Object.entries(FILES))ajv.addSchema(schema,key);
 const KEYS:Record<string,{schema:string;digest:string}>={
@@ -147,6 +148,15 @@ export function validateArmCellScene(input:unknown):{ok:true;value:ArmCellSceneV
  const doc=input as ArmCellSceneV1,issues=[...quaternionIssues(doc),...dupes(doc.statics.map(o=>o.id),'/statics'),...dupes(doc.props.map(p=>p.propId),'/props'),...dupes(doc.supports.map(s=>s.id),'/supports')];
  if(documentDigest(doc,'sceneDigest')!==doc.sceneDigest)issues.push(issue('/sceneDigest','DIGEST_MISMATCH','digest does not match the document content'));
  doc.statics.forEach((o,i)=>{if(o.kind==='box'&&o.min.some((n,k)=>n>=o.max[k]!))issues.push(issue(`/statics/${i}`,'BOX_DEGENERATE','min must be below max on every axis'));});
+ return issues.length?{ok:false,issues}:{ok:true,value:doc};
+}
+
+const handoffInterfaceValidator=ajv.getSchema('handoff-interface-v1.schema.json')!;
+/** handoff-interface-v1 (A0/X0 spec §7.2): shape, a unit place quaternion and non-degenerate body boxes. Digest, sources and the envelope are judged by checkHandoffInterface, each under its own code. */
+export function validateHandoffInterfaceShape(input:unknown):{ok:true;value:HandoffInterfaceV1}|{ok:false;issues:NavigationIssue[]}{
+ if(!handoffInterfaceValidator(input))return {ok:false,issues:schemaIssues(handoffInterfaceValidator.errors)};
+ const doc=input as HandoffInterfaceV1,issues=quaternionIssues(doc);
+ doc.receiver.body.forEach((b,i)=>{if(b.minM.some((n,k)=>n>=b.maxM[k]!))issues.push(issue(`/receiver/body/${i}`,'BOX_DEGENERATE','min must be below max on every axis'));});
  return issues.length?{ok:false,issues}:{ok:true,value:doc};
 }
 

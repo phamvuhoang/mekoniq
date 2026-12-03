@@ -1,0 +1,137 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.handoff-interface.v1",
+  "title": "HandoffInterfaceV1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "documentType": { "const": "handoff-interface" },
+    "id": { "$ref": "engineering-component.schema.json#/definitions/EngineeringId" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "provenance": { "const": "assumed" },
+    "calibration": { "const": "not_calibrated" },
+    "frame": { "const": "station" },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "cup" },
+        "radiusM": { "type": "number", "exclusiveMinimum": 0 },
+        "heightM": { "type": "number", "exclusiveMinimum": 0 },
+        "maxMassKg": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["kind", "radiusM", "heightM", "maxMassKg"]
+    },
+    "receiver": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "halfExtentM": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } }
+          },
+          "required": ["halfExtentM"]
+        },
+        "topHeightM": { "type": "number", "exclusiveMinimum": 0 },
+        "topHeightToleranceM": { "type": "number", "exclusiveMinimum": 0 },
+        "centerToleranceM": { "type": "number", "minimum": 0 },
+        "yawToleranceRad": { "type": "number", "minimum": 0 },
+        "atRest": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxLinearMps": { "type": "number", "minimum": 0 },
+            "maxAngularRadps": { "type": "number", "minimum": 0 },
+            "holdTicks": { "type": "integer", "minimum": 1, "maximum": 30000 }
+          },
+          "required": ["maxLinearMps", "maxAngularRadps", "holdTicks"]
+        },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "engineering-component.schema.json#/definitions/EngineeringId" },
+              "minM": { "$ref": "#/definitions/HandoffVec3V1" },
+              "maxM": { "$ref": "#/definitions/HandoffVec3V1" }
+            },
+            "required": ["id", "minM", "maxM"]
+          }
+        }
+      },
+      "required": ["region", "topHeightM", "topHeightToleranceM", "centerToleranceM", "yawToleranceRad", "atRest", "body"]
+    },
+    "giver": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "placeInStation": { "$ref": "arm-cell-scene-v1.schema.json#/definitions/ArmCellPoseV1" },
+        "placeToleranceM": { "type": "number", "exclusiveMinimum": 0 },
+        "withdrawal": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "minLength": 1 } }
+      },
+      "required": ["placeInStation", "placeToleranceM", "withdrawal"]
+    },
+    "transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "comMarginM": { "type": "number", "minimum": 0 },
+        "maxRelativeMps": { "type": "number", "minimum": 0 },
+        "holdTicks": { "type": "integer", "minimum": 1, "maximum": 30000 },
+        "releaseTimeoutTicks": { "type": "integer", "minimum": 1, "maximum": 30000 }
+      },
+      "required": ["comMarginM", "maxRelativeMps", "holdTicks", "releaseTimeoutTicks"]
+    },
+    "sequence": { "const": ["receiver_ready", "place", "release_observed", "receipt", "giver_withdrawn", "depart_allowed"] },
+    "sources": { "type": "array", "minItems": 0, "maxItems": 128, "items": { "$ref": "#/definitions/HandoffSourceV1" } },
+    "digest": { "$ref": "engineering-component.schema.json#/definitions/Digest" }
+  },
+  "required": ["schemaVersion", "documentType", "id", "revision", "provenance", "calibration", "frame", "payload", "receiver", "giver", "transfer", "sequence", "sources", "digest"],
+  "definitions": {
+    "HandoffVec3V1": { "title": "HandoffVec3V1", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+    "HandoffSourceV1": {
+      "title": "HandoffSourceV1",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "field": { "type": "string", "minLength": 1 },
+            "kind": { "const": "fixture" },
+            "path": { "type": "string", "minLength": 1 },
+            "sha256": { "$ref": "engineering-component.schema.json#/definitions/Digest" },
+            "locator": { "type": "string", "minLength": 1 }
+          },
+          "required": ["field", "kind", "path", "sha256", "locator"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "field": { "type": "string", "minLength": 1 },
+            "kind": { "const": "constant" },
+            "module": { "type": "string", "minLength": 1 },
+            "export": { "type": "string", "minLength": 1 }
+          },
+          "required": ["field", "kind", "module", "export"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "field": { "type": "string", "minLength": 1 },
+            "kind": { "const": "derived" },
+            "locator": { "type": "string", "minLength": 1 }
+          },
+          "required": ["field", "kind", "locator"]
+        }
+      ]
+    }
+  }
+}
