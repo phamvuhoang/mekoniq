@@ -85,10 +85,11 @@ test('no track record is made or reads back while a tolerance is unset; the reco
  expect(await codes(listing)).toEqual(committedUnset.length?['SENTINEL_TOLERANCE_UNSET:'+committedUnset.join(',')]:[]); // the committed listing, before or after the user fixes it
  await expect(recordTrack(['--track','arm','--stage','a1','--release-record',releaseDir(),'--out',join(tmp(),'out'),'--suites','ars-unit'],filled)).rejects.toThrow('SENTINEL_LISTING_NOT_COMMITTED');},120000);
 test('F5: the listing a record is read with is the one committed at its source commit, never the working tree\'s',async()=>{
- const git=(...a:string[])=>execFileSync('git',a),head=git('rev-parse','HEAD').toString().trim(),before=git('rev-parse','aa66368c^').toString().trim(); // the commit before the listing existed
- const bytes=git('show',`${head}:scripts/track-sentinels.json`);
+ const git=(...a:string[])=>execFileSync('git',a),head=git('rev-parse','HEAD').toString().trim(),bytes=git('show',`${head}:scripts/track-sentinels.json`);
+ // a well-formed id with no listing behind it, read from HEAD alone (CI checks out one commit): the listing's own blob is an object that holds no scripts/track-sentinels.json
+ const before=git('rev-parse',`${head}:scripts/track-sentinels.json`).toString().trim();
  expect(listingAt(head)).toEqual({listing:JSON.parse(bytes.toString('utf8')),sha256:createHash('sha256').update(bytes).digest('hex')});
- expect(listingAt(before)).toBeNull();expect(listingAt('not-a-commit')).toBeNull();expect(listingAt(undefined)).toBeNull();
+ expect(listingAt(before)).toBeNull();expect(listingAt('0'.repeat(40))).toBeNull();expect(listingAt('not-a-commit')).toBeNull();expect(listingAt(undefined)).toBeNull();
  // an A0 record whose commit has no listing cannot be read with today's: its sentinels are not re-collected from the working tree
  const old=record({documentType:'sim-extension-qualification',release:'a0',recordKind:'release',identity:{before:{sourceCommit:before}}});
  expect(await verifyA0Directory(old)).toContain('SENTINEL_LISTING_UNREADABLE');expect(await verifyA0Directory(old)).not.toContain('SENTINELS_MISMATCH');
