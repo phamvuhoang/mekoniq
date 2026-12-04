@@ -23,3 +23,5 @@ test.skipIf(python3.status===0)('an interpreter without the kernel answers block
  const r=spawnSync('python3',['-B','-E','-s','-m','cad_intake','measure','--step',resolve(step)],{cwd:'robotics/cad-intake',encoding:'utf8'});
  expect(r.status,r.stderr).toBe(2);expect(JSON.parse(r.stdout)).toEqual({status:'blocked',code:'CAD_IMPORT_FAILED'});
 });
+test('CI has a job that installs the measuring tool from its lock with hashes and runs its tests',()=>{const ci=readFileSync('.github/workflows/ci.yml','utf8');expect(ci).toMatch(/cad-intake:/);expect(ci).toContain('--require-hashes -r robotics/cad-intake/requirements.lock');expect(ci).toContain('-p no:cacheprovider');});
+test('no CI step runs a CAD source script',()=>{expect(readFileSync('.github/workflows/ci.yml','utf8')).not.toMatch(/fixtures\/serve-cad-poc-v1\/cad\/.*\.py/);});
