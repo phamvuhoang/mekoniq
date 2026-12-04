@@ -1,78 +1,109 @@
 # S-CAD — Trạng thái ngày 04/12/2026
 
-Nhánh `mfg/cad-intake`, tách từ `origin/main` `318a5cbf`. Chưa push, chưa merge, chưa pin lại.
-Spec MKQ-ENG-SCAD-01, plan 04 (`robot/docs/2026-12-03-arm-amr-tracks/`).
+Nhánh `mfg/cad-intake`, tách từ `origin/main` `318a5cbf`. Chưa push, chưa merge, chưa pin lại, chưa deploy, chưa ai accepted.
+Spec MKQ-ENG-SCAD-01, plan 04 (`robot/docs/2026-12-03-arm-amr-tracks/`). Task 0–8 đã chạy.
 
-**Plan 04 dừng giữa Task 3**: lock không giải được với hai phiên bản đã ghim. Không phiên bản nào bị đổi.
+Lần chạy đầu dừng ở Task 3: `cadquery==2.8.0` đòi `cadquery-ocp<8.0,>=7.9.3.1`, nên cặp ghim cũ (`8.0.1.1.0`) không giải được. Người dùng đổi plan và spec sang `7.9.3.1.1`; lỗi nguyên văn của lần đó nằm ở commit `5785b0bb`.
 
-## Lỗi nguyên văn
+## Công cụ đo
 
-```
-$ uv pip compile requirements.in --python-version 3.11 --universal --generate-hashes -o requirements.lock
-  × No solution found when resolving dependencies:
-  ╰─▶ Because cadquery==2.8.0 depends on cadquery-ocp>=7.9.3.1,<8.0
-      and you require cadquery==2.8.0, we can conclude that you require
-      cadquery-ocp>=7.9.3.1,<8.0.
-      And because you require cadquery-ocp==8.0.1.1.0, we can conclude that
-      your requirements are unsatisfiable.
-```
+`robotics/cad-intake/requirements.lock` (sinh bằng `uv pip compile requirements.in --python-version 3.11 --universal --generate-hashes`, cài bằng `--require-hashes --no-deps`). `.venv-cad` trên Mac arm64, Python 3.11.15, in ra **cadquery 2.8.0, cadquery-ocp 7.9.3.1.1** (cadquery-ocp-proxy 7.9.3.1.1, `OCP.__version__` 7.9.3.1). Lock kéo theo cả tập mà CadQuery khai (vtk, trame, numba, scipy, …).
 
-`requirements.in`: `cadquery==2.8.0`, `cadquery-ocp==8.0.1.1.0`, `pytest==9.2.0`; uv 0.10.9. Không gói nào được cài, `.venv-cad` chưa tạo, `import cadquery` chưa chạy.
+## Case và gate
 
-Spec §2 ghi hai wheel này "tải được". Tải từng wheel không kiểm ràng buộc giữa chúng.
-
-## Điều bộ giải cho biết (chỉ giải, không cài, không ghi file; Mac arm64, Python 3.11)
-
-| Yêu cầu | Kết quả |
-|---|---|
-| `cadquery==2.8.0` một mình | `cadquery-ocp==7.9.3.1.1`, `cadquery-ocp-proxy==7.9.3.1.1` |
-| `cadquery` (không ghim) + `cadquery-ocp==8.0.1.1.0` | `cadquery==2.3.0` (bản cũ; lọt vì nó không đặt trần cho OCP, chưa ai kiểm nó chạy với OCP 8) |
-
-## Lựa chọn chờ người dùng
-
-| # | Cách | Hệ quả |
+| Case | Trạng thái | Chứng minh bằng |
 |---|---|---|
-| a | Giữ `cadquery==2.8.0`, đổi `cadquery-ocp` thành `7.9.3.1.1` (đề xuất) | Đúng cặp mà CadQuery 2.8.0 khai. Nhân OpenCASCADE là dòng 7.9, không phải 8.0; spec §2, §5.1 (ví dụ `kernel`) và plan Task 3 cần sửa số |
-| b | Giữ `cadquery-ocp==8.0.1.1.0`, hạ `cadquery` xuống `2.3.0` | Cặp không ai khai là tương thích |
-| c | Viết tay lock và cài `--no-deps` | Bỏ qua ràng buộc mà gói tự khai; không đề xuất |
+| CIN01 | `tested` | `tests/unit/cad-manifest.test.ts`; trên gói PoC: `cad-poc.test.ts` ("CIN01 on the PoC") |
+| CIN02 | `tested` | `cad-import.test.ts`, `cad-import-cli.test.ts` |
+| CIN03 | `tested` trên Mac | pytest của công cụ 11/11 với CadQuery thật; `cad-measure.test.ts`, `cad-measure-cli.test.ts`; `cad-poc.test.ts` (ba test CIN03, gồm đo lại hai STEP đã commit và so byte); `cad-intake-tool.test.ts` (trình thông dịch không có nhân thì `blocked`). Các test cần `.venv-cad` bị bỏ qua ở nơi không có venv |
+| CIN04 | `tested` | `cad-package-rules.test.ts` (bốn luật, thuận và nghịch); `cad-poc.test.ts` (gói PoC vẫn `manufacturable:false`) |
+| CIN05, load profile | `tested` | Mặt khay đo từ STEP trùng đa giác khay ±0,2 × ±0,23 m của `serve-tray-v1/cup-triple.json` trong 0,01 mm |
+| CIN05, giao diện bàn giao | **`not_run`** | `robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json` chưa có (X0, plan 01). Test đã viết, bị bỏ qua khi thiếu file, và tự chạy khi file có |
+| CIN06 | `tested` | `cad-package-rules.test.ts` (gói tham chiếu chỉ khác dòng mới của `drift.md` và hai file hash theo nó); `cad-poc.test.ts` (giá đỡ đổi EBOM đúng một dòng, số lượng 1; kế hoạch MBOM tham chiếu bị từ chối với cây PoC) |
+| P1 khay, P2 giá đỡ | đã làm | `robotics/manufacturing/fixtures/serve-cad-poc-v1/` |
+| P3 hộp điện | `not_run` | Điều kiện spec §8.4 chưa có: chưa tài liệu ghim nào cho kích thước servo drive |
+| Thử SOMA | `not_run` | [`soma-trial.md`](soma-trial.md) |
 
-## Đã xong
-
-| Task | Commit | Nội dung |
-|---|---|---|
-| 0 | — | Baseline R7.1: 32/32; `verify` gói tham chiếu exit 0; 25 blocker (ghi trong `c333c6b5`) |
-| 1 | `c333c6b5` | Ba schema, validator, ba mã blocker, `checkCadManifest`, chính sách |
-| 2 | `eebb5c90` | `importCad`, lệnh `import-cad` |
-| — | `ca163b33` | Sửa lint trong test |
-
-Sau `ca163b33`: `pnpm typecheck` đạt; eslint trên file của nhánh đạt; mọi `tests/unit/cad-*` và `manufacturing-*` (13 file, 123 test) đạt khi **không** có file WIP bên dưới. `pnpm build` và `pnpm lint` toàn repo chưa chạy.
-
-WIP của Task 3, **chưa commit** (test đỏ), nằm trong worktree: `robotics/cad-intake/requirements.in`, `robotics/cad-intake/tests/test_measure.py` (chưa chạy lần nào), `tests/unit/cad-intake-tool.test.ts` (3 đỏ, 1 xanh).
-
-## Case
-
-| Case | Trạng thái |
+| Gate | Trạng thái |
 |---|---|
-| CIN01 | Phần manifest đã chứng minh (`tests/unit/cad-manifest.test.ts`); phần trên gói PoC `not_run` |
-| CIN02 | Đã chứng minh (`tests/unit/cad-import.test.ts`, `cad-import-cli.test.ts`) |
-| CIN03–CIN06 | `not_run` |
-| `G-CIN1` | Mở |
-| `G-MFG-CAD`, `G-CIN-EXT` | `blocked_external` |
+| `G-CIN1` | CIN01–CIN06 đã chạy tay trên Mac này, trừ phần giao diện bàn giao của CIN05. Không có recorder, không có record; **chưa đóng, chưa accepted** |
+| `G-MFG-CAD` (R7.1) | `blocked_external`: cây CAD thật của Serve; S-CAD không đóng nó |
+| `G-CIN-EXT` | `blocked_external`: một kỹ sư mở STEP của PoC trong công cụ CAD không dùng OpenCASCADE và đo lại |
 
-Chưa nối bốn luật CAD vào gói chế tạo: ba mã blocker đã khai trong `BLOCKER_CODES` nhưng chưa chỗ nào phát chúng. Gói tham chiếu chưa sinh lại.
+## Kiểm cuối (Task 8)
 
-## Chính sách `cad-intake-policy-v1` (mọi dòng `assumed`, chờ người dùng xem)
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`: exit 0 (sau commit `a1206004`, sửa hai lỗi type, ba lỗi lint và một chỉ thị `ts-expect-error` thừa của nhánh).
+- Mọi `tests/unit/cad-*` và `manufacturing-*`: 18 file, 198 đạt, 1 bỏ qua (phần giao diện bàn giao của CIN05). pytest của `robotics/cad-intake`: 11/11. Không `__pycache__`, không `.pytest_cache` dưới `robotics/`.
+- Toàn bộ `pnpm test:unit` một lần trên worktree này (04/12): 2766 đạt, 72 hỏng, 37 bỏ qua, ở 6 file. Worktree chỉ có `.venv-cad`, nên các file đó thiếu môi trường. Chạy lại với trình thông dịch mượn từ venv đã có của worktree `arm-a1` (cộng PyYAML của `.venv-cad`, không cài thêm gói): `mujoco-arm-ports` 18/18, `r3-native-readback` và `export-arm-controller` đạt, `semantic-study` 27/27. **Còn lại chưa chạy được:** `web-replay-capture` và `cell-campaign-actual-reader` dừng với `RETAINED_INPUTS_NOT_CONFIGURED` (cần kho bằng chứng giữ ngoài Git). `test:integration`, `test:contracts`, `test:adapters` không chạy.
+- Biên so với `origin/main`: không diff ở `packages/contracts/schemas`, `packages/lab-runtime/src/v2`, `deploy`, `apps/lab`, `robotics/simulation-mujoco`, `robotics/catalog`, `cad-tree-v1.schema.json`, `serve-cad-ref-v1.json`, `serve-mbom-hw-b-ref-v1.json`.
+
+## Hai chi tiết thử
+
+| | P1 khay | P2 giá đỡ LD19 |
+|---|---|---|
+| STEP | 51 110 byte | 44 020 byte |
+| Thời gian `measure` (cả khởi động Node và nạp CadQuery) | 3,08 s | 3,05 s |
+| Hộp bao (mm) | 400 × 460 × 3 | 60 × 60 × 3 |
+| Thể tích (mm³) | 550779,059 | 10645,669 |
+| Lỗ đo được | 4 × Ø4,5 | 4 × Ø2,5, 2 × Ø4,5 |
+
+Gói PoC: `manufacturable:false`, 38 blocker (gói tham chiếu 25; khay mất một `FABRICATION_FILE_MISSING`, thêm 14 `CAD_PARAMETER_ASSUMED`): `NO_DOCUMENTED_OPTION` 14, `CAD_PARAMETER_ASSUMED` 14, `CANDIDATE_READINESS_OPEN` 6, `FABRICATION_FILE_MISSING` 2, `CAD_TREE_REFERENCE` 1, `KNOWN_GAP` 1. Mọi tham số của hai chi tiết là `assumed`.
+
+**Sổ tay LD19** (bản ghim V2.3, sha256 `a21792ea…c7c78`, hash khớp, lưu ngoài repo): không có bản vẽ lắp ghi kích thước, nên khoảng cách lỗ 30 mm và đường kính 2,5 mm là số tạm (`assumed`, `source:null`). Hình nhìn từ trên ở trang 12 vẽ **ba** tai bắt vít, không phải bốn lỗ trên lưới vuông của giá đỡ P2. Giá đỡ này chỉ thử đường nhập; **không được coi là lắp vừa LD19**.
+
+## Chính sách `cad-intake-policy-v1` — mọi dòng `assumed`, chờ người dùng xem
 
 | Khóa | Giá trị | Lý do |
 |---|---|---|
-| `lengthToleranceMm` | 0.01 | Spec §5.3. Nhỏ hơn dung sai gia công tấm thông thường một bậc, lớn hơn độ chính xác ghi STEP nhiều bậc |
+| `lengthToleranceMm` | 0,01 | Spec §5.3: nhỏ hơn dung sai gia công tấm thông thường một bậc, lớn hơn độ chính xác ghi STEP nhiều bậc |
 | `volumeToleranceFraction` | 1e-4 | Ứng với khoảng 0,01 mm trên chiều 300 mm |
 | `axisToleranceRad` | 1e-4 | Lệch 0,01 mm trên chiều dài lỗ 100 mm |
-| `maxStepBytes` | 2097152 | Hai chi tiết thử dưới 100 KiB (chưa đo); 2 MiB đủ cho một chi tiết tấm |
-| `measureTimeoutS` | 60 | Trần cho file xấu; thời gian đo thật chưa đo |
+| `maxStepBytes` | 2097152 | Hai STEP thử là 51 và 44 KB; 2 MiB đủ cho một chi tiết tấm |
+| `measureTimeoutS` | 60 | Trần cho file xấu; hai chi tiết thử đo trong khoảng 3 s |
 
-## Chỗ làm khác plan (Task 1–2)
+## Mười ba lựa chọn của plan (spec để ngỏ)
 
-- Schema manifest giới hạn `id` theo `^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`: `id` sẽ thành tên file trong gói.
-- Trần số chi tiết, tham số, lỗ nằm trong `CAD_LIMITS`, không nằm trong schema (để ra mã `CAD_LIMIT`).
-- Nút mới được phép có cha là một nút mới khác của cùng manifest; vòng lặp do `checkCadTree` bắt.
+| # | Lựa chọn |
+|---|---|
+| P1 | Một file bản đo cho mỗi file STEP, khóa bằng sha256 của STEP |
+| P2 | Công cụ Python in số đo thô; lệnh `measure` của Node kiểm schema, thêm hash lock, seal và ghi file |
+| P3 | `seal-manifest` điền mọi sha256 và digest vào bản nháp |
+| P4 | Lỗ = các mặt trụ lõm cùng trục, cùng bán kính, phủ đủ 360°; trụ nổi không tính; chưa đủ vòng thì vào `partialCylinders` |
+| P5 | Mỗi lỗ khai khớp đúng một lỗ đo (đường kính, trục, khoảng cách tới đường trục); số lỗ phải bằng nhau |
+| P6 | Dung sai và trần như bảng trên |
+| P7 | Nguồn của tham số không băm lại được thì tính như `assumed` (`source not verified`) |
+| P8 | Bản đo của lock khác tính như chưa đo |
+| P9 | Hai đầu vào mâu thuẫn, hoặc đầu vào không ứng với cây, thì từ chối build |
+| P10 | Đầu vào CAD nằm ở khóa tùy chọn `inputs.cad` và dưới `inputs/cad/` |
+| P11 | `DRIFT_CHECKS` thêm đúng một dòng `CAD_MEASURE_MISMATCH` |
+| P12 | Hai chi tiết soạn theo đường 2 (CadQuery do agent viết, chạy tay) |
+| P13 | P3 hộp điện `not_run` |
+
+## Chỗ quyết thêm khi thực thi
+
+- Schema manifest giới hạn `id` theo `^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$` vì `id` thành tên file trong gói; trần số chi tiết, tham số, lỗ nằm trong `CAD_LIMITS`, không trong schema.
+- Nút mới được có cha là một nút mới khác của cùng manifest (đã được người dùng xác nhận và ghim bằng test).
+- Hai mặt trụ lõm đồng trục cách nhau một khe dọc trục là hai lỗ. Quán tính làm tròn 1e-3.
+- `measure` không có `--policy` thì dùng chính sách fixture. Hash của STEP lấy từ byte đọc ngay trước khi chạy tiến trình con. So lỗ ghép tham lam; không có `declared` là lệch.
+- `CAD_MANIFEST_CONFLICT` so điều được khai về một file (nguồn, tham số, `declared`, vật liệu, quy trình), không so nút dùng nó; cũng ra khi hai manifest khác nhau cùng `id` và `revision`. `CAD_MANIFEST_INVALID` chạy cả `checkCadManifest`.
+- `drift.md` ghi `không chạy / not run (no usable --cad-measure)` khi không bản đo nào được đem so.
+- `verify` trả `CAD_CONTEXT_INVALID` cho `inputs/cad/context.json` sai dạng (mã plan không liệt kê).
+- CIN06 so với sha256 ghim của ba file gói tham chiếu ở `origin/main`, không gọi `git show main:`.
+- Gói PoC được build với hash của hai STEP; bước lắp thêm là `FA/01A`.
+- Một test R7.1 thêm kỳ vọng, không test nào bị xóa: `manufacturing-package.test.ts`, "a checked file clears its blocker, an unchecked one does not".
+
+## Giới hạn
+
+- Số đo **không độc lập với nhân hình học**: CadQuery ghi và đọc STEP bằng cùng OpenCASCADE.
+- Một bản đo JSON viết tay có digest đúng không bị phát hiện (cùng mức tin với `fileDigests` của R7.1). Test so byte chỉ bảo vệ hai bản đo của PoC, và chỉ ở máy có `.venv-cad`.
+- **Job CI `cad-intake` chưa từng chạy** (chưa push). Chưa ai cài lock trên Linux; số đo trên Linux x86-64 chưa được so với Mac.
+- Byte STEP không lặp lại khi chạy lại script (header có dấu thời gian).
+- `modelledMassKg` có và có test, nhưng chưa lệnh nào in; hai chi tiết thử không khai vật liệu.
+- Script CAD do người vẽ chạy tay; sản phẩm chỉ băm chúng.
+
+## Để về `main`
+
+- Cần lệnh của người dùng, và một commit pin riêng chỉ chạm `apps/lab` (commit nguồn đổi).
+- Gói tham chiếu `serve-hw-b-ref-package` đã sinh lại (`drift.md`, `manifest.json`, `checksums.json`).
+- `scripts/bootstrap-portable-simulation.mjs`: dòng `WORKERS` bị cả nhánh này (thêm `cad`) và `arm/a1-cell-analysis` (thêm `armkin`) sửa; **phải gộp tay**.
+- `.github/workflows/ci.yml`: chỉ nhánh này sửa (thêm job `cad-intake`).
