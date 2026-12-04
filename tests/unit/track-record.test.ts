@@ -73,3 +73,12 @@ test('the completion tick is the run\'s own (robot parked, from journal time), n
  expect(()=>completionTick({...fd01,businessEvents:fd01.businessEvents.slice(0,2)})).toThrow('COMPLETION_TICK_UNDERIVABLE'); // no parked robot in the last journal tick
  expect(()=>completionTick({...fd01,businessEvents:[...fd01.businessEvents,ev(2000,'CellDeviceObserved')]})).toThrow('COMPLETION_TICK_UNDERIVABLE');
  expect(()=>completionTick({...fd01,outcome:{...fd01.outcome,tick:1000}})).toThrow('COMPLETION_TICK_UNDERIVABLE');});
+test('no track record is made or reads back while a tolerance is unset; the recorder takes no listing but the committed one',async()=>{
+ const filled:Listing={...listing,sentinels:listing.sentinels.map(s=>s.compare==='tolerance'?{...s,tolerance:(s.tolerance??0)+1}:s)}; // fixed, and never equal to the committed listing
+ const codes=async(l:Listing)=>(await verifyTrackDirectory(trackDir(),l)).filter((x:string)=>x.startsWith('SENTINEL_TOLERANCE_UNSET'));
+ expect(await codes(unset)).toEqual(['SENTINEL_TOLERANCE_UNSET:arm.mujoco.endTick,arm.mujoco.maxPlaceOffsetM,joint.endTick']);
+ expect((await codes(withTolerance('joint.endTick',-1)))[0]).toMatch(/^SENTINEL_TOLERANCE_UNSET:(.+,)?joint\.endTick$/); // a negative tolerance is no tolerance
+ expect(await codes(filled)).toEqual([]);
+ const committedUnset=listing.sentinels.filter(s=>s.compare==='tolerance'&&s.tolerance===null).map(s=>s.id);
+ expect(await codes(listing)).toEqual(committedUnset.length?['SENTINEL_TOLERANCE_UNSET:'+committedUnset.join(',')]:[]); // the committed listing, before or after the user fixes it
+ await expect(recordTrack(['--track','arm','--stage','a1','--release-record',releaseDir(),'--out',join(tmp(),'out'),'--suites','ars-unit'],filled)).rejects.toThrow('SENTINEL_LISTING_NOT_COMMITTED');},120000);

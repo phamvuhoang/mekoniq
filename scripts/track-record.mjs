@@ -22,6 +22,8 @@ const JOINT=GATES_A0['G-JOINT1'],JOINT_SUITES=[...new Set(JOINT.flatMap(id=>CASE
 const json=(dir,p)=>readJson(dir,p)??null; // missing or corrupt
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v)?Number(v):null; // RunReport.outcome.served is a decimal string
 const loadListing=()=>JSON.parse(readFileSync(LISTING,'utf8'));
+/** Tolerance rows without a finite non-negative tolerance (null = the user has not fixed it yet). */
+const unsetOf=listing=>listing.sentinels.filter(s=>s.compare!=='equal'&&!(Number.isFinite(s.tolerance)&&s.tolerance>=0)).map(s=>s.id);
 /** The sentinel values of `listing` read from a record's artifacts. Throws SENTINEL_ARTIFACT_MISSING:<artifact> or SENTINEL_VALUE_MISSING:<id>. */
 export function collectSentinels(recordDir,listing=loadListing()){
  const values={},files={};
@@ -56,12 +58,13 @@ function jointGate(dir,suites,commit){
  return qualify({suites,lab:true,artifactDispositions:dispositions},{...tableA0(),cases:Object.fromEntries(JOINT.map(id=>[id,CASES_A0[id]])),gates:{'G-JOINT1':JOINT}});
 }
 /** --track arm|serve --stage ID --release-record DIR --out DIR --suites id,id,… [--lab DIR]. Every refusal comes before any suite starts. Exit 1 when the record does not read back.
- * `listing` is a programmatic seam for refusal tests only (the CLI passes argv alone); the record still names the committed listing's sha256, so a record made from any other listing never reads back. */
+ * `listing` is a programmatic seam for refusal tests only (the CLI passes argv alone): any listing other than the committed one is refused right after the tolerance check. */
 export async function recordTrack(args,listing=loadListing()){
  const o={};for(let i=0;i<args.length;i++){const k=args[i];if(!['--track','--stage','--release-record','--out','--suites','--lab'].includes(k)||!args[i+1]||args[i+1].startsWith('--'))throw Error('INVALID_OPTION:'+k);o[k.slice(2)]=args[++i];}
  for(const key of ['track','stage','release-record','out','suites'])if(!o[key])throw Error('MISSING_OPTION:--'+key);
  if(!TRACKS.includes(o.track))throw Error('INVALID_TRACK:'+o.track);
- const unset=listing.sentinels.filter(s=>s.compare!=='equal'&&!(Number.isFinite(s.tolerance)&&s.tolerance>=0)).map(s=>s.id);if(unset.length)throw Error('SENTINEL_TOLERANCE_UNSET:'+unset.join(','));
+ const unset=unsetOf(listing);if(unset.length)throw Error('SENTINEL_TOLERANCE_UNSET:'+unset.join(','));
+ if(JSON.stringify(listing)!==JSON.stringify(loadListing()))throw Error('SENTINEL_LISTING_NOT_COMMITTED'); // the seam only reaches the refusals above: a record is made from the committed listing alone
  const out=resolve(o.out),lab=resolve(o.lab??join(root,'apps/lab')),release=resolve(o['release-record']);if(existsSync(out))throw Error('OUT_EXISTS');
  if(out===root||out.startsWith(root+'/')||out===lab||out.startsWith(lab+'/'))throw Error('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');
  const refused=checkReleaseInput(release);if(refused.length)throw Error(refused.join(','));
@@ -88,9 +91,9 @@ export async function recordTrack(args,listing=loadListing()){
  const problems=await verifyTrackDirectory(out);console.log(JSON.stringify({accepted:false,track:m.track,stage:m.stage,problems,'G-JOINT1':m.gates['G-JOINT1'].status,mismatches:m.sentinelComparison.mismatches}));return problems.length?1:0;
 }
 const green=s=>{const x=s.result?.summary??{};return s.exitCode===0&&!(x.failed>0)&&!(x.skipped>0)&&x.passed>0;};
-/** Fail-closed reader of a track record: never signed, the baseline a release record with sentinels, every suite green and its result intact, G-JOINT1 tested, the sentinel comparison
+/** Fail-closed reader of a track record: every tolerance of the listing fixed, never signed, the baseline a release record with sentinels, every suite green and its result intact, G-JOINT1 tested, the sentinel comparison
  * re-derived from the artifacts with no row moved, every file listed. Returns issues ([] = reads back). */
-export async function verifyTrackDirectory(dir){
+export async function verifyTrackDirectory(dir,listing=loadListing()){ // `listing`: test seam; the CLI and recordTrack read the committed listing
  const m=json(dir,'qualification.json');if(!m)return ['QUALIFICATION_UNREADABLE'];
  const r=[...refuseTrackAcceptance(dir)],read=p=>{try{return boundedEvidenceRead(dir,p);}catch{return null;}},b=m.identity?.before;
  if(m.schemaVersion!==1||m.documentType!=='track-qualification'||m.recordKind!=='track')r.push('NOT_A_TRACK_RECORD');
@@ -105,7 +108,8 @@ export async function verifyTrackDirectory(dir){
  const again=jointGate(dir,suites,b?.sourceCommit);
  if(JSON.stringify(again.gates)!==JSON.stringify(m.gates)||JSON.stringify(again.cases)!==JSON.stringify(m.cases))r.push('JOINT_GATE_MISMATCH');
  if(again.gates['G-JOINT1'].status!=='tested')r.push('G-JOINT1_NOT_TESTED');
- const listing=loadListing(),compared=listing.sentinels.filter(s=>s.track!==m.track),c=m.sentinelComparison??{};
+ const compared=listing.sentinels.filter(s=>s.track!==m.track),c=m.sentinelComparison??{},unset=unsetOf(listing);
+ if(unset.length)r.push('SENTINEL_TOLERANCE_UNSET:'+unset.join(',')); // no track record reads back before the user fixes every tolerance
  if(c.listingSha256!==sha(readFileSync(LISTING)))r.push('SENTINEL_LISTING_CHANGED');
  let current=null;try{current=collectSentinels(dir,{...listing,sentinels:compared});}catch(e){r.push(e.message);}
  const moved=TRACKS.includes(m.track)?compareSentinels(base,current??{values:{}},listing,m.track):[];
