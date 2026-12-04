@@ -31,11 +31,11 @@ type Pose={position:number[];quaternionXyzw:number[]};
  * with only numbers, engine warning names and scene ids filled in (mujoco_worker/snapshot.py, session.py) pass through; any other worker code (WORKER_FAILED is built from an exception)
  * is kept as the code alone. */
 const FIXED_DETAIL=new Set(['PLANT_UNSTABLE','CLOCK_DRIFT','JOINT_TARGET_OUT_OF_RANGE','GRIPPER_TARGET_OUT_OF_RANGE','PROP_PLACEMENT_OCCUPIED','TICK_MISMATCH']);
-const workerDetail=(code:string,detail?:string)=>FIXED_DETAIL.has(code)&&detail?detail.slice(0,500):undefined;
+export const workerDetail=(code:string,detail?:string)=>FIXED_DETAIL.has(code)&&detail?detail.slice(0,500):undefined;
 /** A lost worker: the client's code, plus the exit code or signal of a process that died, or a bare code the client names (WORKER_FATAL's); never its stderr. */
-const lostDetail=(e:WorkerLostError)=>{const d=e.message.slice(e.code.length+2),exit=/^worker exited \(([A-Za-z0-9]{1,16})\)/.exec(d)?.[1];return exit?`${e.code}: exit ${exit}`:/^[A-Z0-9_]{1,64}$/.test(d)?`${e.code}: ${d}`:e.code;};
+export const lostDetail=(e:WorkerLostError)=>{const d=e.message.slice(e.code.length+2),exit=/^worker exited \(([A-Za-z0-9]{1,16})\)/.exec(d)?.[1];return exit?`${e.code}: exit ${exit}`:/^[A-Z0-9_]{1,64}$/.test(d)?`${e.code}: ${d}`:e.code;};
 /** Any other error: its name, and the CODE of a `CODE` or `CODE: detail` message of this codebase; never the free text. */
-const errorDetail=(e:unknown)=>{const name=e instanceof Error?e.name.slice(0,64):'Error',code=/^([A-Z][A-Z0-9_]{1,63})(?::|$)/.exec(e instanceof Error?e.message:String(e))?.[1];return code?`${name}: ${code}`:name;};
+export const errorDetail=(e:unknown)=>{const name=e instanceof Error?e.name.slice(0,64):'Error',code=/^([A-Z][A-Z0-9_]{1,63})(?::|$)/.exec(e instanceof Error?e.message:String(e))?.[1];return code?`${name}: ${code}`:name;};
 
 /** The fixture's programs verbatim, plus grip by contact (open = the gripper's full opening, closed = 0, counts and lift from the oracle profile) and the ARM03 capsule geometry of the xArm:
  * its capsule radii, the cup of the layout lying across the tool (the cup stands upright while the tool approaches it sideways: its axis in the tool frame is the map vertical seen from the
