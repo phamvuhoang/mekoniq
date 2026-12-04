@@ -10,6 +10,7 @@ import {collectSentinels,compareSentinels,checkReleaseInput,refuseTrackAcceptanc
 import {verifyA0Directory} from '../../scripts/a0-readback.mjs';
 // @ts-expect-error plain ESM script
 import {recordA0} from '../../scripts/record-sim-extension-a0.mjs';
+import {completionTick} from '../support/joint-handoff';
 
 type Row={id:string;track:string;artifact:string;path:string;compare:string;tolerance?:number|null};type Listing={schemaVersion:number;accepted:boolean;sentinels:Row[]};
 const listing=JSON.parse(readFileSync('scripts/track-sentinels.json','utf8')) as Listing;
@@ -20,29 +21,35 @@ const base={schemaVersion:1,accepted:false,values:{'arm.mock.jobsCompleted':4,'a
 const record=(q:object,sentinels=true)=>{const d=tmp();put(d,'qualification.json',{schemaVersion:1,accepted:false,acceptedBy:null,acceptedAt:null,...q});if(sentinels)put(d,'sentinels.json',base);return d;};
 const trackDir=()=>record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a1'},false);
 const releaseDir=()=>record({documentType:'sim-extension-qualification',release:'a0',recordKind:'release'});
-const withTolerance=(id:string,tolerance:number):Listing=>({...listing,sentinels:listing.sentinels.map(s=>s.id===id?{...s,tolerance}:s)});
+// the tests below must hold before and after the user fills the committed tolerances, so the ones that need an unset tolerance use this fixture listing
+const unset:Listing={...listing,sentinels:listing.sentinels.map(s=>s.compare==='tolerance'?{...s,tolerance:null}:s)};
+const withTolerance=(id:string,tolerance:number|null):Listing=>({...listing,sentinels:listing.sentinels.map(s=>s.id===id?{...s,tolerance}:s)});
 
-test('the listing is the brief\'s: nine rows, counts compared equal, every tolerance still unset, nothing accepted',()=>{
+test('the listing is the brief\'s: nine rows, counts compared equal, each tolerance unset (null) or a finite non-negative number, nothing accepted',()=>{
  expect(listing).toMatchObject({schemaVersion:1,accepted:false});expect(listing.sentinels.map(s=>s.id)).toEqual(Object.keys(base.values));
- for(const s of listing.sentinels){expect(s.artifact).toMatch(/^suites\/(ars-gateway|ars-mujoco|joint)\/artifacts\/[a-z0-9-]+\.json$/);if(s.compare==='tolerance')expect(s.tolerance,s.id).toBeNull();else expect(s.compare).toBe('equal');}});
+ for(const s of listing.sentinels){expect(s.artifact).toMatch(/^suites\/(ars-gateway|ars-mujoco|joint)\/artifacts\/[a-z0-9-]+\.json$/);
+  if(s.compare==='tolerance')expect(s.tolerance===null||Number.isFinite(s.tolerance)&&s.tolerance!>=0,s.id).toBe(true);else{expect(s.compare).toBe('equal');expect(s).not.toHaveProperty('tolerance');}}});
 test('a track record is refused wherever a release record is asked for',()=>{expect(checkReleaseInput(trackDir())).toEqual(['RECORD_KIND_TRACK']);expect(checkReleaseInput(releaseDir())).toEqual([]);
  expect(checkReleaseInput(record({documentType:'sim-extension-qualification',release:'r6'},false))).toEqual([]); // before A0 no release record carries sentinels
  expect(checkReleaseInput(tmp())).toEqual(['RELEASE_RECORD_UNREADABLE']);});
 test('the A0 recorder refuses a track record as its R6 input',async()=>{await expect(recordA0(['--out',join(tmp(),'out'),'--r6-record',trackDir()])).rejects.toThrow('RECORD_KIND_TRACK');});
 test('a shifted sentinel fails the track record',()=>{const cur={...base,values:{...base.values,'joint.served':1}};
- expect(compareSentinels(base,cur,listing,'arm')).toEqual([{id:'joint.served',code:'SENTINEL_MISMATCH',baseline:2,current:1,tolerance:null}]);
+ expect(compareSentinels(base,cur,unset,'arm')).toEqual([{id:'joint.served',code:'SENTINEL_MISMATCH',baseline:2,current:1,tolerance:null}]);
  const gone={...base,values:{...base.values,'serve.mock.fd01Served':undefined}};
- expect(compareSentinels(base,gone,listing,'arm')).toEqual([{id:'serve.mock.fd01Served',code:'SENTINEL_MISSING',baseline:1,current:null,tolerance:null}]);});
+ expect(compareSentinels(base,gone,unset,'arm')).toEqual([{id:'serve.mock.fd01Served',code:'SENTINEL_MISSING',baseline:1,current:null,tolerance:null}]);});
 test('a continuous sentinel passes inside its tolerance and fails outside',()=>{const l=withTolerance('joint.endTick',5),at=(t:number)=>({...base,values:{...base.values,'joint.endTick':t}});
  expect(compareSentinels(base,at(4804),l,'arm')).toEqual([]);expect(compareSentinels(base,at(4796),l,'arm')).toEqual([]);
  expect(compareSentinels(base,at(4806),l,'arm')).toEqual([{id:'joint.endTick',code:'SENTINEL_MISMATCH',baseline:4800,current:4806,tolerance:5}]);
- expect(compareSentinels(base,at(4804),listing,'arm')).toEqual([{id:'joint.endTick',code:'SENTINEL_MISMATCH',baseline:4800,current:4804,tolerance:null}]);}); // unset: only equal passes
+ expect(compareSentinels(base,at(4804),withTolerance('joint.endTick',null),'arm')).toEqual([{id:'joint.endTick',code:'SENTINEL_MISMATCH',baseline:4800,current:4804,tolerance:null}]);}); // unset: only equal passes
 test('a track record compares only the other track and the joint rows',()=>{const all=Object.fromEntries(Object.keys(base.values).map(k=>[k,base.values[k as keyof typeof base.values]+1]));
- const ids=(t:string)=>compareSentinels(base,{...base,values:all},listing,t).map((x:{id:string})=>x.id);
+ const ids=(t:string)=>compareSentinels(base,{...base,values:all},unset,t).map((x:{id:string})=>x.id);
  expect(ids('arm')).toEqual(['serve.mock.fd01Served','serve.mock.fd01EndTick','joint.served','joint.handoffsPassed','joint.endTick']);
  expect(ids('serve')).toEqual(['arm.mock.jobsCompleted','arm.mujoco.jobsCompleted','arm.mujoco.endTick','arm.mujoco.maxPlaceOffsetM','joint.served','joint.handoffsPassed','joint.endTick']);
- expect(()=>compareSentinels(base,base,listing,'joint')).toThrow('INVALID_TRACK');});
-test('an unset tolerance refuses the track recorder',async()=>{await expect(recordTrack(['--track','arm','--stage','a1','--release-record',releaseDir(),'--out',join(tmp(),'out'),'--suites','ars-unit'])).rejects.toThrow('SENTINEL_TOLERANCE_UNSET');});
+ expect(()=>compareSentinels(base,base,unset,'joint')).toThrow('INVALID_TRACK');});
+test('an unset tolerance refuses the track recorder',async()=>{const args=['--track','arm','--stage','a1','--release-record',releaseDir(),'--out',join(tmp(),'out'),'--suites','ars-unit'];
+ await expect(recordTrack(args,unset)).rejects.toThrow('SENTINEL_TOLERANCE_UNSET:arm.mujoco.endTick,arm.mujoco.maxPlaceOffsetM,joint.endTick');
+ await expect(recordTrack(args,withTolerance('joint.endTick',-1))).rejects.toThrow('SENTINEL_TOLERANCE_UNSET'); // a negative tolerance passes nothing: refused like an unset one
+ if(listing.sentinels.some(s=>s.tolerance===null))await expect(recordTrack(args)).rejects.toThrow('SENTINEL_TOLERANCE_UNSET');}); // the committed listing, while the user has not fixed it
 test('a signed track record is refused',()=>{const signed=trackDir();writeFileSync(join(signed,'acceptance.json'),'{}');expect(refuseTrackAcceptance(signed)).toEqual(['TRACK_RECORD_SIGNED']);
  expect(refuseTrackAcceptance(record({documentType:'track-qualification',recordKind:'track',acceptedBy:'someone'},false))).toEqual(['TRACK_RECORD_SIGNED']);
  expect(refuseTrackAcceptance(trackDir())).toEqual([]);
@@ -59,3 +66,10 @@ test('the A0 reader refuses a track record as its R6 input and a record without 
  expect(await verifyA0Directory(a0)).toEqual(expect.arrayContaining(['RECORD_KIND_TRACK','SENTINELS_MISSING']));
  const signed=trackDir();writeFileSync(join(signed,'acceptance.json'),'{}');expect(await verifyTrackDirectory(signed)).toContain('TRACK_RECORD_SIGNED');
  expect(await verifyTrackDirectory(releaseDir())).toContain('NOT_A_TRACK_RECORD');},120000);
+test('the completion tick is the run\'s own (robot parked, from journal time), never the driver\'s step boundary',()=>{
+ const ev=(tick:number,type:string,state:Record<string,string>={})=>({sequence:String(tick),at:new Date(Date.parse('2026-11-01T00:00:00Z')+tick*20).toISOString(),type,kind:'robot',id:'amr-1',state});
+ const fd01={outcome:{status:'completed',served:'1',tick:3000,simTimeNs:'60000000000'},businessEvents:[ev(109,'RobotAssigned'),ev(1695,'MissionCompleted'),ev(1695,'RobotReleased',{availability:'idle',position:'bay-1'}),ev(1695,'ZoneReservationReleased')]};
+ expect(completionTick(fd01)).toBe(1695);
+ expect(()=>completionTick({...fd01,businessEvents:fd01.businessEvents.slice(0,2)})).toThrow('COMPLETION_TICK_UNDERIVABLE'); // no parked robot in the last journal tick
+ expect(()=>completionTick({...fd01,businessEvents:[...fd01.businessEvents,ev(2000,'CellDeviceObserved')]})).toThrow('COMPLETION_TICK_UNDERIVABLE');
+ expect(()=>completionTick({...fd01,outcome:{...fd01.outcome,tick:1000}})).toThrow('COMPLETION_TICK_UNDERIVABLE');});

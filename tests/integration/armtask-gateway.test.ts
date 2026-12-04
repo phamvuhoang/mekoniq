@@ -8,7 +8,8 @@ import { startLabGateway, type LabGateway } from '../../packages/lab-runtime/src
 import { readArmCellFixture } from '../../packages/lab-runtime/src/v2/armtask/fixture';
 import type { ArmTaskReportV1 } from '../../packages/lab-runtime/src/v2/armtask/report';
 import { coffeeProject, restaurant } from '../support/lab-v2';
-import { writeArtifact } from '../support/joint-handoff';
+import { completionTick, writeArtifact } from '../support/joint-handoff';
+import type { RunReport } from '../../packages/lab-runtime/src/v2/report';
 
 const cell = readArmCellFixture(resolve('robotics/simulation-mujoco')), hash = 'a'.repeat(64), origin = 'http://127.0.0.1:4175';
 const gateways: LabGateway[] = [], dirs: string[] = [];
@@ -30,7 +31,7 @@ async function runToEnd(g: LabGateway, owner: Record<string, string>, body: obje
   const act = async (kind: string, payload: object) => { const r = await post(url + '/actions', owner, { actionId: `${kind}-${view.run.runRevision}`, expectedRevision: view.run.runRevision, kind, payload }); expect(r.status).toBe(200); view = await r.json() as typeof view; };
   await act('start', {});
   for (let i = 0; i < 40 && view.run.status === 'running'; i++) await act('step', { ticks: 3000 });
-  return { view, report: await (await fetch(url + '/report', { headers: owner })).json() as { outcome: { status: string; served: string; tick: number }; armTask?: ArmTaskReportV1 } };
+  return { view, report: await (await fetch(url + '/report', { headers: owner })).json() as Pick<RunReport, 'outcome' | 'businessEvents'> & { armTask?: ArmTaskReportV1 } };
 }
 
 test('health lists the arm sets, the arm scenario and its group', async () => {
@@ -80,5 +81,7 @@ test('BV01 on mock-default and FD01 on mock-amr still run as before', async () =
   const fd01 = await runToEnd(g, owner, request({ project: restaurant(), scenarioId: 'FD01', backendSetId: 'mock-amr' }));
   expect(fd01.view.run.status).toBe('completed'); expect(fd01.report.armTask).toBeUndefined();
   // sentinels serve.mock.fd01Served and serve.mock.fd01EndTick (scripts/track-sentinels.json)
-  writeArtifact('serve-mock.json', { scenarioId: 'FD01', backendSetId: 'mock-amr', status: fd01.report.outcome.status, served: fd01.report.outcome.served, endTick: fd01.report.outcome.tick });
+  // the run's own completion tick (robot parked), strictly before the 3000-tick step boundary the driver stopped at
+  const endTick = completionTick(fd01.report); expect(endTick).toBeLessThan(fd01.report.outcome.tick);
+  writeArtifact('serve-mock.json', { scenarioId: 'FD01', backendSetId: 'mock-amr', status: fd01.report.outcome.status, served: fd01.report.outcome.served, endTick });
 });

@@ -55,12 +55,13 @@ function jointGate(dir,suites,commit){
  const dispositions=Object.fromEntries(JOINT.map(id=>[id,{status:'tested',issues:[]}]));dispositions.JNT02=disposition(checkJointScore(readJson(dir,ARTIFACTS_A0.jointScore),interfaceDigestAt(commit)));
  return qualify({suites,lab:true,artifactDispositions:dispositions},{...tableA0(),cases:Object.fromEntries(JOINT.map(id=>[id,CASES_A0[id]])),gates:{'G-JOINT1':JOINT}});
 }
-/** --track arm|serve --stage ID --release-record DIR --out DIR --suites id,id,… [--lab DIR]. Every refusal comes before any suite starts. Exit 1 when the record does not read back. */
-export async function recordTrack(args){
+/** --track arm|serve --stage ID --release-record DIR --out DIR --suites id,id,… [--lab DIR]. Every refusal comes before any suite starts. Exit 1 when the record does not read back.
+ * `listing` is a programmatic seam for refusal tests only (the CLI passes argv alone); the record still names the committed listing's sha256, so a record made from any other listing never reads back. */
+export async function recordTrack(args,listing=loadListing()){
  const o={};for(let i=0;i<args.length;i++){const k=args[i];if(!['--track','--stage','--release-record','--out','--suites','--lab'].includes(k)||!args[i+1]||args[i+1].startsWith('--'))throw Error('INVALID_OPTION:'+k);o[k.slice(2)]=args[++i];}
  for(const key of ['track','stage','release-record','out','suites'])if(!o[key])throw Error('MISSING_OPTION:--'+key);
  if(!TRACKS.includes(o.track))throw Error('INVALID_TRACK:'+o.track);
- const listing=loadListing(),unset=listing.sentinels.filter(s=>s.compare!=='equal'&&!Number.isFinite(s.tolerance)).map(s=>s.id);if(unset.length)throw Error('SENTINEL_TOLERANCE_UNSET:'+unset.join(','));
+ const unset=listing.sentinels.filter(s=>s.compare!=='equal'&&!(Number.isFinite(s.tolerance)&&s.tolerance>=0)).map(s=>s.id);if(unset.length)throw Error('SENTINEL_TOLERANCE_UNSET:'+unset.join(','));
  const out=resolve(o.out),lab=resolve(o.lab??join(root,'apps/lab')),release=resolve(o['release-record']);if(existsSync(out))throw Error('OUT_EXISTS');
  if(out===root||out.startsWith(root+'/')||out===lab||out.startsWith(lab+'/'))throw Error('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');
  const refused=checkReleaseInput(release);if(refused.length)throw Error(refused.join(','));

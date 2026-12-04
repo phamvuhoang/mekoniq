@@ -10,6 +10,8 @@ import type {ArmCellFixture} from '../../packages/lab-runtime/src/v2/armtask/fix
 import type {JointWorldFiles,StationMount} from '../../packages/lab-runtime/src/v2/simulation3d/handoff-interface';
 import type {worldStreamSamples} from '../../packages/lab-runtime/src/v2/simulation3d/handoff-score';
 import {openCell,cellUntil,cellCampaign} from './mujoco-cell';
+import {TICK_MS} from '../../packages/lab-runtime/src/v2/clock';
+const RUN_EPOCH_MS=Date.parse('2026-11-01T00:00:00Z'); // scenario-runner.ts EPOCH: journal `at` is EPOCH + tick x TICK_MS
 /** One full MJ-CELL-BV01 run, closed and read back from disk. The joint path is only observed. */
 export async function runJointNominal(seed:number=cellCampaign.nominalSeeds[0]!):Promise<{report:RunReport;records:WorldEvidenceRecord[];scene:LabWorldSceneV1;complete:boolean;issues:string[];directory:string}>{
  const h=await openCell(seed,'joint');let report!:RunReport;
@@ -19,6 +21,14 @@ export async function runJointNominal(seed:number=cellCampaign.nominalSeeds[0]!)
  const left=h.processes.processes();if(left.length)throw Error(`JOINT_RUN_PROCESSES_LEFT ${JSON.stringify(left)}`);
  const {records,scene,complete,issues}=await h.readback();
  return {report,records,scene,complete,issues,directory:h.directory};
+}
+/** The tick the simulation itself completed at (sentinels serve.mock.fd01EndTick, joint.endTick): the last journal tick of the run, which must hold the robot released, idle, at its
+ * parking spot. Read from the events' virtual time only, never from outcome.tick, which is the test driver's step boundary. Throws COMPLETION_TICK_UNDERIVABLE otherwise. */
+export function completionTick(report:Pick<RunReport,'businessEvents'|'outcome'>):number{
+ const tick=(at:string)=>(Date.parse(at)-RUN_EPOCH_MS)/TICK_MS,events=report.businessEvents,last=events.at(-1),t=last?tick(last.at):NaN;
+ const parked=events.some(e=>e.type==='RobotReleased'&&tick(e.at)===t&&(e.state as {availability?:unknown}).availability==='idle');
+ if(!parked||!Number.isInteger(t)||t<0||t>report.outcome.tick)throw Error(`COMPLETION_TICK_UNDERIVABLE ${JSON.stringify(last??null)}`);
+ return t;
 }
 /** Writes `name` (JSON) into LAB_A0_ARTIFACT_DIR; nothing without it. */
 export function writeArtifact(name:string,value:unknown):void{
