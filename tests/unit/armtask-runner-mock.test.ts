@@ -31,14 +31,14 @@ const jobs = (x: ArmTaskReportV1) => x.jobs.map((j) => [j.jobId, j.status, j.rea
 const stripRunId = (x: ArmTaskReportV1) => JSON.parse(JSON.stringify(x).replaceAll(x.runId, 'RUN')) as unknown;
 /** The test seam (never set by the gateway): the mock plant, counting the commands it receives; `grip:false` makes a completed pick report objectPresent:false. */
 function seam(o: { grip?: false } = {}) {
-  let sent = 0, plant: ArmTaskPlant | undefined;
+  let sent = 0, closed = 0, plant: ArmTaskPlant | undefined;
   const mockPlant: typeof mockArmTaskPlant = (c, s, ctx) => {
     const p = mockArmTaskPlant(c, s, ctx), a = p.adapter;
     const adapter: CellAdapter = { describe: () => a.describe(), execute: (cmd) => { sent++; return a.execute(cmd); }, cancel: (id) => a.cancel(id), observe: (l) => a.observe(l),
       reconcile: async (id) => { const r = await a.reconcile(id); return o.grip === false && r.status === 'completed' && 'objectPresent' in r.evidence ? { ...r, evidence: { ...r.evidence, objectPresent: false } } : r; } };
-    plant = { ...p, adapter }; return plant;
+    plant = { ...p, adapter, close: (reason) => { closed++; return p.close(reason); } }; return plant;
   };
-  return { mockPlant, sent: () => sent, plant: () => plant! };
+  return { mockPlant, sent: () => sent, closed: () => closed, plant: () => plant! };
 }
 
 describe('ARM-PP01 on the mock plant', () => {
@@ -106,6 +106,18 @@ describe('ARM-PP01 on the mock plant', () => {
     expect(jobs(report.armTask)).toEqual([['pick-1', 'completed', null], ['place-1', 'unknown', 'RUN_CANCELLED'], ['pick-2', 'skipped', null], ['place-2', 'skipped', null]]);
     expect(s.plant().arm.state.gripper).toBe('closed'); expect(s.plant().arm.state.holding).toBe('cup-1'); expect(s.sent()).toBe(sent);
     await expect(step(r, 1)).rejects.toThrow('INVALID_STATE:RUN_FINISHED');
+  });
+  // F6: "no release on close" holds for every way a run ends mid-place, not only cancel: the cup stays held, nothing more is sent, the job is unknown and the plant is closed (its slot freed)
+  test.each([['close', 'RUN_CLOSED'], ['holdForReclaim', 'RECLAIMED']] as const)('%s while the cup is held sends no release, leaves the job unknown and closes the plant', async (how, code) => {
+    const s = seam(), r = await open({ mockPlant: s.mockPlant }); let v = await r.start();
+    while (at(v).jobs[1]!.status !== 'running') v = await step(r, 1);
+    v = await step(r, 20); expect(at(v).props[0]!.at).toBe('held'); const sent = s.sent(); expect(s.closed()).toBe(0);
+    if (how === 'close') await r.close(); else { v = await r.holdForReclaim!(); expect(v.run.status).toBe('needs_attention'); expect(at(v).armLatched).toBe(true); }
+    // a closed run serves no report (RUN_CLOSED), so its settled jobs are read from the runner's own job table
+    const settled = how === 'close' ? (r as unknown as { jobs: { jobId: string; status: string; reasonCode: string | null }[] }).jobs.map((j) => [j.jobId, j.status, j.reasonCode]) : jobs((await r.report() as Report).armTask);
+    expect(settled).toEqual([['pick-1', 'completed', null], ['place-1', 'unknown', code], ['pick-2', 'skipped', null], ['place-2', 'skipped', null]]);
+    expect(s.plant().arm.state.gripper).toBe('closed'); expect(s.plant().arm.state.holding).toBe('cup-1'); expect(s.sent()).toBe(sent); expect(s.closed()).toBe(1);
+    if (how === 'holdForReclaim') { await expect(step(r, 1)).rejects.toThrow(); expect(s.sent()).toBe(sent); }
   });
   test('maxTicks ends the run with the running job unknown', async () => {
     const { view, report } = await finish(await open(variant({ receiver: { presentFromTick: 0, waitTicks: 50, collect: true } }, { maxTicks: 100 })));
