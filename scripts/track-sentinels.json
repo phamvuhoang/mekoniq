@@ -1,10 +1,10 @@
 {"schemaVersion":1,"accepted":false,"sentinels":[
  {"id":"arm.mock.jobsCompleted","track":"arm","artifact":"suites/ars-gateway/artifacts/arm-task-mock.json","path":"completedJobs","compare":"equal"},
  {"id":"arm.mujoco.jobsCompleted","track":"arm","artifact":"suites/ars-mujoco/artifacts/arm-task-nominal.json","path":"completedJobs","compare":"equal"},
- {"id":"arm.mujoco.endTick","track":"arm","artifact":"suites/ars-mujoco/artifacts/arm-task-nominal.json","path":"endTick","compare":"tolerance","tolerance":null},
- {"id":"arm.mujoco.maxPlaceOffsetM","track":"arm","artifact":"suites/ars-mujoco/artifacts/arm-task-nominal.json","path":"maxPlaceOffsetM","compare":"tolerance","tolerance":null},
+ {"id":"arm.mujoco.endTick","track":"arm","artifact":"suites/ars-mujoco/artifacts/arm-task-nominal.json","path":"endTick","compare":"tolerance","tolerance":1},
+ {"id":"arm.mujoco.maxPlaceOffsetM","track":"arm","artifact":"suites/ars-mujoco/artifacts/arm-task-nominal.json","path":"maxPlaceOffsetM","compare":"tolerance","tolerance":0.0001},
  {"id":"serve.mock.fd01Served","track":"serve","artifact":"suites/ars-gateway/artifacts/serve-mock.json","path":"served","compare":"equal"},
  {"id":"serve.mock.fd01EndTick","track":"serve","artifact":"suites/ars-gateway/artifacts/serve-mock.json","path":"endTick","compare":"equal"},
  {"id":"joint.served","track":"joint","artifact":"suites/joint/artifacts/joint-handoff-score.json","path":"served","compare":"equal"},
  {"id":"joint.handoffsPassed","track":"joint","artifact":"suites/joint/artifacts/joint-handoff-score.json","path":"handoffsPassed","compare":"equal"},
- {"id":"joint.endTick","track":"joint","artifact":"suites/joint/artifacts/joint-handoff-score.json","path":"endTick","compare":"tolerance","tolerance":null}]}
+ {"id":"joint.endTick","track":"joint","artifact":"suites/joint/artifacts/joint-handoff-score.json","path":"endTick","compare":"tolerance","tolerance":1}]}
