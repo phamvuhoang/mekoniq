@@ -1,5 +1,5 @@
 // Recorder for release `a0` (arm standalone and the handoff contract, spec 03 §10, plan 01 Task 13). Refuses an existing output, an output inside the repositories, a missing selector, any
-// bytecode under the portable roots, a dirty source or Lab tree and a Lab pin that is not this commit, all before any suite starts. It copies the R6 record of the same tuple beside the record
+// bytecode under the portable roots, a missing .venv-mujoco, a dirty source or Lab tree and a Lab pin that is not this commit, all before any suite starts. It copies the R6 record of the same tuple beside the record
 // (REG08), runs the closed suites in table order (`joint` before `ars-mujoco`) with LAB_A0_ARTIFACT_DIR = suites/<suite>/artifacts and LAB_A0_JOINT_REPORT = the joint suite's
 // joint-run-report.json, then reads the whole directory back through scripts/a0-readback.mjs. qualification.json is always `release:'a0'`, `recordKind:'release'`, `accepted:false`;
 // CLD10/CLD11 stay not_run until the branch push and the Cloud Run deploy are ordered. A track record as --r6-record is refused (RECORD_KIND_TRACK); sentinels.json (the sentinel values a track
@@ -9,7 +9,7 @@ import {existsSync} from 'node:fs';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {tableA0,qualifyA0Structure,validateA0Selectors,EXTERNAL_GATES_A0,ARTIFACTS_A0} from './sim-extension-a0.mjs';
+import {tableA0,qualifyA0Structure,validateA0Selectors,missingA0Prerequisites,PREREQUISITES_A0,EXTERNAL_GATES_A0,ARTIFACTS_A0} from './sim-extension-a0.mjs';
 import {collectA0ArtifactDispositions,verifyA0Directory} from './a0-readback.mjs';
 import {checkReleaseInput,collectSentinels} from './track-record.mjs';
 import {evidenceInventory,boundedEvidenceRead} from './r2b-readback.mjs';
@@ -39,11 +39,12 @@ export async function recordA0(args){
  const table=tableA0();
  if(o.plan){let missingSelectors=[];try{validateA0Selectors(table,{source:root,lab:resolve(o.lab??join(root,'apps/lab'))});}catch(e){missingSelectors=e.message.replace(/^A0_SELECTOR_MISSING:/,'').split(',');}
   console.log(JSON.stringify({release:'a0',recordKind:'release',suites:table.suites.map(s=>({id:s.id,repo:s.repo,kind:s.kind,...s.files?{files:s.files}:{command:s.command}})),cases:table.cases,gates:table.gates,externalGates:EXTERNAL_GATES_A0,
-   artifacts:ARTIFACTS_A0,inputs:['r6-record'],missingSelectors,note:'REG08 needs the R6 record of this exact tuple; CLD10/CLD11 are not_run by the table until a branch push and a Cloud Run deploy are ordered; ARS05 also runs the spec-literal grip injection suite ars-mujoco-grip, expected red until the spec is decided (R24); nothing is accepted'},null,1));return 0;}
+   artifacts:ARTIFACTS_A0,inputs:['r6-record'],missingSelectors,prerequisites:PREREQUISITES_A0,missingPrerequisites:missingA0Prerequisites(root),note:'REG08 needs the R6 record of this exact tuple; CLD10/CLD11 are not_run by the table until a branch push and a Cloud Run deploy are ordered; ARS05 also runs the spec-literal grip injection suite ars-mujoco-grip, expected red until the spec is decided (R24); nothing is accepted'},null,1));return 0;}
  for(const key of ['out','r6-record'])if(!o[key])throw Error('MISSING_OPTION:--'+key);
  const out=resolve(o.out),lab=resolve(o.lab??join(root,'apps/lab'));if(existsSync(out))throw Error('OUT_EXISTS');if(out===root||out.startsWith(root+'/')||out===lab||out.startsWith(lab+'/'))throw Error('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');
  {const refused=checkReleaseInput(resolve(o['r6-record']));if(refused.length)throw Error(refused.join(','));} // a track record never stands in for the R6 release record
  validateA0Selectors(table,{source:root,lab});
+ {const missing=missingA0Prerequisites(root);if(missing.length)throw Error('A0_PREREQUISITE_MISSING:'+missing.join(','));} // the MuJoCo suites would skip: refused before a long chain
  const bytecode=bytecodeUnder(root,PORTABLE_TOOL_PATHS);if(bytecode.length)throw Error('BYTECODE_UNDER_TOOL_ROOTS:'+bytecode.slice(0,3).join(','));
  const identity=()=>({sourceCommit:srcCommit(root),dirty:!!srcDirty(root),toolClosures:closureIdentity(),node:process.version}),before=identity();if(before.dirty)throw Error('SOURCE_DIRTY');
  const pin=JSON.parse(await readFile(join(lab,'config/source-runtime.lock.json'),'utf8')),{commit:labCommit,dirty:labWasDirty}=labIdentity(root,lab);if(labWasDirty)throw Error('LAB_DIRTY');if(pin.sourceCommit!==before.sourceCommit||pin.portableToolsDigest!==before.toolClosures.portable)throw Error('LAB_PIN_MISMATCH');

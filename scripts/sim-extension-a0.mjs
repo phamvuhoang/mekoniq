@@ -68,6 +68,10 @@ export function tableA0(){
 }
 export const qualifyA0Structure=input=>qualify(input,tableA0());
 export function checkA0Structure(m,read){try{return checkQualification(m,read,tableA0());}catch(e){return ['A0_STRUCTURE_INVALID:'+e.message];}}
+/** What the MuJoCo suites (joint, ars-mujoco, ars-mujoco-grip, hif-standin, the arm journey) need on the host; without it they skip, so the recorder refuses before any suite starts. */
+export const PREREQUISITES_A0=['.venv-mujoco/bin/python'];
+/** The prerequisites missing under `root` (relative paths; [] = all present). */
+export const missingA0Prerequisites=root=>PREREQUISITES_A0.filter(p=>!statSync(join(root,p),{throwIfNoEntry:false}));
 /** Every file a suite names must exist (`repo:path`); all missing ones are named in one error, so the plan output lists what later tasks still add. */
 export function validateA0Selectors(table,roots){
  const missing=[];

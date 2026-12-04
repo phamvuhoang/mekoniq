@@ -1,11 +1,11 @@
 // A0 Task 13: the A0 qualification table (spec §10), its artifact reader and the recorder's refusals before any suite starts. Nothing here records or accepts anything.
-import {afterEach,expect,test} from 'vitest';
+import {afterEach,expect,test,vi} from 'vitest';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 // @ts-expect-error plain ESM script
-import {SUITES_A0,CASES_A0,GATES_A0,EXTERNAL_GATES_A0,ARTIFACTS_A0,tableA0,qualifyA0Structure,validateA0Selectors} from '../../scripts/sim-extension-a0.mjs';
+import {SUITES_A0,CASES_A0,GATES_A0,EXTERNAL_GATES_A0,ARTIFACTS_A0,tableA0,qualifyA0Structure,validateA0Selectors,missingA0Prerequisites} from '../../scripts/sim-extension-a0.mjs';
 // @ts-expect-error plain ESM script
 import {SUITES_R2B} from '../../scripts/sim-extension-r2b.mjs';
 // @ts-expect-error plain ESM script
@@ -119,3 +119,11 @@ test('the recorder refuses before any suite starts: unknown or missing options, 
  await expect(recordA0(['--out',join(tmp(),'new')])).rejects.toThrow('MISSING_OPTION:--r6-record');
  await expect(recordA0(['--out',tmp(),'--r6-record',tmp()])).rejects.toThrow('OUT_EXISTS');
  await expect(recordA0(['--out',resolve('a0-record-must-not-exist'),'--r6-record',tmp()])).rejects.toThrow('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');});
+test('F7: the recorder needs .venv-mujoco before any suite starts, and --plan says whether it is there',async()=>{
+ expect(missingA0Prerequisites(tmp())).toEqual(['.venv-mujoco/bin/python']);
+ const here=existsSync(resolve('.venv-mujoco/bin/python'));expect(missingA0Prerequisites(resolve('.'))).toEqual(here?[]:['.venv-mujoco/bin/python']);
+ const log=vi.spyOn(console,'log').mockImplementation(()=>{});
+ try{expect(await recordA0(['--plan'])).toBe(0);const plan=JSON.parse(log.mock.calls[0]![0] as string);
+  expect(plan).toMatchObject({prerequisites:['.venv-mujoco/bin/python'],missingPrerequisites:here?[]:['.venv-mujoco/bin/python']});}finally{log.mockRestore();}
+ const text=readFileSync('scripts/record-sim-extension-a0.mjs','utf8'); // the refusal sits before the first suite runs
+ expect(text.indexOf("A0_PREREQUISITE_MISSING")).toBeGreaterThan(0);expect(text.indexOf("A0_PREREQUISITE_MISSING")).toBeLessThan(text.indexOf('await runA0Suites('));});
