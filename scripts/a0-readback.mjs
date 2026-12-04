@@ -1,5 +1,6 @@
-// A0 directory-level artifact reader. Nothing is taken from a status in qualification.json: the ARS04 report is re-validated against arm-task-report-v1, the HIF04 campaign and the JNT02 score
-// are re-read against the handoff interface digest of the fixture in the recorded source commit (git show, not the working tree), ARS07 needs the joint run report it read, and REG08
+// A0 directory-level artifact reader. Nothing is taken from a status in qualification.json: the ARS04 report is re-validated against arm-task-report-v1 (every handoff clause pass, no collision),
+// each HIF04 case is re-judged (judgeStandinCase) against the campaign and the handoff interface of the recorded source commit (git show, not the working tree), the JNT02 score (no gap, two
+// handoffs passed) against that interface's digest, ARS07 needs the joint run report it read, and REG08
 // re-reads the nested R6 record through scripts/r6-readback.mjs. Fail-closed: a missing artifact makes its case `not_run`, anything else wrong `failed`, and either one is a readback problem.
 // The R6 input must be a release record (never a track record), and sentinels.json must equal the sentinel values re-collected from the artifacts (scripts/track-record.mjs).
 import {readFileSync} from 'node:fs';
@@ -13,36 +14,45 @@ import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
 import {verifyR6Directory} from './r6-readback.mjs';
 import {checkReleaseInput,collectSentinels} from './track-record.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),root0=resolve(dirname(fileURLToPath(import.meta.url)),'..'),ENGINE=join(root0,'packages/lab-runtime/src/');
-const INTERFACE='robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json',STANDIN_CASES=12,NOMINAL_JOBS=4,R6_EXEMPT=['G-CLOUD4'];
+const INTERFACE='robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json',CAMPAIGN='robotics/simulation-mujoco/campaigns/handoff-standin-v1.json',STANDIN_CASES=12,NOMINAL_JOBS=4,R6_EXEMPT=['G-CLOUD4'];
 export const readJson=(dir,p)=>{let b;try{b=boundedEvidenceRead(dir,p);}catch{return null;}try{return JSON.parse(b);}catch{return undefined;}};
 const absent=(x,p)=>x===null?['ARTIFACT_MISSING:'+p]:x===undefined?['ARTIFACT_CORRUPT:'+p]:null;
 export const disposition=issues=>({status:!issues.length?'tested':issues.every(x=>/_MISSING(:|$)/.test(x))?'not_run':'failed',issues});
-/** The handoff interface digest as committed at `commit` (null when the commit or the file cannot be read). */
-export function interfaceDigestAt(commit){
- if(!/^[a-f0-9]{40}$/.test(commit??''))return null;
- try{const d=JSON.parse(execFileSync('git',['-C',root0,'show',`${commit}:${INTERFACE}`],{encoding:'utf8',stdio:['ignore','pipe','ignore']})).digest;return /^[a-f0-9]{64}$/.test(d??'')?d:null;}catch{return null;}
-}
-/** JNT02: the joint run scored complete, without a violation, served 2, against the committed interface. */
+/** A JSON file as committed at `commit` (null when the commit or the file cannot be read). */
+const jsonAt=(commit,path)=>{if(!/^[a-f0-9]{40}$/.test(commit??''))return null;try{return JSON.parse(execFileSync('git',['-C',root0,'show',`${commit}:${path}`],{encoding:'utf8',stdio:['ignore','pipe','ignore']}));}catch{return null;}};
+/** The handoff interface as committed at `commit` (null when unreadable or without a digest). */
+export function interfaceAt(commit){const d=jsonAt(commit,INTERFACE);return /^[a-f0-9]{64}$/.test(d?.digest??'')?d:null;}
+export const interfaceDigestAt=commit=>interfaceAt(commit)?.digest??null;
+/** The handoff-standin-v1 campaign as committed at `commit` (null when unreadable). */
+export const campaignAt=commit=>jsonAt(commit,CAMPAIGN);
+/** JNT02: the joint run scored complete, without a violation or a gap (handoff-score.ts: callers must require no gap), both handoffs passed, served 2, against the committed interface. */
 export function checkJointScore(x,digest,p=ARTIFACTS_A0.jointScore){
  const gone=absent(x,p);if(gone)return gone;if(!digest)return ['HANDOFF_INTERFACE_UNREADABLE'];const r=[];
  if(!Array.isArray(x.violations)||x.violations.length)r.push('JOINT_SCORE_VIOLATION');
+ if(!Array.isArray(x.gaps)||x.gaps.length)r.push('JOINT_SCORE_GAPS');
+ if(x.handoffsPassed!==2)r.push('JOINT_HANDOFFS_NOT_PASSED');
  if(x.complete!==true)r.push('JOINT_SCORE_INCOMPLETE');
  if(x.interfaceDigest!==digest)r.push('JOINT_INTERFACE_MISMATCH');
  if(Number(x.served)!==2)r.push('JOINT_NOT_SERVED_2');
  return r;
 }
-/** HIF04: the whole handoff-standin-v1 campaign (no `only`), twelve distinct cases each `pass`, against the committed interface, never accepted. */
-export function checkStandin(x,digest,p=ARTIFACTS_A0.standin){
- const gone=absent(x,p);if(gone)return gone;if(!digest)return ['HANDOFF_INTERFACE_UNREADABLE'];const r=[],cases=Array.isArray(x.cases)?x.cases:[];
+/** HIF04: the whole handoff-standin-v1 campaign (no `only`), twelve distinct cases each `pass` and each re-judged `pass` here (judgeStandinCase on its own arm task report, the campaign's offset and
+ * expectation) against the committed interface and campaign, never accepted. */
+export async function checkStandin(x,iface,campaign,p=ARTIFACTS_A0.standin){
+ const gone=absent(x,p);if(gone)return gone;if(!iface)return ['HANDOFF_INTERFACE_UNREADABLE'];const r=[],cases=Array.isArray(x.cases)?x.cases:[];
+ const {standinCases,judgeStandinCase}=await tsImport(ENGINE+'v2/armtask/campaign.ts',import.meta.url);let expected;try{expected=standinCases(campaign,iface);}catch{return ['STANDIN_CAMPAIGN_UNREADABLE'];}
  if(x.campaignId!=='handoff-standin-v1')r.push('STANDIN_CAMPAIGN_ID');
  if(x.only!=null)r.push('STANDIN_FILTERED');
- if(cases.length!==STANDIN_CASES||new Set(cases.map(c=>c?.id)).size!==STANDIN_CASES)r.push('STANDIN_PARTIAL');
- for(const c of cases)if(c?.verdict!=='pass')r.push('STANDIN_CASE_NOT_PASS:'+c?.id);
- if(x.interfaceDigest!==digest)r.push('STANDIN_INTERFACE_MISMATCH');
+ if(cases.length!==STANDIN_CASES||new Set(cases.map(c=>c?.id)).size!==STANDIN_CASES||expected.length!==STANDIN_CASES)r.push('STANDIN_PARTIAL');
+ for(const c of cases){if(c?.verdict!=='pass')r.push('STANDIN_CASE_NOT_PASS:'+c?.id);const e=expected.find(y=>y.id===c?.id);
+  if(!e)r.push('STANDIN_CASE_UNKNOWN:'+c?.id);else if(JSON.stringify(c.offsetM)!==JSON.stringify(e.offsetM))r.push('STANDIN_CASE_OFFSET:'+c.id);
+  else{let v;try{v=judgeStandinCase(e,c.armTask,iface).verdict;}catch{v='fail';}if(v!=='pass')r.push('STANDIN_CASE_REJUDGED_FAIL:'+c.id);}}
+ if(x.interfaceDigest!==iface.digest)r.push('STANDIN_INTERFACE_MISMATCH');
  if(x.accepted!==false)r.push('STANDIN_ACCEPTED');
  return r;
 }
-/** ARS04 (ruling R7): the wrapper {report, completedJobs, endTick, maxPlaceOffsetM}; its report valid against arm-task-report-v1, MJ-ARM-PP01, the committed interface, four jobs completed. */
+/** ARS04 (ruling R7): the wrapper {report, completedJobs, endTick, maxPlaceOffsetM}; its report valid against arm-task-report-v1, MJ-ARM-PP01, the committed interface, four jobs completed, two
+ * handoffs with every clause of HANDOFF_CLAUSES pass, no disallowed contact and no sweep hit. */
 export async function checkNominal(x,digest,p=ARTIFACTS_A0.nominal){
  const gone=absent(x,p);if(gone)return gone;if(!x.report||typeof x.report!=='object')return ['NOMINAL_NOT_A_WRAPPER'];if(!digest)return ['HANDOFF_INTERFACE_UNREADABLE'];
  const {validateArmTaskReport}=await tsImport(ENGINE+'v2/navigation2d/contracts.ts',import.meta.url),v=validateArmTaskReport(x.report);
@@ -52,6 +62,10 @@ export async function checkNominal(x,digest,p=ARTIFACTS_A0.nominal){
  if(x.report.identity.handoffInterfaceDigest!==digest)r.push('NOMINAL_INTERFACE_MISMATCH');
  if(jobs.length!==NOMINAL_JOBS)r.push('NOMINAL_JOB_COUNT');
  for(const j of jobs)if(j.status!=='completed')r.push('NOMINAL_JOB_NOT_COMPLETED:'+j.jobId);
+ const {HANDOFF_CLAUSES}=await tsImport(ENGINE+'v2/simulation3d/handoff-score.ts',import.meta.url),handoffs=x.report.handoffs;
+ if(handoffs.length!==NOMINAL_JOBS/2)r.push('NOMINAL_HANDOFF_COUNT');
+ for(const h of handoffs)for(const k of HANDOFF_CLAUSES)if(h.clauses.find(c=>c.clause===k)?.status!=='pass')r.push(`NOMINAL_CLAUSE_NOT_PASS:${h.propId}:${k}`);
+ if(x.report.collisions.disallowedContacts!==0||x.report.collisions.sweepHits!==0)r.push('NOMINAL_COLLISIONS');
  if(x.completedJobs!==jobs.filter(j=>j.status==='completed').length||!Number.isInteger(x.endTick)||!Number.isFinite(x.maxPlaceOffsetM))r.push('NOMINAL_SUMMARY_MISMATCH');
  return r;
 }
@@ -76,8 +90,8 @@ export async function checkR6Input(dir,m){
 }
 /** Per-case dispositions from the artifacts alone (the recorder writes them into the record; the reader recomputes and compares). */
 export async function collectA0ArtifactDispositions(dir,m){
- const digest=interfaceDigestAt(m.identity?.before?.sourceCommit);
- const by={ARS04:await checkNominal(readJson(dir,ARTIFACTS_A0.nominal),digest),ARS07:checkJointReport(readJson(dir,ARTIFACTS_A0.jointReport)),HIF04:checkStandin(readJson(dir,ARTIFACTS_A0.standin),digest),
+ const commit=m.identity?.before?.sourceCommit,iface=interfaceAt(commit),digest=iface?.digest??null;
+ const by={ARS04:await checkNominal(readJson(dir,ARTIFACTS_A0.nominal),digest),ARS07:checkJointReport(readJson(dir,ARTIFACTS_A0.jointReport)),HIF04:await checkStandin(readJson(dir,ARTIFACTS_A0.standin),iface,campaignAt(commit)),
   JNT02:checkJointScore(readJson(dir,ARTIFACTS_A0.jointScore),digest),REG08:await checkR6Input(dir,m)};
  return {artifactDispositions:Object.fromEntries(Object.keys(CASES_A0).map(id=>[id,CASES_A0[id].notRun?{status:'not_run',issues:[CASES_A0[id].notRun.split(':')[0].toUpperCase()]}:disposition(by[id]??[])]))};
 }

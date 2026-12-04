@@ -10,6 +10,8 @@ import {SUITES_A0,CASES_A0,GATES_A0,EXTERNAL_GATES_A0,ARTIFACTS_A0,tableA0,quali
 import {SUITES_R2B} from '../../scripts/sim-extension-r2b.mjs';
 // @ts-expect-error plain ESM script
 import {checkJointScore,checkStandin,checkNominal,collectA0ArtifactDispositions,verifyA0Directory} from '../../scripts/a0-readback.mjs';
+import {standinCases} from '../../packages/lab-runtime/src/v2/armtask/campaign';
+import campaign from '../../robotics/simulation-mujoco/campaigns/handoff-standin-v1.json';
 // @ts-expect-error plain ESM script
 import {recordA0} from '../../scripts/record-sim-extension-a0.mjs';
 import {readArmCellFixture} from '../../packages/lab-runtime/src/v2/armtask/fixture';
@@ -25,8 +27,11 @@ const allGreen:Input={suites:(SUITES_A0 as Suite[]).map(s=>({id:s.id,kind:s.kind
  artifactDispositions:Object.fromEntries(Object.keys(CASES_A0).map(id=>[id,{status:'tested',issues:[]}]))};
 const withSuite=(i:Input,id:string,over:object):Input=>({...i,suites:i.suites.map(s=>s.id===id?{...s,...over}:s)});
 const status=(q:{gates:Record<string,{status:string}>})=>Object.fromEntries(Object.entries(q.gates).map(([g,x])=>[g,x.status]));
-const goodScore={interfaceDigest:DIGEST,seed:7,served:'2',handoffs:[],violations:[],complete:true,gaps:[]};
-const goodStandin={campaignId:'handoff-standin-v1',interfaceDigest:DIGEST,accepted:false,maxPlaceOffsetM:0.0079,cases:Array.from({length:12},(_,i)=>({id:`run-${String(i+1).padStart(2,'0')}`,verdict:'pass',reasons:[]}))};
+const goodScore={interfaceDigest:DIGEST,seed:7,served:'2',handoffsPassed:2,handoffs:[],violations:[],complete:true,gaps:[]};
+/** A campaign artifact the reader re-judges as passing: each case carries the mock ARM-PP01 report (a conform run), run-12 the same report turned into the expected release failure. */
+async function goodStandin(){const {report}=await mockNominal(),fail=structuredClone(report);fail.receiver.envelope='outside_envelope';
+ fail.jobs=fail.jobs.map(j=>j.jobId==='place-1'?{...j,status:'failed',reasonCode:'RELEASE_NOT_ON_RECEIVER'}:j.jobId==='pick-2'||j.jobId==='place-2'?{...j,status:'skipped',reasonCode:null}:j);
+ return {campaignId:'handoff-standin-v1',interfaceDigest:DIGEST,accepted:false,maxPlaceOffsetM:0.0079,cases:standinCases(campaign,cell.handoff).map(c=>({id:c.id,offsetM:c.offsetM,envelope:c.expect==='conform'?'inside':'outside_envelope',verdict:'pass',reasons:[],armTask:c.expect==='conform'?report:fail}))};}
 async function mockNominal(){ // a real ArmTaskReportV1 from ARM-PP01 on the mock plant, labelled as the MuJoCo scenario the reader requires
  const d=tmp(),r=await createArmTaskRun({project:cell.project,scenarioId:'ARM-PP01',scenarioRevision:1,seed:42,mode:'mock',access:'simulated',backendSetId:'mock-arm',sourceCommit:'test'},{directory:join(d,'run'),enabledBackends:['mock_arm']});
  try{let v=await r.start();while(v.run.status==='running'){const s=await r.snapshot();v=await r.action({actionId:`step-${s.run.runRevision}`,expectedRevision:s.run.runRevision,kind:'step',payload:{ticks:500}});}
@@ -68,25 +73,41 @@ test('JNT02 artifact: complete, no violation, served 2, the interface of the rec
  expect(checkJointScore({...goodScore,violations:[{clause:'receiver.center'}]},DIGEST)).toEqual(['JOINT_SCORE_VIOLATION']);
  expect(checkJointScore({...goodScore,complete:false},DIGEST)).toEqual(['JOINT_SCORE_INCOMPLETE']);
  expect(checkJointScore({...goodScore,interfaceDigest:'b'.repeat(64)},DIGEST)).toEqual(['JOINT_INTERFACE_MISMATCH']);
+ expect(checkJointScore({...goodScore,gaps:[{tick:40,field:'cupXyzM'}]},DIGEST)).toEqual(['JOINT_SCORE_GAPS']);expect(checkJointScore({...goodScore,gaps:undefined},DIGEST)).toEqual(['JOINT_SCORE_GAPS']);
+ expect(checkJointScore({...goodScore,handoffsPassed:1},DIGEST)).toEqual(['JOINT_HANDOFFS_NOT_PASSED']);
  expect(checkJointScore(goodScore,null)).toEqual(['HANDOFF_INTERFACE_UNREADABLE']);
  expect(checkJointScore(null,DIGEST,'p')).toEqual(['ARTIFACT_MISSING:p']);});
-test('HIF04 artifact: the whole unfiltered campaign, twelve cases pass, the interface of the recorded commit, never accepted',()=>{
- expect(checkStandin(goodStandin,DIGEST)).toEqual([]);
- expect(checkStandin({...goodStandin,only:['run-01']},DIGEST)).toEqual(['STANDIN_FILTERED']);
- expect(checkStandin({...goodStandin,cases:goodStandin.cases.slice(0,11)},DIGEST)).toEqual(['STANDIN_PARTIAL']);
- expect(checkStandin({...goodStandin,cases:goodStandin.cases.map((c,i)=>i===5?{...c,verdict:'fail'}:c)},DIGEST)).toEqual(['STANDIN_CASE_NOT_PASS:run-06']);
- expect(checkStandin({...goodStandin,interfaceDigest:'b'.repeat(64)},DIGEST)).toEqual(['STANDIN_INTERFACE_MISMATCH']);
- expect(checkStandin({...goodStandin,accepted:true},DIGEST)).toEqual(['STANDIN_ACCEPTED']);});
+test('HIF04 artifact: the whole unfiltered campaign, twelve cases pass and re-judge pass, the interface and campaign of the recorded commit, never accepted',async()=>{
+ const good=await goodStandin(),I=cell.handoff,check=(x:unknown)=>checkStandin(x,I,campaign);
+ expect(await check(good)).toEqual([]);
+ expect(await check({...good,only:['run-01']})).toEqual(['STANDIN_FILTERED']);
+ expect(await check({...good,cases:good.cases.slice(0,11)})).toEqual(['STANDIN_PARTIAL']);
+ expect(await check({...good,cases:good.cases.map((c,i)=>i===5?{...c,verdict:'fail'}:c)})).toEqual(['STANDIN_CASE_NOT_PASS:run-06']);
+ expect(await check({...good,interfaceDigest:'b'.repeat(64)})).toEqual(['STANDIN_INTERFACE_MISMATCH']);
+ expect(await check({...good,accepted:true})).toEqual(['STANDIN_ACCEPTED']);
+ // a case's own verdict is never trusted: its report is judged again with the campaign's offset and expectation
+ const collided=structuredClone(good.cases[2]!.armTask);collided.collisions.sweepHits=1;
+ expect(await check({...good,cases:good.cases.map((c,i)=>i===2?{...c,armTask:collided}:c)})).toEqual(['STANDIN_CASE_REJUDGED_FAIL:run-03']);
+ expect(await check({...good,cases:good.cases.map((c,i)=>i===11?{...c,armTask:good.cases[0]!.armTask}:c)})).toEqual(['STANDIN_CASE_REJUDGED_FAIL:run-12']);
+ expect(await check({...good,cases:good.cases.map((c,i)=>i===4?{...c,offsetM:[0,0,0]}:c)})).toEqual(['STANDIN_CASE_OFFSET:run-05']);
+ expect(await check({...good,cases:good.cases.map((c,i)=>i===0?{...c,armTask:undefined}:c)})).toEqual(['STANDIN_CASE_REJUDGED_FAIL:run-01']);
+ expect(await checkStandin(good,null,campaign)).toEqual(['HANDOFF_INTERFACE_UNREADABLE']);expect(await checkStandin(good,I,null)).toEqual(['STANDIN_CAMPAIGN_UNREADABLE']);},60000);
 test('ARS04 artifact: the wrapper\'s report is schema-valid with its four jobs completed',async()=>{
  const n=await mockNominal();expect(await checkNominal(n,DIGEST)).toEqual([]);
  expect((await checkNominal({...n,report:{...n.report,orderId:'x'}},DIGEST))[0]).toMatch(/^NOMINAL_SCHEMA:/);
  expect(await checkNominal({...n,report:{...n.report,jobs:n.report.jobs.map((j,i)=>i===3?{...j,status:'failed',reasonCode:'RELEASE_NOT_ON_RECEIVER'}:j)}},DIGEST)).toEqual(['NOMINAL_JOB_NOT_COMPLETED:place-2','NOMINAL_SUMMARY_MISMATCH']); // the summary still says 4
  expect(await checkNominal({...n,completedJobs:3},DIGEST)).toEqual(['NOMINAL_SUMMARY_MISMATCH']);
  expect(await checkNominal(n,'b'.repeat(64))).toEqual(['NOMINAL_INTERFACE_MISMATCH']);
- expect(await checkNominal(n.report,DIGEST)).toEqual(['NOMINAL_NOT_A_WRAPPER']);});
+ expect(await checkNominal(n.report,DIGEST)).toEqual(['NOMINAL_NOT_A_WRAPPER']);
+ // every handoff clause pass and no collision, as ARS04 asserts on the run itself
+ const r=structuredClone(n.report);r.handoffs[1]!.clauses=r.handoffs[1]!.clauses.map(c=>c.clause==='giver.hold'?{...c,status:'fail'}:c);
+ expect(await checkNominal({...n,report:r},DIGEST)).toEqual(['NOMINAL_CLAUSE_NOT_PASS:cup-2:giver.hold']);
+ expect(await checkNominal({...n,report:{...n.report,collisions:{disallowedContacts:1,sweepHits:0}}},DIGEST)).toEqual(['NOMINAL_COLLISIONS']);
+ expect(await checkNominal({...n,report:{...n.report,handoffs:n.report.handoffs.slice(0,1)}},DIGEST)).toEqual(['NOMINAL_HANDOFF_COUNT']);});
 test('the reader refuses a record whose joint score has a violation, a missing artifact, or accepted:true',async()=>{
+ const standin=await goodStandin();
  const base=(over:Record<string,unknown>={})=>{const d=tmp();put(d,'qualification.json',{schemaVersion:1,documentType:'sim-extension-qualification',release:'a0',recordKind:'release',accepted:false,acceptedBy:null,acceptedAt:null,identity:{before:{sourceCommit:HEAD}},...over});
-  put(d,ARTIFACTS_A0.standin,goodStandin);put(d,ARTIFACTS_A0.jointScore,goodScore);put(d,ARTIFACTS_A0.jointReport,{manifest:{armProgram:{programs:{contact:{}}}}});return d;};
+  put(d,ARTIFACTS_A0.standin,standin);put(d,ARTIFACTS_A0.jointScore,goodScore);put(d,ARTIFACTS_A0.jointReport,{manifest:{armProgram:{programs:{contact:{}}}}});return d;};
  const violated=base();put(violated,ARTIFACTS_A0.jointScore,{...goodScore,violations:[{clause:'giver.hold'}]});
  expect(await verifyA0Directory(violated)).toContain('JOINT_SCORE_VIOLATION');expect(await verifyA0Directory(base())).not.toContain('JOINT_SCORE_VIOLATION');
  const missing=base();rmSync(join(missing,ARTIFACTS_A0.standin));expect(await verifyA0Directory(missing)).toContain('ARTIFACT_MISSING:'+ARTIFACTS_A0.standin);
