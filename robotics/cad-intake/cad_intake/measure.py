@@ -1,7 +1,7 @@
 """What a STEP file holds, in mm: solids, box, volume, area, centroid, inertia at unit density, and its holes (plan choice P4).
 
-A hole is the concave cylindrical faces on one axis line with one radius that together go all the way round. A convex cylinder (a boss) is not looked at;
-a concave one that does not close (a slot, an inner fillet) is listed in partialCylinders. Coaxial segments with a gap between them (two walls) are separate holes.
+A hole is a stretch of one axis line over which the concave cylindrical faces of one radius go all the way round. A convex cylinder (a boss) is not looked at;
+a concave stretch that does not close (a slot, an inner fillet, a groove) is listed in partialCylinders. Coaxial segments with a gap between them (two walls) are separate holes.
 """
 import math
 from importlib.metadata import version
@@ -95,6 +95,23 @@ def _covered(arcs):
     return min(total, TURN)
 
 
+def _runs(faces):
+    """[t0, t1, closed, angle] along one segment, cut at every face end: angles only add up between faces at the same height."""
+    cuts = []
+    for t in sorted(t for ends, _ in faces for t in ends):
+        if not cuts or t - cuts[-1] > NEAR_MM:
+            cuts.append(t)
+    runs = []
+    for a, b in zip(cuts, cuts[1:]):
+        angle = _covered([arc for (t0, t1), arc in faces if t0 <= a + NEAR_MM and t1 >= b - NEAR_MM])
+        closed = angle >= TURN - NEAR_RAD
+        if runs and runs[-1][2] == closed:
+            runs[-1][1], runs[-1][3] = b, max(runs[-1][3], angle)
+        else:
+            runs.append([a, b, closed, angle])
+    return runs
+
+
 def _cylinders(solids):
     lines = []  # [direction, foot, radius, [(ends, arc)]]; ponytail: linear search, a part has few cylinders
     for solid in solids:
@@ -113,16 +130,15 @@ def _cylinders(solids):
                 lines.append([d, foot, radius, [(ends, arc)]])
     holes, partial = [], []
     for d, foot, radius, faces in lines:
-        segments = []  # [t0, t1, arcs]
+        segments = []  # [t1, faces]
         for (t0, t1), arc in sorted(faces):
-            if segments and t0 <= segments[-1][1] + NEAR_MM:
-                segments[-1][1] = max(segments[-1][1], t1)
-                segments[-1][2].append(arc)
+            if segments and t0 <= segments[-1][0] + NEAR_MM:
+                segments[-1][0] = max(segments[-1][0], t1)
+                segments[-1][1].append(((t0, t1), arc))
             else:
-                segments.append([t0, t1, [arc]])
-        for t0, t1, arcs in segments:
-            angle = _covered(arcs)
-            if angle >= TURN - NEAR_RAD:
+                segments.append([t1, [((t0, t1), arc)]])
+        for t0, t1, closed, angle in (run for _, part in segments for run in _runs(part)):
+            if closed:
                 holes.append({"diameterMm": _round(2 * radius, 6), "axis": _unit(d), "centerMm": _mm(_along(foot, d, (t0 + t1) / 2)), "lengthMm": _round(t1 - t0, 6)})
             else:
                 partial.append({"radiusMm": _round(radius, 6), "axis": _unit(d), "spanRad": _round(angle, 9)})

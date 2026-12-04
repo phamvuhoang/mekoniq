@@ -109,3 +109,26 @@ def test_inertia_of_a_box_at_unit_density(tmp_path):
     expected = [a * b * c * (b * b + c * c) / 12, a * b * c * (a * a + c * c) / 12, a * b * c * (a * a + b * b) / 12, 0, 0, 0]
     for got, want in zip(m["inertiaUnitDensity"], expected):
         assert abs(got - want) <= 1e-6 * max(expected)
+
+
+def half_round(z, height, side):
+    """Half of a radius 3 cylinder about Z from z upwards: side -1 is the half with x < 0, side 1 the other."""
+    base = cq.Workplane("XY").workplane(offset=z)
+    return base.circle(3).extrude(height).intersect(base.center(5 * side, 0).rect(10, 10).extrude(height))
+
+
+def test_two_half_rounds_at_different_heights_are_not_a_hole(tmp_path):
+    m = measure(export(plate(40, 40, 10).cut(half_round(0, 5, -1)).cut(half_round(5, 5, 1)), tmp_path))
+    assert m["holes"] == []
+    assert [c["radiusMm"] for c in m["partialCylinders"]] == [3.0]
+    assert abs(m["partialCylinders"][0]["spanRad"] - math.pi) < 1e-6
+
+
+def test_a_shallow_hole_that_goes_on_as_a_groove_is_only_as_deep_as_it_closes(tmp_path):
+    # clean=False keeps the faces apart; merged into one L-shaped face this is the window limit in the README
+    shape = plate(40, 40, 10)
+    for z, height, side in ((7, 3, -1), (7, 3, 1), (0, 7, -1)):
+        shape = shape.cut(half_round(z, height, side), clean=False)
+    m = measure(export(shape, tmp_path))
+    assert [(h["diameterMm"], h["lengthMm"], h["centerMm"]) for h in m["holes"]] == [(6.0, 3.0, [0.0, 0.0, 8.5])]
+    assert [c["radiusMm"] for c in m["partialCylinders"]] == [3.0]

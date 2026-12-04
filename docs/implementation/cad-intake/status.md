@@ -17,7 +17,7 @@ Lần chạy đầu dừng ở Task 3: `cadquery==2.8.0` đòi `cadquery-ocp<8.0
 | CIN02 | `tested` | `cad-import.test.ts`, `cad-import-cli.test.ts` |
 | CIN03 | `tested` trên Mac | pytest của công cụ 11/11 với CadQuery thật; `cad-measure.test.ts`, `cad-measure-cli.test.ts`; `cad-poc.test.ts` (ba test CIN03, gồm đo lại hai STEP đã commit và so byte); `cad-intake-tool.test.ts` (trình thông dịch không có nhân thì `blocked`). Các test cần `.venv-cad` bị bỏ qua ở nơi không có venv |
 | CIN04 | `tested` | `cad-package-rules.test.ts` (bốn luật, thuận và nghịch); `cad-poc.test.ts` (gói PoC vẫn `manufacturable:false`) |
-| CIN05, load profile | `tested` | Mặt khay đo từ STEP trùng đa giác khay ±0,2 × ±0,23 m của `serve-tray-v1/cup-triple.json` trong 0,01 mm |
+| CIN05, load profile | `tested`, chỉ kích thước bao | Chiều X và Y của hộp bao đo từ STEP bằng kích thước bao của đa giác khay ±0,2 × ±0,23 m (`serve-tray-v1/cup-triple.json`) trong 0,01 mm. Góc bo R20 của khay và vị trí gốc (`bboxMinMm`) không được so |
 | CIN05, giao diện bàn giao | **`not_run`** | `robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json` chưa có (X0, plan 01). Test đã viết, bị bỏ qua khi thiếu file, và tự chạy khi file có |
 | CIN06 | `tested` | `cad-package-rules.test.ts` (gói tham chiếu chỉ khác dòng mới của `drift.md` và hai file hash theo nó); `cad-poc.test.ts` (giá đỡ đổi EBOM đúng một dòng, số lượng 1; kế hoạch MBOM tham chiếu bị từ chối với cây PoC) |
 | P1 khay, P2 giá đỡ | đã làm | `robotics/manufacturing/fixtures/serve-cad-poc-v1/` |
@@ -36,6 +36,19 @@ Lần chạy đầu dừng ở Task 3: `cadquery==2.8.0` đòi `cadquery-ocp<8.0
 - Mọi `tests/unit/cad-*` và `manufacturing-*`: 18 file, 198 đạt, 1 bỏ qua (phần giao diện bàn giao của CIN05). pytest của `robotics/cad-intake`: 11/11. Không `__pycache__`, không `.pytest_cache` dưới `robotics/`.
 - Toàn bộ `pnpm test:unit` một lần trên worktree này (04/12): 2766 đạt, 72 hỏng, 37 bỏ qua, ở 6 file. Worktree chỉ có `.venv-cad`, nên các file đó thiếu môi trường. Chạy lại với trình thông dịch mượn từ venv đã có của worktree `arm-a1` (cộng PyYAML của `.venv-cad`, không cài thêm gói): `mujoco-arm-ports` 18/18, `r3-native-readback` và `export-arm-controller` đạt, `semantic-study` 27/27. **Còn lại chưa chạy được:** `web-replay-capture` và `cell-campaign-actual-reader` dừng với `RETAINED_INPUTS_NOT_CONFIGURED` (cần kho bằng chứng giữ ngoài Git). `test:integration`, `test:contracts`, `test:adapters` không chạy.
 - Biên so với `origin/main`: không diff ở `packages/contracts/schemas`, `packages/lab-runtime/src/v2`, `deploy`, `apps/lab`, `robotics/simulation-mujoco`, `robotics/catalog`, `cad-tree-v1.schema.json`, `serve-cad-ref-v1.json`, `serve-mbom-hw-b-ref-v1.json`.
+
+## Soát cả nhánh
+
+Một agent soát `318a5cbf..10999d2e`: 1 Critical, 3 Important, 9 Minor. Bốn lỗi đầu đã sửa, mỗi lỗi có test đỏ trước:
+
+| Lỗi | Nay |
+|---|---|
+| Chi tiết `make` khai `parameters: []` không còn dòng giả định nào | Một dòng `CAD_PARAMETER_ASSUMED` "no parameter declared" |
+| Hai nửa mặt trụ ở hai độ cao khác nhau bị cộng thành một lỗ | Góc chỉ cộng giữa các mặt cùng độ cao; phần không đủ vòng vào `partialCylinders`. Mặt đã bị gộp vẫn là giới hạn (README của công cụ) |
+| Một `partNumber` + `revision` đặt tên hai file trong một cây | `import-cad` từ chối `CAD_REVISION_REUSED` |
+| `measure` đóng dấu hash của lock dù trình thông dịch nào đo | Từ chối `CAD_TOOL_LOCK_MISMATCH` khi phiên bản không đúng cặp lock ghim |
+
+Minor để hoãn (ledger của nhánh): `check`/`build --files` (mã R7.1) đi theo symlink ra ngoài thư mục; `declared.holes[].axis` bằng `[0,0,0]` lọt phép so trục; hơn 64 manifest hoặc bản đo thì ném lỗi thay vì từ chối; `--cad-measure`, `--cad-policy`, nguồn tham số được đọc không kiểm cỡ; STEP được băm trước khi tiến trình con đọc; `modelledMassKg` chưa có chỗ gọi; thiếu test symlink cho nguồn tham số và manifest quá cỡ ở `import-cad`/`seal-manifest`; job CI chưa so số đo Linux với bản đã commit; `inputs/cad/context.json` lặp `manifest.inputs.cad`.
 
 ## Hai chi tiết thử
 
@@ -107,3 +120,4 @@ Gói PoC: `manufacturable:false`, 38 blocker (gói tham chiếu 25; khay mất m
 - Gói tham chiếu `serve-hw-b-ref-package` đã sinh lại (`drift.md`, `manifest.json`, `checksums.json`).
 - `scripts/bootstrap-portable-simulation.mjs`: dòng `WORKERS` bị cả nhánh này (thêm `cad`) và `arm/a1-cell-analysis` (thêm `armkin`) sửa; **phải gộp tay**.
 - `.github/workflows/ci.yml`: chỉ nhánh này sửa (thêm job `cad-intake`).
+- Người soát đọc thấy `main` local đã có `arm-cell-v1/handoff-interface.json`: sau khi gộp, test giao diện bàn giao của CIN05 sẽ tự chạy, và dòng `not_run` ở trên phải cập nhật theo kết quả thật.

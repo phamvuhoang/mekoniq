@@ -100,9 +100,13 @@ if(command==='measure'){
  if(r.status===1&&said?.status==='refused')refuse(String(said.code));
  if(r.status===2&&said?.status==='blocked'){console.log(JSON.stringify(said));process.exit(2);}
  if(r.status!==0||!said||typeof said!=='object')refuse(`CAD_MEASURE_FAILED exit ${r.status} ${(r.stderr??r.error?.message??'').trim().split('\n').at(-1)}`);
- const measure=sealMfg({...said,file:{sha256:sha(step),bytes:step.length},tool:{...said.tool,lockSha256:sha(await readFile(join(root,'robotics/cad-intake/requirements.lock')))}});
+ const lock=await readFile(join(root,'robotics/cad-intake/requirements.lock'));
+ const measure=sealMfg({...said,file:{sha256:sha(step),bytes:step.length},tool:{...said.tool,lockSha256:sha(lock)}});
  const problems=validateCadMeasure(measure);
  if(problems.length)refuse(`CAD_MEASURE_FAILED ${problems.map(p=>`${p.path} ${p.detail}`).join('; ')}`);
+ // the lock's hash is stamped on the measure, so the interpreter that measured has to be the one the lock pins
+ const pins=new Set(lock.toString().match(/^[A-Za-z0-9_.-]+==[^\s;\\]+/gm)),{cadquery,ocp}=measure.tool;
+ if(!pins.has(`cadquery==${cadquery}`)||!pins.has(`cadquery-ocp==${ocp}`))refuse(`CAD_TOOL_LOCK_MISMATCH the interpreter has cadquery ${cadquery} and cadquery-ocp ${ocp}, not what requirements.lock pins`);
  await writeNew(o.out,measure);console.log(`measured ${measure.file.sha256} solids=${measure.solids} bboxMm=${measure.bboxMm.join('x')} holes=${measure.holes.length}`);process.exit(0);
 }
 if(command==='verify'){

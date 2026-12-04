@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {checkCadManifest,type CadExportManifestV1,type CadIntakePolicyV1} from '../../packages/lab-runtime/src/engineering/manufacturing/cad-import';
 import {sealMfg,validateCadMeasure} from '../../packages/lab-runtime/src/engineering/manufacturing/contracts';
-import {plate} from '../support/cad';
+import {measureOf,plate} from '../support/cad';
 
 const sha=(b:string|Buffer)=>createHash('sha256').update(b).digest('hex');
 const cli=(...a:string[])=>spawnSync(process.execPath,['scripts/lab-manufacturing.mjs',...a],{encoding:'utf8',timeout:150_000});
@@ -44,6 +44,12 @@ test.each<[string,string,string]>([['half a line',"process.stdout.write('{\"sche
 test('a blocked tool is passed on as blocked',()=>{
  const t=temp(),out=join(t,'m.json'),r=cli('measure','--step',stepFile(t),'--out',out,'--python',fake(t,"console.log('{\"status\":\"blocked\",\"code\":\"CAD_IMPORT_FAILED\"}');process.exit(2)"));
  expect(r.status).toBe(2);expect(JSON.parse(r.stdout.trim())).toEqual({status:'blocked',code:'CAD_IMPORT_FAILED'});expect(existsSync(out)).toBe(false);
+},60_000);
+test.each<[string,Record<string,string>,number]>([['the pinned kernel',{},0],['another cadquery',{cadquery:'0.0.1'},2],['another kernel',{ocp:'8.0.1.1.0'},2]])(
+ 'review: a measure made with %s is only written when the interpreter is the one the lock pins',(_,over,status)=>{
+ const t=temp(),out=join(t,'m.json'),{file:_f,digest:_d,tool,...rest}=measureOf(plate()),{lockSha256:_l,...used}=tool;void [_f,_d,_l];
+ const r=cli('measure','--step',stepFile(t),'--out',out,'--python',fake(t,`console.log(${JSON.stringify(JSON.stringify({...rest,tool:{...used,...over}}))})`));
+ expect(r.status,r.stdout+r.stderr).toBe(status);expect(existsSync(out)).toBe(status===0);if(status)expect(r.stderr).toContain('REFUSED CAD_TOOL_LOCK_MISMATCH');
 },60_000);
 const venv=resolve('.venv-cad/bin/python');
 test.skipIf(!existsSync(venv))('the written measure is sealed and names the file and the lock it was made with',()=>{

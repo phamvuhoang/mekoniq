@@ -164,3 +164,7 @@ describe('the CLI',()=>{
   expect(r.status).toBe(2);expect(r.stderr).toContain(`REFUSED CAD_LIMIT ${big}`);
  },90_000);
 });
+test('review: a make part that declares no parameter at all clears no assumed-parameter line',async()=>{
+ const silent={...CAD,manifests:CAD.manifests.map(m=>reseal(m,d=>{for(const p of d.parts)p.parameters=[];}))},b=await blockers(silent,'CAD_PARAMETER_ASSUMED');
+ expect(b.map(x=>x.path)).toEqual([`${nodeAt('tray')}/parameters`,`${nodeAt('lidar-bracket')}/parameters`]);for(const x of b)expect(x.detail).toContain('no parameter declared');
+},60_000);

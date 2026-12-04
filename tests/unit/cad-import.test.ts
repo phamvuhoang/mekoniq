@@ -61,3 +61,8 @@ test('a new node may hang under another new node, whatever the manifest order is
 test('new nodes that are their own ancestors are refused',()=>{
  for(const m of [pair({x:'x',y:'serve'},['x','y']),pair({x:'y',y:'x'},['x','y'])])expect(problems(m).map(p=>p.code)).toContain('CAD_TREE_INVALID');
 });
+test('review: one part number and revision cannot name two files anywhere in the tree',()=>{
+ const first=ok(TRAY_AND_BRACKET).tree,copy=(sha256:string)=>manifestOf([{...tray,nodeId:'tray-copy',instanceIds:[],qty:1,file:{path:'cad/tray-copy.step',sha256,format:'step'},source:null,parameters:[]}],{id:'serve-cad-copy-v1'});
+ expect(problems(copy(h('9')),first)).toContainEqual(expect.objectContaining({code:'CAD_REVISION_REUSED',path:'/parts/0/revision'}));
+ expect(node(ok(copy(tray.file!.sha256),first).tree,'tray-copy').revision).toBe('A');
+});

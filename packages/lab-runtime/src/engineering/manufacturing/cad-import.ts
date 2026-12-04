@@ -78,8 +78,10 @@ export function importCad(base:CadTreeV1,manifest:CadExportManifestV1,fileDigest
   Object.assign(n,{revision:p.revision,file:p.file??n.file,material:p.material??n.material,process:p.process??n.process});
   report.push({nodeId:p.nodeId,status:'filled'});
  });
- if(problems.length)return {ok:false,problems};
  const all=[...nodes,...added.sort((a,b)=>cmp(a.nodeId,b.nodeId))];
+ // spec 5.1 across the whole tree: a part number and revision name one file, also when the other node came from an earlier import
+ manifest.parts.forEach((p,i)=>{if(p.file&&all.some(n=>n.nodeId!==p.nodeId&&n.file&&n.partNumber===p.partNumber&&n.revision===p.revision&&n.file.sha256!==p.file!.sha256))bad('CAD_REVISION_REUSED',`/parts/${i}/revision`,`${p.nodeId}: ${p.partNumber} revision ${p.revision} already names another file in the tree`);});
+ if(problems.length)return {ok:false,problems};
  // only a tree whose every made and assembled node came through the manifest may call itself a CAD export (T-D24)
  const kind=all.every(n=>n.kind==='buy'||declared.has(n.nodeId))?'cad_export':base.origin.kind;
  const tree=sealMfg<CadTreeV1>({schemaVersion:1,documentType:'cad-tree',id:manifest.id,revision:manifest.revision,origin:{...base.origin,kind,tool:'import-cad'},nodes:all});
@@ -171,6 +173,8 @@ export function cadRules(tree:CadTreeV1,cad:CadInputs|null):{blockers:Problem[];
    const verified=x.basis!=='assumed'&&x.source&&Object.hasOwn(c.sourceDigests,x.source.path)&&c.sourceDigests[x.source.path]===x.source.sha256;
    if(!verified)blockers.push(blocker('CAD_PARAMETER_ASSUMED',`${at}/parameters/${x.name}`,`${n.nodeId}: ${x.name} ${x.basis==='assumed'?'is assumed':`is ${x.basis}, source not verified`}`));
   }
+  // silence is not provenance: a part that declares nothing must not come out cleaner than one that declares its guesses
+  if(part&&!part.parameters.length)blockers.push(blocker('CAD_PARAMETER_ASSUMED',`${at}/parameters`,`${n.nodeId}: no parameter declared, so nothing says where its dimensions come from`));
   if(!measure)return void blockers.push(blocker('CAD_MEASURE_NOT_RUN',at,`${n.nodeId}: no measure of file ${n.file.sha256.slice(0,8)}`));
   if(measure.tool.lockSha256!==c.toolLockSha256)return void blockers.push(blocker('CAD_MEASURE_NOT_RUN',at,`${n.nodeId}: measured with another tool lock`));
   if(!part)return;

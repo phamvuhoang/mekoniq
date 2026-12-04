@@ -15,6 +15,8 @@ Hai chi tiết đi hết đường nhập CAD (spec MKQ-ENG-SCAD-01 §8): **P1**
 
 Đổi một tham số thì: tăng `revision` của chi tiết và của manifest, chạy lại script CAD, `seal-manifest`, `measure`, rồi script sinh gói.
 
+Luật revision chỉ thấy cây đang được nhập vào. Script sinh gói luôn nhập lên cây tham chiếu `serve-cad-ref-v1`, nên nó **không** bắt được việc dùng lại một revision cũ giữa hai lần sinh; phép đó chỉ có khi nhập lên cây đã nhập trước (`import-cad --base tree.json`).
+
 ## Sổ tay LD19
 
 Kiểm 04/12/2026 trên bản đã ghim "LD19 Development Manual V2.3" (sha256 `a21792ea21d08bea4fb4e7e298d32fb3c58461073ee5e9e810cb1d4c133b7c78`, lưu ngoài repo; hash khớp): **không có bản vẽ lắp ghi kích thước**. Vì vậy `ld19HoleSpacingMm` = 30 và `ld19HoleDiameterMm` = 2,5 là **số tạm, không lấy từ tài liệu nào** (`assumed`, `source:null`).
