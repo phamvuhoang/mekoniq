@@ -62,12 +62,13 @@ describe.skipIf(!mujocoReady)('MJ-ARM-PP01 on the real MuJoCo arm', () => {
       maxPlaceOffsetM: Math.max(...a.armTask.jobs.filter((j) => j.program === 'cup-place').map((j) => j.place!.offsetFromStationM!)) });
   }, 600_000);
 
-  // The spec-literal GRIP_NOT_FORMED test (expected red, SPEC FINDING) lives alone in mujoco-arm-grip-injection.test.ts (ruling R24), so this file stays green for ARS04/06/07.
-  // What holds with slippery pads whatever the failure code (ruling R17): the pick does not complete, the run waits for a person, no later job is ever sent and nothing reaches the engine after the end.
-  test.each([0.01, 0.1])('ARS05 safety: with pad friction %s the pick does not complete, the place is never sent and nothing is resent', async (friction) => {
+  // ARS05 on MuJoCo (user decision on the A0 spec finding): slippery pads lose the cup during the lift, so the pick never completes and ends in one of two pairs, which one depending on the
+  // friction (status-a0.md), so no code is pinned per value; GRIP_NOT_FORMED is shown on the mock plant only (tests/unit/armtask-runner-mock.test.ts). The place is never sent, nothing is resent.
+  test.each([0.01, 0.1])('ARS05: with pad friction %s the pick never completes (LIFT_NOT_REACHED or ARM_COLLISION), the place is never sent and nothing is resent', async (friction) => {
     const gw = await mujocoGateway({ padFrictionOverride: friction }), counter = countingSpawn(), { run } = await open(gw, 7, counter.spawn), { view, report } = await finish(run);
-    console.log('ARS05 safety', friction, JSON.stringify({ tick: view.tick, steps: counter.steps(), attention: view.attention, jobs: report.armTask.jobs.map((j) => [j.jobId, j.status, j.reasonCode, j.commandId !== null]) }));
-    expect(view.run.status).toBe('needs_attention'); expect(report.armTask.jobs[0]!.status).not.toBe('completed');
+    console.log('ARS05 slip', friction, JSON.stringify({ tick: view.tick, steps: counter.steps(), attention: view.attention, jobs: report.armTask.jobs.map((j) => [j.jobId, j.status, j.reasonCode, j.commandId !== null]) }));
+    expect(view.run.status).toBe('needs_attention'); const pick = report.armTask.jobs[0]!;
+    expect([['failed', 'LIFT_NOT_REACHED'], ['unknown', 'ARM_COLLISION']]).toContainEqual([pick.status, pick.reasonCode]);
     expect(report.armTask.jobs.slice(1).map((j) => [j.jobId, j.status, j.commandId])).toEqual([['place-1', 'skipped', null], ['pick-2', 'skipped', null], ['place-2', 'skipped', null]]);
     expect(view.attention).toEqual([expect.objectContaining({ subjectId: 'pick-1' })]);
     const sent = counter.steps(); await expect(act(run, 'step', { ticks: 10 })).rejects.toThrow('RUN_FINISHED'); expect(counter.steps()).toBe(sent); expect(mujocoWorkers()).toEqual([]);

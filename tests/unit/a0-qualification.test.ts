@@ -50,15 +50,15 @@ test('a suite that ran no test never passes a case; a failed or missing artifact
  expect(qualifyA0Structure(withSuite(allGreen,'hif-standin',{result:{summary:{passed:0,failed:0,skipped:0,total:0}}})).cases.HIF04.status).toBe('not_run');
  const q=qualifyA0Structure({...allGreen,artifactDispositions:{...allGreen.artifactDispositions as object,JNT02:{status:'failed',issues:['JOINT_SCORE_VIOLATION']},HIF04:{status:'not_run',issues:['ARTIFACT_MISSING:x']}}});
  expect([q.cases.JNT02.status,q.gates['G-JOINT1'].status,q.cases.HIF04.status,q.gates['G-HIF1'].status,q.gates['G-ARM1'].status]).toEqual(['failed','failed','not_run','not_run','tested']);});
-test('R17/R24: ARS05 runs the mock fault, the whole MuJoCo arm task file and the spec-literal grip injection file; a red injection file fails ARS05 and G-ARM1 only',()=>{
- const suites=(CASES_A0.ARS05.suites as string[]).map(id=>(SUITES_A0 as Suite[]).find(s=>s.id===id)!);expect(suites.map(s=>s.id)).toEqual(['ars-unit','ars-mujoco','ars-mujoco-grip']);
+test('ARS05 (user decision, option a): the mock faults and the whole MuJoCo arm task file, no grip injection suite; GRIP_NOT_FORMED is the mock\'s, the MuJoCo slip is a pair',()=>{
+ const suites=(CASES_A0.ARS05.suites as string[]).map(id=>(SUITES_A0 as Suite[]).find(s=>s.id===id)!);expect(suites.map(s=>s.id)).toEqual(['ars-unit','ars-mujoco']);
  for(const s of suites)expect(Object.keys(s).sort()).toEqual(['files','id','kind','repo']); // no test-name filter of any kind
- expect(suites[0]!.files).toContain('tests/unit/armtask-runner-mock.test.ts');expect(suites[1]!.files).toEqual(['tests/integration/mujoco-arm-task.test.ts']);expect(suites[2]!.files).toEqual(['tests/integration/mujoco-arm-grip-injection.test.ts']);
- const title="test('ARS05: slippery pads fail the pick with GRIP_NOT_FORMED although the program completed, and skip the place'";
- expect(readFileSync('tests/integration/mujoco-arm-grip-injection.test.ts','utf8')).toContain(title);expect(readFileSync('tests/integration/mujoco-arm-task.test.ts','utf8')).not.toContain(title);
- const q=qualifyA0Structure(withSuite(allGreen,'ars-mujoco-grip',{exitCode:1,result:{summary:{passed:0,failed:1,skipped:0,total:1}}}));
- expect([q.cases.ARS04.status,q.cases.ARS05.status,q.cases.ARS06.status,q.cases.ARS07.status,q.gates['G-ARM1'].status]).toEqual(['tested','failed','tested','tested','failed']);});
-test('R24: ARS04, ARS06 and ARS07 never select the grip injection suite',()=>{for(const id of ['ARS04','ARS06','ARS07'])expect(CASES_A0[id].suites,id).not.toContain('ars-mujoco-grip');});
+ expect(suites[0]!.files).toContain('tests/unit/armtask-runner-mock.test.ts');expect(suites[1]!.files).toEqual(['tests/integration/mujoco-arm-task.test.ts']);
+ expect((SUITES_A0 as Suite[]).flatMap(s=>[s.id,...s.files??[]]).filter(x=>x.includes('grip'))).toEqual([]);
+ expect(readFileSync('tests/unit/armtask-runner-mock.test.ts','utf8')).toContain('GRIP_NOT_FORMED');
+ const mujoco=readFileSync('tests/integration/mujoco-arm-task.test.ts','utf8');expect(mujoco).toContain("[['failed', 'LIFT_NOT_REACHED'], ['unknown', 'ARM_COLLISION']]");expect(mujoco).not.toContain('ARS05 safety');
+ const q=qualifyA0Structure(withSuite(allGreen,'ars-mujoco',{exitCode:1,result:{summary:{passed:6,failed:1,skipped:0,total:7}}}));
+ expect([q.cases.ARS03.status,q.cases.ARS05.status,q.gates['G-ARM1'].status]).toEqual(['tested','failed','failed']);});
 test('the cell suites are the R2b table\'s own lists',()=>{for(const id of ['cell-contracts','cell-runtime'])expect((SUITES_A0 as Suite[]).find(s=>s.id===id)!.files).toBe((SUITES_R2B as Suite[]).find(s=>s.id===id)!.files);});
 test('joint runs before ars-mujoco; the artifacts sit under suites/<suite>/artifacts/',()=>{const ids=(tableA0().suites as Suite[]).map(s=>s.id);expect(ids.indexOf('joint')).toBeLessThan(ids.indexOf('ars-mujoco'));
  for(const p of Object.values(ARTIFACTS_A0) as string[])expect(p).toMatch(/^suites\/[a-z0-9-]+\/artifacts\/[a-z0-9-]+\.json$/);
