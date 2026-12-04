@@ -26,7 +26,8 @@ const sub=(a:readonly number[],b:readonly number[]):V3=>[a[0]!-b[0]!,a[1]!-b[1]!
 const cross=(a:readonly number[],b:readonly number[]):V3=>[a[1]!*b[2]!-a[2]!*b[1]!,a[2]!*b[0]!-a[0]!*b[2]!,a[0]!*b[1]!-a[1]!*b[0]!];
 const compose=(a:Pose,b:Pose):Pose=>({positionM:add(a.positionM,mv(a.rotation,b.positionM)),rotation:mm(a.rotation,b.rotation)});
 const finite=(v:unknown,n:number):v is number[]=>Array.isArray(v)&&v.length===n&&v.every(x=>typeof x==='number'&&Number.isFinite(x));
-const quatRotation=(q:readonly number[]):number[]=>{
+/** 3×3 by rows from a quaternion xyzw (normalised first). */
+export const quatRotation=(q:readonly number[]):number[]=>{
  const n=Math.hypot(...q),[x,y,z,w]=q.map(v=>v/n) as [number,number,number,number];
  return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)];
 };

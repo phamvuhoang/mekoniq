@@ -6,12 +6,14 @@ import {join,resolve} from 'node:path';
 import {loadOracleProfile} from '../algorithm/checker';
 import type {LabProjectV2} from '../contracts';
 import {forwardKinematics,XARM6_SI} from '../models/arm-kinematics';
-import {chainFrames,gravityTorque,readArmInertialModel,GRAVITY_MPS2,type Pose} from '../models/arm-statics';
+import {chainFrames,gravityTorque,quatRotation,readArmInertialModel,GRAVITY_MPS2,type Pose} from '../models/arm-statics';
 import {buildArmCellScene,readXArmFixture,writeArmCellBundle,XARM_FIXTURE_ID} from '../simulation3d/arm-cell-scene';
 
-export interface OracleConfiguration{id:string;q:number[];ts:{chain:{flange:Pose;tcp:Pose;gravityNm:number[];gravityPayloadNm:number[]};dh:{flangePositionM:number[];tcpPositionM:number[]}}}
+export interface OracleConfiguration{id:string;q:number[];ts:{chain:{flange:Pose;tcp:Pose;gravityNm:number[];gravityPayloadNm:number[]};dh:{flangePositionM:number[];tcpPositionM:number[];flangeRotation:number[]/* 3×3 by rows, from the quaternion of forwardKinematics */}}}
 export interface OracleInput{schemaVersion:1;bundleDir:string;workerRoot:string;componentSha256:string;physicsSha256:string;sceneDigest:string;
- payload:{massKg:number;comInToolM:[number,number,number]};toolM:[number,number,number];gravityMps2:number;toleranceAbs:1e-9;dhToleranceM:number;configurations:OracleConfiguration[]}
+ payload:{massKg:number;comInToolM:[number,number,number]};toolM:[number,number,number];gravityMps2:number;toleranceAbs:1e-9;dhToleranceM:number;dhToleranceRad:number;configurations:OracleConfiguration[]}
+/** The vendor file writes four right angles (J2, J4, J5, J6) as 1.5708, not π/2: 3.67e-6 rad each, so the D-H table's orientation can differ from the chain's by at most 1.47e-5 rad. */
+export const DH_TOLERANCE_RAD=2e-5;
 /** Both program sets that exist (TA-15), by the short name their configurations carry. */
 const PROGRAM_SETS=[['bv01',XARM_FIXTURE_ID],['cell','coffee-delivery-cell-v1']] as const;
 const json=<T>(path:string)=>JSON.parse(readFileSync(path,'utf8')) as T;
@@ -35,8 +37,8 @@ export async function writeOracleInput(workerRoot:string,dir:string):Promise<Ora
  const configurations=oracleConfigurations(root).map(({id,q})=>{
   const chain=chainFrames(model,q),dh=forwardKinematics(XARM6_SI,q);
   return {id,q,ts:{chain:{flange:chain.flange,tcp:chain.tcp,gravityNm:gravityTorque(model,q),gravityPayloadNm:gravityTorque(model,q,payload)},
-   dh:{flangePositionM:[...dh.flange.position],tcpPositionM:[...dh.tcp.position]}}};
+   dh:{flangePositionM:[...dh.flange.position],tcpPositionM:[...dh.tcp.position],flangeRotation:quatRotation(dh.flange.quaternionXyzw)}}};
  });
  return {schemaVersion:1,bundleDir,workerRoot:root,componentSha256:sha('component.json'),physicsSha256:sha('physics.json'),sceneDigest:scene.sceneDigest,payload,toolM:model.toolM,
-  gravityMps2:GRAVITY_MPS2,toleranceAbs:1e-9,dhToleranceM:loadOracleProfile().profile.mujocoArm!.fkTolM,configurations};
+  gravityMps2:GRAVITY_MPS2,toleranceAbs:1e-9,dhToleranceM:loadOracleProfile().profile.mujocoArm!.fkTolM,dhToleranceRad:DH_TOLERANCE_RAD,configurations};
 }

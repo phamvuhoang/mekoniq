@@ -23,12 +23,14 @@ test('the input names the bytes it was built from',async()=>{
  const dir=await tmp(),i=await writeOracleInput(root,dir);
  expect(i.componentSha256).toBe(sha256(readFileSync(join(root,'fixtures/xarm6-g2-v1/component.json'))));
  expect(i.physicsSha256).toBe(sha256(readFileSync(join(root,'fixtures/xarm6-g2-v1/physics.json'))));
- expect(i.payload.massKg).toBeCloseTo(0.32,12);expect(i.payload.comInToolM).toEqual([0,0,0]);expect(i.toleranceAbs).toBe(1e-9);expect(i.dhToleranceM).toBe(1e-5);expect(i.gravityMps2).toBe(9.81);
+ expect(i.payload.massKg).toBeCloseTo(0.32,12);expect(i.payload.comInToolM).toEqual([0,0,0]);expect(i.toleranceAbs).toBe(1e-9);expect(i.dhToleranceM).toBe(1e-5);expect(i.dhToleranceRad).toBe(2e-5);expect(i.gravityMps2).toBe(9.81);
  expect(i.bundleDir).toBe(join(dir,'bundle'));expect(existsSync(join(dir,'bundle','arm-cell-scene.json'))).toBe(true);
  expect(i.sceneDigest).toBe((JSON.parse(readFileSync(join(dir,'bundle','arm-cell-scene.json'),'utf8')) as {sceneDigest:string}).sceneDigest);
 });
-test('each configuration carries the runtime numbers: the vendor chain, the torques with and without the payload, and the D-H positions',async()=>{
+test('each configuration carries the runtime numbers: the vendor chain, the torques with and without the payload, and the D-H flange pose',async()=>{
  const i=await writeOracleInput(root,await tmp());expect(i.configurations).toHaveLength(oracleConfigurations(root).length);
  for(const c of i.configurations){expect(c.ts.chain.flange.rotation).toHaveLength(9);expect(c.ts.chain.gravityNm).toHaveLength(6);expect(c.ts.chain.gravityPayloadNm).not.toEqual(c.ts.chain.gravityNm);
-  expect(Math.hypot(...c.ts.dh.flangePositionM.map((v,k)=>v-c.ts.chain.flange.positionM[k]!))).toBeLessThanOrEqual(i.dhToleranceM);expect(c.ts.dh.tcpPositionM).toHaveLength(3);}
+  expect(Math.hypot(...c.ts.dh.flangePositionM.map((v,k)=>v-c.ts.chain.flange.positionM[k]!))).toBeLessThanOrEqual(i.dhToleranceM);expect(c.ts.dh.tcpPositionM).toHaveLength(3);
+  // by rows, like the vendor chain's: the two differ by the vendor's rounding of four right angles, not by a transpose
+  expect(c.ts.dh.flangeRotation).toHaveLength(9);expect(Math.max(...c.ts.dh.flangeRotation.map((v,k)=>Math.abs(v-c.ts.chain.flange.rotation[k]!)))).toBeLessThanOrEqual(i.dhToleranceRad);}
 });

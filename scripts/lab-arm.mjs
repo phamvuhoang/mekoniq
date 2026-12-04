@@ -34,7 +34,7 @@ if(command==='verify'){
  const valid=new Ajv({allErrors:true,strict:true,allowUnionTypes:true}).compile(JSON.parse(readFileSync(join(tool,'schemas/kinematic-oracle-v1.schema.json'),'utf8')));
  if(!valid(doc))refuse(`ORACLE_SCHEMA_INVALID ${valid.errors.map(e=>`${e.instancePath} ${e.message}`).join('; ')}`);
  // the conclusion is not taken on trust: every quantity listed once, within the tolerance the spec gives it
- const cap=(r)=>r.id==='gravityConstant'?0:r.id.endsWith('Dh')?1e-5:1e-9;
+ const cap=(r)=>r.id==='gravityConstant'?0:r.id==='flangeRotationDh'?2e-5/* rad */:r.id.endsWith('Dh')?1e-5:1e-9;
  if(doc.mutation!==null||doc.conclusion!=='pass'||new Set(doc.quantities.map(r=>`${r.id}:${r.pair}`)).size!==doc.quantities.length||doc.quantities.some(r=>!r.ok||!(r.tolerance<=cap(r))||!(r.maxAbs<=r.tolerance)))
   refuse(`ORACLE_NOT_PASS mutation=${doc.mutation} conclusion=${doc.conclusion}`);
  const python=join(root,'.venv-mujoco/bin/python');
@@ -50,10 +50,10 @@ if(command==='verify'){
   if(r.status!==0){await rm(dir,{recursive:true,force:true});blocked('ORACLE_RECOMPILE_FAILED',(r.stderr??'').trim().split('\n').at(-1));}
   now={componentSha256:input.componentSha256,physicsSha256:input.physicsSha256,sceneDigest:input.sceneDigest,mjcfSha256:r.stdout.trim(),lockSha256:createHash('sha256').update(readFileSync(join(tool,'requirements.lock'))).digest('hex')};
   // through JSON, as the output went: -0 is written 0
-  const {configurations,payload,toolM,gravityMps2,dhToleranceM}=JSON.parse(JSON.stringify(input));
-  asked={configurations,payload,toolM,gravityMps2,dhToleranceM};
+  const {configurations,payload,toolM,gravityMps2,dhToleranceM,dhToleranceRad}=JSON.parse(JSON.stringify(input));
+  asked={configurations,payload,toolM,gravityMps2,dhToleranceM,dhToleranceRad};
  }finally{await rm(dir,{recursive:true,force:true});}
- const was={...doc.compared,dhToleranceM:doc.dhToleranceM};
+ const was={...doc.compared,dhToleranceM:doc.dhToleranceM,dhToleranceRad:doc.dhToleranceRad};
  const stale=[...Object.keys(now).filter(k=>doc.inputs[k]!==now[k]),...Object.keys(asked).filter(k=>!isDeepStrictEqual(was[k],asked[k]))];
  if(stale.length)refuse(...stale.map(k=>`ORACLE_STALE ${k}`));
  console.log(JSON.stringify({status:'pass',inputs:now}));process.exit(0);

@@ -49,6 +49,12 @@ def _difference(a, b):
     return float(np.max(np.abs(x - y)))
 
 
+def _angle(a, b):
+    """The angle (rad) of aᵀ·b, from the antisymmetric part and the trace: exact near zero, where acos of the trace is not."""
+    e = a.T @ b
+    return float(np.arctan2(np.linalg.norm([e[2, 1] - e[1, 2], e[0, 2] - e[2, 0], e[1, 0] - e[0, 1]]) / 2, (np.trace(e) - 1) / 2))
+
+
 def run(doc, mutate=None):
     sides = {"mujoco": mujoco_side.load(doc), "pinocchio": pinocchio_side.load(doc, mutate)}
     found = {}  # (id, pair) -> [(difference, configuration)]
@@ -77,6 +83,8 @@ def run(doc, mutate=None):
         # the D-H table of arm-kinematics.ts is not the vendor chain (about 2 um apart), so it has the oracle profile's tolerance (plan choice P1)
         put("flangePositionDh", "tsdh_mujoco", "m", doc["dhToleranceM"], dh["flangePositionM"], mj["flange"][0], c["id"])
         put("tcpPositionDh", "tsdh_mujoco", "m", doc["dhToleranceM"], dh["tcpPositionM"], mj["tcp"][0], c["id"])
+        # the TCP has the flange's orientation, so it has no row of its own
+        put("flangeRotationDh", "tsdh_mujoco", "rad", doc["dhToleranceRad"], [_angle(np.array(dh["flangeRotation"], float).reshape(3, 3), mj["flange"][1])], [0.0], c["id"])
     rows = []
     for (quantity, pair), values in sorted(found.items()):
         unit, tolerance = units[quantity, pair]
@@ -98,6 +106,7 @@ def run(doc, mutate=None):
         "tool": {"name": "arm_analysis", "version": VERSION, "python": platform.python_version(), "pinocchio": pin.__version__, "mujoco": mujoco.__version__, "numpy": np.__version__},
         "toleranceAbs": TOLERANCE_ABS,
         "dhToleranceM": doc["dhToleranceM"],
+        "dhToleranceRad": doc["dhToleranceRad"],
         "configurations": len(doc["configurations"]),
         # what was compared, verbatim: `verify` holds it against what the tree asks today, so a shortened list, a moved waypoint or new TypeScript numbers are stale
         "compared": {key: doc[key] for key in ("configurations", "payload", "toolM", "gravityMps2")},

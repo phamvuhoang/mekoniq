@@ -3,7 +3,7 @@
  "title": "kinematic-oracle-v1",
  "type": "object",
  "additionalProperties": false,
- "required": ["schemaVersion", "documentType", "accepted", "calibration", "inputs", "tool", "toleranceAbs", "dhToleranceM", "configurations", "compared", "mutation", "quantities", "conclusion", "limits"],
+ "required": ["schemaVersion", "documentType", "accepted", "calibration", "inputs", "tool", "toleranceAbs", "dhToleranceM", "dhToleranceRad", "configurations", "compared", "mutation", "quantities", "conclusion", "limits"],
  "properties": {
   "schemaVersion": {"const": 1},
   "documentType": {"const": "kinematic-oracle"},
@@ -29,6 +29,7 @@
   },
   "toleranceAbs": {"const": 1e-9},
   "dhToleranceM": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-5},
+  "dhToleranceRad": {"type": "number", "exclusiveMinimum": 0, "maximum": 2e-5},
   "configurations": {"type": "integer", "minimum": 1},
   "compared": {
    "type": "object",
@@ -44,19 +45,19 @@
   "mutation": {"enum": [null, "armature", "axis", "payload"]},
   "quantities": {
    "type": "array",
-   "minItems": 17,
-   "maxItems": 17,
+   "minItems": 18,
+   "maxItems": 18,
    "items": {
     "type": "object",
     "additionalProperties": false,
     "required": ["id", "pair", "unit", "maxAbs", "configuration", "tolerance", "ok"],
     "properties": {
-     "id": {"enum": ["flangePose", "tcpPose", "flangeJacobian", "gravity", "gravityPayload", "massMatrix", "flangePositionDh", "tcpPositionDh", "gravityConstant"]},
+     "id": {"enum": ["flangePose", "tcpPose", "flangeJacobian", "gravity", "gravityPayload", "massMatrix", "flangePositionDh", "tcpPositionDh", "flangeRotationDh", "gravityConstant"]},
      "pair": {"enum": ["pinocchio_mujoco", "ts_pinocchio", "ts_mujoco", "tsdh_mujoco"]},
      "unit": {"type": "string"},
      "maxAbs": {"type": "number", "minimum": 0},
      "configuration": {"type": ["string", "null"]},
-     "tolerance": {"type": "number", "minimum": 0, "maximum": 1e-5},
+     "tolerance": {"type": "number", "minimum": 0, "maximum": 2e-5},
      "ok": {"type": "boolean"}
     }
    }
