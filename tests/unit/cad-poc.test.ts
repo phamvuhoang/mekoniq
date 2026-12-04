@@ -74,7 +74,7 @@ test('P2: a changed parameter under the same revision is refused; under revision
  const b=importCad(base,next('B'),digests(next('B')));if(!b.ok)throw new Error(JSON.stringify(b.problems));expect(b.tree.digest).not.toBe(base.digest);expect(validateCadTree(b.tree)).toEqual([]);
 });
 test('the PoC package verifies from its inputs',()=>{const r=node(['scripts/lab-manufacturing.mjs','verify','--package',`${P}/package`]);expect(r.status,r.stdout+r.stderr).toBe(0);},180_000);
-test('CIN05: the measured tray face is the load profile polygon',()=>{
+test('CIN05: the X and Y extents of the measured tray box are those of the load profile polygon',()=>{
  const poly:[number,number][]=json('robotics/simulation-mujoco/fixtures/serve-tray-v1/cup-triple.json').supports[0].polygonM,m=measureOf('tray'),size=(k:0|1)=>1000*(Math.max(...poly.map(p=>p[k]))-Math.min(...poly.map(p=>p[k])));
  for(const k of [0,1] as const)expect(Math.abs(m.bboxMm[k]-size(k))).toBeLessThanOrEqual(policy().lengthToleranceMm.value);
 });

@@ -1,4 +1,5 @@
 """CIN03 (S-CAD): the measuring tool, on shapes built here with CadQuery. The tool and these shapes share the OpenCASCADE kernel; see README."""
+import hashlib
 import json
 import math
 import subprocess
@@ -6,8 +7,10 @@ import sys
 from pathlib import Path
 
 import cadquery as cq
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+POC = ROOT.parent / "manufacturing/fixtures/serve-cad-poc-v1"
 
 
 def export(shape, tmp, name="part"):
@@ -132,3 +135,13 @@ def test_a_shallow_hole_that_goes_on_as_a_groove_is_only_as_deep_as_it_closes(tm
     m = measure(export(shape, tmp_path))
     assert [(h["diameterMm"], h["lengthMm"], h["centerMm"]) for h in m["holes"]] == [(6.0, 3.0, [0.0, 0.0, 8.5])]
     assert [c["radiusMm"] for c in m["partialCylinders"]] == [3.0]
+
+
+@pytest.mark.parametrize("name", ["tray", "lidar-bracket"])
+def test_a_committed_step_measures_as_the_committed_measure(name):
+    """The committed measures were made on the Mac; the CI job runs this on x86-64 Linux. Exact: a difference there is a finding, not noise to tolerate."""
+    step = POC / "cad" / f"{name}.step"
+    want = json.loads((POC / "measures" / f"{hashlib.sha256(step.read_bytes()).hexdigest()}.json").read_bytes())
+    # added by `lab-manufacturing.mjs measure`, not by this tool
+    del want["file"], want["tool"]["lockSha256"], want["digest"]
+    assert measure(step) == want
