@@ -108,7 +108,8 @@ export async function verifyA0Directory(dir){
   if(!CASES_A0[id].notRun)issues.push(...d.issues);} // fail-closed: a missing or failed artifact is a problem even when the record states it honestly
  issues.push(...checkReleaseInput(join(dir,'inputs/r6')));
  {const recorded=readJson(dir,'sentinels.json'),at=listingAt(m.identity?.before?.sourceCommit);if(!recorded)issues.push('SENTINELS_MISSING');else if(!at)issues.push('SENTINEL_LISTING_UNREADABLE');
-  else try{if(JSON.stringify(collectSentinels(dir,at.listing))!==JSON.stringify(recorded))issues.push('SENTINELS_MISMATCH');}catch(e){issues.push(e.message);}}
+  else try{if(typeof recorded.platform!=='string'||!recorded.platform)issues.push('SENTINEL_PLATFORM_MISSING'); // TQ-04: a baseline must say where its values were made; never compared with the reader's host
+   if(JSON.stringify(collectSentinels(dir,at.listing,recorded.platform??null))!==JSON.stringify(recorded))issues.push('SENTINELS_MISMATCH');}catch(e){issues.push(e.message);}}
  const listed=new Set((m.artifacts??[]).map(a=>a.file));for(const f of evidenceInventory(dir))if(f.file!=='qualification.json'&&!listed.has(f.file))issues.push('ARTIFACT_UNLISTED:'+f.file);
  return [...new Set(issues)];
 }

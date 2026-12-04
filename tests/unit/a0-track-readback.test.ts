@@ -59,7 +59,7 @@ async function artifacts(dir:string){
  put(dir,'suites/ars-gateway/artifacts/arm-task-mock.json',{completedJobs:4});put(dir,'suites/ars-gateway/artifacts/serve-mock.json',{served:'1',endTick:900});
 }
 /** A complete, consistent A0 release record: every suite green, CLD10/CLD11 not_run by the table, the R6 record of the same tuple, sentinels.json from the listing at HEAD, every file listed. */
-async function a0Record(){
+async function a0Record(platform?:string){
  const d=tmp();await artifacts(d);
  const r6={schemaVersion:1,documentType:'sim-extension-qualification',release:'r6',recordKind:'release',accepted:false,acceptedBy:null,acceptedAt:null,identity:{before:{sourceCommit:HEAD}},lab:{commit:LAB},
   gates:{'G-VEN1':{status:'tested'},'G-CLOUD4':{status:'not_run'}},cases:{VEN01:{status:'tested'},CLD07:{status:'not_run',reason:'push_order_pending'}}};
@@ -69,7 +69,7 @@ async function a0Record(){
   campaign:null,performance:null,inputs:{r6Record:{file:'inputs/r6/qualification.json',sha256:sha(readFileSync(join(d,'inputs/r6/qualification.json')))}},suites,commands:[{id:'licenses',exitCode:0,process:'suites/licenses/process.json'}],
   externalGates:Object.fromEntries(Object.entries(EXTERNAL_GATES_A0).map(([g,needs])=>[g,{status:'blocked_external',accepted:false,needs}]))};
  m.artifactDispositions=(await collectA0ArtifactDispositions(d,m)).artifactDispositions;Object.assign(m,qualifyA0Structure({suites,lab:true,sourceCommit:HEAD,artifactDispositions:m.artifactDispositions}));
- put(d,'sentinels.json',JSON.stringify(collectSentinels(d,listingAt(HEAD).listing))+'\n');
+ put(d,'sentinels.json',JSON.stringify(collectSentinels(d,listingAt(HEAD).listing,platform))+'\n');
  m.artifacts=evidenceInventory(d);put(d,'qualification.json',JSON.stringify(m,null,2)+'\n');return {d,m};
 }
 
@@ -81,18 +81,40 @@ test('verifyA0Directory answers [] for a fully consistent A0 record (accepted:fa
  put(d,ARTIFACTS_A0.jointScore,{interfaceDigest:cell.handoff.digest,seed:7,served:'2',endTick:4800,handoffsPassed:1,handoffs:[],violations:[],complete:true,gaps:[]});
  expect(await verifyA0Directory(d)).toEqual(expect.arrayContaining(['JOINT_HANDOFFS_NOT_PASSED','ARTIFACT_DISPOSITION_MISMATCH:JNT02']));},120000);
 
-test('verifyTrackDirectory answers [] for a consistent arm track record once every tolerance is fixed, and refuses the same record while the committed listing has one unset',async()=>{
- const release=(await a0Record()).d,t=tmp();await artifacts(t);
+/** A consistent arm track record against `release`, made on `platform`, read with a seam listing whose tolerances are all fixed (never written to the repository). */
+async function trackRecord(release:string,platform?:string){
+ const t=tmp();await artifacts(t);
  for(const f of ['qualification.json','sentinels.json'])put(t,'inputs/release/'+f,readFileSync(join(release,f),'utf8'));
  const at=listingAt(HEAD),filled={...at.listing,sentinels:at.listing.sentinels.map((s:Row)=>s.compare==='tolerance'?{...s,tolerance:(s.tolerance??0)+1}:s)}; // the seam: fixed tolerances, never written to the repository
  const compared=filled.sentinels.filter((s:Row)=>s.track!=='arm'),stage=['ars-unit'];
  const suites=(tableA0().suites as Suite[]).filter(s=>['ars-unit','ars-gateway','cell-contracts','cell-runtime','joint','hif-unit'].includes(s.id)).map(s=>suite(t,s));
- const baseline=JSON.parse(readFileSync(join(release,'sentinels.json'),'utf8')),current=collectSentinels(t,{...filled,sentinels:compared});
+ const baseline=JSON.parse(readFileSync(join(release,'sentinels.json'),'utf8')),current=collectSentinels(t,{...filled,sentinels:compared},platform);
  const m:Record<string,unknown>={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a1',accepted:false,acceptedBy:null,acceptedAt:null,identity,lab,
   baseline:{file:'inputs/release/qualification.json',sha256:sha(readFileSync(join(t,'inputs/release/qualification.json')))},stageSuites:stage,suites,...jointGate(t,suites,HEAD),
   sentinelComparison:{listingSha256:at.sha256,compared:compared.map((s:Row)=>s.id),baseline:baseline.values,current:current.values,mismatches:[]}};
+ put(t,'sentinels.json',JSON.stringify(current)+'\n');
  m.artifacts=evidenceInventory(t);put(t,'qualification.json',JSON.stringify(m,null,2)+'\n');
+ return {t,filled,at,m};
+}
+test('verifyTrackDirectory answers [] for a consistent arm track record once every tolerance is fixed, and refuses the same record while the committed listing has one unset',async()=>{
+ const release=(await a0Record()).d,{t,filled,at,m}=await trackRecord(release);
  expect((m.gates as Record<string,{status:string}>)['G-JOINT1']!.status).toBe('tested');
  expect(await verifyTrackDirectory(t,filled)).toEqual([]);
  const unset=at.listing.sentinels.filter((s:Row)=>s.compare==='tolerance'&&s.tolerance===null).map((s:Row)=>s.id);
  expect(await verifyTrackDirectory(t)).toEqual(unset.length?['SENTINEL_TOLERANCE_UNSET:'+unset.join(',')]:[]);},120000);
+
+/** Rewrites one record's sentinels.json (undefined = remove its platform) and lists the new bytes, so only the platform rule can object. */
+function onPlatform(d:string,platform:string|undefined){
+ const m=JSON.parse(readFileSync(join(d,'qualification.json'),'utf8'));rmSync(join(d,'qualification.json'));
+ put(d,'sentinels.json',JSON.stringify({...JSON.parse(readFileSync(join(d,'sentinels.json'),'utf8')),platform})+'\n');
+ m.artifacts=evidenceInventory(d);put(d,'qualification.json',JSON.stringify(m,null,2)+'\n');
+}
+test('TQ-04 readback: a record made elsewhere reads back here; a release record without a platform does not',async()=>{
+ const {d}=await a0Record('testos-testarch');expect(await verifyA0Directory(d)).toEqual([]); // the reader never compares with its own host
+ onPlatform(d,undefined);expect(await verifyA0Directory(d)).toContain('SENTINEL_PLATFORM_MISSING');},120000);
+test('TQ-04 readback: a track record of another platform than its baseline, or without sentinels.json, does not read back',async()=>{
+ const release=(await a0Record('testos-testarch')).d,{t,filled}=await trackRecord(release,'testos-testarch');
+ expect(await verifyTrackDirectory(t,filled)).toEqual([]);
+ onPlatform(t,'testos-otherarch');expect(await verifyTrackDirectory(t,filled)).toEqual(['SENTINEL_PLATFORM_MISMATCH']);
+ onPlatform(t,undefined);expect(await verifyTrackDirectory(t,filled)).toContain('SENTINEL_PLATFORM_MISMATCH');
+ rmSync(join(t,'sentinels.json'));expect(await verifyTrackDirectory(t,filled)).toContain('SENTINELS_MISSING');},120000);

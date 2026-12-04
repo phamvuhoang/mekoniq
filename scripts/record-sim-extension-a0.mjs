@@ -3,7 +3,7 @@
 // (REG08), runs the closed suites in table order (`joint` before `ars-mujoco`) with LAB_A0_ARTIFACT_DIR = suites/<suite>/artifacts and LAB_A0_JOINT_REPORT = the joint suite's
 // joint-run-report.json, then reads the whole directory back through scripts/a0-readback.mjs. qualification.json is always `release:'a0'`, `recordKind:'release'`, `accepted:false`;
 // CLD10/CLD11 stay not_run until the branch push and the Cloud Run deploy are ordered. A track record as --r6-record is refused (RECORD_KIND_TRACK); sentinels.json (the sentinel values a track
-// record compares against, scripts/track-sentinels.json) is written beside qualification.json and listed in its inventory.
+// record compares against, scripts/track-sentinels.json, with the platform that made them) is written beside qualification.json and listed in its inventory.
 import {mkdir,writeFile,readFile,cp,lstat} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {join,resolve,dirname} from 'node:path';

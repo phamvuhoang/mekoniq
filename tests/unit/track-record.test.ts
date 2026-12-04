@@ -16,6 +16,7 @@ import {completionTick} from '../support/joint-handoff';
 
 type Row={id:string;track:string;artifact:string;path:string;compare:string;tolerance?:number|null};type Listing={schemaVersion:number;accepted:boolean;sentinels:Row[]};
 const listing=JSON.parse(readFileSync('scripts/track-sentinels.json','utf8')) as Listing;
+const HOST=process.platform+'-'+process.arch,ELSEWHERE='testos-testarch';
 const dirs:string[]=[];afterEach(()=>{for(const d of dirs.splice(0))rmSync(d,{recursive:true,force:true});});
 const tmp=()=>{const d=mkdtempSync(join(tmpdir(),'track-rec-'));dirs.push(d);return d;};
 const put=(dir:string,p:string,v:unknown)=>{mkdirSync(dirname(join(dir,p)),{recursive:true});writeFileSync(join(dir,p),JSON.stringify(v));};
@@ -61,7 +62,7 @@ test('sentinel values are read from the artifacts of a record; a missing artifac
  put(d,'suites/ars-gateway/artifacts/arm-task-mock.json',{completedJobs:4});put(d,'suites/ars-gateway/artifacts/serve-mock.json',{served:'1',endTick:900});
  put(d,'suites/ars-mujoco/artifacts/arm-task-nominal.json',{report:{},completedJobs:4,endTick:1319,maxPlaceOffsetM:0.00789});
  put(d,'suites/joint/artifacts/joint-handoff-score.json',{served:'2',handoffsPassed:2,endTick:4800});
- expect(collectSentinels(d,listing)).toEqual(base);
+ expect(collectSentinels(d,listing)).toEqual({...base,platform:HOST});expect(collectSentinels(d,listing,ELSEWHERE).platform).toBe(ELSEWHERE); // TQ-04: the values belong to the host that made them
  rmSync(join(d,'suites/joint/artifacts/joint-handoff-score.json'));expect(()=>collectSentinels(d,listing)).toThrow('SENTINEL_ARTIFACT_MISSING:suites/joint/artifacts/joint-handoff-score.json');});
 test('the A0 reader refuses a track record as its R6 input and a record without sentinels.json; the track reader refuses a signed or non-track record',async()=>{
  const a0=record({documentType:'sim-extension-qualification',release:'a0',recordKind:'release'},false);put(a0,'inputs/r6/qualification.json',{schemaVersion:1,documentType:'track-qualification',recordKind:'track'});
@@ -96,3 +97,9 @@ test('F5: the listing a record is read with is the one committed at its source c
  // a track record of that commit neither: the listing and its sha come from the commit
  const t=record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a1',identity:{before:{sourceCommit:before}},sentinelComparison:{listingSha256:listingAt(head).sha256}},false);
  expect(await verifyTrackDirectory(t)).toEqual(expect.arrayContaining(['SENTINEL_LISTING_UNREADABLE','SENTINEL_LISTING_CHANGED']));},120000);
+test('TQ-04: the track recorder refuses a baseline of another platform, or of none, before any suite starts',async()=>{
+ const run=(platform?:string)=>{const release=releaseDir();put(release,'sentinels.json',platform?{...base,platform}:base);
+  return recordTrack(['--track','arm','--stage','a1','--release-record',release,'--out',join(tmp(),'out'),'--suites','no-such-suite']);};
+ await expect(run(ELSEWHERE)).rejects.toThrow('SENTINEL_PLATFORM_MISMATCH');
+ await expect(run()).rejects.toThrow('SENTINEL_PLATFORM_MISMATCH');
+ await expect(run(HOST)).rejects.toThrow('UNKNOWN_SUITE:no-such-suite');}); // the same platform passes on to the next refusal

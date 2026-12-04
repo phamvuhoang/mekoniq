@@ -1,7 +1,8 @@
 // Track records (spec 03 §9, roadmap §5 TQ-01..TQ-06, plan 01 Task 14, REG08). A track record covers one stage of one track (`arm` or `serve`) on its branch: the stage's suites, the shared
 // gate G-JOINT1 (its four suites) and the sentinel values of the other track and of the joint cell (scripts/track-sentinels.json), compared with the sentinels.json of the latest release
 // record. The A0 release record is the first one carrying sentinels.json; before it no track record can be made. Counts compare equal; continuous values compare within a tolerance the
-// user fixes (null = unset: the recorder refuses with SENTINEL_TOLERANCE_UNSET). A track record is always `accepted:false`, is never signed (no acceptance.json beside it) and is refused
+// user fixes (null = unset: the recorder refuses with SENTINEL_TOLERANCE_UNSET). Values compare on the same platform only (TQ-04): every sentinels.json names the host that made it
+// (platform = process.platform-process.arch) and a track record on another platform than its baseline is refused (SENTINEL_PLATFORM_MISMATCH). A track record is always `accepted:false`, is never signed (no acceptance.json beside it) and is refused
 // wherever a release record is required (RECORD_KIND_TRACK). It never replaces a release record: pushing main, deploying and signing still need a full release record.
 import {mkdir,writeFile,readFile,cp,lstat} from 'node:fs/promises';
 import {existsSync,readFileSync} from 'node:fs';
@@ -17,6 +18,7 @@ import {closureIdentity} from './lab-irsim.mjs';
 import {PORTABLE_TOOL_PATHS} from './native-sim/tool-identity.mjs';
 import {sourceCommit as srcCommit,sourceDirty as srcDirty,labIdentity} from './repo-identity.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),sha=b=>createHash('sha256').update(b).digest('hex'),LISTING=join(root,'scripts/track-sentinels.json');
+const HOST_PLATFORM=process.platform+'-'+process.arch;
 const TRACKS=['arm','serve'],PRE_A0=['r1','r1.1','r2a','r2b','r3','r4','r5','r6'],BASELINE='inputs/release';
 const JOINT=GATES_A0['G-JOINT1'],JOINT_SUITES=[...new Set(JOINT.flatMap(id=>CASES_A0[id].suites))]; // cell-contracts, cell-runtime, joint, hif-unit
 const json=(dir,p)=>readJson(dir,p)??null; // missing or corrupt
@@ -26,12 +28,12 @@ const loadListing=()=>JSON.parse(readFileSync(LISTING,'utf8'));
 export function listingAt(commit){const b=bytesAt(commit,'scripts/track-sentinels.json');if(!b)return null;try{return {listing:JSON.parse(b.toString('utf8')),sha256:sha(b)};}catch{return null;}}
 /** Tolerance rows without a finite non-negative tolerance (null = the user has not fixed it yet). */
 const unsetOf=listing=>listing.sentinels.filter(s=>s.compare!=='equal'&&!(Number.isFinite(s.tolerance)&&s.tolerance>=0)).map(s=>s.id);
-/** The sentinel values of `listing` read from a record's artifacts. Throws SENTINEL_ARTIFACT_MISSING:<artifact> or SENTINEL_VALUE_MISSING:<id>. */
-export function collectSentinels(recordDir,listing=loadListing()){
+/** The sentinel values of `listing` read from a record's artifacts, labelled with the platform that produced them (the recorder's host; a reader passes the recorded one). Throws SENTINEL_ARTIFACT_MISSING:<artifact> or SENTINEL_VALUE_MISSING:<id>. */
+export function collectSentinels(recordDir,listing=loadListing(),platform=HOST_PLATFORM){
  const values={},files={};
  for(const s of listing.sentinels){const x=s.artifact in files?files[s.artifact]:(files[s.artifact]=json(recordDir,s.artifact));if(!x)throw Error('SENTINEL_ARTIFACT_MISSING:'+s.artifact);
   const v=num(s.path.split('.').reduce((o,k)=>o?.[k],x));if(v===null)throw Error('SENTINEL_VALUE_MISSING:'+s.id);values[s.id]=v;}
- return {schemaVersion:1,accepted:false,values};
+ return {schemaVersion:1,accepted:false,platform,values};
 }
 /** The rows a `track` record compares (the other track's and the joint rows): every one that moved, or is missing on either side. An unset tolerance passes only an equal value. */
 export function compareSentinels(baseline,current,listing,track){
@@ -71,6 +73,7 @@ export async function recordTrack(args,listing=loadListing()){
  if(out===root||out.startsWith(root+'/')||out===lab||out.startsWith(lab+'/'))throw Error('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');
  const refused=checkReleaseInput(release);if(refused.length)throw Error(refused.join(','));
  const baseline=json(release,'sentinels.json');if(!baseline)throw Error('BASELINE_SENTINELS_MISSING'); // a release record before A0: no track record yet
+ if(baseline.platform!==HOST_PLATFORM)throw Error('SENTINEL_PLATFORM_MISMATCH:baseline='+(baseline.platform??'unrecorded')+',host='+HOST_PLATFORM);
  const stage=o.suites.split(',');for(const id of stage)if(!SUITES_A0.some(s=>s.id===id))throw Error('UNKNOWN_SUITE:'+id);
  const compared=listing.sentinels.filter(s=>s.track!==o.track),need=new Set([...stage,...JOINT_SUITES,...compared.map(s=>s.artifact.split('/')[1])]),list=SUITES_A0.filter(s=>need.has(s.id)); // table order
  validateA0Selectors({suites:list},{source:root,lab});
@@ -85,7 +88,7 @@ export async function recordTrack(args,listing=loadListing()){
  const env={...process.env,LAB_V2_CLEAN_EXPORT:'1',PYTHONDONTWRITEBYTECODE:'1',PYTEST_ADDOPTS:'-p no:cacheprovider',NO_COLOR:'1',LAB_A0_JOINT_REPORT:join(out,ARTIFACTS_A0.jointReport)};delete env.FORCE_COLOR;
  const suites=await runA0Suites(list,{out,root,lab,env,signal:abort.signal});
  const after=identity(),identityStable=JSON.stringify(before)===JSON.stringify(after)&&labIdentity(root,lab).commit===labCommit&&!labIdentity(root,lab).dirty;
- let current=null;try{current=collectSentinels(out,{...listing,sentinels:compared});}catch(e){console.error(e.message);}
+ let current=null;try{current=collectSentinels(out,{...listing,sentinels:compared});await writeFile(join(out,'sentinels.json'),JSON.stringify(current)+'\n',{flag:'wx'});}catch(e){console.error(e.message);}
  const m={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:o.track,stage:o.stage,accepted:false,acceptedBy:null,acceptedAt:null,identity:{before,after,identityStable},
   lab:{commit:labCommit,dirty:!identityStable,pin:{sourceCommit:pin.sourceCommit,artifactSha256:pin.artifactSha256,portableToolsDigest:pin.portableToolsDigest,schemaHash:pin.schemaHash}},
   baseline:{file:BASELINE+'/qualification.json',sha256:sha(boundedEvidenceRead(out,BASELINE+'/qualification.json'))},stageSuites:stage,suites,...jointGate(out,suites,before.sourceCommit),
@@ -119,6 +122,9 @@ export async function verifyTrackDirectory(dir,seam){ // `seam`: a listing for t
  const moved=TRACKS.includes(m.track)?compareSentinels(base,current??{values:{}},listing,m.track):[];
  if(JSON.stringify(current?.values??null)!==JSON.stringify(c.current??null)||JSON.stringify(base?.values??null)!==JSON.stringify(c.baseline??null)||JSON.stringify(moved)!==JSON.stringify(c.mismatches))r.push('SENTINEL_COMPARISON_MISMATCH');
  for(const x of moved)r.push(x.code+':'+x.id);
+ const mine=json(dir,'sentinels.json');if(!mine)r.push('SENTINELS_MISSING');
+ else{if(typeof mine.platform!=='string'||mine.platform!==base?.platform)r.push('SENTINEL_PLATFORM_MISMATCH');
+  if(current&&JSON.stringify(collectSentinels(dir,{...listing,sentinels:compared},mine.platform??null))!==JSON.stringify(mine))r.push('SENTINELS_MISMATCH');}
  try{const listed=new Map((m.artifacts??[]).map(a=>[a.file,a.sha256]));for(const f of evidenceInventory(dir))if(f.file!=='qualification.json'&&listed.get(f.file)!==f.sha256)r.push('ARTIFACT_UNLISTED:'+f.file);}catch(e){r.push(e.message);}
  return [...new Set(r)];
 }
