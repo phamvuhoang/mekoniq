@@ -51,3 +51,13 @@ test('a broken base tree or manifest is returned as it is',()=>{
  expect(problems(TRAY_AND_BRACKET,{...base,id:'edited'}).map(p=>p.code)).toEqual(['DIGEST_MISMATCH']);
  const r=importCad(base,TRAY_AND_BRACKET,{});expect(r.ok).toBe(false);expect(r.ok?[]:r.problems.map(p=>p.code)).toContain('CAD_FILE_MISSING');
 });
+/** Two new nodes, x and y, under the parents given, declared in the order given. */
+const pair=(parents:{x:string;y:string},order:('x'|'y')[])=>manifestOf(order.map((id,i)=>({...bracket,nodeId:id,parentNodeId:parents[id],partNumber:`PN-${id}`,file:{...bracket.file!,path:`cad/${id}.step`,sha256:h(String(i+7))},source:null})),{id:'serve-cad-poc-v1'});
+test('a new node may hang under another new node, whatever the manifest order is',()=>{
+ for(const order of [['x','y'],['y','x']] as ('x'|'y')[][]){
+  const r=ok(pair({x:'serve',y:'x'},order));expect(node(r.tree,'x').parentNodeId).toBe('serve');expect(node(r.tree,'y').parentNodeId).toBe('x');expect(checkCadTree(r.tree)).toEqual([]);
+ }
+});
+test('new nodes that are their own ancestors are refused',()=>{
+ for(const m of [pair({x:'x',y:'serve'},['x','y']),pair({x:'y',y:'x'},['x','y'])])expect(problems(m).map(p=>p.code)).toContain('CAD_TREE_INVALID');
+});
