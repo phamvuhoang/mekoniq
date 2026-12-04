@@ -54,8 +54,8 @@ export function refuseTrackAcceptance(dir){
  const m=json(dir,'qualification.json');if(m?.recordKind!=='track'&&m?.documentType!=='track-qualification')return [];
  return existsSync(join(dir,'acceptance.json'))||m.accepted!==false||m.acceptedBy!=null||m.acceptedAt!=null?['TRACK_RECORD_SIGNED']:[];
 }
-/** G-JOINT1 from the suite entries and the JNT02 score artifact, through the same qualification core and adjust as the A0 table. */
-function jointGate(dir,suites,commit){
+/** G-JOINT1 from the suite entries and the JNT02 score artifact, through the same qualification core and adjust as the A0 table (exported for the reader's fixture tests). */
+export function jointGate(dir,suites,commit){
  const dispositions=Object.fromEntries(JOINT.map(id=>[id,{status:'tested',issues:[]}]));dispositions.JNT02=disposition(checkJointScore(readJson(dir,ARTIFACTS_A0.jointScore),interfaceDigestAt(commit)));
  return qualify({suites,lab:true,artifactDispositions:dispositions},{...tableA0(),cases:Object.fromEntries(JOINT.map(id=>[id,CASES_A0[id]])),gates:{'G-JOINT1':JOINT}});
 }
