@@ -43,8 +43,21 @@ test('requirements of every earlier scenario on every earlier set are what they 
 const EARLIER_IDS=['FD01','FD07','FD02','FD03','FD04','FD04-blocked','FD04-reopen','FD05-payload','FD05-battery','FD05-capability','FD05-binding','BV01','FD02-cups','CAMPAIGN-FD02-FD07-BV01-BV03','IR-FD01','IR-FD03','IR-FD04','IR-FD04-blocked','IR-FD07','IR-VEN-FD01','IR-VEN01','IR-VEN02','MJ-FD01','WB-FD01','WB-FD07','WB-BV01','MJ-CELL-BV01','MJ-BV01','MJ-TRAY01','MJ-BENCH-WHEEL','MJ-BENCH-ARM'];
 const EARLIER_SETS=['mock-default','mock-amr','simulation-default','coffee-simulation','engineering-rigid-v1','engineering-contact-v1','engineering-irsim-2d-v1','engineering-webots-3d-v1','engineering-webots-arm-v1','engineering-mujoco-arm-v1','engineering-mujoco-cell-v1','engineering-mujoco-bench-v1','engineering-mujoco-3d-v1'];
 test.each([[false,'86b2c118463b3db0e2abf11b6d1eaee2cfde7c6531dc2408cb516b93b80a9846'],[true,'ec8a12b89aa2d0960afb4d378eb319c8a8d43aca8ecdb3addbc3bbc423775756']])('the table of earlier scenarios on earlier sets is the frozen one (engineering %s)',(engineering,digest)=>{
- const now=requirementsByBackendSet(mujocoOn,{engineering});
- expect(hashJson(Object.fromEntries(EARLIER_IDS.map(id=>[id,Object.fromEntries(EARLIER_SETS.map(set=>[set,now[id]![set]!]))])))).toBe(digest);
+ const now=requirementsByBackendSet(mujocoOn,{engineering}),ECR={supported:false,required:[],reasonCodes:['ENGINEERING_CAPABILITY_REQUIRED']};
+ // R29 changed only the bundle:false simulation rows without engineering (they used to read ECR although the gateway admits them); read back that way, the frozen digest holds
+ const was=(set:string,v:unknown)=>{const s=mujocoOn.sets[set]!;return !engineering&&s.scenarioIds&&s.mode!=='mock'&&s.bundle===false?ECR:v;};
+ expect(hashJson(Object.fromEntries(EARLIER_IDS.map(id=>[id,Object.fromEntries(EARLIER_SETS.map(set=>[set,was(set,now[id]![set]!)]))])))).toBe(digest);
+});
+// R29 (WEB17): the engineering gate of a health row is the gateway's own create gate (scenarioIds and a bundle): a set that runs from the request's project (bundle:false) is
+// admitted without the engineering service, so its row must not say ENGINEERING_CAPABILITY_REQUIRED; a set that needs a compiled bundle still does
+test('without the engineering capability a bundle:false set reads as its backends allow, a bundle set stays ENGINEERING_CAPABILITY_REQUIRED',()=>{
+ const off=requirementsByBackendSet(mujocoOn,{engineering:false}),on=requirementsByBackendSet(mujocoOn,{engineering:true});
+ expect(off['MJ-ARM-PP01']![ARM_ONLY_SET_ID]).toEqual({supported:true,required:['mujoco_arm'],reasonCodes:[]});
+ expect(off['MJ-BV01']!['engineering-mujoco-arm-v1']).toMatchObject({supported:true,reasonCodes:[]});
+ const ECR={supported:false,required:[],reasonCodes:['ENGINEERING_CAPABILITY_REQUIRED']};
+ for(const [id,set] of [['IR-FD01','engineering-irsim-2d-v1'],['FD01','engineering-rigid-v1'],['BV01','engineering-contact-v1'],['MJ-FD01','engineering-mujoco-3d-v1'],['WB-FD01','engineering-webots-3d-v1']])expect(off[id]![set],`${id}/${set}`).toEqual(ECR);
+ for(const [id,row] of Object.entries(off))for(const [setId,v] of Object.entries(row)){const s=mujocoOn.sets[setId]!;
+  expect(v,`${id}/${setId}`).toEqual(s.scenarioIds&&s.mode!=='mock'&&s.bundle!==false?ECR:on[id]![setId]);}
 });
 test('ARM-PP01 on mock-arm is supported without the engineering capability',()=>{expect(requirementsByBackendSet(defaultCatalog)['ARM-PP01']!['mock-arm']).toEqual({supported:true,required:['mock_arm'],reasonCodes:[]});});
 test('scenario groups',()=>{const g=(id:string)=>scenarioGroup(scenarioRegistry.get(id)!,mujocoOn);

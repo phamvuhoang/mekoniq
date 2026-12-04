@@ -77,6 +77,23 @@ describe('readiness of the arm plant sets (no engine)', () => {
       portableChecks: async () => ['profile', 'model', 'fixture', 'clock', 'runner'].map((id) => ({ id, status: 'ready' as const, reasonCodes: [], evidenceRef: null })) });
     expect(ready.canStart).toBe(true);
   });
+  // R29 (WEB17): lab:mujoco runs without the engineering service. Health must say what POST /runs does: the MuJoCo arm sets (bundle:false) are usable, a bundle set is not
+  test('without the engineering service, health and POST /runs agree: the MuJoCo arm sets are supported and created, a bundle set is ENGINEERING_CAPABILITY_REQUIRED and refused', async () => {
+    const g = await startLabGateway({ port: 0, directory: await mujocoTemp('mj-noeng-'), sourceCommit: 'test-commit', schemaHash: 'a'.repeat(64), v2: { catalog: installed('mujoco_arm'), enabledBackends: ['mock_amr', 'mock_coffee', 'mujoco_arm'],
+      simulationFactory: async (_input, providers) => { await mkdir(providers.directory, { recursive: true }); const id = randomUUID(); return { id, snapshot: async () => ({ run: { id, status: 'ready', runRevision: 0 }, tick: 0 }), close: async () => {} } as unknown as ScenarioRun; },
+      portableChecks: async () => ['model', 'clock', 'fixture', 'profile', 'runner'].map((id) => ({ id, status: 'ready' as const, reasonCodes: [], evidenceRef: 'test-double' })) } });
+    gateways.push(g);
+    const health = await (await fetch(g.url + '/lab/v2/health')).json(), bySet = health.scenarioRequirementsByBackendSet;
+    expect(health.capabilities).not.toContain('engineering_bundle_v1');
+    expect(bySet['MJ-ARM-PP01']['engineering-mujoco-arm-only-v1']).toEqual({ supported: true, required: ['mujoco_arm'], reasonCodes: [] });
+    expect(bySet['MJ-BV01']['engineering-mujoco-arm-v1']).toMatchObject({ supported: true, reasonCodes: [] });
+    expect(bySet['IR-FD01']['engineering-irsim-2d-v1']).toEqual({ supported: false, required: [], reasonCodes: ['ENGINEERING_CAPABILITY_REQUIRED'] });
+    const paired = await fetch(g.url + '/lab/v2/sessions', { method: 'POST', headers: { origin: 'http://127.0.0.1:4175', 'content-type': 'application/json' }, body: JSON.stringify({ token: g.issuePairingToken() }) });
+    const h = { cookie: paired.headers.get('set-cookie')!.split(';')[0]!, origin: 'http://127.0.0.1:4175', 'content-type': 'application/json', 'x-csrf-token': String((await paired.json()).csrfToken) };
+    const create = async (scenarioId: string, backendSetId: string, project: unknown) => { const r = await fetch(g.url + '/lab/v2/runs', { method: 'POST', headers: h, body: JSON.stringify({ project, scenarioId, scenarioRevision: 1, seed: 42, mode: 'simulation', access: 'simulated', backendSetId, runtimeIdentity: { sourceCommit: 'test-commit', schemaHash: 'a'.repeat(64) } }) }); return { status: r.status, body: await r.json() }; };
+    expect((await create('MJ-BV01', 'engineering-mujoco-arm-v1', xarmProject())).status).toBe(201);
+    expect(await create('IR-FD01', 'engineering-irsim-2d-v1', coffeeProject())).toEqual({ status: 422, body: { error: 'ENGINEERING_REF_REQUIRED', reasonCodes: ['ENGINEERING_REF_REQUIRED'] } });
+  });
   test('the mock BV01 and the Webots WB-BV01 readiness rows are exactly what they were', async () => {
     expect(rows(await collectReadiness({ scenarioId: 'BV01', backendSetId: 'mock-default', project: coffeeProject() }, { enabledBackends: ['mock_amr', 'mock_coffee', 'mock_arm'] }))).toEqual([
       ['scenario', 'ready', []], ['backend-set', 'ready', []], ['host', 'ready', []], ['protocol', 'ready', []], ['model', 'ready', []], ['clock', 'ready', []], ['fixture', 'ready', []], ['profile', 'ready', []],
