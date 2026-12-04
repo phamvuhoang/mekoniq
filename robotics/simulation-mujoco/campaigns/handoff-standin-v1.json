@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "id": "handoff-standin-v1",
+  "revision": 1,
+  "scenarioId": "MJ-ARM-PP01",
+  "seed": 7,
+  "calibration": "not_calibrated",
+  "provenance": "assumed",
+  "accepted": false,
+  "note": "HIF04 (A0 spec §7.6): MJ-ARM-PP01 onto the receiver stand-in moved by each run's offset, in the station frame. Offsets are multiples of the handoff interface's own numbers (radial: centerToleranceM at angleDeg from station +x; height: topHeightToleranceM; lateral: region.halfExtentM[1] along station +y), so a new interface revision moves the runs with it. Runs 1-11 must conform; run 12 must fail its first place with RELEASE_NOT_ON_RECEIVER.",
+  "runs": [
+    {
+      "id": "run-01",
+      "offset": {
+        "kind": "nominal"
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-02",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 0,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-03",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 45,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-04",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 90,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-05",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 135,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-06",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 180,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-07",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 225,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-08",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 270,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-09",
+      "offset": {
+        "kind": "radial",
+        "angleDeg": 315,
+        "ofCenterTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-10",
+      "offset": {
+        "kind": "height",
+        "ofTopHeightTolerance": 1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-11",
+      "offset": {
+        "kind": "height",
+        "ofTopHeightTolerance": -1
+      },
+      "expect": "conform"
+    },
+    {
+      "id": "run-12",
+      "offset": {
+        "kind": "lateral",
+        "ofRegionHalfWidth": 1.2
+      },
+      "expect": "fail_release"
+    }
+  ]
+}
