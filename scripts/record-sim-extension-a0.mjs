@@ -39,7 +39,7 @@ export async function recordA0(args){
  const table=tableA0();
  if(o.plan){let missingSelectors=[];try{validateA0Selectors(table,{source:root,lab:resolve(o.lab??join(root,'apps/lab'))});}catch(e){missingSelectors=e.message.replace(/^A0_SELECTOR_MISSING:/,'').split(',');}
   console.log(JSON.stringify({release:'a0',recordKind:'release',suites:table.suites.map(s=>({id:s.id,repo:s.repo,kind:s.kind,...s.files?{files:s.files}:{command:s.command}})),cases:table.cases,gates:table.gates,externalGates:EXTERNAL_GATES_A0,
-   artifacts:ARTIFACTS_A0,inputs:['r6-record'],missingSelectors,note:'REG08 needs the R6 record of this exact tuple; CLD10/CLD11 are not_run by the table until a branch push and a Cloud Run deploy are ordered; ARS05 runs the whole MuJoCo arm task file (R17); nothing is accepted'},null,1));return 0;}
+   artifacts:ARTIFACTS_A0,inputs:['r6-record'],missingSelectors,note:'REG08 needs the R6 record of this exact tuple; CLD10/CLD11 are not_run by the table until a branch push and a Cloud Run deploy are ordered; ARS05 also runs the spec-literal grip injection suite ars-mujoco-grip, expected red until the spec is decided (R24); nothing is accepted'},null,1));return 0;}
  for(const key of ['out','r6-record'])if(!o[key])throw Error('MISSING_OPTION:--'+key);
  const out=resolve(o.out),lab=resolve(o.lab??join(root,'apps/lab'));if(existsSync(out))throw Error('OUT_EXISTS');if(out===root||out.startsWith(root+'/')||out===lab||out.startsWith(lab+'/'))throw Error('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');
  {const refused=checkReleaseInput(resolve(o['r6-record']));if(refused.length)throw Error(refused.join(','));} // a track record never stands in for the R6 release record

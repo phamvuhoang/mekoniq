@@ -1,5 +1,5 @@
 // A0 Task 11 (ARS04-ARS07): MJ-ARM-PP01 through the flag-on MuJoCo provider's dispatcher (navigation2d/readiness.ts simulationFactory) on the real MuJoCo 3.17.0 (.venv-mujoco): two contact-grip
-// cycles onto the receiver stand-in, every handoff clause passing, repeatable by seed; slippery pads and a killed worker end the run with the job outcomes of T-D28 and no resend; nothing of the AMR
+// cycles onto the receiver stand-in, every handoff clause passing, repeatable by seed; slippery pads and a killed worker end the run without a completed pick and with no resend; nothing of the AMR
 // is created; the grip and release block equals the joint path's; cancel returns the engine slot. Fault variants are runtime options set here in code, never request fields.
 import { afterEach, describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -62,16 +62,7 @@ describe.skipIf(!mujocoReady)('MJ-ARM-PP01 on the real MuJoCo arm', () => {
       maxPlaceOffsetM: Math.max(...a.armTask.jobs.filter((j) => j.program === 'cup-place').map((j) => j.place!.offsetFromStationM!)) });
   }, 600_000);
 
-  // SPEC FINDING (A0 ARS05): on the real engine low pad friction never yields GRIP_NOT_FORMED (see docs/implementation/arm-track/status-a0.md); expected red until the spec is decided.
-  test('ARS05: slippery pads fail the pick with GRIP_NOT_FORMED although the program completed, and skip the place', async () => {
-    const gw = await mujocoGateway({ padFrictionOverride: 0.01 }), { run } = await open(gw), { view, report } = await finish(run);
-    console.log('ARS05 slip', JSON.stringify({ tick: view.tick, attention: view.attention, ...table(report.armTask) }));
-    expect(view.run.status).toBe('needs_attention');
-    expect(report.armTask.jobs.map((j) => [j.jobId, j.status, j.reasonCode])).toEqual([['pick-1', 'failed', 'GRIP_NOT_FORMED'], ['place-1', 'skipped', null], ['pick-2', 'skipped', null], ['place-2', 'skipped', null]]);
-    expect(report.armTask.jobs[0]!.grip).toMatchObject({ objectPresent: false }); expect(report.armTask.jobs[1]!.commandId).toBeNull(); // the place was never sent
-    expect(view.attention).toEqual([expect.objectContaining({ reason: 'GRIP_NOT_FORMED', subjectId: 'pick-1' })]);
-  }, 600_000);
-
+  // The spec-literal GRIP_NOT_FORMED test (expected red, SPEC FINDING) lives alone in mujoco-arm-grip-injection.test.ts (ruling R24), so this file stays green for ARS04/06/07.
   // What holds with slippery pads whatever the failure code (ruling R17): the pick does not complete, the run waits for a person, no later job is ever sent and nothing reaches the engine after the end.
   test.each([0.01, 0.1])('ARS05 safety: with pad friction %s the pick does not complete, the place is never sent and nothing is resent', async (friction) => {
     const gw = await mujocoGateway({ padFrictionOverride: friction }), counter = countingSpawn(), { run } = await open(gw, 7, counter.spawn), { view, report } = await finish(run);

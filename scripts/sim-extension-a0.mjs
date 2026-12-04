@@ -1,6 +1,7 @@
 // A0 structural table (spec 03 §10, plan 01 Task 13): 21 cases and the six gates of A0 (arm standalone and the handoff contract), each case naming the suites that must be green.
 // Same immutable qualification core as R4–R6 (`qualify`). What this table does NOT do: it does not record anything. REG08 reads the R6 record of the same tuple; CLD10/CLD11 need a branch push
-// and a Cloud Run deploy order and stay `not_run` until those exist. ARS05 selects the whole MuJoCo arm task file, its spec-literal slippery test included (ruling R17). Nothing here is `accepted`.
+// and a Cloud Run deploy order and stay `not_run` until those exist. ARS05 selects the whole MuJoCo arm task file and the spec-literal grip injection file
+// (`ars-mujoco-grip`, its expected-red GRIP_NOT_FORMED test kept alone so it fails ARS05 only, ruling R24) plus the mock receiver-absent fault (`ars-unit`). Nothing here is `accepted`.
 import {statSync} from 'node:fs';
 import {join} from 'node:path';
 import {qualify,checkQualification} from './irsim-qualification.mjs';
@@ -19,6 +20,7 @@ export const SUITES_A0=[
  R2B('cell-contracts'),R2B('cell-runtime'),
  V('joint',['tests/integration/joint-handoff.test.ts']),
  V('ars-mujoco',['tests/integration/mujoco-arm-task.test.ts']),
+ V('ars-mujoco-grip',['tests/integration/mujoco-arm-grip-injection.test.ts']),
  V('hif-standin',['tests/integration/mujoco-handoff-standin.test.ts']),
  V('track-unit',['tests/unit/track-record.test.ts']),
  V('web-unit',['tests/unit/scenario-groups.test.ts','tests/unit/arm-task-report.test.ts','tests/unit/samples.test.ts'],'lab'),
@@ -26,7 +28,7 @@ export const SUITES_A0=[
  P('e2e-arm-groups','arm-groups.spec.ts'),P('e2e-arm-sample','arm-sample-offline.spec.ts'),
 ];
 export const CASES_A0={
- ARS01:{suites:['ars-unit']},ARS02:{suites:['ars-unit']},ARS03:{suites:['ars-unit','ars-gateway']},ARS04:{suites:['ars-mujoco']},ARS05:{suites:['ars-mujoco']},ARS06:{suites:['ars-mujoco']},ARS07:{suites:['ars-unit','ars-mujoco']},
+ ARS01:{suites:['ars-unit']},ARS02:{suites:['ars-unit']},ARS03:{suites:['ars-unit','ars-gateway']},ARS04:{suites:['ars-mujoco']},ARS05:{suites:['ars-unit','ars-mujoco','ars-mujoco-grip']},ARS06:{suites:['ars-mujoco']},ARS07:{suites:['ars-unit','ars-mujoco']},
  HIF01:{suites:['hif-unit']},HIF02:{suites:['hif-unit']},HIF03:{suites:['hif-unit']},HIF04:{suites:['hif-unit','hif-standin']},
  JNT01:{suites:['cell-contracts','cell-runtime']},JNT02:{suites:['joint']},JNT03:{suites:['hif-unit']},JNT04:{suites:['hif-unit']},
  WEB17:{suites:['e2e-arm-journey']},WEB18:{suites:['web-unit','e2e-arm-groups']},WEB19:{suites:['e2e-arm-sample']},
