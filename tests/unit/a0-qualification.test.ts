@@ -1,0 +1,98 @@
+// A0 Task 13: the A0 qualification table (spec §10), its artifact reader and the recorder's refusals before any suite starts. Nothing here records or accepts anything.
+import {afterEach,expect,test} from 'vitest';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname,join,resolve} from 'node:path';
+// @ts-expect-error plain ESM script
+import {SUITES_A0,CASES_A0,GATES_A0,EXTERNAL_GATES_A0,ARTIFACTS_A0,tableA0,qualifyA0Structure,validateA0Selectors} from '../../scripts/sim-extension-a0.mjs';
+// @ts-expect-error plain ESM script
+import {SUITES_R2B} from '../../scripts/sim-extension-r2b.mjs';
+// @ts-expect-error plain ESM script
+import {checkJointScore,checkStandin,checkNominal,collectA0ArtifactDispositions,verifyA0Directory} from '../../scripts/a0-readback.mjs';
+// @ts-expect-error plain ESM script
+import {recordA0} from '../../scripts/record-sim-extension-a0.mjs';
+import {readArmCellFixture} from '../../packages/lab-runtime/src/v2/armtask/fixture';
+import {createArmTaskRun} from '../../packages/lab-runtime/src/v2/armtask/runner';
+import type {ArmTaskReportV1} from '../../packages/lab-runtime/src/v2/armtask/report';
+
+type Suite={id:string;kind:string;repo:string;files?:string[];command?:string[]};type Input={suites:Record<string,unknown>[]}&Record<string,unknown>;
+const cell=readArmCellFixture(resolve('robotics/simulation-mujoco')),DIGEST=cell.handoff.digest,HEAD=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const dirs:string[]=[];afterEach(()=>{for(const d of dirs.splice(0))rmSync(d,{recursive:true,force:true});});
+const tmp=()=>{const d=mkdtempSync(join(tmpdir(),'a0-qual-'));dirs.push(d);return d;};
+const put=(dir:string,p:string,v:unknown)=>{mkdirSync(dirname(join(dir,p)),{recursive:true});writeFileSync(join(dir,p),typeof v==='string'?v:JSON.stringify(v));};
+const allGreen:Input={suites:(SUITES_A0 as Suite[]).map(s=>({id:s.id,kind:s.kind,exitCode:0,result:{summary:{passed:3,failed:0,skipped:0,total:3}}})),lab:true,sourceCommit:'a'.repeat(40),
+ artifactDispositions:Object.fromEntries(Object.keys(CASES_A0).map(id=>[id,{status:'tested',issues:[]}]))};
+const withSuite=(i:Input,id:string,over:object):Input=>({...i,suites:i.suites.map(s=>s.id===id?{...s,...over}:s)});
+const status=(q:{gates:Record<string,{status:string}>})=>Object.fromEntries(Object.entries(q.gates).map(([g,x])=>[g,x.status]));
+const goodScore={interfaceDigest:DIGEST,seed:7,served:'2',handoffs:[],violations:[],complete:true,gaps:[]};
+const goodStandin={campaignId:'handoff-standin-v1',interfaceDigest:DIGEST,accepted:false,maxPlaceOffsetM:0.0079,cases:Array.from({length:12},(_,i)=>({id:`run-${String(i+1).padStart(2,'0')}`,verdict:'pass',reasons:[]}))};
+async function mockNominal(){ // a real ArmTaskReportV1 from ARM-PP01 on the mock plant, labelled as the MuJoCo scenario the reader requires
+ const d=tmp(),r=await createArmTaskRun({project:cell.project,scenarioId:'ARM-PP01',scenarioRevision:1,seed:42,mode:'mock',access:'simulated',backendSetId:'mock-arm',sourceCommit:'test'},{directory:join(d,'run'),enabledBackends:['mock_arm']});
+ try{let v=await r.start();while(v.run.status==='running'){const s=await r.snapshot();v=await r.action({actionId:`step-${s.run.runRevision}`,expectedRevision:s.run.runRevision,kind:'step',payload:{ticks:500}});}
+  const report=((await r.report()) as unknown as {armTask:ArmTaskReportV1}).armTask;report.scenario.id='MJ-ARM-PP01';return {report,completedJobs:4,endTick:v.tick,maxPlaceOffsetM:0.0079};}finally{await r.close().catch(()=>{});}
+}
+
+test('every case of spec §10 has a row and every gate its cases',()=>{expect(Object.keys(CASES_A0).sort()).toEqual(['ARS01','ARS02','ARS03','ARS04','ARS05','ARS06','ARS07','CLD10','CLD11','HIF01','HIF02','HIF03','HIF04','JNT01','JNT02','JNT03','JNT04','REG08','WEB17','WEB18','WEB19']);
+ expect(Object.keys(GATES_A0)).toEqual(['G-ARM1','G-HIF1','G-JOINT1','G-WEB5','G-REG8','G-CLOUD5']);expect(Object.values(GATES_A0).flat().sort()).toEqual(Object.keys(CASES_A0).sort());});
+test('all suites green gives five tested gates and G-CLOUD5 not_run; nothing is accepted',()=>{const q=qualifyA0Structure(allGreen);expect(status(q)).toEqual({'G-ARM1':'tested','G-HIF1':'tested','G-JOINT1':'tested','G-WEB5':'tested','G-REG8':'tested','G-CLOUD5':'not_run'});
+ for(const g of Object.values(q.gates as Record<string,{accepted:boolean}>))expect(g.accepted).toBe(false);
+ expect(q.cases.CLD10.reason).toMatch(/^push_order_pending: /);expect(q.cases.CLD11.reason).toMatch(/^deploy_order_pending: /);
+ expect(Object.keys(EXTERNAL_GATES_A0)).toEqual(['G-ARM-HW','G-HIF-HW']);});
+test('a failed joint suite fails G-JOINT1 and nothing else',()=>{const q=qualifyA0Structure(withSuite(allGreen,'joint',{exitCode:1}));expect(q.gates['G-JOINT1'].status).toBe('failed');
+ for(const g of ['G-ARM1','G-HIF1','G-WEB5','G-REG8'])expect(q.gates[g].status,g).toBe('tested');});
+test('a suite that ran no test never passes a case; a failed or missing artifact downgrades only its case',()=>{
+ expect(qualifyA0Structure(withSuite(allGreen,'hif-standin',{result:{summary:{passed:0,failed:0,skipped:0,total:0}}})).cases.HIF04.status).toBe('not_run');
+ const q=qualifyA0Structure({...allGreen,artifactDispositions:{...allGreen.artifactDispositions as object,JNT02:{status:'failed',issues:['JOINT_SCORE_VIOLATION']},HIF04:{status:'not_run',issues:['ARTIFACT_MISSING:x']}}});
+ expect([q.cases.JNT02.status,q.gates['G-JOINT1'].status,q.cases.HIF04.status,q.gates['G-HIF1'].status,q.gates['G-ARM1'].status]).toEqual(['failed','failed','not_run','not_run','tested']);});
+test('R17: ARS05 runs the whole MuJoCo arm task file, so the spec-literal slippery test is selected and a red file fails G-ARM1',()=>{
+ const suites=(CASES_A0.ARS05.suites as string[]).map(id=>(SUITES_A0 as Suite[]).find(s=>s.id===id)!);expect(suites.map(s=>s.id)).toEqual(['ars-mujoco']);
+ expect(Object.keys(suites[0]!).sort()).toEqual(['files','id','kind','repo']); // no test-name filter of any kind
+ expect(suites[0]!.files).toEqual(['tests/integration/mujoco-arm-task.test.ts']);
+ const text=readFileSync('tests/integration/mujoco-arm-task.test.ts','utf8');
+ expect(text).toContain("test('ARS05: slippery pads fail the pick with GRIP_NOT_FORMED although the program completed, and skip the place'");
+ const q=qualifyA0Structure(withSuite(allGreen,'ars-mujoco',{exitCode:1,result:{summary:{passed:7,failed:1,skipped:0,total:8}}}));expect([q.cases.ARS05.status,q.gates['G-ARM1'].status]).toEqual(['failed','failed']);});
+test('the cell suites are the R2b table\'s own lists',()=>{for(const id of ['cell-contracts','cell-runtime'])expect((SUITES_A0 as Suite[]).find(s=>s.id===id)!.files).toBe((SUITES_R2B as Suite[]).find(s=>s.id===id)!.files);});
+test('joint runs before ars-mujoco; the artifacts sit under suites/<suite>/artifacts/',()=>{const ids=(tableA0().suites as Suite[]).map(s=>s.id);expect(ids.indexOf('joint')).toBeLessThan(ids.indexOf('ars-mujoco'));
+ for(const p of Object.values(ARTIFACTS_A0) as string[])expect(p).toMatch(/^suites\/[a-z0-9-]+\/artifacts\/[a-z0-9-]+\.json$/);
+ expect(ARTIFACTS_A0).toEqual({nominal:'suites/ars-mujoco/artifacts/arm-task-nominal.json',standin:'suites/hif-standin/artifacts/handoff-standin-v1.json',jointScore:'suites/joint/artifacts/joint-handoff-score.json',jointReport:'suites/joint/artifacts/joint-run-report.json'});});
+test('every selector names a real file, except the ones later tasks add (track-unit, Lab unit, e2e specs)',()=>{
+ const later=new Set(['source:tests/unit/track-record.test.ts','lab:tests/unit/scenario-groups.test.ts','lab:tests/unit/arm-task-report.test.ts','lab:tests/unit/samples.test.ts','lab:tests/e2e/mujoco-arm-task.spec.ts','lab:tests/e2e/arm-groups.spec.ts','lab:tests/e2e/arm-sample-offline.spec.ts']);
+ let missing:string[]=[];try{validateA0Selectors(tableA0(),{source:resolve('.'),lab:resolve('apps/lab')});}catch(e){missing=(e as Error).message.replace(/^A0_SELECTOR_MISSING:/,'').split(',');}
+ for(const m of missing)expect(later.has(m),m).toBe(true);
+ expect(()=>validateA0Selectors({suites:[{id:'x',repo:'source',kind:'vitest',files:['tests/unit/nope.test.ts']}]},{source:resolve('.')})).toThrow('A0_SELECTOR_MISSING:source:tests/unit/nope.test.ts');});
+test('JNT02 artifact: complete, no violation, served 2, the interface of the recorded commit',()=>{
+ expect(checkJointScore(goodScore,DIGEST)).toEqual([]);
+ expect(checkJointScore({...goodScore,violations:[{clause:'receiver.center'}]},DIGEST)).toEqual(['JOINT_SCORE_VIOLATION']);
+ expect(checkJointScore({...goodScore,complete:false},DIGEST)).toEqual(['JOINT_SCORE_INCOMPLETE']);
+ expect(checkJointScore({...goodScore,interfaceDigest:'b'.repeat(64)},DIGEST)).toEqual(['JOINT_INTERFACE_MISMATCH']);
+ expect(checkJointScore(goodScore,null)).toEqual(['HANDOFF_INTERFACE_UNREADABLE']);
+ expect(checkJointScore(null,DIGEST,'p')).toEqual(['ARTIFACT_MISSING:p']);});
+test('HIF04 artifact: the whole unfiltered campaign, twelve cases pass, the interface of the recorded commit, never accepted',()=>{
+ expect(checkStandin(goodStandin,DIGEST)).toEqual([]);
+ expect(checkStandin({...goodStandin,only:['run-01']},DIGEST)).toEqual(['STANDIN_FILTERED']);
+ expect(checkStandin({...goodStandin,cases:goodStandin.cases.slice(0,11)},DIGEST)).toEqual(['STANDIN_PARTIAL']);
+ expect(checkStandin({...goodStandin,cases:goodStandin.cases.map((c,i)=>i===5?{...c,verdict:'fail'}:c)},DIGEST)).toEqual(['STANDIN_CASE_NOT_PASS:run-06']);
+ expect(checkStandin({...goodStandin,interfaceDigest:'b'.repeat(64)},DIGEST)).toEqual(['STANDIN_INTERFACE_MISMATCH']);
+ expect(checkStandin({...goodStandin,accepted:true},DIGEST)).toEqual(['STANDIN_ACCEPTED']);});
+test('ARS04 artifact: the wrapper\'s report is schema-valid with its four jobs completed',async()=>{
+ const n=await mockNominal();expect(await checkNominal(n,DIGEST)).toEqual([]);
+ expect((await checkNominal({...n,report:{...n.report,orderId:'x'}},DIGEST))[0]).toMatch(/^NOMINAL_SCHEMA:/);
+ expect(await checkNominal({...n,report:{...n.report,jobs:n.report.jobs.map((j,i)=>i===3?{...j,status:'failed',reasonCode:'RELEASE_NOT_ON_RECEIVER'}:j)}},DIGEST)).toEqual(['NOMINAL_JOB_NOT_COMPLETED:place-2','NOMINAL_SUMMARY_MISMATCH']); // the summary still says 4
+ expect(await checkNominal({...n,completedJobs:3},DIGEST)).toEqual(['NOMINAL_SUMMARY_MISMATCH']);
+ expect(await checkNominal(n,'b'.repeat(64))).toEqual(['NOMINAL_INTERFACE_MISMATCH']);
+ expect(await checkNominal(n.report,DIGEST)).toEqual(['NOMINAL_NOT_A_WRAPPER']);});
+test('the reader refuses a record whose joint score has a violation, a missing artifact, or accepted:true',async()=>{
+ const base=(over:Record<string,unknown>={})=>{const d=tmp();put(d,'qualification.json',{schemaVersion:1,documentType:'sim-extension-qualification',release:'a0',recordKind:'release',accepted:false,acceptedBy:null,acceptedAt:null,identity:{before:{sourceCommit:HEAD}},...over});
+  put(d,ARTIFACTS_A0.standin,goodStandin);put(d,ARTIFACTS_A0.jointScore,goodScore);put(d,ARTIFACTS_A0.jointReport,{manifest:{armProgram:{programs:{contact:{}}}}});return d;};
+ const violated=base();put(violated,ARTIFACTS_A0.jointScore,{...goodScore,violations:[{clause:'giver.hold'}]});
+ expect(await verifyA0Directory(violated)).toContain('JOINT_SCORE_VIOLATION');expect(await verifyA0Directory(base())).not.toContain('JOINT_SCORE_VIOLATION');
+ const missing=base();rmSync(join(missing,ARTIFACTS_A0.standin));expect(await verifyA0Directory(missing)).toContain('ARTIFACT_MISSING:'+ARTIFACTS_A0.standin);
+ expect((await collectA0ArtifactDispositions(missing,{identity:{before:{sourceCommit:HEAD}}})).artifactDispositions.HIF04.status).toBe('not_run');
+ expect(await verifyA0Directory(base({accepted:true,acceptedBy:'someone',acceptedAt:'2026-12-04T00:00:00Z'}))).toContain('RECORD_ACCEPTED');
+ expect(await verifyA0Directory(base({recordKind:'track'}))).toContain('RECORD_KIND_NOT_RELEASE');},120000);
+test('the recorder refuses before any suite starts: unknown or missing options, an existing output, an output inside the repositories',async()=>{
+ await expect(recordA0(['--bogus','x'])).rejects.toThrow('INVALID_OPTION:--bogus');
+ await expect(recordA0(['--out',join(tmp(),'new')])).rejects.toThrow('MISSING_OPTION:--r6-record');
+ await expect(recordA0(['--out',tmp(),'--r6-record',tmp()])).rejects.toThrow('OUT_EXISTS');
+ await expect(recordA0(['--out',resolve('a0-record-must-not-exist'),'--r6-record',tmp()])).rejects.toThrow('OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES');});

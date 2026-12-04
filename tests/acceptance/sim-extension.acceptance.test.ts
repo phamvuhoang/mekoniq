@@ -10,6 +10,10 @@ import {verifyR5Directory} from '../../scripts/r5-readback.mjs';
 import {verifyR6Directory} from '../../scripts/r6-readback.mjs';
 // @ts-expect-error plain ESM script without types
 import {GATES_R6,EXTERNAL_GATES_R6} from '../../scripts/sim-extension-r6.mjs';
+// @ts-expect-error mandatory asynchronous A0 artifact readback
+import {verifyA0Directory} from '../../scripts/a0-readback.mjs';
+// @ts-expect-error plain ESM script without types
+import {GATES_A0,EXTERNAL_GATES_A0} from '../../scripts/sim-extension-a0.mjs';
 // @ts-expect-error plain ESM script without types
 import {GATES_R4,CLOSING_GATES_R4} from '../../scripts/sim-extension-r4.mjs';
 import {GATES_R5,CLOSING_GATES_R5,CUTTABLE_R5,checkR5Closing} from '../../scripts/sim-extension-r5.mjs';
@@ -29,16 +33,16 @@ type Manifest=Record<string,any>; // eslint-disable-line @typescript-eslint/no-e
 const dir=process.env.LAB_SIMEXT_EVIDENCE_DIR?resolve(process.env.LAB_SIMEXT_EVIDENCE_DIR):null;
 const read=(p:string)=>{const f=join(dir!,p);return existsSync(f)?readFileSync(f):null;};
 const SIMEXT='docs/implementation/evidence/sim-extension',IRSIM='docs/implementation/evidence/linkforge-irsim';
-const NO_CAMPAIGN=['r1.1','r2a','r2b','r3','r4','r5','r6'];
+const NO_CAMPAIGN=['r1.1','r2a','r2b','r3','r4','r5','r6','a0'];
 const manifest=():Manifest=>{const b=read('qualification.json');if(!b)throw new Error(`EVIDENCE_MISSING: ${dir}/qualification.json (record with node scripts/record-sim-extension.mjs --release r1 --out <new dir> ...)`);return JSON.parse(b.toString('utf8'));};
 
 test('a candidate directory is named and holds a qualification record',()=>{
  expect(dir,'EVIDENCE_MISSING: set LAB_SIMEXT_EVIDENCE_DIR to a recorded candidate directory').toBeTruthy();
  expect(manifest()).toMatchObject({schemaVersion:1,documentType:'sim-extension-qualification'});
- expect(['r1','r1.1','r2a','r2b','r3','r4','r5','r6']).toContain(manifest().release);
+ expect(['r1','r1.1','r2a','r2b','r3','r4','r5','r6','a0']).toContain(manifest().release);
 });
 test('the record is complete and consistent with every file beside it (fail-closed check shared with the recorder)',async()=>{
- expect(manifest().release==='r3'?await verifyR3Directory(dir):manifest().release==='r2b'?await verifyR2bDirectory(dir):manifest().release==='r4'?await verifyR4Directory(dir):manifest().release==='r5'?await verifyR5Directory(dir):manifest().release==='r6'?await verifyR6Directory(dir):checkQualification(manifest(),read)).toEqual([]);
+ expect(manifest().release==='r3'?await verifyR3Directory(dir):manifest().release==='r2b'?await verifyR2bDirectory(dir):manifest().release==='r4'?await verifyR4Directory(dir):manifest().release==='r5'?await verifyR5Directory(dir):manifest().release==='r6'?await verifyR6Directory(dir):manifest().release==='a0'?await verifyA0Directory(dir):checkQualification(manifest(),read)).toEqual([]);
 },1200000); // re-reading a 0.5 GB R2b record takes about a minute; the full R4/R5 artifact re-read takes about 330 s
 test('the Webots campaign directory re-verifies from disk through the headless CLI (exit 0)',()=>{
  if(NO_CAMPAIGN.includes(manifest().release)){expect(manifest().campaign).toBeNull();return;} // R1.1 and R2a record no campaign; their engine evidence is the suites on the real engine
@@ -79,13 +83,21 @@ test('the IR-SIM record it builds on is the one in the tree (byte for byte) and 
  expect(m.irsimRecord.sourceCommit).toBe(m.identity.before.sourceCommit);
 });
 test('no gate is accepted by this record, only its own release\'s gates are named, and every not_run case has a reason (R1: ALG04 is not_run for R3, WB04 carries its limitation)',()=>{
- const m=manifest(),ids=m.release==='r6'?Object.keys(GATES_R6):m.release==='r5'?Object.keys(GATES_R5):m.release==='r4'?Object.keys(GATES_R4):m.release==='r3'?['G-PREP',tableR3(m.profile,m.scope).gate,'G-PHYS-PREP']:m.release==='r2b'?Object.keys(tableR2b(m.scope).gates):m.release==='r2a'?GATE_IDS_R2A:m.release==='r1.1'?GATE_IDS_R11:GATE_IDS;
+ const m=manifest(),ids=m.release==='a0'?Object.keys(GATES_A0):m.release==='r6'?Object.keys(GATES_R6):m.release==='r5'?Object.keys(GATES_R5):m.release==='r4'?Object.keys(GATES_R4):m.release==='r3'?['G-PREP',tableR3(m.profile,m.scope).gate,'G-PHYS-PREP']:m.release==='r2b'?Object.keys(tableR2b(m.scope).gates):m.release==='r2a'?GATE_IDS_R2A:m.release==='r1.1'?GATE_IDS_R11:GATE_IDS;
  expect(Object.keys(m.gates).sort()).toEqual([...ids].sort());
  for(const g of ids)expect(m.gates[g].accepted,g).toBe(false);
  expect(m.accepted).toBe(false);expect(m.acceptedBy).toBeNull();
  if(m.release==='r4'){
   // contracts §10: R4 may be called complete only with every closing gate tested; a gate that is not tested must say which case is not_run and why (REC06, CLD03). G-CAL1 is recorded apart.
   for(const g of CLOSING_GATES_R4 as string[])if(m.gates[g].status!=='tested')expect((m.notRun as {id:string}[]).some(n=>(GATES_R4[g] as string[]).includes(n.id)),g).toBe(true);
+  return;
+ }
+ if(m.release==='a0'){
+  // A0: a release record (never a track record); every gate not tested names a not_run case of its own with a reason; G-CLOUD5 is tested only from x86-64 and Cloud Run evidence; G-ARM-HW and G-HIF-HW stay blocked_external
+  expect(m.recordKind).toBe('release');
+  for(const g of Object.keys(GATES_A0))if(m.gates[g].status!=='tested')expect((m.notRun as {id:string}[]).some(n=>(GATES_A0[g] as string[]).includes(n.id)),g).toBe(true);
+  for(const g of Object.keys(EXTERNAL_GATES_A0))expect(m.externalGates[g]).toMatchObject({status:'blocked_external',accepted:false});
+  for(const n of m.notRun as {id:string;reason:string}[])expect(n.reason,n.id).toMatch(/\S/);
   return;
  }
  if(m.release==='r6'){
