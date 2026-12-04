@@ -9,7 +9,7 @@ import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {SUITES_A0,CASES_A0,GATES_A0,ARTIFACTS_A0,tableA0,validateA0Selectors} from './sim-extension-a0.mjs';
-import {readJson,disposition,checkJointScore,interfaceDigestAt} from './a0-readback.mjs';
+import {readJson,disposition,checkJointScore,interfaceDigestAt,bytesAt} from './a0-readback.mjs';
 import {runA0Suites} from './record-sim-extension-a0.mjs';
 import {evidenceInventory,boundedEvidenceRead} from './r2b-readback.mjs';
 import {qualify,summarizeResult,bytecodeUnder} from './irsim-qualification.mjs';
@@ -22,6 +22,8 @@ const JOINT=GATES_A0['G-JOINT1'],JOINT_SUITES=[...new Set(JOINT.flatMap(id=>CASE
 const json=(dir,p)=>readJson(dir,p)??null; // missing or corrupt
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v)?Number(v):null; // RunReport.outcome.served is a decimal string
 const loadListing=()=>JSON.parse(readFileSync(LISTING,'utf8'));
+/** The sentinel listing as committed at `commit` and the sha256 of its bytes (null when unreadable): what a record made at that commit read, whatever the working tree holds now. */
+export function listingAt(commit){const b=bytesAt(commit,'scripts/track-sentinels.json');if(!b)return null;try{return {listing:JSON.parse(b.toString('utf8')),sha256:sha(b)};}catch{return null;}}
 /** Tolerance rows without a finite non-negative tolerance (null = the user has not fixed it yet). */
 const unsetOf=listing=>listing.sentinels.filter(s=>s.compare!=='equal'&&!(Number.isFinite(s.tolerance)&&s.tolerance>=0)).map(s=>s.id);
 /** The sentinel values of `listing` read from a record's artifacts. Throws SENTINEL_ARTIFACT_MISSING:<artifact> or SENTINEL_VALUE_MISSING:<id>. */
@@ -74,6 +76,7 @@ export async function recordTrack(args,listing=loadListing()){
  validateA0Selectors({suites:list},{source:root,lab});
  const bytecode=bytecodeUnder(root,PORTABLE_TOOL_PATHS);if(bytecode.length)throw Error('BYTECODE_UNDER_TOOL_ROOTS:'+bytecode.slice(0,3).join(','));
  const identity=()=>({sourceCommit:srcCommit(root),dirty:!!srcDirty(root),toolClosures:closureIdentity(),node:process.version}),before=identity();if(before.dirty)throw Error('SOURCE_DIRTY');
+ const committed=listingAt(before.sourceCommit);if(committed?.sha256!==sha(readFileSync(LISTING)))throw Error('SENTINEL_LISTING_NOT_COMMITTED'); // the reader reads the listing at this commit
  const pin=JSON.parse(await readFile(join(lab,'config/source-runtime.lock.json'),'utf8')),{commit:labCommit,dirty:labWasDirty}=labIdentity(root,lab);if(labWasDirty)throw Error('LAB_DIRTY');if(pin.sourceCommit!==before.sourceCommit||pin.portableToolsDigest!==before.toolClosures.portable)throw Error('LAB_PIN_MISMATCH');
  await mkdir(out,{mode:0o700});await mkdir(join(out,'inputs'));await mkdir(join(out,'suites'));
  if((await lstat(release)).isSymbolicLink())throw Error('EVIDENCE_SYMLINK');const original=evidenceInventory(release);
@@ -86,16 +89,17 @@ export async function recordTrack(args,listing=loadListing()){
  const m={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:o.track,stage:o.stage,accepted:false,acceptedBy:null,acceptedAt:null,identity:{before,after,identityStable},
   lab:{commit:labCommit,dirty:!identityStable,pin:{sourceCommit:pin.sourceCommit,artifactSha256:pin.artifactSha256,portableToolsDigest:pin.portableToolsDigest,schemaHash:pin.schemaHash}},
   baseline:{file:BASELINE+'/qualification.json',sha256:sha(boundedEvidenceRead(out,BASELINE+'/qualification.json'))},stageSuites:stage,suites,...jointGate(out,suites,before.sourceCommit),
-  sentinelComparison:{listingSha256:sha(readFileSync(LISTING)),compared:compared.map(s=>s.id),baseline:baseline.values,current:current?.values??null,mismatches:compareSentinels(baseline,current??{values:{}},listing,o.track)}};
+  sentinelComparison:{listingSha256:committed.sha256,compared:compared.map(s=>s.id),baseline:baseline.values,current:current?.values??null,mismatches:compareSentinels(baseline,current??{values:{}},listing,o.track)}};
  m.artifacts=evidenceInventory(out);await writeFile(join(out,'qualification.json'),JSON.stringify(m,null,2)+'\n',{flag:'wx'});
  const problems=await verifyTrackDirectory(out);console.log(JSON.stringify({accepted:false,track:m.track,stage:m.stage,problems,'G-JOINT1':m.gates['G-JOINT1'].status,mismatches:m.sentinelComparison.mismatches}));return problems.length?1:0;
 }
 const green=s=>{const x=s.result?.summary??{};return s.exitCode===0&&!(x.failed>0)&&!(x.skipped>0)&&x.passed>0;};
 /** Fail-closed reader of a track record: every tolerance of the listing fixed, never signed, the baseline a release record with sentinels, every suite green and its result intact, G-JOINT1 tested, the sentinel comparison
- * re-derived from the artifacts with no row moved, every file listed. Returns issues ([] = reads back). */
-export async function verifyTrackDirectory(dir,listing=loadListing()){ // `listing`: test seam; the CLI and recordTrack read the committed listing
+ * re-derived from the artifacts with no row moved, every file listed. The listing is the one committed at the record's source commit (listingAt), never the working tree's. Returns issues ([] = reads back). */
+export async function verifyTrackDirectory(dir,seam){ // `seam`: a listing for tests only (the CLI and recordTrack pass none); the recorded listingSha256 is always checked against the commit's listing
  const m=json(dir,'qualification.json');if(!m)return ['QUALIFICATION_UNREADABLE'];
- const r=[...refuseTrackAcceptance(dir)],read=p=>{try{return boundedEvidenceRead(dir,p);}catch{return null;}},b=m.identity?.before;
+ const r=[...refuseTrackAcceptance(dir)],read=p=>{try{return boundedEvidenceRead(dir,p);}catch{return null;}},b=m.identity?.before,at=listingAt(b?.sourceCommit),listing=seam??at?.listing??{sentinels:[]};
+ if(!at)r.push('SENTINEL_LISTING_UNREADABLE');
  if(m.schemaVersion!==1||m.documentType!=='track-qualification'||m.recordKind!=='track')r.push('NOT_A_TRACK_RECORD');
  if(!TRACKS.includes(m.track)||!/\S/.test(m.stage??''))r.push('TRACK_OR_STAGE_INVALID');
  if(!/^[a-f0-9]{40}$/.test(b?.sourceCommit??'')||b.dirty!==false||m.identity?.identityStable!==true||m.lab?.pin?.sourceCommit!==b.sourceCommit)r.push('IDENTITY_UNSTABLE');
@@ -110,7 +114,7 @@ export async function verifyTrackDirectory(dir,listing=loadListing()){ // `listi
  if(again.gates['G-JOINT1'].status!=='tested')r.push('G-JOINT1_NOT_TESTED');
  const compared=listing.sentinels.filter(s=>s.track!==m.track),c=m.sentinelComparison??{},unset=unsetOf(listing);
  if(unset.length)r.push('SENTINEL_TOLERANCE_UNSET:'+unset.join(',')); // no track record reads back before the user fixes every tolerance
- if(c.listingSha256!==sha(readFileSync(LISTING)))r.push('SENTINEL_LISTING_CHANGED');
+ if(c.listingSha256!==at?.sha256)r.push('SENTINEL_LISTING_CHANGED');
  let current=null;try{current=collectSentinels(dir,{...listing,sentinels:compared});}catch(e){r.push(e.message);}
  const moved=TRACKS.includes(m.track)?compareSentinels(base,current??{values:{}},listing,m.track):[];
  if(JSON.stringify(current?.values??null)!==JSON.stringify(c.current??null)||JSON.stringify(base?.values??null)!==JSON.stringify(c.baseline??null)||JSON.stringify(moved)!==JSON.stringify(c.mismatches))r.push('SENTINEL_COMPARISON_MISMATCH');

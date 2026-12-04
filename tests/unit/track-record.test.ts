@@ -1,11 +1,13 @@
 // A0 Task 14 (spec 03 §9, REG08): track records carry sentinel values of the other track; a track record is refused wherever a release record is asked for, and is never signed.
 // Every record here is a fixture in a temporary directory; nothing starts a suite.
 import {afterEach,expect,test} from 'vitest';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 // @ts-expect-error plain ESM script
-import {collectSentinels,compareSentinels,checkReleaseInput,refuseTrackAcceptance,recordTrack,verifyTrackDirectory} from '../../scripts/track-record.mjs';
+import {collectSentinels,compareSentinels,checkReleaseInput,refuseTrackAcceptance,recordTrack,verifyTrackDirectory,listingAt} from '../../scripts/track-record.mjs';
 // @ts-expect-error plain ESM script
 import {verifyA0Directory} from '../../scripts/a0-readback.mjs';
 // @ts-expect-error plain ESM script
@@ -82,3 +84,14 @@ test('no track record is made or reads back while a tolerance is unset; the reco
  const committedUnset=listing.sentinels.filter(s=>s.compare==='tolerance'&&s.tolerance===null).map(s=>s.id);
  expect(await codes(listing)).toEqual(committedUnset.length?['SENTINEL_TOLERANCE_UNSET:'+committedUnset.join(',')]:[]); // the committed listing, before or after the user fixes it
  await expect(recordTrack(['--track','arm','--stage','a1','--release-record',releaseDir(),'--out',join(tmp(),'out'),'--suites','ars-unit'],filled)).rejects.toThrow('SENTINEL_LISTING_NOT_COMMITTED');},120000);
+test('F5: the listing a record is read with is the one committed at its source commit, never the working tree\'s',async()=>{
+ const git=(...a:string[])=>execFileSync('git',a),head=git('rev-parse','HEAD').toString().trim(),before=git('rev-parse','aa66368c^').toString().trim(); // the commit before the listing existed
+ const bytes=git('show',`${head}:scripts/track-sentinels.json`);
+ expect(listingAt(head)).toEqual({listing:JSON.parse(bytes.toString('utf8')),sha256:createHash('sha256').update(bytes).digest('hex')});
+ expect(listingAt(before)).toBeNull();expect(listingAt('not-a-commit')).toBeNull();expect(listingAt(undefined)).toBeNull();
+ // an A0 record whose commit has no listing cannot be read with today's: its sentinels are not re-collected from the working tree
+ const old=record({documentType:'sim-extension-qualification',release:'a0',recordKind:'release',identity:{before:{sourceCommit:before}}});
+ expect(await verifyA0Directory(old)).toContain('SENTINEL_LISTING_UNREADABLE');expect(await verifyA0Directory(old)).not.toContain('SENTINELS_MISMATCH');
+ // a track record of that commit neither: the listing and its sha come from the commit
+ const t=record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a1',identity:{before:{sourceCommit:before}},sentinelComparison:{listingSha256:listingAt(head).sha256}},false);
+ expect(await verifyTrackDirectory(t)).toEqual(expect.arrayContaining(['SENTINEL_LISTING_UNREADABLE','SENTINEL_LISTING_CHANGED']));},120000);

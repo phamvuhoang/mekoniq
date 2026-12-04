@@ -2,7 +2,8 @@
 // each HIF04 case is re-judged (judgeStandinCase) against the campaign and the handoff interface of the recorded source commit (git show, not the working tree), the JNT02 score (no gap, two
 // handoffs passed) against that interface's digest, ARS07 needs the joint run report it read, and REG08
 // re-reads the nested R6 record through scripts/r6-readback.mjs. Fail-closed: a missing artifact makes its case `not_run`, anything else wrong `failed`, and either one is a readback problem.
-// The R6 input must be a release record (never a track record), and sentinels.json must equal the sentinel values re-collected from the artifacts (scripts/track-record.mjs).
+// The R6 input must be a release record (never a track record), and sentinels.json must equal the sentinel values re-collected from the artifacts (scripts/track-record.mjs) with the sentinel
+// listing as committed at the recorded source commit, so a row added for a later release never stops an existing record from reading back.
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {join,resolve,dirname} from 'node:path';
@@ -12,14 +13,16 @@ import {tsImport} from 'tsx/esm/api';
 import {checkA0Structure,CASES_A0,ARTIFACTS_A0} from './sim-extension-a0.mjs';
 import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
 import {verifyR6Directory} from './r6-readback.mjs';
-import {checkReleaseInput,collectSentinels} from './track-record.mjs';
+import {checkReleaseInput,collectSentinels,listingAt} from './track-record.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),root0=resolve(dirname(fileURLToPath(import.meta.url)),'..'),ENGINE=join(root0,'packages/lab-runtime/src/');
 const INTERFACE='robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json',CAMPAIGN='robotics/simulation-mujoco/campaigns/handoff-standin-v1.json',STANDIN_CASES=12,NOMINAL_JOBS=4,R6_EXEMPT=['G-CLOUD4'];
 export const readJson=(dir,p)=>{let b;try{b=boundedEvidenceRead(dir,p);}catch{return null;}try{return JSON.parse(b);}catch{return undefined;}};
 const absent=(x,p)=>x===null?['ARTIFACT_MISSING:'+p]:x===undefined?['ARTIFACT_CORRUPT:'+p]:null;
 export const disposition=issues=>({status:!issues.length?'tested':issues.every(x=>/_MISSING(:|$)/.test(x))?'not_run':'failed',issues});
 /** A JSON file as committed at `commit` (null when the commit or the file cannot be read). */
-const jsonAt=(commit,path)=>{if(!/^[a-f0-9]{40}$/.test(commit??''))return null;try{return JSON.parse(execFileSync('git',['-C',root0,'show',`${commit}:${path}`],{encoding:'utf8',stdio:['ignore','pipe','ignore']}));}catch{return null;}};
+/** A file's bytes as committed at `commit` (null when the commit or the file cannot be read). */
+export const bytesAt=(commit,path)=>{if(!/^[a-f0-9]{40}$/.test(commit??''))return null;try{return execFileSync('git',['-C',root0,'show',`${commit}:${path}`],{stdio:['ignore','pipe','ignore']});}catch{return null;}};
+const jsonAt=(commit,path)=>{const b=bytesAt(commit,path);if(!b)return null;try{return JSON.parse(b.toString('utf8'));}catch{return null;}};
 /** The handoff interface as committed at `commit` (null when unreadable or without a digest). */
 export function interfaceAt(commit){const d=jsonAt(commit,INTERFACE);return /^[a-f0-9]{64}$/.test(d?.digest??'')?d:null;}
 export const interfaceDigestAt=commit=>interfaceAt(commit)?.digest??null;
@@ -104,7 +107,8 @@ export async function verifyA0Directory(dir){
  for(const id of Object.keys(CASES_A0)){const d=again.artifactDispositions[id];if(JSON.stringify(d)!==JSON.stringify(m.artifactDispositions?.[id]))issues.push('ARTIFACT_DISPOSITION_MISMATCH:'+id);
   if(!CASES_A0[id].notRun)issues.push(...d.issues);} // fail-closed: a missing or failed artifact is a problem even when the record states it honestly
  issues.push(...checkReleaseInput(join(dir,'inputs/r6')));
- {const recorded=readJson(dir,'sentinels.json');if(!recorded)issues.push('SENTINELS_MISSING');else try{if(JSON.stringify(collectSentinels(dir))!==JSON.stringify(recorded))issues.push('SENTINELS_MISMATCH');}catch(e){issues.push(e.message);}}
+ {const recorded=readJson(dir,'sentinels.json'),at=listingAt(m.identity?.before?.sourceCommit);if(!recorded)issues.push('SENTINELS_MISSING');else if(!at)issues.push('SENTINEL_LISTING_UNREADABLE');
+  else try{if(JSON.stringify(collectSentinels(dir,at.listing))!==JSON.stringify(recorded))issues.push('SENTINELS_MISMATCH');}catch(e){issues.push(e.message);}}
  const listed=new Set((m.artifacts??[]).map(a=>a.file));for(const f of evidenceInventory(dir))if(f.file!=='qualification.json'&&!listed.has(f.file))issues.push('ARTIFACT_UNLISTED:'+f.file);
  return [...new Set(issues)];
 }
