@@ -11,9 +11,9 @@
 ## Trạng thái cuối plan 01 (Task 17, 04/12/2026)
 
 - Task 1–16, đợt sửa sau review toàn nhánh và Task 17 đã commit trên `main` local, từ `318a5cbf`. Chưa push, chưa deploy, chưa ký. Runbook ghi record: [`docs/operations/a0-qualification.md`](../../operations/a0-qualification.md).
-- **Chưa chạy chuỗi ghi record A0 nào, nên không gate nào mang `tested` từ một record.** Mọi kết quả dưới đây là lần chạy test thật trên Mac (arm64, MuJoCo 3.17.0) ở source `870276ec` (Task 17, trước commit tài liệu và pin cuối), không phải record.
+- **Chưa chạy chuỗi ghi record A0 nào, nên không gate nào mang `tested` từ một record.** Mọi kết quả dưới đây là lần chạy test thật trên Mac (arm64, MuJoCo 3.17.0), không phải record. Phần lớn chạy ở source `870276ec` (Task 17, trước commit tài liệu đầu); các lần chạy lại sau bản sửa WEB17 ở source `61a28070` ghi rõ ở [WEB17](#web17-đỏ-rồi-xanh-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco). Bảng [nguồn của từng kết quả](#nguồn-của-từng-kết-quả) nói kết quả nào lấy ở SHA nào.
 - **G-ARM1 không thể `tested`** khi test ARS05 nguyên văn spec còn đỏ (xem [Phát hiện ARS05](#phát-hiện-ars05-má-kẹp-trơn-không-cho-grip_not_formed)).
-- **G-WEB5:** WEB17 (hành trình trên runtime MuJoCo thật) **đỏ** trong lần chạy Task 17 vì một lỗi do đợt sửa sau review gây ra (xem [WEB17](#web17-đỏ-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco)). Lỗi chưa sửa.
+- **G-WEB5:** WEB17 (hành trình trên runtime MuJoCo thật) **đỏ** ở lần chạy Task 17 (`870276ec`, pin `9a5498d4`) vì một lỗi do đợt sửa sau review gây ra; đã sửa ở `61a28070` và **xanh** lại (xem [WEB17](#web17-đỏ-rồi-xanh-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco)).
 - **G-REG8:** REG08 cần record R6 **cùng tuple** (source commit của A0). Chưa có: record R6 hiện có (`r6-candidate-02`) ở source `75be1edb`.
 - **G-CLOUD5:** CLD10, CLD11 chưa chạy (cần lệnh push nhánh và lệnh deploy).
 
@@ -24,7 +24,7 @@
 | G-ARM1 | ARS01–ARS07 | ARS01, 02, 03, 04, 06, 07 xanh; **ARS05 đỏ** | `ars-mujoco-grip` 0/1 (test nguyên văn spec). Phần bên nhận vắng (mock) và mất worker xanh. Gate không thể `tested` |
 | G-HIF1 | HIF01–HIF04 | xanh | campaign 12/12 đúng kỳ vọng; run 12 hỏng đúng cách |
 | G-JOINT1 | JNT01–JNT04 | xanh | run ghép seed 7: phục vụ 2, 2/2 lần bàn giao đạt, 0 vi phạm, 0 gap |
-| G-WEB5 | WEB17–WEB19 | WEB18, WEB19 xanh; **WEB17 đỏ** | lỗi preset, xem dưới |
+| G-WEB5 | WEB17–WEB19 | xanh (WEB17 đỏ ở `870276ec`, xanh ở `61a28070`) | lỗi preset đã sửa, xem dưới |
 | G-REG8 | REG08 | `track-unit` 14/14 xanh; **thiếu record R6 cùng tuple** | không thể `tested` cho tới khi chạy chuỗi |
 | G-CLOUD5 | CLD10, CLD11 | không chạy | cần lệnh push nhánh và deploy |
 | G-ARM-HW, G-HIF-HW | — | `blocked_external` | ngoài A0 |
@@ -44,7 +44,7 @@
 | `hif-standin` | `mujoco-handoff-standin` | 1/1 (12 run) | 28 s |
 | `track-unit` | `track-record` | 14/14 | 0,3 s |
 | `web-unit` | `scenario-groups`, `arm-task-report`, `samples` (Lab) | 25/25 | 1 s |
-| `e2e-arm-journey` | `mujoco-arm-task.spec.ts` (launcher MuJoCo, 42455/42456) | **0/1 (đỏ)** | 17 s |
+| `e2e-arm-journey` | `mujoco-arm-task.spec.ts` (launcher MuJoCo, 42455/42456) | 0/1 (đỏ) ở `870276ec`; **1/1** ở `61a28070` | 17 s; 15 s |
 | `e2e-arm-groups` | `arm-groups.spec.ts` | 10/10 | 12 s |
 | `e2e-arm-sample` | `arm-sample-offline.spec.ts` | 5/5 | 8 s |
 
@@ -57,8 +57,8 @@ Lab e2e chạy với runtime source hiện tại nhập tạm vào `apps/lab` (k
 | Lệnh | Kết quả |
 |---|---|
 | `pnpm contracts:check`, `typecheck`, `lint`, `build` | exit 0 (1 s, 21 s, 14 s, 64 s) |
-| `pnpm test:unit` | 248/250 file, 3009/3010 test. Hai file đỏ vì môi trường: `cell-campaign-actual-reader` và `web-replay-capture` cần `MEKONIQ_RETAINED_INPUTS` (`RETAINED_INPUTS_NOT_CONFIGURED`). Cả hai không đổi từ `318a5cbf` |
-| `pnpm --filter mekoniq-robot-lab test:unit` | 98/98 file, 826/826 |
+| `pnpm test:unit` | 248/250 file, 3009/3010 test. Hai file đỏ vì môi trường: `cell-campaign-actual-reader` và `web-replay-capture` cần `MEKONIQ_RETAINED_INPUTS` (`RETAINED_INPUTS_NOT_CONFIGURED`). Cả hai không đổi từ `318a5cbf`. Ở `61a28070`: 248/250 file, 3010/3011 test (thêm một test R29 trong `armtask-backends`), cùng hai file đỏ vì môi trường |
+| `pnpm --filter mekoniq-robot-lab test:unit` | 98/98 file, 826/826 (cả ở `61a28070`) |
 | `pnpm test:contracts` | 18/18 file, 169/169 |
 | `pnpm test:adapters` | 4/4 file, 50/50 |
 | `pnpm test:integration` (152 phút) | 199 file xanh, 5 bỏ qua (container, không có image), 23 đỏ: 22 file Supabase dừng ở `OWNED_TEST_SERVICE_REQUIRED` (phải chạy qua `scripts/owned-source-ci.mjs`, việc này dừng stack `mekoniq-w00-w04`; không làm; các file này không đổi từ `318a5cbf`) và đúng một test đỏ dự kiến `mujoco-arm-grip-injection` |
@@ -67,11 +67,36 @@ Lab e2e chạy với runtime source hiện tại nhập tạm vào `apps/lab` (k
 
 Trước Task 17, `tests/unit/track-record.test.ts` đọc `aa66368c^` và hỏng trong checkout một commit của CI; Task 17 thay bằng một id 40 hex có thật nhưng không chứa listing (blob của chính listing ở HEAD), cùng hành vi: listing không đọc được ở commit của record thì bị từ chối, không thay bằng listing của cây làm việc.
 
-### WEB17 đỏ: preset MuJoCo của nhóm Tay máy bị tắt dưới `lab:mujoco`
+### WEB17 đỏ rồi xanh: preset MuJoCo của nhóm Tay máy bị tắt dưới `lab:mujoco`
 
-- Hiện tượng: nút "MuJoCo · Cell tay máy" bị tắt với lý do `ENGINEERING_CAPABILITY_REQUIRED`.
-- Nguyên nhân: launcher `lab:mujoco` không bật dịch vụ engineering. Health của runtime (`requirementsByBackendSet` trong `scenario-matrix.ts`) trả `supported:false, ENGINEERING_CAPABILITY_REQUIRED` cho mọi set không phải mock có `scenarioIds` khi runtime không có engineering, kể cả set `engineering-mujoco-arm-only-v1`, trong khi `MJ-ARM-PP01` không cần bundle engineering. Trước đợt sửa sau review, Lab không đọc dòng này. Từ commit Lab `bcbf83bf` (đợt sửa F2), Lab tắt preset theo lý do của runtime khi kiểm của chính Lab không thấy gì. Ở Task 15 cùng spec này xanh (tick 1319, 4/4 việc).
-- Chưa sửa ở Task 17. Hướng sửa nhỏ nhất: không áp điều kiện engineering cho kịch bản `armTask` trong `requirementsByBackendSet`, rồi pin lại và chạy lại WEB17.
+- Hiện tượng (Task 17, source `870276ec`, pin tạm rồi pin `9a5498d4`): nút "MuJoCo · Cell tay máy" bị tắt với lý do `ENGINEERING_CAPABILITY_REQUIRED`.
+- Nguyên nhân: launcher `lab:mujoco` không bật dịch vụ engineering. Health của runtime (`requirementsByBackendSet` trong `scenario-matrix.ts`) trả `supported:false, ENGINEERING_CAPABILITY_REQUIRED` cho mọi set không phải mock có `scenarioIds` khi runtime không có engineering. Cổng thật của gateway (tạo run và readiness) chỉ đòi engineering cho set có `scenarioIds` **và cần bundle** (`bundle!==false`); set `bundle:false` chạy từ project của request. Trước đợt sửa sau review, Lab không đọc dòng này. Từ commit Lab `bcbf83bf` (đợt sửa F2), Lab tắt preset theo lý do của runtime khi kiểm của chính Lab không thấy gì. Ở Task 15 cùng spec này xanh (tick 1319, 4/4 việc).
+- Kiểm thật dưới `lab:mujoco` ở pin `9a5498d4` (không engineering): health ghi `ENGINEERING_CAPABILITY_REQUIRED` cho `MJ-ARM-PP01`/`engineering-mujoco-arm-only-v1` và `MJ-BV01`/`engineering-mujoco-arm-v1`, nhưng `POST /runs` cho cả hai trả 201 (`ready`). Health và gateway lệch nhau.
+- Rà mọi preset đổi trạng thái qua `bcbf83bf` trên từng launcher (health thật của mỗi launcher, so `backendReasons` có và không có dòng của runtime):
+
+| Launcher | Preset bị tắt mới | Lý do runtime | Gateway có từ chối không |
+|---|---|---|---|
+| `lab:mock` | không | — | — |
+| `lab:irsim`, `lab:webots`, gói offline | `arm-mock` (ARM-PP01, `mock-arm`) | `ARM_CELL_FIXTURE_UNAVAILABLE` | có: `POST /runs` trả 422 `BACKEND_UNAVAILABLE` (worker root không có `arm-cell-v1`); đúng ý đợt sửa F2 |
+| `lab:mujoco` (không engineering) | `mujoco-coffee` (MJ-BV01), `arm-mujoco` (MJ-ARM-PP01) | `ENGINEERING_CAPABILITY_REQUIRED` | **không**: cả hai 201. Dòng health sai |
+| `lab:mujoco --mobile` (có engineering) | không | — | — |
+
+- Phạm vi sửa: miễn theo `def.armTask` là **sai phạm vi**: `MJ-BV01` (không phải armTask) cũng bị tắt sai, và set `bundle:false` khác (`engineering-webots-arm-v1`, `engineering-mujoco-cell-v1`, `engineering-mujoco-bench-v1`) cũng mang dòng sai. Sửa đúng chỗ mọi bên gọi đi qua, `requirementsByBackendSet`, bằng chính điều kiện của gateway: thêm `bundle!==false`. Set cần bundle (`engineering-rigid-v1`, `engineering-contact-v1`, `engineering-irsim-2d-v1`, `engineering-webots-3d-v1`, `engineering-mujoco-3d-v1`) vẫn `ENGINEERING_CAPABILITY_REQUIRED`. Lab không đổi.
+- Sửa ở commit `61a28070` (`fix: exempt bundle-free sets from the engineering gate of health requirements`). Test viết trước, đỏ trước bản sửa: `tests/unit/armtask-backends.test.ts` (mọi cặp kịch bản/set không engineering: set `bundle:false` bằng dòng có engineering, set cần bundle vẫn `ENGINEERING_CAPABILITY_REQUIRED`) và `tests/integration/mujoco-arm-gateway.test.ts` (health không engineering và `POST /runs` khớp nhau: MJ-BV01 201, IR-FD01 422 `ENGINEERING_REF_REQUIRED`). Digest bảng cũ đóng băng vẫn giữ, đọc lại với đúng các dòng `bundle:false` không engineering mà R29 đổi.
+- Kết quả mới (source `61a28070`, runtime nhập tạm, rồi pin cuối): WEB17 1/1 (15 s), `arm-groups` 10/10, `arm-sample-offline` 5/5, `test:mock-e2e` mặc định 2/2, `twin-layout` 9/9.
+
+### Nguồn của từng kết quả
+
+| Kết quả | Source SHA |
+|---|---|
+| `pnpm test:integration` đầy đủ (152 phút), Python CI, clone nông, `test:adapters` | `870276ec` |
+| Năm lần đo lặp canh (`arm.mujoco.*`, `joint.endTick`), campaign HIF04, thời gian chạy | `870276ec` |
+| WEB17 đỏ, WEB18/WEB19 lần đầu | `870276ec` (runtime nhập tạm) |
+| `contracts:check`, `typecheck`, `lint`, `build`, `test:unit`, `test:contracts`, Lab `test:unit`, `--plan`; 27 file integration chạm health/matrix/readiness/gateway (gồm `armtask-gateway`, `mujoco-arm-task`, `mujoco-arm-gateway`, `lab-v2-scenario-matrix`, `engineering-profile-routing`, `engineering-gateway`, `lab-v2-readiness`, `mujoco-arm-readiness`, `mujoco-arm-faults`, `mujoco-bench`, `mujoco-payload-campaign`) và `tests/security/lab-bench` | `61a28070` |
+| Lab e2e WEB17, `arm-groups`, `arm-sample-offline`, `test:mock-e2e`, `twin-layout` | `61a28070` (runtime nhập tạm) |
+| Pin cuối, mẫu `samples/arm-task`, kiểm sau pin | commit tài liệu này (xem báo cáo Task 17) |
+
+Lượt `test:integration` đầy đủ và năm lần đo lặp **không chạy lại** ở `61a28070`. Chúng vẫn áp dụng: bản sửa chỉ đổi giá trị trả về của `requirementsByBackendSet`, chỉ dùng cho `scenarioRequirementsByBackendSet` của health (Lab đọc để bật/tắt preset); không đổi việc tạo, chạy hay chấm run, nên tick, độ dời đặt cốc và kết quả bàn giao không đổi. Các file integration đọc health hoặc matrix đã chạy lại ở `61a28070` (bảng trên); các file Supabase vẫn chỉ chạy được qua `owned-source-ci`, như ở `870276ec`.
 
 ## Phát hiện ARS05: má kẹp trơn không cho `GRIP_NOT_FORMED`
 
@@ -188,10 +213,9 @@ Không điểm nào xảy ra.
 ## Còn lại cho người dùng
 
 1. **Quyết ARS05** (hai lựa chọn ở trên). Tới lúc đó G-ARM1 không thể `tested`.
-2. **Sửa WEB17** (preset MuJoCo tay máy bị tắt dưới `lab:mujoco`), rồi pin lại.
-3. **Chốt ba dung sai canh** từ bảng đề xuất, có tính độ lệch Mac/x86-64.
-4. **Chạy chuỗi ghi record A0** (runbook [`a0-qualification.md`](../../operations/a0-qualification.md)): cần record R6 cùng tuple, tức chạy lại cả chuỗi tới R6 ở source commit của A0.
-5. **Push.** Push `main` deploy Lab với pin và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ (`50d8b63d` theo lần kiểm ở Task 15). Cloud Run phải được deploy lại theo lệnh của người dùng trước (hoặc cùng lúc) với push. G-CLOUD5 (CLD10, CLD11) chỉ chạy được sau lệnh push nhánh và lệnh deploy.
+2. **Chốt ba dung sai canh** từ bảng đề xuất, có tính độ lệch Mac/x86-64.
+3. **Chạy chuỗi ghi record A0** (runbook [`a0-qualification.md`](../../operations/a0-qualification.md)): cần record R6 cùng tuple, tức chạy lại cả chuỗi tới R6 ở source commit của A0.
+4. **Push.** Push `main` deploy Lab với pin và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ (`50d8b63d` theo lần kiểm ở Task 15). Cloud Run phải được deploy lại theo lệnh của người dùng trước (hoặc cùng lúc) với push. G-CLOUD5 (CLD10, CLD11) chỉ chạy được sau lệnh push nhánh và lệnh deploy.
 
 ## Ghi chú cho plan 02/03
 
