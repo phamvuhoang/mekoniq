@@ -55,11 +55,45 @@ test('place counts a prop held on the tick before the open command, as in the re
   expect(s.handoffs.map(x => [x.propId, x.steps.place, x.steps.release_observed])).toEqual([['cup-1', 100, 110]]); expect(s.violations).toEqual([]);
 });
 test('a prop outside the margin is not_run while its release deadline lies beyond the stream end; decided, it fails and leaves complete false (R15)', () => {
-  const s = nominal({ propOffsetXyM: [0.061, 0] }), deadline = 110 + h.transfer.releaseTimeoutTicks;
+  const s = nominal({ propOffsetXyM: [0.061, 0] }), deadline = 100 + h.transfer.releaseTimeoutTicks;
   const cut = scoreHandoff(h, s.slice(0, deadline)); expect(cut.violations).toEqual([]); expect(cut.complete).toBe(false);
   expect(cut.handoffs[0]!.clauses.find(c => c.clause === 'giver.insideMargin')).toMatchObject({ status: 'not_run', reason: 'stream_incomplete' });
   const full = scoreHandoff(h, s); expect(full.violations).toEqual([{ propId: 'cup-1', clause: 'giver.insideMargin' }]); expect(full.handoffs[0]!.steps.depart_allowed).toBeNull(); expect(full.complete).toBe(false);
   expect(scoreHandoff(h, s.slice(0, deadline + 1)).violations).toEqual([{ propId: 'cup-1', clause: 'giver.insideMargin' }]);
+});
+// ---- fix round 1: non-finite data never passes, no handoff is incomplete, the release timeout runs from place (R16) ----
+type Rx = NonNullable<HandoffTickSample['receiver']>;
+const withReceiver = (s: HandoffTickSample[], ticks: number[], f: (r: Rx) => Rx) => s.map(x => ticks.includes(x.tick) ? { ...x, receiver: f(x.receiver!) } : x);
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+test('the review probe: a NaN tray top at tick 9 and 5 cm off until tick 100 fails receiver.topHeight', () => {
+  const s = scoreHandoff(h, withReceiver(withReceiver(nominal(), [9], r => ({ ...r, topZM: NaN })), range(10, 100), r => ({ ...r, topZM: TOP + 0.05 })));
+  expect(s.violations).toEqual([{ propId: 'cup-1', clause: 'receiver.topHeight' }]); expect(s.handoffs[0]!.clauses[2]).toMatchObject({ status: 'fail', tick: 9, reason: 'non_finite' });
+});
+test.each([
+  ['centre x NaN', 50, (r: Rx): Rx => ({ ...r, centerXyM: [NaN, 0] }), 'receiver.center'],
+  ['yaw Infinity', 50, (r: Rx): Rx => ({ ...r, yawRad: Infinity }), 'receiver.yaw'],
+  ['top NaN', 50, (r: Rx): Rx => ({ ...r, topZM: NaN }), 'receiver.topHeight'],
+  ['linear speed NaN', 50, (r: Rx): Rx => ({ ...r, linearMps: NaN }), 'receiver.atRest'],
+  ['angular speed -Infinity', 5, (r: Rx): Rx => ({ ...r, angularRadps: -Infinity }), 'receiver.atRest'],
+  ['top NaN after receipt', 200, (r: Rx): Rx => ({ ...r, topZM: NaN }), 'receiver.stay'],
+])('a receiver %s at tick %i is a non_finite fail by its clause, never a pass', (_, tick, f, clause) => {
+  const s = scoreHandoff(h, withReceiver(nominal(), [tick], f)); expect(s.violations).toEqual([{ propId: 'cup-1', clause }]);
+  expect(s.handoffs[0]!.clauses.find(c => c.clause === clause)).toMatchObject({ status: 'fail', tick, reason: 'non_finite' });
+});
+test('a non-finite prop position is a non_finite fail of giver.insideMargin', () => {
+  const s = scoreHandoff(h, nominal().map(x => x.tick === 120 ? { ...x, props: x.props.map(p => ({ ...p, xyzM: [0, NaN, Z] as [number, number, number] })) } : x));
+  expect(s.violations).toEqual([{ propId: 'cup-1', clause: 'giver.insideMargin' }]); expect(s.handoffs[0]!.clauses[5]).toMatchObject({ status: 'fail', tick: 120, reason: 'non_finite' });
+});
+test('restingInsideMargin is false for a non-finite centre or prop', () => {
+  expect([restingInsideMargin(h, [NaN, 0], { xyzM: [0, 0, Z], onReceiver: true, held: false }), restingInsideMargin(h, [0, 0], { xyzM: [Infinity, 0, Z], onReceiver: true, held: false }), restingInsideMargin(h, [0, 0], { xyzM: [0, NaN, Z], onReceiver: true, held: false })]).toEqual([false, false, false]);
+});
+test('a stream in which no handoff was scored is incomplete', () => {
+  const s = scoreHandoff(h, nominal().map(x => ({ ...x, gripper: { ...x.gripper, commandedOpen: false } }))); expect(s.handoffs).toEqual([]); expect(s.complete).toBe(false);
+});
+test('R16: giver.hold counts from place, so a receipt more than releaseTimeoutTicks after the open command fails', () => {
+  expect(scoreHandoff(h, nominal()).handoffs[0]!.clauses.find(c => c.clause === 'giver.hold')).toMatchObject({ status: 'pass', measured: 34, limit: h.transfer.releaseTimeoutTicks });
+  const landsAt = 100 + h.transfer.releaseTimeoutTicks - h.transfer.holdTicks + 2, s = scoreHandoff(h, nominal().map(x => x.tick < landsAt ? { ...x, props: x.props.map(p => ({ ...p, onReceiver: false })) } : x));
+  expect(s.handoffs[0]!.steps).toMatchObject({ release_observed: landsAt, receipt: 100 + h.transfer.releaseTimeoutTicks + 1 }); expect(s.violations).toEqual([{ propId: 'cup-1', clause: 'giver.hold' }]);
 });
 test('restingInsideMargin: on the receiver, released, and radiusM + comMarginM inside the region edge', () => {
   const edge = h.receiver.region.halfExtentM[0]! - h.payload.radiusM - h.transfer.comMarginM, at = (x: number, o = {}) => restingInsideMargin(h, [0.01, 0], { xyzM: [0.01 + x, 0, Z], onReceiver: true, held: false, ...o });
@@ -83,4 +117,17 @@ test('worldStreamSamples maps the robot, gripper, arm and props into the station
   const r = b!.receiver!; expect([r.centerXyM[0], r.centerXyM[1], r.yawRad, r.topZM, r.linearMps, r.angularRadps].map(v => +v.toFixed(9))).toEqual([0, 0, 0, 0.5, 0.003, 0.01]);
   expect(b!.gripper.commandedOpen).toBe(true); expect(b!.armAtWithdrawalEnd).toBe(true);
   expect(b!.props.map(p => [p.propId, ...p.xyzM.map(v => +v.toFixed(9)), p.onReceiver])).toEqual([['cup-1', 0, -0.01, 0.55, true]]);
+});
+/** A deep copy of a fixture record whose numbers the test may null out, as JSON does with NaN. */
+type Spoilable = { snapshot: { robots: { bodyVelocity: unknown[]; poseDriveMap: unknown[]; pose3d: unknown }[]; arms: { positionsRad: unknown[] }[]; props: { position: unknown[] }[] }; command: { gripperTargets: { openingM: unknown }[] } };
+test.each([
+  ['bodyVelocity', (r: Spoilable) => { r.snapshot.robots[0].bodyVelocity = [null, null]; }, 'robots'],
+  ['poseDriveMap', (r: Spoilable) => { r.snapshot.robots[0].poseDriveMap = [1, null, 0]; }, 'robots'],
+  ['pose3d.z', (r: Spoilable) => { r.snapshot.robots[0].pose3d = { z: null, roll: 0, pitch: 0 }; }, 'robots'],
+  ['positionsRad', (r: Spoilable) => { r.snapshot.arms[0].positionsRad = [0, 0, null, 0, 0, 0]; }, 'arms'],
+  ['a prop position', (r: Spoilable) => { r.snapshot.props[0].position = [null, 2, 0.55]; }, 'props'],
+  ['the gripper target', (r: Spoilable) => { r.command.gripperTargets[0].openingM = null; }, 'command.gripperTargets'],
+])('worldStreamSamples: a null (serialised NaN) %s is a gap, never 0', (_, spoil, field) => {
+  const rs = recordsFixture.map(r => r.snapshot.tick === 2 ? JSON.parse(JSON.stringify(r)) as WorldEvidenceRecord : r); spoil(rs[2] as unknown as Spoilable);
+  const { samples, gaps } = worldStreamSamples(rs, opts); expect(gaps).toEqual([{ tick: 2, field }]); expect(samples.map(x => x.tick)).toEqual([0, 1, 3, 4]);
 });
