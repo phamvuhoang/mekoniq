@@ -33,9 +33,11 @@ if(command==='verify'){
  const {default:Ajv}=await import('ajv');
  const valid=new Ajv({allErrors:true,strict:true,allowUnionTypes:true}).compile(JSON.parse(readFileSync(join(tool,'schemas/kinematic-oracle-v1.schema.json'),'utf8')));
  if(!valid(doc))refuse(`ORACLE_SCHEMA_INVALID ${valid.errors.map(e=>`${e.instancePath} ${e.message}`).join('; ')}`);
- // the conclusion is not taken on trust: every quantity listed once, within the tolerance the spec gives it
+ // the conclusion is not taken on trust: exactly the rows the spec compares, each once and within the tolerance the spec gives it
+ const rows=[...['flangePose','tcpPose','gravity','gravityPayload'].flatMap(id=>['pinocchio_mujoco','ts_pinocchio','ts_mujoco'].map(pair=>`${id}:${pair}`)),'flangeJacobian:pinocchio_mujoco','massMatrix:pinocchio_mujoco',
+  'flangePositionDh:tsdh_mujoco','tcpPositionDh:tsdh_mujoco','flangeRotationDh:tsdh_mujoco','gravityConstant:ts_mujoco'].sort();
  const cap=(r)=>r.id==='gravityConstant'?0:r.id==='flangeRotationDh'?2e-5/* rad */:r.id.endsWith('Dh')?1e-5:1e-9;
- if(doc.mutation!==null||doc.conclusion!=='pass'||new Set(doc.quantities.map(r=>`${r.id}:${r.pair}`)).size!==doc.quantities.length||doc.quantities.some(r=>!r.ok||!(r.tolerance<=cap(r))||!(r.maxAbs<=r.tolerance)))
+ if(doc.mutation!==null||doc.conclusion!=='pass'||!isDeepStrictEqual(doc.quantities.map(r=>`${r.id}:${r.pair}`).sort(),rows)||doc.quantities.some(r=>!r.ok||!(r.tolerance<=cap(r))||!(r.maxAbs<=r.tolerance)))
   refuse(`ORACLE_NOT_PASS mutation=${doc.mutation} conclusion=${doc.conclusion}`);
  const python=join(root,'.venv-mujoco/bin/python');
  if(!existsSync(python))blocked('MUJOCO_VENV_MISSING','node scripts/bootstrap-portable-simulation.mjs mujoco');

@@ -24,6 +24,10 @@ test.each<[string,(d:ReturnType<typeof doc>)=>void]>([
  ['a loosened row tolerance',d=>{d.quantities[0]!.tolerance=1e-6;}],
  ['a loosened D-H position tolerance',d=>{d.quantities.find(q=>q.id==='flangePositionDh')!.tolerance=2e-5;}],
  ['a quantity listed twice in place of another',d=>{d.quantities[1]={...d.quantities[0]!};}],
+ // eighteen different rows are not enough: they have to be the eighteen the spec compares
+ ['the mass matrix compared by another pair',d=>{d.quantities.find(q=>q.id==='massMatrix')!.pair='ts_mujoco';}],
+ ['the D-H orientation row compared by another pair',d=>{d.quantities.find(q=>q.id==='flangeRotationDh')!.pair='pinocchio_mujoco';}],
+ ['gravity of the constant compared by another pair',d=>{d.quantities.find(q=>q.id==='gravityConstant')!.pair='pinocchio_mujoco';}],
 ])('%s is ORACLE_NOT_PASS',async(_,change)=>{const d=doc();change(d);const r=await verify(d);expect(r.status,r.stdout+r.stderr).toBe(1);expect(r.stdout).toContain('ORACLE_NOT_PASS');});
 // the orientation row is capped at 2e-5 rad, not at the position rows' 1e-5: the document passes the row checks and goes on to the bytes (blocked or stale, never NOT_PASS)
 test('the D-H orientation row may use its own tolerance',async()=>{const r=await verify(doc());expect(r.stdout,r.stderr).not.toMatch(/ORACLE_NOT_PASS|ORACLE_SCHEMA_INVALID/);});
