@@ -4005,3 +4005,168 @@ export interface HandoffInterfaceV1 {
   sources: HandoffSourceV1[];
   digest: Digest;
 }
+/**
+ * One job: its program and hash, the command sent (null: never sent), when it was accepted and ended (ticks of the run), its outcome from the plant's evidence, and that evidence. pending/running only in a report taken before the run ended.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmJobRecord".
+ */
+export interface ArmJobRecord {
+  jobId: EngineeringId;
+  program: 'cup-pick' | 'cup-place';
+  programHash: Digest;
+  propId: EngineeringId;
+  commandId: string | null;
+  acceptedTick: number | null;
+  endedTick: number | null;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'unknown' | 'skipped';
+  reasonCode: string | null;
+  ticks: number | null;
+  seconds: number | null;
+  grip: {
+    /**
+     * The plant's opening at the end of the pick (commanded on the mock).
+     */
+    openingM: number | null;
+    objectPresent: boolean;
+    liftM: number | null;
+    maxSlipM: number | null;
+  } | null;
+  place: {
+    restingOn: string | null;
+    insideMargin: boolean;
+    relativeMps: number | null;
+    holdTicks: number | null;
+    offsetFromStationM: number | null;
+  } | null;
+}
+/**
+ * One handoff as scoreHandoff scored it (simulation3d/handoff-score.ts).
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTaskHandoffResult".
+ */
+export interface ArmTaskHandoffResult {
+  propId: EngineeringId;
+  steps: {
+    receiver_ready: number | null;
+    place: number | null;
+    release_observed: number | null;
+    receipt: number | null;
+    giver_withdrawn: number | null;
+    depart_allowed: number | null;
+  };
+  /**
+   * @minItems 11
+   * @maxItems 11
+   */
+  clauses: ArmTaskHandoffClause[];
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTaskHandoffClause".
+ */
+export interface ArmTaskHandoffClause {
+  clause:
+    | 'receiver.center'
+    | 'receiver.yaw'
+    | 'receiver.topHeight'
+    | 'receiver.atRest'
+    | 'giver.afterReady'
+    | 'giver.insideMargin'
+    | 'giver.relativeSpeed'
+    | 'giver.hold'
+    | 'giver.placeTolerance'
+    | 'giver.withdrawal'
+    | 'receiver.stay';
+  promise: 'P-R' | 'P-G';
+  status: 'pass' | 'fail' | 'not_run';
+  measured: number | null;
+  limit: number | null;
+  tick: number | null;
+  reason: string | null;
+}
+/**
+ * The job report of an arm-only run (A0 spec §6.4): identity, the receiver stand-in, one record per job with its grip and place evidence, the pick-and-place cycles, tracking, collisions and the handoffs as scored against HandoffInterfaceV1. Nothing about orders, items, tables or robots.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTaskReportV1".
+ */
+export interface ArmTaskReportV1 {
+  schemaVersion: 1;
+  documentType: 'arm-task-report';
+  runId: string;
+  scenario: {
+    id: EngineeringId;
+    revision: number;
+    hash: Digest;
+  };
+  seed: number;
+  plant: {
+    id: 'mock_arm' | 'mujoco_arm';
+    engineVersion: string | null;
+    /**
+     * commanded_mock: the opening is the commanded one and gripping is an event (never measured); contact: measured by the engine's pads.
+     */
+    grip: 'commanded_mock' | 'contact';
+  };
+  identity: {
+    sceneDigest: Digest;
+    programsDigest: Digest;
+    handoffInterfaceDigest: Digest;
+    fixture: {
+      id: EngineeringId;
+      revision: number;
+    };
+  };
+  receiver: {
+    offsetM: HandoffVec3V1;
+    envelope: 'inside' | 'outside_envelope';
+    presentFromTick: number;
+    readyTick: number | null;
+  };
+  /**
+   * @minItems 1
+   * @maxItems 16
+   */
+  jobs: ArmJobRecord[];
+  /**
+   * @maxItems 8
+   */
+  cycles: {
+    propId: EngineeringId;
+    pickJobId: EngineeringId;
+    placeJobId: EngineeringId;
+    ticks: number;
+    seconds: number;
+  }[];
+  tracking: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    peakRad: number[];
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    rmsRad: number[];
+  } | null;
+  collisions: {
+    /**
+     * Contact ids outside the allowed list, summed over the observed ticks.
+     */
+    disallowedContacts: number;
+    /**
+     * Swept intervals whose capsule check failed.
+     */
+    sweepHits: number;
+  };
+  /**
+   * @maxItems 16
+   */
+  handoffs: ArmTaskHandoffResult[];
+  calibration: 'not_calibrated';
+  provenance: 'assumed';
+  accepted: false;
+}

@@ -17,7 +17,8 @@ import armScene3dSchema from '../../../../contracts/schemas/arm-scene-3d-v1.sche
 import armCellSceneSchema from '../../../../contracts/schemas/arm-cell-scene-v1.schema.json';
 import driveIoSchema from '../../../../contracts/schemas/drive-io-v1.schema.json';
 import handoffInterfaceSchema from '../../../../contracts/schemas/handoff-interface-v1.schema.json';
-import type {AlgorithmResultV1,ArmCellSceneV1,HandoffInterfaceV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1} from '../../../../contracts/generated/navigation2d';
+import armTaskReportSchema from '../../../../contracts/schemas/arm-task-report-v1.schema.json';
+import type {AlgorithmResultV1,ArmCellSceneV1,ArmTaskReportV1,HandoffInterfaceV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1} from '../../../../contracts/generated/navigation2d';
 import {inertiaProblems} from '../../engineering/inertia';
 import {hashJson} from '../hash';
 export type {AlgorithmResultV1,ArmCellSceneV1,HandoffInterfaceV1,ArmScene3DV1,Sim3DRequestV1,Sim3DResponseV1,Sim3DSnapshotV1,World3DV1,IRSimRequestV1,IRSimResponseV1,IRSimSnapshotV1,LidarScanV1,ModelValidationReportV1,NavigationModel2DV1,NavigationPolicyV1,NavigationRunEvidenceV1,NavigationSceneV1,RobotPhysicalModelV1};
@@ -32,7 +33,7 @@ export interface NavigationIssue{path:string;code:string;message:string;}
 export type NavigationDocument=RobotPhysicalModelV1|NavigationModel2DV1|NavigationSceneV1|ModelValidationReportV1;
 export type NavigationCheck={ok:true;value:NavigationDocument}|{ok:false;issues:NavigationIssue[]};
 
-const FILES:Record<string,object>={'world-evidence-v1.schema.json':worldEvidenceSchema,'lab-world-scene-v1.schema.json':worldSchema,'load-profile-v1.schema.json':loadSchema,'physics-evidence-v1.schema.json':physicsSchema,'engineering-component.schema.json':componentSchema,'robot-physical-model-v1.schema.json':physicalSchema,'navigation-model-2d-v1.schema.json':modelSchema,'navigation-scene-v1.schema.json':sceneSchema,'model-validation-report-v1.schema.json':reportSchema,'irsim-worker-v1.schema.json':workerSchema,'navigation-run-evidence-v1.schema.json':evidenceSchema,'algorithm-result-v1.schema.json':algorithmSchema,'sim3d-worker-v1.schema.json':sim3dSchema,'arm-scene-3d-v1.schema.json':armScene3dSchema,'arm-cell-scene-v1.schema.json':armCellSceneSchema,'drive-io-v1.schema.json':driveIoSchema,'handoff-interface-v1.schema.json':handoffInterfaceSchema};
+const FILES:Record<string,object>={'world-evidence-v1.schema.json':worldEvidenceSchema,'lab-world-scene-v1.schema.json':worldSchema,'load-profile-v1.schema.json':loadSchema,'physics-evidence-v1.schema.json':physicsSchema,'engineering-component.schema.json':componentSchema,'robot-physical-model-v1.schema.json':physicalSchema,'navigation-model-2d-v1.schema.json':modelSchema,'navigation-scene-v1.schema.json':sceneSchema,'model-validation-report-v1.schema.json':reportSchema,'irsim-worker-v1.schema.json':workerSchema,'navigation-run-evidence-v1.schema.json':evidenceSchema,'algorithm-result-v1.schema.json':algorithmSchema,'sim3d-worker-v1.schema.json':sim3dSchema,'arm-scene-3d-v1.schema.json':armScene3dSchema,'arm-cell-scene-v1.schema.json':armCellSceneSchema,'drive-io-v1.schema.json':driveIoSchema,'handoff-interface-v1.schema.json':handoffInterfaceSchema,'arm-task-report-v1.schema.json':armTaskReportSchema};
 const ajv=new Ajv({allErrors:true,strict:true,discriminator:true});addFormats(ajv);
 for(const [key,schema] of Object.entries(FILES))ajv.addSchema(schema,key);
 const KEYS:Record<string,{schema:string;digest:string}>={
@@ -159,6 +160,10 @@ export function validateHandoffInterfaceShape(input:unknown):{ok:true;value:Hand
  doc.receiver.body.forEach((b,i)=>{if(b.minM.some((n,k)=>n>=b.maxM[k]!))issues.push(issue(`/receiver/body/${i}`,'BOX_DEGENERATE','min must be below max on every axis'));});
  return issues.length?{ok:false,issues}:{ok:true,value:doc};
 }
+
+const armTaskReportValidator=ajv.getSchema('arm-task-report-v1.schema.json')!;
+/** arm-task-report-v1 (A0 spec §6.4): the job report of an arm-only run, shape only. */
+export const validateArmTaskReport=(input:unknown):{ok:true;value:ArmTaskReportV1}|{ok:false;issues:NavigationIssue[]}=>armTaskReportValidator(input)?{ok:true,value:input as ArmTaskReportV1}:{ok:false,issues:schemaIssues(armTaskReportValidator.errors)};
 
 const evidenceValidator=ajv.getSchema('navigation-run-evidence-v1.schema.json')!;
 /** navigation-run-evidence-v1 (report extension). It has no self digest: its artifacts carry the stored-byte hashes and its digests the normalized record identity. */

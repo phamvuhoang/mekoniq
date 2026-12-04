@@ -51,7 +51,7 @@ export interface ArmTaskPlantContext {runId:string;armId:string;directory:string
 const STANDIN_RECEIVER={robotId:'receiver-standin',slot:1};
 const oracleOf=()=>{const o=loadOracleProfile().profile.mujocoArm;if(!o)throw new Error('ARM_ORACLE_PROFILE_MISSING: the oracle profile has no mujocoArm thresholds');return o;};
 /** A station-frame box in the arm base frame: the box of its eight corners (exact for a station yaw that is a multiple of pi/2, which the fixture generator requires). */
-const baseBox=(m:StationMount,b:{id:string;centerM:readonly number[];sizeM:readonly number[]}):ArmObstacle=>{
+export const baseBox=(m:StationMount,b:{id:string;centerM:readonly number[];sizeM:readonly number[]}):ArmObstacle=>{
  const cs=[0,1,2,3,4,5,6,7].map(k=>fromStation(m,b.centerM.map((c,i)=>c+(k>>i&1?.5:-.5)*b.sizeM[i]!)));
  return {id:b.id,kind:'box',min:[0,1,2].map(i=>Math.min(...cs.map(c=>c[i]!))),max:[0,1,2].map(i=>Math.max(...cs.map(c=>c[i]!)))};};
 /** The swept world of the arm (arm base frame): cellSupports of the run's cell (the nozzle stand of the layout, the stand-in's tray where the run moved it), then the stand-in's body boxes. */

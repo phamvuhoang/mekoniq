@@ -25,7 +25,7 @@ import {SIM3D_FATAL_CODES,spawnMujocoWorker} from './worker-client';
  * (RELEASE_NOT_ON_RECEIVER). A controller timeout, not an acceptance threshold. */
 export const MUJOCO_ARM_RELEASE_TIMEOUT_TICKS=200;
 /** A cup put under the nozzle enters the cell this far (m) above the stand top and settles onto it (the worker tests' placement clearance). */
-const PLACE_CLEAR_M=0.001;
+export const PLACE_CLEAR_M=0.001;
 type Pose={position:number[];quaternionXyzw:number[]};
 /** A stop's detail goes into reports people share: codes and fixed wording only, never a process's output. The worker codes whose detail is a sentence fixed in the worker's source
  * with only numbers, engine warning names and scene ids filled in (mujoco_worker/snapshot.py, session.py) pass through; any other worker code (WORKER_FAILED is built from an exception)

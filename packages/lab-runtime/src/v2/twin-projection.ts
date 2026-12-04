@@ -4,7 +4,9 @@ import type {Sim3DSnapshotV1} from './navigation2d/contracts';
 import type {TwinSampleV2} from './contracts';
 import type {PlantRobot} from './backends/mock-amr';
 import type {CoffeeState} from './scenarios/coffee';
-export interface ProjectionInput {runId:string;seq:string;simTimeNs:string;nowMs:number;robots:readonly PlantRobot[];coffee?:CoffeeState;world?:Sim3DSnapshotV1;worldStale?:boolean}
+import type {ArmPlantState} from '../../../cell-adapters/src/mock-arm';
+export interface ProjectionInput {runId:string;seq:string;simTimeNs:string;nowMs:number;robots:readonly PlantRobot[];coffee?:CoffeeState;world?:Sim3DSnapshotV1;worldStale?:boolean;
+ /** An arm-only run (armtask/runner.ts): its arm (the mock's commanded state, or a plant's tracked one) and its props in the map frame. */armTask?:{armId:string;providerId:'mock_arm'|'mujoco_arm';arm:ArmPlantState;props:readonly {propId:string;positionM:[number,number,number];restingOn:string|null;held:boolean}[]}}
 /** Samples carry a run publication sequence independent of sim time, including action boundaries within a paused tick. */
 export function projectSamples(i:ProjectionInput,receivedMonotonicNs:string):TwinSampleV2[]{
  const base={schemaVersion:2 as const,runId:i.runId,seq:i.seq,simTimeNs:i.simTimeNs,observedAt:new Date(i.nowMs).toISOString(),receivedMonotonicNs,origin:'mock' as const,estimated:null};
@@ -12,6 +14,15 @@ export function projectSamples(i:ProjectionInput,receivedMonotonicNs:string):Twi
   return {...base,entityId:r.id,providerId:'mock_amr',bootId:r.bootId,frameId:'map',quality:r.stale?'stale':'valid',reasonCodes:r.stale?['POSE_REBUILT_FROM_SOURCE']:[],
    commanded:g?{goalCommandId:g.commandId,goalState:g.state}:null,observed:{xM:r.pose.x,yM:r.pose.y,yawRad:r.pose.yawRad,moving:r.moving,hold:r.hold},causationId:g?.commandId??null};});
  for(const p of i.world?.props??[])out.push({...base,origin:'physics_sim',entityId:p.propId,providerId:'mujoco_3d',bootId:i.world!.bootId,frameId:'map',quality:i.worldStale?'stale':'valid',reasonCodes:i.worldStale?['WORLD_UNKNOWN']:[],commanded:null,observed:{ownerKind:'unknown',ownerId:null,positionM:[...p.position],quaternionXyzw:[...p.quaternionXyzw],restingOn:p.restingOn,held:i.world!.arms?.[0]?.gripper?.heldPropIds.includes(p.propId)??false,sceneDigest:i.world!.sceneDigest},causationId:null});
+ const a=i.armTask;
+ if(a){
+  const arm=a.arm,cause=arm.programs.find(p=>p.state==='running')?.commandId??null,origin=arm.tracking?'physics_sim' as const:'mock' as const;
+  out.push(arm.tracking?{...base,origin,entityId:a.armId,providerId:a.providerId,bootId:arm.bootId,frameId:'arm_base',quality:'valid',reasonCodes:[],commanded:{jointsRad:[...(arm.commandedQ??arm.q)],gripper:arm.gripper,limitsOk:arm.limitsOk},
+   observed:{jointsRad:[...arm.q],limitsOk:arm.limitsOk,...arm.gripperOpeningM!==undefined?{gripperOpeningM:arm.gripperOpeningM}:{}},causationId:cause}
+   :{...base,entityId:a.armId,providerId:a.providerId,bootId:arm.bootId,frameId:'arm_base',quality:'unknown',reasonCodes:['NO_ENCODER_MOCK'],commanded:{jointsRad:[...arm.q],gripper:arm.gripper,limitsOk:arm.limitsOk},observed:null,causationId:cause});
+  for(const p of a.props)out.push({...base,origin,entityId:p.propId,providerId:a.providerId,bootId:arm.bootId,frameId:'map',quality:'valid',reasonCodes:[],commanded:null,
+   observed:{ownerKind:p.held?'arm':'unknown',ownerId:p.held?a.armId:null,positionM:[...p.positionM],quaternionXyzw:[0,0,0,1],restingOn:p.restingOn,held:p.held},causationId:null});
+ }
  const c=i.coffee;if(!c)return out;
  const arm=c.arm,running=arm.programs.find(p=>p.state==='running');
  // tracking = the arm is a plant (webots_arm, or the one arm.plantId names): q is what the engine reported, commandedQ what the state machine asked for. A contact plant (mujoco_arm) also
