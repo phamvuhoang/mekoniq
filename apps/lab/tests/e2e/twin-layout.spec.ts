@@ -209,11 +209,12 @@ test.describe.serial('viewport-first twin layout',()=>{
   await expect(caveat).toContainText('Mô hình minh họa · chưa nghiệm thu phần cứng');
   await expect(caveat.getByTestId('caveat-limitations').locator('li')).not.toHaveCount(0);
   await shot(page,'caveat-desktop-vi');
-  // the picker: runnable presets first; a Webots preset this mock runtime cannot run stays listed, disabled, with its reason
+  // the picker: runnable presets first inside each track group (A0); a Webots preset this mock runtime cannot run stays listed, disabled, with its reason
   await openScenarioPicker(page);
   await expect(caveat).toBeHidden();
-  const buttons=page.locator('#twin-picker [data-action="twin-preset"]'),states=await buttons.evaluateAll(b=>b.map(x=>(x as HTMLButtonElement).disabled));
-  expect(states.indexOf(true)).toBeGreaterThan(0);expect(states.slice(states.indexOf(true)).every(Boolean)).toBe(true);
+  const lists=await page.locator('#twin-picker .picker-list').evaluateAll(ls=>ls.map(l=>[...l.querySelectorAll('[data-action="twin-preset"]')].map(x=>(x as HTMLButtonElement).disabled)));
+  expect(lists[0]![0]).toBe(false);expect(lists.flat()).toContain(true);
+  for(const states of lists)if(states.includes(true))expect(states.slice(states.indexOf(true)).every(Boolean)).toBe(true);
   const webots=page.locator('#twin-picker [data-action="twin-preset"][data-value="webots-coffee"]');
   await expect(webots).toBeDisabled();
   await expect(webots.getByTestId('picker-reasons')).toContainText(/[A-Z_]{6,}/);

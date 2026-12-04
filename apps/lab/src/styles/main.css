@@ -2288,9 +2288,14 @@ main:has(>.twin-shell){display:flex;flex-direction:column;min-height:0;padding:8
 .twin-popover{position:absolute;z-index:7;max-height:min(70dvh,560px);overflow:auto;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0008}
 .twin-popover[hidden],.twin-inspector[hidden],.twin-tabpanel[hidden]{display:none}
 .twin-popover h3{margin:0 0 8px;font-size:13px}
-.twin-picker{z-index:8;top:calc(100% + 6px);left:0;width:min(760px,calc(100vw - 32px))}
+.twin-picker{z-index:8;top:calc(100% + 6px);left:0;width:min(760px,100%)}
 .picker-list{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
 .picker-list li{display:flex;flex:1 1 240px}
+.picker-group+.picker-group{margin-top:14px}
+.picker-group h3{margin:0 0 8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.arm-task-jobs{margin:0 0 8px;padding-left:20px}
+.arm-task-jobs li{margin:0 0 6px;overflow-wrap:anywhere}
+.arm-task-jobs li[data-status="failed"],.arm-task-jobs li[data-status="unknown"]{color:var(--amber)}
 .preset-option:disabled{opacity:.6;cursor:not-allowed}
 .picker-reasons{display:block;margin-top:4px;color:var(--amber);overflow-wrap:anywhere}
 .twin-problems.notes-only{color:var(--muted);border-color:var(--line)}

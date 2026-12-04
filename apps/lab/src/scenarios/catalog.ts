@@ -9,6 +9,7 @@ import fleetDesign from '../../fixtures/engineering/serve-demo-v1/serve-fleet-pr
 import serve3dDesign from '../../fixtures/engineering/serve-3d-v1/serve-3d-project.json' with {type:'json'};
 import fleet3dDesign from '../../fixtures/engineering/serve-3d-v1/serve-3d-fleet-project.json' with {type:'json'};
 import xarmCell from '../../fixtures/engineering/xarm6-g2-v1/coffee-cell-project.json' with {type:'json'};
+import armCell from '../../fixtures/engineering/arm-cell-v1/project.json' with {type:'json'};
 import type {AssetRevision,LabProjectV2} from '../shared/types';
 import {tr} from '../i18n';
 /** Present only on an engineering preset: the exact draft that was compiled and the receipt for it. */
@@ -64,6 +65,15 @@ presets.push({...presets[0]!,id:'mujoco-coffee',mode:'simulation',scenarioId:'MJ
 presets.push(payloadPreset());
 presets.push(trayPreset());
 presets.push(cellPreset());
+/** A0 arm track: the arm-only cell (arm-cell-v1, no AMR). The arm picks two cups and places them on the runtime's stand-in receiver; the job list and the arm task report
+ * come from the runtime. ARM-PP01 runs on the mock arm (commanded grip), MJ-ARM-PP01 on the MuJoCo xArm 6 with its G2 gripper (contact grip); nothing is calibrated. */
+export const ARM_MOCK_SET='mock-arm',ARM_ONLY_SET='engineering-mujoco-arm-only-v1',ARM_TASK_PRESETS:readonly string[]=['arm-mock','arm-mujoco'];
+const armCellTitle=()=>tr('Cell tay máy','アームセル','Arm cell');
+const armTask={scenarioRevision:1,assets:[],names:{'arm-1':'Arm-1'},roles:{entities:['arm'],points:['coffee_pickup']}} satisfies Partial<TwinPreset>;
+presets.push({...armTask,project:structuredClone(armCell) as LabProjectV2,id:'arm-mock',scenarioId:'ARM-PP01',backendSetId:ARM_MOCK_SET,seed:42,title:armCellTitle,
+ summary:()=>tr('ARM-PP01 · tay máy gắp hai cốc và đặt lên bên nhận giả, không có AMR · tay máy mock động học, kẹp theo lệnh, chưa hiệu chuẩn','ARM-PP01 · アームがカップ2個をつかみ、仮の受け取り側に置く。AMRなし · 運動学モックのアーム、把持は指令どおり、未校正','ARM-PP01 · the arm picks two cups and places them on a stand-in receiver, no AMR · kinematic mock arm, commanded grip, not calibrated')});
+presets.push({...armTask,project:structuredClone(armCell) as LabProjectV2,id:'arm-mujoco',mode:'simulation',scenarioId:'MJ-ARM-PP01',backendSetId:ARM_ONLY_SET,seed:7,speed:1,view:'arm_cell',title:()=>`MuJoCo · ${armCellTitle()}`,
+ summary:()=>tr('MJ-ARM-PP01 · xArm 6 với kẹp G2 là plant MuJoCo, gắp hai cốc và đặt lên bên nhận giả, không có AMR · gắp bằng tiếp xúc mô phỏng, tham số giả định, chưa hiệu chuẩn · không phải phần cứng','MJ-ARM-PP01 · グリッパーG2付きxArm 6はMuJoCoのプラント。カップ2個をつかみ、仮の受け取り側に置く。AMRなし · 把持は模擬接触、仮定パラメータで未校正 · 実機ではない','MJ-ARM-PP01 · the xArm 6 with its G2 gripper as a MuJoCo plant picks two cups and places them on a stand-in receiver, no AMR · grip by simulated contact, assumed parameters, not calibrated · not hardware')});
 export const presetById=(id:string)=>presets.find(p=>p.id===id);
 /** Display name of an entity, point, cup or job; unknown ids are shown as-is, never invented. */
 export function nameOf(preset:TwinPreset|undefined,id:string):string {

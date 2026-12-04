@@ -10,10 +10,11 @@
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createServer as httpServer,request} from 'node:http';
-import {access} from 'node:fs/promises';
+import {access,readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {checkedRuntime} from './runtime-artifact.mjs';
+import {checkedRuntime,installedManifest} from './runtime-artifact.mjs';
 export const MOCK_BACKENDS=['mock_amr','mock_coffee','mock_arm'];
 export const FORBIDDEN_PORTS=[1880,1884];// operational Node-RED/MQTT on live robots
 const lab=fileURLToPath(new URL('../',import.meta.url));
@@ -118,5 +119,15 @@ Ready in ${Math.round(performance.now()-started)} ms. Press Ctrl-C to stop.`);re
   if(!stopping){console.error(`A launcher process exited unexpectedly (${code}); stopping the other one.`);await stop();process.exitCode=1;}
  }catch(e){if(stopping)return;console.error(e.message);await stop();process.exitCode=1;}// a signal is already stopping everything: its exit code stands
 }
-const main=()=>launch();
+/** A mock arm task (ARM-PP01) reads the arm-cell-v1 fixture from the MuJoCo worker root (the runtime's --mujoco-worker; no MuJoCo flag, no Python). Passed only when the
+ * pinned artifact lists that tool and every pinned file under its fixtures/ is byte-identical in the source tree (the runtime then checks the fixture's own manifest);
+ * otherwise nothing is passed, the launcher says why, and the runtime refuses ARM-PP01 itself. Every other mock scenario is unaffected either way. */
+export async function armTaskWorker(root,lock,source=resolve(lab,'../..')){
+ const p=(await installedManifest(root,lock).catch(()=>null))?.portableSimulationTools,tool=p?.tools?.find(t=>t.id==='mujoco_worker');
+ if(!tool)return {args:[],note:'ARM_TASK_FIXTURE_NOT_PINNED: the pinned runtime lists no mujoco_worker tool; ARM-PP01 is refused.'};
+ const dir=`${tool.root}/fixtures/`,bad=[];
+ for(const f of p.closure.files.filter(f=>f.path.startsWith(dir))){const b=await readFile(join(source,f.path)).catch(()=>null);if(!b||createHash('sha256').update(b).digest('hex')!==f.sha256)bad.push(f.path);}
+ return bad.length?{args:[],note:`ARM_TASK_FIXTURE_MISMATCH: ${bad.slice(0,3).join(', ')}${bad.length>3?` (+${bad.length-3})`:''} differ from the pinned closure; ARM-PP01 is refused.`}:{args:['--mujoco-worker',join(source,tool.root)]};
+}
+const main=()=>launch({prepare:async(o,lock)=>{const w=await armTaskWorker(o.root,lock);if(w.note)console.log(w.note);return {args:w.args,env:{}};}});
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();

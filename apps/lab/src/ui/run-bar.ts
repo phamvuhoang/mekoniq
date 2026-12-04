@@ -13,7 +13,7 @@ import {businessSimulationNote,illustrativeNote} from './labels';
 export type RuntimeState='none'|'idle'|'connecting'|'failed'|'mismatch'|'live'|'slow'|'lost'|'recorded';
 /** `runtime.label` is one word (runtimeWord); the telemetry detail lives in the Engineering tab and the runtime box. */
 export interface RunBarState {scenarioTitle:string;runtime:{state:RuntimeState;label:string;detail:string};mode:string;/** the run's raw mode token (data-mode; the caveat box shows it) */modeToken?:string|null;
- status:string|null;simTimeS:number|null;served:string|null;/** blockers and attention items */problems:number;/** notes, listed in the same panel and never counted as problems */notes?:number;primary:{action:string;label:string;disabled:boolean}|null;inspectorOpen:boolean}
+ status:string|null;simTimeS:number|null;served:string|null;/** an arm task run: jobs completed of all, shown instead of Served */jobs?:{done:number;total:number}|null;/** blockers and attention items */problems:number;/** notes, listed in the same panel and never counted as problems */notes?:number;primary:{action:string;label:string;disabled:boolean}|null;inspectorOpen:boolean}
 /** The run bar's runtime word: what the page knows of the runtime. `conn.attempt`: none in this page load, one in progress, the last one failed, or the runtime
  * answered (then `pinMismatch`: it runs another source commit than the Lab's pin). `link` is `closed` while connected with no run (ready). Between steps no
  * sample is due (the browser pumps the clock), so an old sample means a slow link only while auto-run is `playing`. */
@@ -41,20 +41,35 @@ export function runBar(s:RunBarState,o:{pickerOpen?:boolean;runtimeOpen?:boolean
 <div class="twin-runbar-left"><button class="twin-scenario" data-testid="scenario-picker" data-action="twin-picker-toggle" aria-expanded="${!!o.pickerOpen}" aria-controls="twin-picker" aria-labelledby="twin-scenario-label" aria-describedby="twin-scenario-value" title="${esc(s.scenarioTitle)}"><span><small id="twin-scenario-label">${tr('Kịch bản','シナリオ','Scenario')}</small><b id="twin-scenario-value">${esc(s.scenarioTitle)}</b></span>${icon('chevron',14)}</button>
 <button class="twin-runtime-chip" id="twin-runtime-chip" data-testid="runtime-chip" data-action="twin-runtime-toggle" data-state="${s.runtime.state}" aria-expanded="${!!o.runtimeOpen}" aria-controls="twin-runtime-box"${s.runtime.detail?` title="${esc(s.runtime.detail)}"`:''}><i aria-hidden="true"></i><span class="visually-hidden">Runtime: </span><span id="twin-runtime-word">${esc(s.runtime.label)}</span></button>
 <button class="twin-mode${s.status?' live':''}" data-testid="mode-badge"${s.modeToken?` data-mode="${esc(s.modeToken)}"`:''} data-action="twin-caveat-toggle" aria-expanded="${!!o.caveatOpen}" aria-controls="twin-caveat">${icon(s.status?'lock':'info',14)}<span>${esc(s.mode)}</span></button></div>
-<div class="twin-runbar-right">${item(tr('Trạng thái','状態','Status'),s.status??'—','run-status')}${s.runtime.state==='recorded'?`<span class="twin-recorded" data-testid="recorded-tag">${icon('lock',12)}${tr('Bản ghi','記録','Recorded')}</span>`:''}${item(tr('Thời gian mô phỏng','シミュレーション時間','Sim time'),s.simTimeS===null?'—':`${s.simTimeS.toFixed(1)} s`,'run-tick')}${item(tr('Đã giao','提供数','Served'),s.served??'—','run-served')}
+<div class="twin-runbar-right">${item(tr('Trạng thái','状態','Status'),s.status??'—','run-status')}${s.runtime.state==='recorded'?`<span class="twin-recorded" data-testid="recorded-tag">${icon('lock',12)}${tr('Bản ghi','記録','Recorded')}</span>`:''}${item(tr('Thời gian mô phỏng','シミュレーション時間','Sim time'),s.simTimeS===null?'—':`${s.simTimeS.toFixed(1)} s`,'run-tick')}${s.jobs?item(tr('Việc xong','完了した作業','Jobs done'),`${s.jobs.done}/${s.jobs.total}`,'run-jobs'):item(tr('Đã giao','提供数','Served'),s.served??'—','run-served')}
 ${s.problems||s.notes?`<button class="twin-problems${s.problems?'':' notes-only'}"${s.problems?' data-testid="problems-count"':''} data-action="twin-problems-toggle" aria-expanded="${!!o.problemsOpen}" aria-controls="twin-problems">${icon('info',14)}${s.problems?`<span>${s.problems} <span class="twin-narrow-hide">${problemsWord(s.problems)}</span></span>${s.notes?`<span class="visually-hidden" data-testid="notes-count">, ${notesLabel(s.notes)}</span>`:''}`:`<span data-testid="notes-count">${notesLabel(s.notes!)}</span>`}</button>`:''}
 ${s.primary?`<button class="button primary" data-testid="primary-action" data-action="${esc(s.primary.action)}"${s.primary.disabled?' disabled':''}>${esc(s.primary.label)}</button>`:''}
 <button class="button quiet twin-details-toggle" data-action="twin-inspector-toggle" aria-expanded="${s.inspectorOpen}" aria-controls="twin-details">${icon('result',16)}<span class="twin-narrow-hide">${tr('Chi tiết','詳細','Details')}</span></button></div>
 ${o.boxesHtml??''}</div>`;
 }
-export interface PickerItem {id:string;title:string;summary:string;runnable:boolean;reasons:string[]}
+type Track='arm'|'serve'|'joint';
+/** `group`: the track the runtime names for the preset's scenario (null: the runtime names none, i.e. predates scenarioGroups). */
+export interface PickerItem {id:string;title:string;summary:string;runnable:boolean;reasons:string[];group:Track|null}
+export interface PickerGroup {group:Track|null;label:string;items:PickerItem[]}
+const TRACKS:readonly Track[]=['arm','joint','serve'];
+const trackLabel=(g:Track)=>({arm:tr('Tay máy','アーム','Arm'),joint:tr('Ghép','連携','Joint'),serve:tr('Robot phục vụ','配膳ロボット','Serve robot')})[g];
+/** A preset whose scenario this runtime does not list (it cannot run there; its reasons say so) still needs a heading: taken from its roles, in the server's rule order. */
+const rolesTrack=(p:TwinPreset):Track=>!p.roles.entities.includes('amr')?'arm':p.roles.entities.includes('arm')?'joint':'serve';
 /** Runnable presets first, the rest after them; catalog order within each. Without a health answer nothing is known, so every preset is runnable (preflight still decides). */
 export function pickerItems(all:readonly TwinPreset[],health:TwinHealth|null):PickerItem[]{
- const items=all.map(p=>{const reasons=health?backendReasons(p,health):[];return {id:p.id,title:p.title(),summary:p.summary(),runnable:!reasons.length,reasons};});
+ const groups=health?.scenarioGroups,items=all.map(p=>{const reasons=health?backendReasons(p,health):[];return {id:p.id,title:p.title(),summary:p.summary(),runnable:!reasons.length,reasons,group:groups?groups[p.scenarioId]??rolesTrack(p):null};});
  return [...items.filter(i=>i.runnable),...items.filter(i=>!i.runnable)];
 }
-export function scenarioPicker(items:readonly PickerItem[],currentId:string,open:boolean):string{
- return `<div class="twin-popover twin-picker" id="twin-picker" role="group" aria-label="${tr('Kịch bản','シナリオ','Scenarios')}"${open?'':' hidden'}><ul class="picker-list">${items.map(x=>`<li><button class="preset-option" data-action="twin-preset" data-value="${esc(x.id)}" aria-pressed="${x.id===currentId}" aria-label="${esc(x.title)}" aria-describedby="preset-${esc(x.id)}-summary"${x.runnable?'':' disabled'}>${icon(x.id==='coffee'?'coffee':'robot',20)}<span><b>${esc(x.title)}</b><small id="preset-${esc(x.id)}-summary">${esc(x.summary)}${x.reasons.length?`<span class="picker-reasons" data-testid="picker-reasons">${tr('Runtime này không chạy được','このランタイムでは実行不可','Not runnable on this runtime')}: ${x.reasons.map(r=>`<code>${esc(r)}</code>`).join(' ')}</span>`:''}</small></span></button></li>`).join('')}</ul></div>`;
+/** Group order: arm, joint, serve (empty groups left out), runnable first inside each. A health without scenarioGroups (or none at all): one null group with every preset, in today's order. */
+export function pickerGroups(all:readonly TwinPreset[],health:TwinHealth|null):PickerGroup[]{
+ const items=pickerItems(all,health);
+ return health?.scenarioGroups?TRACKS.map(g=>({group:g,label:trackLabel(g),items:items.filter(i=>i.group===g)})).filter(g=>g.items.length):[{group:null,label:'',items}];
+}
+/** `list`: the groups (pickerGroups), or a flat list drawn as one unlabelled group. */
+export function scenarioPicker(list:readonly PickerItem[]|readonly PickerGroup[],currentId:string,open:boolean):string{
+ const groups=(list.length&&'items' in list[0]!?list:[{group:null,label:'',items:list}]) as readonly PickerGroup[];
+ const ul=(items:readonly PickerItem[])=>`<ul class="picker-list">${items.map(x=>`<li><button class="preset-option" data-action="twin-preset" data-value="${esc(x.id)}" aria-pressed="${x.id===currentId}" aria-label="${esc(x.title)}" aria-describedby="preset-${esc(x.id)}-summary"${x.runnable?'':' disabled'}>${icon(x.id==='coffee'?'coffee':'robot',20)}<span><b>${esc(x.title)}</b><small id="preset-${esc(x.id)}-summary">${esc(x.summary)}${x.reasons.length?`<span class="picker-reasons" data-testid="picker-reasons">${tr('Runtime này không chạy được','このランタイムでは実行不可','Not runnable on this runtime')}: ${x.reasons.map(r=>`<code>${esc(r)}</code>`).join(' ')}</span>`:''}</small></span></button></li>`).join('')}</ul>`;
+ return `<div class="twin-popover twin-picker" id="twin-picker" role="group" aria-label="${tr('Kịch bản','シナリオ','Scenarios')}"${open?'':' hidden'}>${groups.map(g=>g.group?`<section class="picker-group" aria-labelledby="picker-group-${g.group}"><h3 id="picker-group-${g.group}">${esc(g.label)}</h3>${ul(g.items)}</section>`:ul(g.items)).join('')}</div>`;
 }
 /** What the label stands for: the mode with its access word, the shared honesty notes and the report's limitations. */
 export function caveatPopover(mode:string,limitations:readonly string[],open:boolean,maturityHtml=''):string{
