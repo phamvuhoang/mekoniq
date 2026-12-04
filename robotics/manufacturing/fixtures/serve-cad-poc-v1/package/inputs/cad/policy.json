@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "documentType": "cad-intake-policy",
+  "id": "cad-intake-policy-v1",
+  "revision": 1,
+  "lengthToleranceMm": {
+    "value": 0.01,
+    "source": {
+      "kind": "assumed",
+      "locator": "S-CAD spec 5.3 proposal: one order below sheet machining tolerance, far above STEP write precision"
+    }
+  },
+  "volumeToleranceFraction": {
+    "value": 0.0001,
+    "source": {
+      "kind": "assumed",
+      "locator": "S-CAD plan 04 P6: about 0.01 mm on a 300 mm dimension"
+    }
+  },
+  "axisToleranceRad": {
+    "value": 0.0001,
+    "source": {
+      "kind": "assumed",
+      "locator": "S-CAD plan 04 P6: 0.01 mm over a 100 mm hole"
+    }
+  },
+  "maxStepBytes": {
+    "value": 2097152,
+    "source": {
+      "kind": "assumed",
+      "locator": "S-CAD plan 04 P6: both trial parts are under 100 KiB; 2 MiB is enough for one sheet part"
+    }
+  },
+  "measureTimeoutS": {
+    "value": 60,
+    "source": {
+      "kind": "assumed",
+      "locator": "S-CAD plan 04 P6: a plate with holes measures in under 5 s on the Mac; 60 s caps a bad file"
+    }
+  },
+  "digest": "e9c7432a3176d7c1c9e32c0d8261575fccadfc1a5f341059251791dae8defda0"
+}

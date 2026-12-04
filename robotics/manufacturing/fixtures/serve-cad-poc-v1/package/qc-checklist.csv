@@ -1,0 +1,97 @@
+templateKey,group,measure,unit,lowLimit,highLimit,limitSource,instrument,safety,status,reference,text_vi,text_en
+identity/battery,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của battery,Record the serial number and firmware of battery
+identity/bumper-front-sw,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của bumper-front-sw,Record the serial number and firmware of bumper-front-sw
+identity/bumper-left-sw,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của bumper-left-sw,Record the serial number and firmware of bumper-left-sw
+identity/bumper-right-sw,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của bumper-right-sw,Record the serial number and firmware of bumper-right-sw
+identity/buzzer,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của buzzer,Record the serial number and firmware of buzzer
+identity/charger-sn,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của charger-sn,Record the serial number and firmware of charger-sn
+identity/cliff-left-sn,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của cliff-left-sn,Record the serial number and firmware of cliff-left-sn
+identity/cliff-right-sn,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của cliff-right-sn,Record the serial number and firmware of cliff-right-sn
+identity/contactor,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của contactor,Record the serial number and firmware of contactor
+identity/controller,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của controller,Record the serial number and firmware of controller
+identity/cover-sw,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của cover-sw,Record the serial number and firmware of cover-sw
+identity/dock-sn,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của dock-sn,Record the serial number and firmware of dock-sn
+identity/drive,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của drive,Record the serial number and firmware of drive
+identity/estop-button,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của estop-button,Record the serial number and firmware of estop-button
+identity/fuse-drive,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của fuse-drive,Record the serial number and firmware of fuse-drive
+identity/fuse-logic,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của fuse-logic,Record the serial number and firmware of fuse-logic
+identity/hub-left,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của hub-left,Record the serial number and firmware of hub-left
+identity/hub-right,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của hub-right,Record the serial number and firmware of hub-right
+identity/io-module,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của io-module,Record the serial number and firmware of io-module
+identity/lamp,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của lamp,Record the serial number and firmware of lamp
+identity/safety-relay,1,pass_fail,,,,missing,,false,open,,Ghi serial và firmware của safety-relay,Record the serial number and firmware of safety-relay
+harness/continuity/bus/can0/CAN_H:controller.CAN/CANH~drive.J5/1,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch controller.CAN/CANH → drive.J5/1,Continuity controller.CAN/CANH → drive.J5/1
+harness/continuity/bus/can0/CAN_H:drive.J5/1~io-module.CAN/CANH,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch drive.J5/1 → io-module.CAN/CANH,Continuity drive.J5/1 → io-module.CAN/CANH
+harness/continuity/bus/can0/CAN_L:controller.CAN/CANL~drive.J5/3,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch controller.CAN/CANL → drive.J5/3,Continuity controller.CAN/CANL → drive.J5/3
+harness/continuity/bus/can0/CAN_L:drive.J5/3~io-module.CAN/CANL,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch drive.J5/3 → io-module.CAN/CANL,Continuity drive.J5/3 → io-module.CAN/CANL
+harness/continuity/pwr/rail-24v:battery.OUT/POS~fuse-drive.F/IN,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/POS → fuse-drive.F/IN,Continuity battery.OUT/POS → fuse-drive.F/IN
+harness/continuity/pwr/rail-24v:battery.OUT/POS~fuse-logic.F/IN,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/POS → fuse-logic.F/IN,Continuity battery.OUT/POS → fuse-logic.F/IN
+harness/continuity/pwr/rail-24v:charger-sn.C/BN~fuse-logic.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch charger-sn.C/BN → fuse-logic.F/OUT,Continuity charger-sn.C/BN → fuse-logic.F/OUT
+harness/continuity/pwr/rail-24v:cliff-left-sn.C/BN~fuse-logic.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch cliff-left-sn.C/BN → fuse-logic.F/OUT,Continuity cliff-left-sn.C/BN → fuse-logic.F/OUT
+harness/continuity/pwr/rail-24v:cliff-right-sn.C/BN~fuse-logic.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch cliff-right-sn.C/BN → fuse-logic.F/OUT,Continuity cliff-right-sn.C/BN → fuse-logic.F/OUT
+harness/continuity/pwr/rail-24v:contactor.C/A1~fuse-logic.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch contactor.C/A1 → fuse-logic.F/OUT,Continuity contactor.C/A1 → fuse-logic.F/OUT
+harness/continuity/pwr/rail-24v:controller.PWR/VIN~fuse-logic.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch controller.PWR/VIN → fuse-logic.F/OUT,Continuity controller.PWR/VIN → fuse-logic.F/OUT
+harness/continuity/pwr/rail-24v:dock-sn.C/BN~fuse-logic.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch dock-sn.C/BN → fuse-logic.F/OUT,Continuity dock-sn.C/BN → fuse-logic.F/OUT
+harness/continuity/pwr/rail-24v:drive.PWR-L/1~fuse-drive.F/OUT,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch drive.PWR-L/1 → fuse-drive.F/OUT,Continuity drive.PWR-L/1 → fuse-drive.F/OUT
+harness/continuity/pwr/rail-24v:fuse-logic.F/OUT~io-module.PWR/VIN,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch fuse-logic.F/OUT → io-module.PWR/VIN,Continuity fuse-logic.F/OUT → io-module.PWR/VIN
+harness/continuity/pwr/rail-24v:fuse-logic.F/OUT~safety-relay.C/A1,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch fuse-logic.F/OUT → safety-relay.C/A1,Continuity fuse-logic.F/OUT → safety-relay.C/A1
+harness/continuity/ret/rail-24v:battery.OUT/NEG~charger-sn.C/BU,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → charger-sn.C/BU,Continuity battery.OUT/NEG → charger-sn.C/BU
+harness/continuity/ret/rail-24v:battery.OUT/NEG~cliff-left-sn.C/BU,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → cliff-left-sn.C/BU,Continuity battery.OUT/NEG → cliff-left-sn.C/BU
+harness/continuity/ret/rail-24v:battery.OUT/NEG~cliff-right-sn.C/BU,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → cliff-right-sn.C/BU,Continuity battery.OUT/NEG → cliff-right-sn.C/BU
+harness/continuity/ret/rail-24v:battery.OUT/NEG~contactor.C/A2,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → contactor.C/A2,Continuity battery.OUT/NEG → contactor.C/A2
+harness/continuity/ret/rail-24v:battery.OUT/NEG~controller.PWR/GND,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → controller.PWR/GND,Continuity battery.OUT/NEG → controller.PWR/GND
+harness/continuity/ret/rail-24v:battery.OUT/NEG~dock-sn.C/BU,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → dock-sn.C/BU,Continuity battery.OUT/NEG → dock-sn.C/BU
+harness/continuity/ret/rail-24v:battery.OUT/NEG~drive.PWR-L/2,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → drive.PWR-L/2,Continuity battery.OUT/NEG → drive.PWR-L/2
+harness/continuity/ret/rail-24v:battery.OUT/NEG~io-module.PWR/GND,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → io-module.PWR/GND,Continuity battery.OUT/NEG → io-module.PWR/GND
+harness/continuity/ret/rail-24v:battery.OUT/NEG~safety-relay.C/A2,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch battery.OUT/NEG → safety-relay.C/A2,Continuity battery.OUT/NEG → safety-relay.C/A2
+harness/continuity/sig/brake-release:drive.J3/3~drive.J3/3,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch drive.J3/3 → drive.J3/3,Continuity drive.J3/3 → drive.J3/3
+harness/continuity/sig/bumper-front:bumper-front-sw.C/1~io-module.IO/DI0,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch bumper-front-sw.C/1 → io-module.IO/DI0,Continuity bumper-front-sw.C/1 → io-module.IO/DI0
+harness/continuity/sig/bumper-left:bumper-left-sw.C/1~io-module.IO/DI1,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch bumper-left-sw.C/1 → io-module.IO/DI1,Continuity bumper-left-sw.C/1 → io-module.IO/DI1
+harness/continuity/sig/bumper-right:bumper-right-sw.C/1~io-module.IO/DI10,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch bumper-right-sw.C/1 → io-module.IO/DI10,Continuity bumper-right-sw.C/1 → io-module.IO/DI10
+harness/continuity/sig/buzzer:buzzer.C/1~io-module.IO/DO0,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch buzzer.C/1 → io-module.IO/DO0,Continuity buzzer.C/1 → io-module.IO/DO0
+harness/continuity/sig/charger-present:charger-sn.C/BK~io-module.IO/DI11,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch charger-sn.C/BK → io-module.IO/DI11,Continuity charger-sn.C/BK → io-module.IO/DI11
+harness/continuity/sig/cliff-left:cliff-left-sn.C/BK~io-module.IO/DI12,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch cliff-left-sn.C/BK → io-module.IO/DI12,Continuity cliff-left-sn.C/BK → io-module.IO/DI12
+harness/continuity/sig/cliff-right:cliff-right-sn.C/BK~io-module.IO/DI13,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch cliff-right-sn.C/BK → io-module.IO/DI13,Continuity cliff-right-sn.C/BK → io-module.IO/DI13
+harness/continuity/sig/cover-switch:cover-sw.C/1~io-module.IO/DI14,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch cover-sw.C/1 → io-module.IO/DI14,Continuity cover-sw.C/1 → io-module.IO/DI14
+harness/continuity/sig/dock-detect:dock-sn.C/BK~io-module.IO/DI15,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch dock-sn.C/BK → io-module.IO/DI15,Continuity dock-sn.C/BK → io-module.IO/DI15
+harness/continuity/sig/estop-status:io-module.IO/DI2~safety-relay.C/S33,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch io-module.IO/DI2 → safety-relay.C/S33,Continuity io-module.IO/DI2 → safety-relay.C/S33
+harness/continuity/sig/lamp-status:io-module.IO/DO1~lamp.C/1,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch io-module.IO/DO1 → lamp.C/1,Continuity io-module.IO/DO1 → lamp.C/1
+harness/continuity/sigret/drive.J3/1:drive.J3/1~drive.J3/1,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch drive.J3/1 → drive.J3/1,Continuity drive.J3/1 → drive.J3/1
+harness/continuity/sigret/io-module.IO/COM:bumper-front-sw.C/2~io-module.IO/COM,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch bumper-front-sw.C/2 → io-module.IO/COM,Continuity bumper-front-sw.C/2 → io-module.IO/COM
+harness/continuity/sigret/io-module.IO/COM:bumper-left-sw.C/2~io-module.IO/COM,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch bumper-left-sw.C/2 → io-module.IO/COM,Continuity bumper-left-sw.C/2 → io-module.IO/COM
+harness/continuity/sigret/io-module.IO/COM:bumper-right-sw.C/2~io-module.IO/COM,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch bumper-right-sw.C/2 → io-module.IO/COM,Continuity bumper-right-sw.C/2 → io-module.IO/COM
+harness/continuity/sigret/io-module.IO/COM:buzzer.C/2~io-module.IO/COM,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch buzzer.C/2 → io-module.IO/COM,Continuity buzzer.C/2 → io-module.IO/COM
+harness/continuity/sigret/io-module.IO/COM:cover-sw.C/2~io-module.IO/COM,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch cover-sw.C/2 → io-module.IO/COM,Continuity cover-sw.C/2 → io-module.IO/COM
+harness/continuity/sigret/io-module.IO/COM:io-module.IO/COM~lamp.C/2,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch io-module.IO/COM → lamp.C/2,Continuity io-module.IO/COM → lamp.C/2
+harness/continuity/sigret/io-module.IO/COM:io-module.IO/COM~safety-relay.C/S34,2,pass_fail,,,,missing,multimeter,false,open,,Thông mạch io-module.IO/COM → safety-relay.C/S34,Continuity io-module.IO/COM → safety-relay.C/S34
+harness/fuse/fuse-drive,2,pass_fail,,,,missing,,false,open,,Cầu chì fuse-drive đúng định mức 20 A của thiết kế,Fuse fuse-drive matches the design rating of 20 A
+harness/fuse/fuse-logic,2,pass_fail,,,,missing,,false,open,,Cầu chì fuse-logic đúng định mức 5 A của thiết kế,Fuse fuse-logic matches the design rating of 5 A
+power/rail-24v/voltage,3,value,V,,,missing,multimeter,false,open,"nominal 24 V; ratings: battery 22–29 V, drive 20–48 V, contactor 18–30 V, controller 9–36 V, io-module 18–30 V, safety-relay 18–30 V, cliff-left-sn 10–30 V, cliff-right-sn 10–30 V, dock-sn 10–30 V, charger-sn 10–30 V",Điện áp thanh rail-24v khi cấp điện lần đầu,Voltage of rail-24v at first power-on
+safety/emergency,4,pass_fail,,,,missing,,true,blocked_external,G-SAFE1,Chức năng dừng emergency: do người có chuyên môn thử và ký,Stop function emergency: tested and signed by a qualified person
+safety/normal,4,pass_fail,,,,missing,,true,blocked_external,G-SAFE1,Chức năng dừng normal: do người có chuyên môn thử và ký,Stop function normal: tested and signed by a qualified person
+safety/protective,4,pass_fail,,,,missing,,true,blocked_external,G-SAFE1,Chức năng dừng protective: do người có chuyên môn thử và ký,Stop function protective: tested and signed by a qualified person
+safety/signal/estop-chain,4,pass_fail,,,,missing,,true,blocked_external,G-SAFE1,Tín hiệu an toàn estop-chain: do người có chuyên môn kiểm và ký,Safety signal estop-chain: checked and signed by a qualified person
+safety/signal/sto-left,4,pass_fail,,,,missing,,true,blocked_external,G-SAFE1,Tín hiệu an toàn sto-left: do người có chuyên môn kiểm và ký,Safety signal sto-left: checked and signed by a qualified person
+safety/signal/sto-right,4,pass_fail,,,,missing,,true,blocked_external,G-SAFE1,Tín hiệu an toàn sto-right: do người có chuyên môn kiểm và ký,Safety signal sto-right: checked and signed by a qualified person
+drive/amr-1/wheel-left/direction,5,pass_fail,,,,missing,,false,open,,Chiều quay của amr-1/wheel-left đúng với lệnh,amr-1/wheel-left turns in the commanded direction
+drive/amr-1/wheel-left/encoder-sign,5,pass_fail,,,,missing,,false,open,,Dấu encoder của amr-1/wheel-left đúng chiều quay,amr-1/wheel-left encoder sign matches the rotation
+drive/amr-1/wheel-right/direction,5,pass_fail,,,,missing,,false,open,,Chiều quay của amr-1/wheel-right đúng với lệnh,amr-1/wheel-right turns in the commanded direction
+drive/amr-1/wheel-right/encoder-sign,5,pass_fail,,,,missing,,false,open,,Dấu encoder của amr-1/wheel-right đúng chiều quay,amr-1/wheel-right encoder sign matches the rotation
+calibration/track-width,6,value,m,,,missing,,false,open,,Bề rộng vết bánh đo từ bài quay tại chỗ,Track width from the rotation run
+calibration/wheel-radius,6,value,m,,,missing,,false,open,,Bán kính bánh đo từ bài chạy thẳng,Wheel radius from the straight-line run
+sensor/brake-release,7,pass_fail,,,,missing,,false,open,,Tín hiệu brake-release (brake_release) đổi trạng thái đúng,Signal brake-release (brake_release) changes state correctly
+sensor/bumper-front,7,pass_fail,,,,missing,,false,open,,Tín hiệu bumper-front (bumper) đổi trạng thái đúng,Signal bumper-front (bumper) changes state correctly
+sensor/bumper-left,7,pass_fail,,,,missing,,false,open,,Tín hiệu bumper-left (bumper) đổi trạng thái đúng,Signal bumper-left (bumper) changes state correctly
+sensor/bumper-right,7,pass_fail,,,,missing,,false,open,,Tín hiệu bumper-right (bumper) đổi trạng thái đúng,Signal bumper-right (bumper) changes state correctly
+sensor/buzzer,7,pass_fail,,,,missing,,false,open,,Tín hiệu buzzer (buzzer) đổi trạng thái đúng,Signal buzzer (buzzer) changes state correctly
+sensor/charger-present,7,pass_fail,,,,missing,,false,open,,Tín hiệu charger-present (charger_present) đổi trạng thái đúng,Signal charger-present (charger_present) changes state correctly
+sensor/cliff-left,7,pass_fail,,,,missing,,false,open,,Tín hiệu cliff-left (cliff) đổi trạng thái đúng,Signal cliff-left (cliff) changes state correctly
+sensor/cliff-right,7,pass_fail,,,,missing,,false,open,,Tín hiệu cliff-right (cliff) đổi trạng thái đúng,Signal cliff-right (cliff) changes state correctly
+sensor/cover-switch,7,pass_fail,,,,missing,,false,open,,Tín hiệu cover-switch (cover_switch) đổi trạng thái đúng,Signal cover-switch (cover_switch) changes state correctly
+sensor/dock-detect,7,pass_fail,,,,missing,,false,open,,Tín hiệu dock-detect (dock_detect) đổi trạng thái đúng,Signal dock-detect (dock_detect) changes state correctly
+sensor/estop-status,7,pass_fail,,,,missing,,false,open,,Tín hiệu estop-status (estop_status) đổi trạng thái đúng,Signal estop-status (estop_status) changes state correctly
+sensor/lamp-status,7,pass_fail,,,,missing,,false,open,,Tín hiệu lamp-status (lamp) đổi trạng thái đúng,Signal lamp-status (lamp) changes state correctly
+battery/state-of-health,8,value,%,,,missing,,false,open,,Tình trạng pin,Battery state of health
+functional/test-course,9,pass_fail,,,,missing,,false,open,,"Chạy đường thử với tải định mức, có dừng trước vật cản","Test course at rated payload, including an obstacle stop"
+burn-in/4h,10,pass_fail,,,,missing,,false,open,,Chạy tải 4 giờ; ghi nhiệt độ lớn nhất và số lỗi,Four-hour loaded burn-in; log maximum temperatures and fault count
+release/sign-off,11,pass_fail,,,,missing,,false,open,,"Mọi mục bắt buộc đạt, sai khác đã ký, người xuất xưởng ký","Every required item passed, deviations signed, released by a named person"

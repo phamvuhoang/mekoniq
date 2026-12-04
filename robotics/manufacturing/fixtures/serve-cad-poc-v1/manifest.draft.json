@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 1,
+  "documentType": "cad-export-manifest",
+  "id": "serve-cad-poc-v1",
+  "revision": 1,
+  "tool": {
+    "name": "cadquery",
+    "version": "2.8.0",
+    "kernel": "cadquery-ocp 7.9.3.1.1",
+    "authoring": "agent"
+  },
+  "units": "mm",
+  "parts": [
+    {
+      "nodeId": "tray",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-TRAY",
+      "revision": "A",
+      "kind": "make",
+      "qty": 3,
+      "instanceIds": [
+        "tray-1",
+        "tray-2",
+        "tray-3"
+      ],
+      "file": {
+        "path": "cad/tray.step",
+        "format": "step"
+      },
+      "source": {
+        "path": "cad/tray.py"
+      },
+      "parameters": [
+        {
+          "name": "sizeXMm",
+          "value": 400,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": {
+            "path": "robotics/simulation-mujoco/fixtures/serve-tray-v1/cup-triple.json",
+            "locator": "supports[0].polygonM"
+          }
+        },
+        {
+          "name": "sizeYMm",
+          "value": 460,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": {
+            "path": "robotics/simulation-mujoco/fixtures/serve-tray-v1/cup-triple.json",
+            "locator": "supports[0].polygonM"
+          }
+        },
+        {
+          "name": "thicknessMm",
+          "value": 3,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "cornerRadiusMm",
+          "value": 20,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "mountHoleDiameterMm",
+          "value": 4.5,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "mountHoleOffsetXMm",
+          "value": 170,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "mountHoleOffsetYMm",
+          "value": 200,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        }
+      ],
+      "declared": {
+        "bboxMm": [
+          400,
+          460,
+          3
+        ],
+        "volumeMm3": 550779.059,
+        "solids": 1,
+        "holes": [
+          {
+            "diameterMm": 4.5,
+            "centerMm": [
+              -170,
+              -200,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 4.5,
+            "centerMm": [
+              -170,
+              200,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 4.5,
+            "centerMm": [
+              170,
+              -200,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 4.5,
+            "centerMm": [
+              170,
+              200,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "material": null,
+      "process": null
+    },
+    {
+      "nodeId": "lidar-bracket",
+      "parentNodeId": "serve",
+      "partNumber": "MKQ-SRV-LIDAR-BRACKET",
+      "revision": "A",
+      "kind": "make",
+      "qty": 1,
+      "instanceIds": [],
+      "file": {
+        "path": "cad/lidar-bracket.step",
+        "format": "step"
+      },
+      "source": {
+        "path": "cad/lidar-bracket.py"
+      },
+      "parameters": [
+        {
+          "name": "sizeXMm",
+          "value": 60,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "sizeYMm",
+          "value": 60,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "thicknessMm",
+          "value": 3,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "ld19HoleSpacingMm",
+          "value": 30,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "ld19HoleDiameterMm",
+          "value": 2.5,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "mountHoleDiameterMm",
+          "value": 4.5,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        },
+        {
+          "name": "mountHoleOffsetXMm",
+          "value": 22,
+          "unit": "mm",
+          "basis": "assumed",
+          "source": null
+        }
+      ],
+      "declared": {
+        "bboxMm": [
+          60,
+          60,
+          3
+        ],
+        "volumeMm3": 10645.669,
+        "solids": 1,
+        "holes": [
+          {
+            "diameterMm": 2.5,
+            "centerMm": [
+              -15,
+              -15,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 2.5,
+            "centerMm": [
+              -15,
+              15,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 2.5,
+            "centerMm": [
+              15,
+              -15,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 2.5,
+            "centerMm": [
+              15,
+              15,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 4.5,
+            "centerMm": [
+              -22,
+              0,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "diameterMm": 4.5,
+            "centerMm": [
+              22,
+              0,
+              1.5
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "material": null,
+      "process": null
+    }
+  ]
+}

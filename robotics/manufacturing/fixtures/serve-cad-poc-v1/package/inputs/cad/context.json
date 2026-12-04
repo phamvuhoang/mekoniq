@@ -1,0 +1,6 @@
+{
+  "sourceDigests": {
+    "robotics/simulation-mujoco/fixtures/serve-tray-v1/cup-triple.json": "dcb62763bb7723aa586dc8cad308b059bd88d602c2b2c4d871cb8f57395b2279"
+  },
+  "toolLockSha256": "dfafadba977e8db051904f2dbd83dbdd02dd8b12792c646145cc26f981b720e4"
+}

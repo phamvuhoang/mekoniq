@@ -1,0 +1,102 @@
+{
+  "areaMm2": 372412.677,
+  "bboxMinMm": [
+    -200,
+    -230,
+    0
+  ],
+  "bboxMm": [
+    400,
+    460,
+    3
+  ],
+  "centroidMm": [
+    0,
+    0,
+    1.5
+  ],
+  "documentType": "cad-measure",
+  "holes": [
+    {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "centerMm": [
+        -170,
+        -200,
+        1.5
+      ],
+      "diameterMm": 4.5,
+      "lengthMm": 3
+    },
+    {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "centerMm": [
+        -170,
+        200,
+        1.5
+      ],
+      "diameterMm": 4.5,
+      "lengthMm": 3
+    },
+    {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "centerMm": [
+        170,
+        -200,
+        1.5
+      ],
+      "diameterMm": 4.5,
+      "lengthMm": 3
+    },
+    {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "centerMm": [
+        170,
+        200,
+        1.5
+      ],
+      "diameterMm": 4.5,
+      "lengthMm": 3
+    }
+  ],
+  "inertiaUnitDensity": [
+    9673968846.946,
+    7315499340.556,
+    16988642018.913,
+    0,
+    0,
+    0
+  ],
+  "partialCylinders": [],
+  "schemaVersion": 1,
+  "solids": 1,
+  "tool": {
+    "cadquery": "2.8.0",
+    "name": "cad_intake",
+    "ocp": "7.9.3.1.1",
+    "version": "1",
+    "lockSha256": "dfafadba977e8db051904f2dbd83dbdd02dd8b12792c646145cc26f981b720e4"
+  },
+  "units": "mm",
+  "volumeMm3": 550779.059,
+  "file": {
+    "sha256": "e87981b8d40f410520845a7ae569cc876c8159678d617ce0407fb04ed2577e30",
+    "bytes": 51110
+  },
+  "digest": "c08a040750298ae81532cf44c137b7d559eb4569bf91c0c795f116be1fedf3fc"
+}
