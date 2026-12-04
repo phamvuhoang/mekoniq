@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "id": "arm-cell-v1",
+  "name": "Arm cell v1 (arm only)",
+  "revision": 1,
+  "updatedAt": "2026-11-05T00:00:00.000Z",
+  "entities": [
+    {
+      "assetRef": {
+        "contentHash": "f12c8e962d74dcab35734e0e14f00e0a1168e6906b377fa530b27a4e4b2f79ef",
+        "id": "arm-puma-reference",
+        "revision": 1
+      },
+      "id": "arm-1",
+      "kind": "arm"
+    }
+  ],
+  "world": {
+    "id": "arm-cell-v1",
+    "revision": 1,
+    "width": 2,
+    "height": 2,
+    "points": [
+      {
+        "id": "receiver",
+        "name": "Receiving station",
+        "kind": "coffee_pickup",
+        "x": 0.35,
+        "y": 0.35
+      }
+    ],
+    "obstacles": []
+  },
+  "armCollisionProfile": {
+    "baseInMap": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternionXyzw": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "fixtureHeightM": 1,
+    "id": "coffee-delivery-world-arm",
+    "modelId": "xarm6-reference",
+    "modelRevision": "e60fd6ca4431e6b1a37282f7e88a79931b47a0cc3ac52c76e9cc8c219bac057c",
+    "provenance": "illustrative",
+    "reference": "Shared world xArm base at map origin; exact mobile primitives are the world collision authority. Conservative capsule sweep retains palm back and radius. not_calibrated.",
+    "revision": 1,
+    "robotHeightM": 1.1,
+    "schemaVersion": 1,
+    "units": "SI"
+  }
+}
