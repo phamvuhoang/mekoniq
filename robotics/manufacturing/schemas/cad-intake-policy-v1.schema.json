@@ -1,0 +1,150 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.cad-intake-policy.v1",
+  "title": "CadIntakePolicyV1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "cad-intake-policy"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "lengthToleranceMm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source": {
+          "$ref": "#/definitions/R7Source"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "volumeToleranceFraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source": {
+          "$ref": "#/definitions/R7Source"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "axisToleranceRad": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source": {
+          "$ref": "#/definitions/R7Source"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "maxStepBytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "source": {
+          "$ref": "#/definitions/R7Source"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "measureTimeoutS": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source": {
+          "$ref": "#/definitions/R7Source"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "id",
+    "revision",
+    "lengthToleranceMm",
+    "volumeToleranceFraction",
+    "axisToleranceRad",
+    "maxStepBytes",
+    "measureTimeoutS",
+    "digest"
+  ],
+  "definitions": {
+    "R7Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "assumed",
+            "quoted",
+            "measured"
+          ]
+        },
+        "locator": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "kind",
+        "locator"
+      ]
+    }
+  }
+}

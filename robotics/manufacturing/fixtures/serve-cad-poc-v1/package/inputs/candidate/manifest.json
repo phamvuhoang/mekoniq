@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "documentType": "hardware-candidate",
+  "status": "draft",
+  "hardwareValidated": false,
+  "controlAuthority": false,
+  "bundle": {
+    "digest": "b3c6d3ea3b4c89cf7f60ecd6eb9e1f0d7816bdb16e97146e5ef4abfc84962fa8",
+    "designId": "serve-hw-b-v1",
+    "designRevision": 1,
+    "projectDigest": "a129edccc0ccaf2ca3a87400237ae77b82f4aa8c2da4bad1abec03855b93a938",
+    "assemblyDigest": "1bc981cfcab59b5a8aa060db2fba8d745a2ba8eb58518a86825dc4fa9afe371e"
+  },
+  "files": [
+    {
+      "path": "documents/bench-checklist.md",
+      "sha256": "1bf332fe3468869eb37de691ac5dac1fef668646b1cab07673492e6dd8eae406",
+      "bytes": 11778
+    },
+    {
+      "path": "documents/bom.csv",
+      "sha256": "a075eff67d66107ce42ff44cef61539e26a31eb805b2b8fd6756d85b8a8a271e",
+      "bytes": 2173
+    },
+    {
+      "path": "documents/checks.md",
+      "sha256": "9b454fba08de36fe381ec95137a2c98c47bd57fdfd45298dbe41da0ef7f792f3",
+      "bytes": 8593
+    },
+    {
+      "path": "documents/harness.yml",
+      "sha256": "a76c6c5d63972d16b86fa55236f1674871affe5e29eadeff2a7ed387d31499e8",
+      "bytes": 8016
+    },
+    {
+      "path": "documents/io-allocation.md",
+      "sha256": "0d39e0e52369806f8f2d7476c1d4f5edbb835fb7d3c65af4bedf6c0df100bdb4",
+      "bytes": 1613
+    },
+    {
+      "path": "documents/pinout.csv",
+      "sha256": "d13e0f09827c5b784c187c061c13077a9b418b8eaa870da171e51fd26c3b8706",
+      "bytes": 4703
+    },
+    {
+      "path": "documents/wire-list.csv",
+      "sha256": "edf7987c9fc28e8f73dae4a92858e41d4899dc69691b14382b3f47395ff5f1dc",
+      "bytes": 8280
+    },
+    {
+      "path": "drive-model.derived.json",
+      "sha256": "bee78e32876cdb990b4dbc39c442e8905890314d7e66d7349ca91a9eb705b9a3",
+      "bytes": 3506
+    },
+    {
+      "path": "drive-model.diff.md",
+      "sha256": "8ce3a1e70e536ddf4bffc43a8c7964ac848ff18b926207ff7596dc237b33a304",
+      "bytes": 620
+    },
+    {
+      "path": "electrical-bundle.json",
+      "sha256": "45653139ddf5611611d3d03c1e5cb06580c42497af7b5bc1473c2dab26460155",
+      "bytes": 120342
+    },
+    {
+      "path": "electrical-design.json",
+      "sha256": "95afe4b8a9f027938905f0eaf5b00fe744bbfc9b47d0d562f643bb11e3512e07",
+      "bytes": 25695
+    },
+    {
+      "path": "profiles/battery-24v-pack-v1.json",
+      "sha256": "31b2cdaab9f0207a24bc1418c8f1befbe7ceea815084d3a16488ba3f7764e710",
+      "bytes": 1612
+    },
+    {
+      "path": "profiles/buzzer-24v-v1.json",
+      "sha256": "f9f7e48cbd320387269bf69a6168f89ecadfb45bef41e6a2a6ecdc3f9816dffd",
+      "bytes": 1583
+    },
+    {
+      "path": "profiles/contactor-v1.json",
+      "sha256": "6622322d03d79913488410f4f51d4ef8b4b77553d5ca5fc363f78851974dfb7d",
+      "bytes": 2512
+    },
+    {
+      "path": "profiles/controller-ref-v1.json",
+      "sha256": "651d8471fab9009095f32b4b484f378cece909279ccb26f51f5ae61c2262a184",
+      "bytes": 3543
+    },
+    {
+      "path": "profiles/estop-button-v1.json",
+      "sha256": "3a4157b39ee6b584bd93876d0b93fb33db11844f0b047bf04cd58fc5bc8f22f7",
+      "bytes": 2522
+    },
+    {
+      "path": "profiles/fuse-20a-v1.json",
+      "sha256": "80c3825dd576b93d5bd15fe23019394b4f429720b0d2dc4a91e13a0e1e4c520a",
+      "bytes": 2946
+    },
+    {
+      "path": "profiles/fuse-5a-v1.json",
+      "sha256": "7ae110b132d61eb809cf8fa21bb0b5fc093be952bf2b270f887408541a4d2bfd",
+      "bytes": 2939
+    },
+    {
+      "path": "profiles/io-module-can-ref-v1.json",
+      "sha256": "e9c0ae99290fc0ef8f053dcf866a728c7f7c817ff86091b13917613dbaa9782a",
+      "bytes": 33457
+    },
+    {
+      "path": "profiles/lamp-24v-v1.json",
+      "sha256": "8a805dc21c052ae12ac77fe2cb10e92068c78b4ab599a7016f93203dc0a54321",
+      "bytes": 1575
+    },
+    {
+      "path": "profiles/safety-relay-v1.json",
+      "sha256": "013423b422e959ce4c7048c02e9d8a6409d5dc68197511c3eb6a8f567b1fbef8",
+      "bytes": 6259
+    },
+    {
+      "path": "profiles/sensor-pnp-24v-v1.json",
+      "sha256": "d3ec69b547392807fc73765211d81aa40a5114bca8390ea554c941c235195896",
+      "bytes": 2073
+    },
+    {
+      "path": "profiles/switch-dry-contact-v1.json",
+      "sha256": "9def0b99a4ef4503234d36e0f7e2c04b692e23d2b97d8d81e7802c5865729dd0",
+      "bytes": 1606
+    },
+    {
+      "path": "profiles/zlac8015d-v1.json",
+      "sha256": "2c7e62c124d4a3eaa820b558cbab3dcd328e57d50425e3049c5ace80676fe31d",
+      "bytes": 30897
+    },
+    {
+      "path": "profiles/zllg65asm250-v1.json",
+      "sha256": "a0c8820786ee2613c4902755555bccb9bd757a70fd1f85614b2b956b30117888",
+      "bytes": 2942
+    },
+    {
+      "path": "safety-requirements.json",
+      "sha256": "eedce849c405b80acfefabf43a4a0092503cb02a9b694503a5fa15164b9c9942",
+      "bytes": 2163
+    },
+    {
+      "path": "wiring-policy.json",
+      "sha256": "18ac54235230042e691fca57d26c3c9b4dcda0290d686d385ea9190258665a93",
+      "bytes": 4651
+    }
+  ],
+  "readiness": [
+    {
+      "id": "bench-devices",
+      "status": "blocked_external",
+      "reason": "G-BENCH1: no device of this configuration has been measured on a bench"
+    },
+    {
+      "id": "safety-assessment",
+      "status": "blocked_external",
+      "reason": "G-SAFE1: risk assessment, design and testing of the safety functions are done by a qualified person and signed; nothing here replaces that"
+    },
+    {
+      "id": "unverified:UNVERIFIED_ASSUMED_SOURCE",
+      "status": "pending",
+      "reason": "26 item(s); see documents/bench-checklist.md"
+    },
+    {
+      "id": "unverified:UNVERIFIED_BUS_EXPOSURE",
+      "status": "pending",
+      "reason": "11 item(s); see documents/bench-checklist.md"
+    },
+    {
+      "id": "unverified:UNVERIFIED_FIRMWARE",
+      "status": "pending",
+      "reason": "3 item(s); see documents/bench-checklist.md"
+    },
+    {
+      "id": "unverified:UNVERIFIED_PRICE",
+      "status": "pending",
+      "reason": "28 item(s); see documents/bench-checklist.md"
+    }
+  ],
+  "evidenceRefs": [],
+  "documents": [
+    {
+      "deviceProfile": "zlac8015d-v1",
+      "id": "zlac-manual",
+      "revision": "V1.02",
+      "url": "https://www.zlingkj.com/download/robot-hub-servo-driver-77233",
+      "digest": "94bd0ee19b86c7093451847ac0cd0a9bcecbd4d945a5c9791c4126a58388f5e4"
+    },
+    {
+      "deviceProfile": "zlac8015d-v1",
+      "id": "zllg-drawing",
+      "revision": "V3.15",
+      "url": "https://www.zlingkj.com/en/robot-hub-servo-motor-series/901228",
+      "digest": "588593436deacf7bf66ab2a57946fb9f706a6bf749e464e29a21118977c82706"
+    },
+    {
+      "deviceProfile": "zllg65asm250-v1",
+      "id": "zllg-drawing",
+      "revision": "V3.15",
+      "url": "https://www.zlingkj.com/en/robot-hub-servo-motor-series/901228",
+      "digest": "588593436deacf7bf66ab2a57946fb9f706a6bf749e464e29a21118977c82706"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ Tài liệu sinh tự động từ dữ liệu thiết kế; không thay thế �
 | MBOM_LINE_DUPLICATED | đạt / pass |
 | MBOM_LINE_UNKNOWN | đạt / pass |
 | FABRICATION_FILE_MISMATCH | không chạy / not run (no --files) |
+| CAD_MEASURE_MISMATCH | không chạy / not run (no usable --cad-measure) |
 
 ## Blocker
 

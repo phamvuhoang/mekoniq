@@ -1,0 +1,1834 @@
+{
+  "schemaVersion": 1,
+  "documentType": "qc-template",
+  "id": "qc-serve-hw-b-v1",
+  "revision": 1,
+  "candidateManifestSha256": "452e9d24e36bf97ec34748db3ef39035d07c0dc99a35b77c921a4b6859bc9699",
+  "items": [
+    {
+      "templateKey": "identity/battery",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của battery",
+        "en": "Record the serial number and firmware of battery"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/bumper-front-sw",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của bumper-front-sw",
+        "en": "Record the serial number and firmware of bumper-front-sw"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/bumper-left-sw",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của bumper-left-sw",
+        "en": "Record the serial number and firmware of bumper-left-sw"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/bumper-right-sw",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của bumper-right-sw",
+        "en": "Record the serial number and firmware of bumper-right-sw"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/buzzer",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của buzzer",
+        "en": "Record the serial number and firmware of buzzer"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/charger-sn",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của charger-sn",
+        "en": "Record the serial number and firmware of charger-sn"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/cliff-left-sn",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của cliff-left-sn",
+        "en": "Record the serial number and firmware of cliff-left-sn"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/cliff-right-sn",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của cliff-right-sn",
+        "en": "Record the serial number and firmware of cliff-right-sn"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/contactor",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của contactor",
+        "en": "Record the serial number and firmware of contactor"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/controller",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của controller",
+        "en": "Record the serial number and firmware of controller"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/cover-sw",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của cover-sw",
+        "en": "Record the serial number and firmware of cover-sw"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/dock-sn",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của dock-sn",
+        "en": "Record the serial number and firmware of dock-sn"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/drive",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của drive",
+        "en": "Record the serial number and firmware of drive"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/estop-button",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của estop-button",
+        "en": "Record the serial number and firmware of estop-button"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/fuse-drive",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của fuse-drive",
+        "en": "Record the serial number and firmware of fuse-drive"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/fuse-logic",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của fuse-logic",
+        "en": "Record the serial number and firmware of fuse-logic"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/hub-left",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của hub-left",
+        "en": "Record the serial number and firmware of hub-left"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/hub-right",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của hub-right",
+        "en": "Record the serial number and firmware of hub-right"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/io-module",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của io-module",
+        "en": "Record the serial number and firmware of io-module"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/lamp",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của lamp",
+        "en": "Record the serial number and firmware of lamp"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "identity/safety-relay",
+      "templateRevision": 1,
+      "group": 1,
+      "text": {
+        "vi": "Ghi serial và firmware của safety-relay",
+        "en": "Record the serial number and firmware of safety-relay"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/bus/can0/CAN_H:controller.CAN/CANH~drive.J5/1",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch controller.CAN/CANH → drive.J5/1",
+        "en": "Continuity controller.CAN/CANH → drive.J5/1"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/bus/can0/CAN_H:drive.J5/1~io-module.CAN/CANH",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch drive.J5/1 → io-module.CAN/CANH",
+        "en": "Continuity drive.J5/1 → io-module.CAN/CANH"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/bus/can0/CAN_L:controller.CAN/CANL~drive.J5/3",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch controller.CAN/CANL → drive.J5/3",
+        "en": "Continuity controller.CAN/CANL → drive.J5/3"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/bus/can0/CAN_L:drive.J5/3~io-module.CAN/CANL",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch drive.J5/3 → io-module.CAN/CANL",
+        "en": "Continuity drive.J5/3 → io-module.CAN/CANL"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:battery.OUT/POS~fuse-drive.F/IN",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/POS → fuse-drive.F/IN",
+        "en": "Continuity battery.OUT/POS → fuse-drive.F/IN"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:battery.OUT/POS~fuse-logic.F/IN",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/POS → fuse-logic.F/IN",
+        "en": "Continuity battery.OUT/POS → fuse-logic.F/IN"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:charger-sn.C/BN~fuse-logic.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch charger-sn.C/BN → fuse-logic.F/OUT",
+        "en": "Continuity charger-sn.C/BN → fuse-logic.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:cliff-left-sn.C/BN~fuse-logic.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch cliff-left-sn.C/BN → fuse-logic.F/OUT",
+        "en": "Continuity cliff-left-sn.C/BN → fuse-logic.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:cliff-right-sn.C/BN~fuse-logic.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch cliff-right-sn.C/BN → fuse-logic.F/OUT",
+        "en": "Continuity cliff-right-sn.C/BN → fuse-logic.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:contactor.C/A1~fuse-logic.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch contactor.C/A1 → fuse-logic.F/OUT",
+        "en": "Continuity contactor.C/A1 → fuse-logic.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:controller.PWR/VIN~fuse-logic.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch controller.PWR/VIN → fuse-logic.F/OUT",
+        "en": "Continuity controller.PWR/VIN → fuse-logic.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:dock-sn.C/BN~fuse-logic.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch dock-sn.C/BN → fuse-logic.F/OUT",
+        "en": "Continuity dock-sn.C/BN → fuse-logic.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:drive.PWR-L/1~fuse-drive.F/OUT",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch drive.PWR-L/1 → fuse-drive.F/OUT",
+        "en": "Continuity drive.PWR-L/1 → fuse-drive.F/OUT"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:fuse-logic.F/OUT~io-module.PWR/VIN",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch fuse-logic.F/OUT → io-module.PWR/VIN",
+        "en": "Continuity fuse-logic.F/OUT → io-module.PWR/VIN"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/pwr/rail-24v:fuse-logic.F/OUT~safety-relay.C/A1",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch fuse-logic.F/OUT → safety-relay.C/A1",
+        "en": "Continuity fuse-logic.F/OUT → safety-relay.C/A1"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~charger-sn.C/BU",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → charger-sn.C/BU",
+        "en": "Continuity battery.OUT/NEG → charger-sn.C/BU"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~cliff-left-sn.C/BU",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → cliff-left-sn.C/BU",
+        "en": "Continuity battery.OUT/NEG → cliff-left-sn.C/BU"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~cliff-right-sn.C/BU",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → cliff-right-sn.C/BU",
+        "en": "Continuity battery.OUT/NEG → cliff-right-sn.C/BU"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~contactor.C/A2",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → contactor.C/A2",
+        "en": "Continuity battery.OUT/NEG → contactor.C/A2"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~controller.PWR/GND",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → controller.PWR/GND",
+        "en": "Continuity battery.OUT/NEG → controller.PWR/GND"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~dock-sn.C/BU",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → dock-sn.C/BU",
+        "en": "Continuity battery.OUT/NEG → dock-sn.C/BU"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~drive.PWR-L/2",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → drive.PWR-L/2",
+        "en": "Continuity battery.OUT/NEG → drive.PWR-L/2"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~io-module.PWR/GND",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → io-module.PWR/GND",
+        "en": "Continuity battery.OUT/NEG → io-module.PWR/GND"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/ret/rail-24v:battery.OUT/NEG~safety-relay.C/A2",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch battery.OUT/NEG → safety-relay.C/A2",
+        "en": "Continuity battery.OUT/NEG → safety-relay.C/A2"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/brake-release:drive.J3/3~drive.J3/3",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch drive.J3/3 → drive.J3/3",
+        "en": "Continuity drive.J3/3 → drive.J3/3"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/bumper-front:bumper-front-sw.C/1~io-module.IO/DI0",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch bumper-front-sw.C/1 → io-module.IO/DI0",
+        "en": "Continuity bumper-front-sw.C/1 → io-module.IO/DI0"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/bumper-left:bumper-left-sw.C/1~io-module.IO/DI1",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch bumper-left-sw.C/1 → io-module.IO/DI1",
+        "en": "Continuity bumper-left-sw.C/1 → io-module.IO/DI1"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/bumper-right:bumper-right-sw.C/1~io-module.IO/DI10",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch bumper-right-sw.C/1 → io-module.IO/DI10",
+        "en": "Continuity bumper-right-sw.C/1 → io-module.IO/DI10"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/buzzer:buzzer.C/1~io-module.IO/DO0",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch buzzer.C/1 → io-module.IO/DO0",
+        "en": "Continuity buzzer.C/1 → io-module.IO/DO0"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/charger-present:charger-sn.C/BK~io-module.IO/DI11",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch charger-sn.C/BK → io-module.IO/DI11",
+        "en": "Continuity charger-sn.C/BK → io-module.IO/DI11"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/cliff-left:cliff-left-sn.C/BK~io-module.IO/DI12",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch cliff-left-sn.C/BK → io-module.IO/DI12",
+        "en": "Continuity cliff-left-sn.C/BK → io-module.IO/DI12"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/cliff-right:cliff-right-sn.C/BK~io-module.IO/DI13",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch cliff-right-sn.C/BK → io-module.IO/DI13",
+        "en": "Continuity cliff-right-sn.C/BK → io-module.IO/DI13"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/cover-switch:cover-sw.C/1~io-module.IO/DI14",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch cover-sw.C/1 → io-module.IO/DI14",
+        "en": "Continuity cover-sw.C/1 → io-module.IO/DI14"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/dock-detect:dock-sn.C/BK~io-module.IO/DI15",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch dock-sn.C/BK → io-module.IO/DI15",
+        "en": "Continuity dock-sn.C/BK → io-module.IO/DI15"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/estop-status:io-module.IO/DI2~safety-relay.C/S33",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch io-module.IO/DI2 → safety-relay.C/S33",
+        "en": "Continuity io-module.IO/DI2 → safety-relay.C/S33"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sig/lamp-status:io-module.IO/DO1~lamp.C/1",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch io-module.IO/DO1 → lamp.C/1",
+        "en": "Continuity io-module.IO/DO1 → lamp.C/1"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/drive.J3/1:drive.J3/1~drive.J3/1",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch drive.J3/1 → drive.J3/1",
+        "en": "Continuity drive.J3/1 → drive.J3/1"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:bumper-front-sw.C/2~io-module.IO/COM",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch bumper-front-sw.C/2 → io-module.IO/COM",
+        "en": "Continuity bumper-front-sw.C/2 → io-module.IO/COM"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:bumper-left-sw.C/2~io-module.IO/COM",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch bumper-left-sw.C/2 → io-module.IO/COM",
+        "en": "Continuity bumper-left-sw.C/2 → io-module.IO/COM"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:bumper-right-sw.C/2~io-module.IO/COM",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch bumper-right-sw.C/2 → io-module.IO/COM",
+        "en": "Continuity bumper-right-sw.C/2 → io-module.IO/COM"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:buzzer.C/2~io-module.IO/COM",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch buzzer.C/2 → io-module.IO/COM",
+        "en": "Continuity buzzer.C/2 → io-module.IO/COM"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:cover-sw.C/2~io-module.IO/COM",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch cover-sw.C/2 → io-module.IO/COM",
+        "en": "Continuity cover-sw.C/2 → io-module.IO/COM"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:io-module.IO/COM~lamp.C/2",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch io-module.IO/COM → lamp.C/2",
+        "en": "Continuity io-module.IO/COM → lamp.C/2"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/continuity/sigret/io-module.IO/COM:io-module.IO/COM~safety-relay.C/S34",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Thông mạch io-module.IO/COM → safety-relay.C/S34",
+        "en": "Continuity io-module.IO/COM → safety-relay.C/S34"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/fuse/fuse-drive",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Cầu chì fuse-drive đúng định mức 20 A của thiết kế",
+        "en": "Fuse fuse-drive matches the design rating of 20 A"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "harness/fuse/fuse-logic",
+      "templateRevision": 1,
+      "group": 2,
+      "text": {
+        "vi": "Cầu chì fuse-logic đúng định mức 5 A của thiết kế",
+        "en": "Fuse fuse-logic matches the design rating of 5 A"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "power/rail-24v/voltage",
+      "templateRevision": 1,
+      "group": 3,
+      "text": {
+        "vi": "Điện áp thanh rail-24v khi cấp điện lần đầu",
+        "en": "Voltage of rail-24v at first power-on"
+      },
+      "measure": "value",
+      "unit": "V",
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "nominal 24 V; ratings: battery 22–29 V, drive 20–48 V, contactor 18–30 V, controller 9–36 V, io-module 18–30 V, safety-relay 18–30 V, cliff-left-sn 10–30 V, cliff-right-sn 10–30 V, dock-sn 10–30 V, charger-sn 10–30 V",
+      "instrument": "multimeter",
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "safety/emergency",
+      "templateRevision": 1,
+      "group": 4,
+      "text": {
+        "vi": "Chức năng dừng emergency: do người có chuyên môn thử và ký",
+        "en": "Stop function emergency: tested and signed by a qualified person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "G-SAFE1",
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": true,
+      "status": "blocked_external"
+    },
+    {
+      "templateKey": "safety/normal",
+      "templateRevision": 1,
+      "group": 4,
+      "text": {
+        "vi": "Chức năng dừng normal: do người có chuyên môn thử và ký",
+        "en": "Stop function normal: tested and signed by a qualified person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "G-SAFE1",
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": true,
+      "status": "blocked_external"
+    },
+    {
+      "templateKey": "safety/protective",
+      "templateRevision": 1,
+      "group": 4,
+      "text": {
+        "vi": "Chức năng dừng protective: do người có chuyên môn thử và ký",
+        "en": "Stop function protective: tested and signed by a qualified person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "G-SAFE1",
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": true,
+      "status": "blocked_external"
+    },
+    {
+      "templateKey": "safety/signal/estop-chain",
+      "templateRevision": 1,
+      "group": 4,
+      "text": {
+        "vi": "Tín hiệu an toàn estop-chain: do người có chuyên môn kiểm và ký",
+        "en": "Safety signal estop-chain: checked and signed by a qualified person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "G-SAFE1",
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": true,
+      "status": "blocked_external"
+    },
+    {
+      "templateKey": "safety/signal/sto-left",
+      "templateRevision": 1,
+      "group": 4,
+      "text": {
+        "vi": "Tín hiệu an toàn sto-left: do người có chuyên môn kiểm và ký",
+        "en": "Safety signal sto-left: checked and signed by a qualified person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "G-SAFE1",
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": true,
+      "status": "blocked_external"
+    },
+    {
+      "templateKey": "safety/signal/sto-right",
+      "templateRevision": 1,
+      "group": 4,
+      "text": {
+        "vi": "Tín hiệu an toàn sto-right: do người có chuyên môn kiểm và ký",
+        "en": "Safety signal sto-right: checked and signed by a qualified person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": "G-SAFE1",
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": true,
+      "status": "blocked_external"
+    },
+    {
+      "templateKey": "drive/amr-1/wheel-left/direction",
+      "templateRevision": 1,
+      "group": 5,
+      "text": {
+        "vi": "Chiều quay của amr-1/wheel-left đúng với lệnh",
+        "en": "amr-1/wheel-left turns in the commanded direction"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "drive/amr-1/wheel-left/encoder-sign",
+      "templateRevision": 1,
+      "group": 5,
+      "text": {
+        "vi": "Dấu encoder của amr-1/wheel-left đúng chiều quay",
+        "en": "amr-1/wheel-left encoder sign matches the rotation"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "drive/amr-1/wheel-right/direction",
+      "templateRevision": 1,
+      "group": 5,
+      "text": {
+        "vi": "Chiều quay của amr-1/wheel-right đúng với lệnh",
+        "en": "amr-1/wheel-right turns in the commanded direction"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "drive/amr-1/wheel-right/encoder-sign",
+      "templateRevision": 1,
+      "group": 5,
+      "text": {
+        "vi": "Dấu encoder của amr-1/wheel-right đúng chiều quay",
+        "en": "amr-1/wheel-right encoder sign matches the rotation"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "calibration/track-width",
+      "templateRevision": 1,
+      "group": 6,
+      "text": {
+        "vi": "Bề rộng vết bánh đo từ bài quay tại chỗ",
+        "en": "Track width from the rotation run"
+      },
+      "measure": "value",
+      "unit": "m",
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "calibration/wheel-radius",
+      "templateRevision": 1,
+      "group": 6,
+      "text": {
+        "vi": "Bán kính bánh đo từ bài chạy thẳng",
+        "en": "Wheel radius from the straight-line run"
+      },
+      "measure": "value",
+      "unit": "m",
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/brake-release",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu brake-release (brake_release) đổi trạng thái đúng",
+        "en": "Signal brake-release (brake_release) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/bumper-front",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu bumper-front (bumper) đổi trạng thái đúng",
+        "en": "Signal bumper-front (bumper) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/bumper-left",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu bumper-left (bumper) đổi trạng thái đúng",
+        "en": "Signal bumper-left (bumper) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/bumper-right",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu bumper-right (bumper) đổi trạng thái đúng",
+        "en": "Signal bumper-right (bumper) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/buzzer",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu buzzer (buzzer) đổi trạng thái đúng",
+        "en": "Signal buzzer (buzzer) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/charger-present",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu charger-present (charger_present) đổi trạng thái đúng",
+        "en": "Signal charger-present (charger_present) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/cliff-left",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu cliff-left (cliff) đổi trạng thái đúng",
+        "en": "Signal cliff-left (cliff) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/cliff-right",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu cliff-right (cliff) đổi trạng thái đúng",
+        "en": "Signal cliff-right (cliff) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/cover-switch",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu cover-switch (cover_switch) đổi trạng thái đúng",
+        "en": "Signal cover-switch (cover_switch) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/dock-detect",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu dock-detect (dock_detect) đổi trạng thái đúng",
+        "en": "Signal dock-detect (dock_detect) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/estop-status",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu estop-status (estop_status) đổi trạng thái đúng",
+        "en": "Signal estop-status (estop_status) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "sensor/lamp-status",
+      "templateRevision": 1,
+      "group": 7,
+      "text": {
+        "vi": "Tín hiệu lamp-status (lamp) đổi trạng thái đúng",
+        "en": "Signal lamp-status (lamp) changes state correctly"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "battery/state-of-health",
+      "templateRevision": 1,
+      "group": 8,
+      "text": {
+        "vi": "Tình trạng pin",
+        "en": "Battery state of health"
+      },
+      "measure": "value",
+      "unit": "%",
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "functional/test-course",
+      "templateRevision": 1,
+      "group": 9,
+      "text": {
+        "vi": "Chạy đường thử với tải định mức, có dừng trước vật cản",
+        "en": "Test course at rated payload, including an obstacle stop"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "burn-in/4h",
+      "templateRevision": 1,
+      "group": 10,
+      "text": {
+        "vi": "Chạy tải 4 giờ; ghi nhiệt độ lớn nhất và số lỗi",
+        "en": "Four-hour loaded burn-in; log maximum temperatures and fault count"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": false,
+      "safety": false,
+      "status": "open"
+    },
+    {
+      "templateKey": "release/sign-off",
+      "templateRevision": 1,
+      "group": 11,
+      "text": {
+        "vi": "Mọi mục bắt buộc đạt, sai khác đã ký, người xuất xưởng ký",
+        "en": "Every required item passed, deviations signed, released by a named person"
+      },
+      "measure": "pass_fail",
+      "unit": null,
+      "lowLimit": null,
+      "highLimit": null,
+      "limitSource": "missing",
+      "reference": null,
+      "instrument": null,
+      "requiresAttachment": true,
+      "safety": false,
+      "status": "open"
+    }
+  ],
+  "digest": "9ff48fb506c9bd4a3aba260dc8950841c3d6b817e0af8c0011152891e0687c6f"
+}

@@ -165,3 +165,17 @@ jobs:
       - run: .venv/bin/python -m pytest robotics/agent/tests tests/hardware tests/contracts/test_schema_python.py robotics/simulation/tests -q
       # the arm controller package has its own top-level `bridge`; it runs in its own interpreter, as the plan's unittest commands do
       - run: cd integrations/arm-controller && ../../.venv/bin/python -m pytest tests -q
+  # The STEP measuring tool (robotics/cad-intake) in its own venv from its hash lock: real CadQuery on x86-64 Linux. No CAD source script of any fixture runs here;
+  # the TypeScript tests of the intake run in verify without this venv and check the committed measures instead.
+  cad-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m venv .venv-cad && .venv-cad/bin/pip install --no-deps --require-hashes -r robotics/cad-intake/requirements.lock
+      - run: cd robotics/cad-intake && ../../.venv-cad/bin/python -B -E -s -m pytest -p no:cacheprovider tests -q

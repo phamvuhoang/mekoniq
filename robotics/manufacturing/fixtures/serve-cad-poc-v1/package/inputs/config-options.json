@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "documentType": "config-options",
+  "id": "serve-options-ref-v1",
+  "revision": 1,
+  "baseDesign": {
+    "id": "serve-hw-b-v1",
+    "revision": 1
+  },
+  "options": [
+    {
+      "id": "tray-2",
+      "label": {
+        "vi": "Hai khay thay vì ba",
+        "en": "Two trays instead of three"
+      },
+      "remove": [
+        {
+          "ebomLineId": "cad/tray",
+          "qty": 1
+        }
+      ],
+      "add": []
+    },
+    {
+      "id": "lidar-none",
+      "label": {
+        "vi": "Bỏ LiDAR (chỉ để kiểm chênh lệch, không phải cấu hình bán)",
+        "en": "No LiDAR (delta check only, not a configuration for sale)"
+      },
+      "remove": [
+        {
+          "ebomLineId": "cad/lidar",
+          "qty": 1
+        }
+      ],
+      "add": []
+    }
+  ],
+  "digest": "ae47e3d5ecfa04e083fbdc509b6187b9022f459a4ee20d7236ae3d972d7a7ccc"
+}
