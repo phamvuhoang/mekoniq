@@ -1,4 +1,4 @@
-// Synced from source packages/contracts/generated/engineering.ts @ 9a5498d49672bdd48ed4ea87e01d152ba4c92a65 (sha256 899fcc380ecba108bb668f2661a61b4b13ef170e608abfd69e523b4d4e46767c). Run node scripts/sync-engineering-contracts.mjs; do not edit.
+// Synced from source packages/contracts/generated/engineering.ts @ a39b336155112ecb8ae6777b361a34fdd8c9b079 (sha256 899fcc380ecba108bb668f2661a61b4b13ef170e608abfd69e523b4d4e46767c). Run node scripts/sync-engineering-contracts.mjs; do not edit.
 /* Generated from the engineering schemas. Run pnpm contracts:generate; do not edit. */
 import type {LabProjectV2,AssetRevision} from './types';
 export type CoffeeRecipe=Record<string,unknown>;
