@@ -77,7 +77,8 @@ if(command==='seal-manifest'){
  const fill=async(dir,refs)=>{const found=await digestsInside(dir,refs.map(f=>f.path));for(const f of refs){if(!found[f.path])refuse(`CAD_FILE_MISSING ${f.path}`);f.sha256=found[f.path];}return found;};
  const files=await fill(o.files,drawn);await fill(o.sources??root,cited);
  const {checkCadManifest}=await cadModule(),{sealMfg}=await tsImport(join(root,'packages/lab-runtime/src/engineering/manufacturing/contracts.ts'),import.meta.url);
- const {digest:_,...unsealed}=doc,sealed=sealMfg(unsealed),problems=checkCadManifest(sealed,files);
+ const unsealed={...doc};delete unsealed.digest;
+ const sealed=sealMfg(unsealed),problems=checkCadManifest(sealed,files);
  if(problems.length)refuseAll(problems);
  await writeNew(o.out,sealed);console.log(`sealed ${sealed.id} revision ${sealed.revision} ${sealed.digest}`);process.exit(0);
 }

@@ -15,8 +15,8 @@ test('CIN03: one hole spacing changed in the declaration is a mismatch at that h
 test.each<[string,(p:any)=>void,string]>([['bbox',p=>{p.declared.bboxMm[1]+=0.02;},'declared/bboxMm/1'],['volume',p=>{p.declared.volumeMm3*=1.001;},'declared/volumeMm3'],['solids',p=>{p.declared.solids=2;},'declared/solids'],
  ['hole diameter',p=>{p.declared.holes[0].diameterMm=4.6;},'declared/holes/0/diameterMm'],['hole axis',p=>{p.declared.holes[0].axis=[0,1,0];},'declared/holes/0/axis'],['undeclared hole',p=>{p.declared.holes.pop();},'declared/holes'],
  ['hole that is not there',p=>{p.declared.holes.push({diameterMm:4.5,centerMm:[0,0,1.5],axis:[0,0,1]});},'declared/holes/4'],['hole declared twice in place of another',p=>{p.declared.holes[1]=structuredClone(p.declared.holes[0]);},'declared/holes/1/centerMm'],
- ['missing declaration',p=>{p.declared=null;},'declared']])
- ('a wrong %s is found at its path',(_,mutate,path)=>{expect(paths(mutate)).toContain(path);});
+ ['missing declaration',p=>{p.declared=null;},'declared']])(
+ 'a wrong %s is found at its path',(_,mutate,path)=>{expect(paths(mutate)).toContain(path);});
 test('an undeclared hole says so',()=>{expect(found(p=>{p.declared.holes.pop();})).toEqual([expect.objectContaining({path:'declared/holes',detail:expect.stringContaining('HOLE_UNDECLARED')})]);});
 test('a difference inside the tolerance is not a mismatch',()=>{
  expect(paths(p=>{p.declared.bboxMm[0]+=0.009;p.declared.volumeMm3*=1.00009;p.declared.holes[0].centerMm[1]+=0.009;p.declared.holes[1].diameterMm+=0.009;})).toEqual([]);

@@ -158,8 +158,8 @@ export async function verifyManufacturingPackage(read:(p:string)=>Promise<Uint8A
   const at=(p:string)=>have.get(p);
   if([...cadPaths.manifests,...cadPaths.measures,'inputs/cad/context.json',...cadPaths.policy?[cadPaths.policy]:[]].some(p=>!at(p)))return problems;
   // context.json comes from an untrusted package: only the shape the build writes is read back
-  let context:{sourceDigests?:unknown;toolLockSha256?:unknown}|null=null;
-  try{context=JSON.parse(dec.decode(at('inputs/cad/context.json')!)) as typeof context;}catch{/* refused below */}
+  let context:Partial<Record<'sourceDigests'|'toolLockSha256',unknown>>|null=null;
+  try{context=JSON.parse(dec.decode(at('inputs/cad/context.json')!)) as Partial<Record<'sourceDigests'|'toolLockSha256',unknown>>;}catch{/* refused below */}
   const digests=context?.sourceDigests,lock=context?.toolLockSha256;
   if(!digests||typeof digests!=='object'||Object.values(digests).some(v=>typeof v!=='string'||!/^[0-9a-f]{64}$/.test(v))||!(lock===null||typeof lock==='string'&&/^[0-9a-f]{64}$/.test(lock)))return [...problems,'CAD_CONTEXT_INVALID'];
   cad={manifests:cadPaths.manifests.map(p=>at(p)!),measures:cadPaths.measures.map(p=>at(p)!),policy:cadPaths.policy?at(cadPaths.policy)!:null,sourceDigests:digests as Record<string,string>,toolLockSha256:lock};

@@ -5,7 +5,6 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 // @ts-expect-error plain .mjs without types
 import {WORKERS} from '../../scripts/bootstrap-portable-simulation.mjs';
-// @ts-expect-error plain .mjs without types
 import {PORTABLE_TOOL_PATHS} from '../../scripts/native-sim/tool-identity.mjs';
 
 test('the bootstrap knows the tool and its venv',()=>{expect(WORKERS.cad).toEqual({dir:'robotics/cad-intake',venv:'.venv-cad'});});

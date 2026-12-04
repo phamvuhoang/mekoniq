@@ -36,8 +36,8 @@ test('review focus 1: a tool that hangs is killed at the time limit and nothing 
  expect(()=>process.kill(Number(readFileSync(pid,'utf8')),0)).toThrow();
 },90_000);
 test.each<[string,string,string]>([['half a line',"process.stdout.write('{\"schemaVersion\":1,')",'REFUSED CAD_MEASURE_FAILED'],['a line the schema refuses',"console.log('{\"schemaVersion\":1}')",'REFUSED CAD_MEASURE_FAILED'],
- ['a crash','process.exit(3)','REFUSED CAD_MEASURE_FAILED'],['its refusal',"console.log('{\"status\":\"refused\",\"code\":\"CAD_STEP_NO_SOLID\"}');process.exit(1)",'REFUSED CAD_STEP_NO_SOLID']])
- ('review focus 1: a tool that answers with %s gives no measure file',(_,body,said)=>{
+ ['a crash','process.exit(3)','REFUSED CAD_MEASURE_FAILED'],['its refusal',"console.log('{\"status\":\"refused\",\"code\":\"CAD_STEP_NO_SOLID\"}');process.exit(1)",'REFUSED CAD_STEP_NO_SOLID']])(
+ 'review focus 1: a tool that answers with %s gives no measure file',(_,body,said)=>{
  const t=temp(),out=join(t,'m.json'),r=cli('measure','--step',stepFile(t),'--out',out,'--python',fake(t,body));
  expect(r.status,r.stdout+r.stderr).toBe(2);expect(r.stderr).toContain(said);expect(existsSync(out)).toBe(false);
 },60_000);
