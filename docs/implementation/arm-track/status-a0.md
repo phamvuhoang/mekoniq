@@ -2,6 +2,14 @@
 
 **Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/01-a0-x0-arm-standalone-handoff.md`. Làm trực tiếp trên `main` local theo lệnh người dùng (không worktree, không nhánh). Không push, không deploy, không record phát hành, `accepted:false`.
 
+## Đợt chốt trước record (04/12/2026)
+
+Theo lệnh người dùng sau plan 01:
+- **ARS05 đã quyết, cách (a)** ([phát hiện ARS05](#phát-hiện-ars05-má-kẹp-trơn-không-cho-grip_not_formed)). File `mujoco-arm-grip-injection.test.ts` và suite `ars-mujoco-grip` đã xóa; ARS05 chọn `ars-unit` và `ars-mujoco`. `GRIP_NOT_FORMED` chỉ được chứng minh trên mock. `mujoco-arm-task` 7/7 sau khi sửa. Không còn test đỏ có chủ ý.
+- **Ba dung sai canh đã chốt** trong `scripts/track-sentinels.json`: `arm.mujoco.endTick` 1, `arm.mujoco.maxPlaceOffsetM` 0.0001, `joint.endTick` 1.
+- **Giá trị canh so trên cùng nền tảng** (TQ-04): `sentinels.json` ghi `platform`; record tuyến khác nền tảng bị từ chối (`SENTINEL_PLATFORM_MISMATCH`).
+- Các mục dưới đây về lần chạy Task 17 giữ nguyên như đã đo; chỗ nào đợt này thay thì ghi rõ.
+
 ## Điểm xuất phát (Task 0, 04/12/2026)
 
 - Source SHA `318a5cbfe52ec44a5229008a302c25bde848cf27`, trùng `origin/main` (kiểm bằng `git ls-remote`), cây sạch.
@@ -12,7 +20,7 @@
 
 - Task 1–16, đợt sửa sau review toàn nhánh và Task 17 đã commit trên `main` local, từ `318a5cbf`. Chưa push, chưa deploy, chưa ký. Runbook ghi record: [`docs/operations/a0-qualification.md`](../../operations/a0-qualification.md).
 - **Chưa chạy chuỗi ghi record A0 nào, nên không gate nào mang `tested` từ một record.** Mọi kết quả dưới đây là lần chạy test thật trên Mac (arm64, MuJoCo 3.17.0), không phải record. Phần lớn chạy ở source `870276ec` (Task 17, trước commit tài liệu đầu); các lần chạy lại sau bản sửa WEB17 ở source `61a28070` ghi rõ ở [WEB17](#web17-đỏ-rồi-xanh-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco). Bảng [nguồn của từng kết quả](#nguồn-của-từng-kết-quả) nói kết quả nào lấy ở SHA nào.
-- **G-ARM1 không thể `tested`** khi test ARS05 nguyên văn spec còn đỏ (xem [Phát hiện ARS05](#phát-hiện-ars05-má-kẹp-trơn-không-cho-grip_not_formed)).
+- **G-ARM1:** ở lần chạy Task 17 test ARS05 nguyên văn spec còn đỏ; đợt chốt trước record đã thay theo quyết định của người dùng và ARS05 xanh.
 - **G-WEB5:** WEB17 (hành trình trên runtime MuJoCo thật) **đỏ** ở lần chạy Task 17 (`870276ec`, pin `9a5498d4`) vì một lỗi do đợt sửa sau review gây ra; đã sửa ở `61a28070` và **xanh** lại (xem [WEB17](#web17-đỏ-rồi-xanh-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco)).
 - **G-REG8:** REG08 cần record R6 **cùng tuple** (source commit của A0). Chưa có: record R6 hiện có (`r6-candidate-02`) ở source `75be1edb`.
 - **G-CLOUD5:** CLD10, CLD11 chưa chạy (cần lệnh push nhánh và lệnh deploy).
@@ -21,7 +29,7 @@
 
 | Gate | Case | Kết quả chạy | Ghi chú |
 |---|---|---|---|
-| G-ARM1 | ARS01–ARS07 | ARS01, 02, 03, 04, 06, 07 xanh; **ARS05 đỏ** | `ars-mujoco-grip` 0/1 (test nguyên văn spec). Phần bên nhận vắng (mock) và mất worker xanh. Gate không thể `tested` |
+| G-ARM1 | ARS01–ARS07 | ARS01–ARS07 xanh (ARS05 theo quyết định (a); ở Task 17 còn đỏ) | `GRIP_NOT_FORMED` chỉ trên mock |
 | G-HIF1 | HIF01–HIF04 | xanh | campaign 12/12 đúng kỳ vọng; run 12 hỏng đúng cách |
 | G-JOINT1 | JNT01–JNT04 | xanh | run ghép seed 7: phục vụ 2, 2/2 lần bàn giao đạt, 0 vi phạm, 0 gap |
 | G-WEB5 | WEB17–WEB19 | xanh (WEB17 đỏ ở `870276ec`, xanh ở `61a28070`) | lỗi preset đã sửa, xem dưới |
@@ -40,7 +48,6 @@
 | `cell-runtime` | `mujoco-world-rig`, `mujoco-cell-readiness` | 13/13, 6/6 | 173 s, 22 s |
 | `joint` | `joint-handoff` | 3/3 | 155 s |
 | `ars-mujoco` | `mujoco-arm-task` | 7/7 | 186 s (ARS07 169 s vì tự chạy một run ghép khi không có `LAB_A0_JOINT_REPORT`; ARS04 5,9 s) |
-| `ars-mujoco-grip` | `mujoco-arm-grip-injection` | **0/1 (đỏ, đúng như dự kiến)** | 2,1 s |
 | `hif-standin` | `mujoco-handoff-standin` | 1/1 (12 run) | 28 s |
 | `track-unit` | `track-record` | 14/14 | 0,3 s |
 | `web-unit` | `scenario-groups`, `arm-task-report`, `samples` (Lab) | 25/25 | 1 s |
@@ -92,15 +99,15 @@ Trước Task 17, `tests/unit/track-record.test.ts` đọc `aa66368c^` và hỏn
 | `pnpm test:integration` đầy đủ (152 phút), Python CI, clone nông, `test:adapters` | `870276ec` |
 | Năm lần đo lặp canh (`arm.mujoco.*`, `joint.endTick`), campaign HIF04, thời gian chạy | `870276ec` |
 | WEB17 đỏ, WEB18/WEB19 lần đầu | `870276ec` (runtime nhập tạm) |
-| `contracts:check`, `typecheck`, `lint`, `build`, `test:unit`, `test:contracts`, Lab `test:unit`, `--plan`; 27 file integration chạm health/matrix/readiness/gateway (gồm `armtask-gateway`, `mujoco-arm-task`, `mujoco-arm-gateway`, `lab-v2-scenario-matrix`, `engineering-profile-routing`, `engineering-gateway`, `lab-v2-readiness`, `mujoco-arm-readiness`, `mujoco-arm-faults`, `mujoco-bench`, `mujoco-payload-campaign`) và `tests/security/lab-bench` | `61a28070` |
+| `contracts:check`, `typecheck`, `lint`, `build`, `test:unit`, `test:contracts`, Lab `test:unit`, `--plan`; 26 file integration chạm health/matrix/readiness/gateway (gồm `armtask-gateway`, `mujoco-arm-task`, `mujoco-arm-gateway`, `lab-v2-scenario-matrix`, `engineering-profile-routing`, `engineering-gateway`, `lab-v2-readiness`, `mujoco-arm-readiness`, `mujoco-arm-faults`, `mujoco-bench`, `mujoco-payload-campaign`) và `tests/security/lab-bench` | `61a28070` |
 | Lab e2e WEB17, `arm-groups`, `arm-sample-offline`, `test:mock-e2e`, `twin-layout` | `61a28070` (runtime nhập tạm) |
-| Pin cuối, mẫu `samples/arm-task`, kiểm sau pin | commit tài liệu này (xem báo cáo Task 17) |
+| Pin cuối, mẫu `samples/arm-task`, kiểm sau pin | commit tài liệu này (`robot/evidence-archive/arm-a0-plan01-4b0a843d/reports/task-17-report.md`, ngoài Git) |
 
 Lượt `test:integration` đầy đủ và năm lần đo lặp **không chạy lại** ở `61a28070`. Chúng vẫn áp dụng: bản sửa chỉ đổi giá trị trả về của `requirementsByBackendSet`, chỉ dùng cho `scenarioRequirementsByBackendSet` của health (Lab đọc để bật/tắt preset); không đổi việc tạo, chạy hay chấm run, nên tick, độ dời đặt cốc và kết quả bàn giao không đổi. Các file integration đọc health hoặc matrix đã chạy lại ở `61a28070` (bảng trên); các file Supabase vẫn chỉ chạy được qua `owned-source-ci`, như ở `870276ec`.
 
 ## Phát hiện ARS05: má kẹp trơn không cho `GRIP_NOT_FORMED`
 
-Spec §10 ARS05: "kẹp không hình thành (ma sát má kẹp thấp) cho việc gắp `failed` với `GRIP_NOT_FORMED` dù chương trình báo xong, và việc đặt sau nó `skipped`". Test nguyên văn (`tests/integration/mujoco-arm-grip-injection.test.ts`, ma sát má kẹp 0,01, seed 7) **đỏ** và để nguyên (ruling R17, R24): không skip, không đổi kỳ vọng. Lần chạy Task 17 cho đúng kết quả của Task 11: `pick-1 unknown ARM_COLLISION` ở tick 226, `objectPresent:true`, `openingM` 0,0779, `liftM` 5,7e-5, `maxSlipM` 0,0645, một tiếp xúc không cho phép; run `needs_attention`, place-1, pick-2, place-2 `skipped`.
+Spec §10 ARS05: "kẹp không hình thành (ma sát má kẹp thấp) cho việc gắp `failed` với `GRIP_NOT_FORMED` dù chương trình báo xong, và việc đặt sau nó `skipped`". Ở plan 01, test nguyên văn spec (`mujoco-arm-grip-injection.test.ts`, ma sát má kẹp 0,01, seed 7) **đỏ** và được để nguyên (ruling R17, R24); quyết định ở cuối mục này đã thay nó. Lần chạy Task 17 cho đúng kết quả của Task 11: `pick-1 unknown ARM_COLLISION` ở tick 226, `objectPresent:true`, `openingM` 0,0779, `liftM` 5,7e-5, `maxSlipM` 0,0645, một tiếp xúc không cho phép; run `needs_attention`, place-1, pick-2, place-2 `skipped`.
 
 Bằng chứng từng tick (ma sát 0,01, phản hồi `step` thô của worker, Task 11):
 - Tick 200–225: hai má giữ `cup-1` (`heldPropIds:["cup-1"]`, độ mở ≈ 0,0794 m). Tay nâng nhưng cốc nằm ở z ≈ 0,1500–0,1502 m: đầu tiên trên `nozzle-stand`, rồi `restingOn:null` từ khoảng tick 216; cốc trượt theo x từ 0,49003 tới 0,49223 m.
@@ -120,11 +127,9 @@ Quét ma sát má kẹp (cùng runner, plant, scene; probe ngoài cây, không s
 
 (ma sát 0 bị từ chối trước khi chạy.) `objectPresent` được quyết lúc kẹp ổn định, khi cả hai má còn chạm cốc; với ma sát thấp hai má vẫn khép trên cốc, nên `objectPresent` luôn true. Ma sát thấp làm mất cốc **khi nâng**: hoặc `LIFT_NOT_REACHED` (chương trình xong, má khép vào khoảng không, độ mở 1,6 mm), hoặc `ARM_COLLISION` được chốt (một má rời khi má kia còn chạm cốc không được giữ). Không phải lỗi nối dây: override tới scene (`armtask-admission` ghim `padFriction === 0.01`), và ở 0,1 đường arm task cho đúng điều test trượt của `MJ-BV01` (`mujoco-arm-faults`) khẳng định.
 
-Phần an toàn luôn đúng được ghim bằng test xanh riêng (`ARS05 safety` ở 0,01 và 0,1: gắp không xong, đặt không bao giờ được gửi, run chờ người, không gửi lại).
+Ở Task 17, test nguyên văn spec nằm riêng trong suite `ars-mujoco-grip` và đỏ; phần an toàn được ghim bằng hai test `ARS05 safety` (ma sát 0,01 và 0,1).
 
-**Người dùng chọn một trong hai** (Task 17 không áp dụng cái nào):
-1. Viết lại ARS05: má kẹp trơn là **gắp hỏng** trên bằng chứng plant, `LIFT_NOT_REACHED` hoặc `ARM_COLLISION`, và việc gắp không bao giờ `completed`; việc đặt `skipped`. Không ghim một mã cho mỗi giá trị ma sát (quét trên cho thấy mã đổi qua lại theo ma sát).
-2. Giữ `GRIP_NOT_FORMED` nhưng dùng một cách tiêm khác thật sự làm kẹp rỗng (ví dụ vị trí làm không có cốc giữa hai má; cần một seam runtime chỉ dùng cho test).
+**Đã quyết (04/12/2026), cách (a):** trên MuJoCo, má kẹp trơn nghĩa là việc gắp không bao giờ `completed` và kết thúc bằng đúng một trong hai cặp (`failed`, `LIFT_NOT_REACHED`) hoặc (`unknown`, `ARM_COLLISION`); việc đặt `skipped` và không được gửi; run `needs_attention`; không gửi lại. Hai test cũ nay là test ARS05 trong `mujoco-arm-task.test.ts` và so cặp (status, reasonCode), không ghim một mã cho từng giá trị ma sát. Test nguyên văn spec và suite `ars-mujoco-grip` đã xóa. `GRIP_NOT_FORMED` **chỉ được chứng minh trên mock** (`ars-unit`); không thêm seam runtime nào.
 
 ## Campaign `handoff-standin-v1` (HIF04, lần chạy Task 17)
 
@@ -169,7 +174,7 @@ Năm lần mỗi thứ, cùng seed 7, lần lượt từng lần, trên Mac arm6
 
 Mười run trùng nhau tới từng bit ở các trường trên; các bước bàn giao của run ghép cũng trùng (cup-1: place 1873, receipt 1903, depart_allowed 2073; cup-2: place 6537, receipt 6567, depart_allowed 6737), phục vụ 2, 2/2 lần bàn giao đạt, 0 vi phạm, 0 gap.
 
-**Không điền dung sai nào vào `scripts/track-sentinels.json`.** Cả ba dòng còn `tolerance: null`; recorder tuyến từ chối (`SENTINEL_TOLERANCE_UNSET`) cho tới khi người dùng chốt. Năm lần lặp cùng seed **chỉ trên Mac** nên biên độ 0 không nói gì về độ lệch giữa Mac và x86-64 (CLD10 chưa chạy; lần R5 CLD06 cho thấy Mac và x86-64 khác nhau tới vài phần trăm ở một metric động học). Khi chốt, nên tính tới độ lệch Mac/x86-64, không chỉ biên độ trên một máy.
+**Người dùng đã chốt đúng ba giá trị đề xuất** (04/12/2026) và chúng đã điền vào `scripts/track-sentinels.json`: 1, 0.0001, 1. (Task 17 không điền.) Năm lần lặp cùng seed **chỉ trên Mac** nên biên độ 0 không nói gì về độ lệch giữa Mac và x86-64 (CLD10 chưa chạy; lần R5 CLD06 cho thấy Mac và x86-64 khác nhau tới vài phần trăm ở một metric động học). Vì vậy giá trị canh chỉ so trên cùng nền tảng (TQ-04): `sentinels.json` ghi `platform` và record tuyến khác nền tảng bị từ chối.
 
 ## Năm điểm "dừng và báo" của plan
 
@@ -207,15 +212,13 @@ Không điểm nào xảy ra.
 - **`centerToleranceM`** được đánh dấu là suy ra, nhưng đầu vào của nó (dung sai dock, cánh tay đòn 0,1359 m) không phải trường của giao diện (theo định nghĩa spec §7.2); chỉ việc sinh lại mới bắt được sai lệch.
 - **Lệnh `sample` của `lab-armtask.mjs`:** brief Task 16 nói lệnh có từ Task 12, brief Task 12 lại giao cho Task 16 (lỗi plan, R22); làm ở Task 16.
 - **Spec §6.5** ghi "Trang Kịch bản" và "Trang Kết quả", là tên trang của điều hướng v1; công việc theo cách plan ánh xạ: nhóm kịch bản ở bộ chọn của bản sao số, báo cáo việc ở tab Report.
-- **Test ARS05 nguyên văn spec tách thành file và suite riêng** (`ars-mujoco-grip`, R24), để ARS04, ARS06, ARS07 và các giá trị canh tay máy không phụ thuộc vào nó. Bảng suite vì vậy có thêm một suite so với plan; ARS05 chọn `ars-unit`, `ars-mujoco` và `ars-mujoco-grip`.
-- Các lệch tên và chữ ký khác nằm trong báo cáo của từng task.
+- **ARS05 khác spec §10:** theo quyết định của người dùng, trên MuJoCo case khẳng định hai cặp (status, reasonCode) ở trên thay cho `GRIP_NOT_FORMED`; mã đó chỉ chứng minh trên mock. Spec trong `robot/docs/` chưa được sửa.
+- Các lệch tên và chữ ký khác: `robot/evidence-archive/arm-a0-plan01-4b0a843d/deviations.md` (ngoài Git).
 
 ## Còn lại cho người dùng
 
-1. **Quyết ARS05** (hai lựa chọn ở trên). Tới lúc đó G-ARM1 không thể `tested`.
-2. **Chốt ba dung sai canh** từ bảng đề xuất, có tính độ lệch Mac/x86-64.
-3. **Chạy chuỗi ghi record A0** (runbook [`a0-qualification.md`](../../operations/a0-qualification.md)): cần record R6 cùng tuple, tức chạy lại cả chuỗi tới R6 ở source commit của A0.
-4. **Push.** Push `main` deploy Lab với pin và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ (`50d8b63d` theo lần kiểm ở Task 15). Cloud Run phải được deploy lại theo lệnh của người dùng trước (hoặc cùng lúc) với push. G-CLOUD5 (CLD10, CLD11) chỉ chạy được sau lệnh push nhánh và lệnh deploy.
+1. **Chạy chuỗi ghi record A0** (runbook [`a0-qualification.md`](../../operations/a0-qualification.md)): cần record R6 cùng tuple, tức chạy lại cả chuỗi tới R6 ở source commit của A0.
+2. **Push.** Deploy lại Cloud Run theo lệnh của người dùng **trước**, rồi mới push: push `main` deploy Lab với pin và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ (`50d8b63d` theo lần kiểm ở Task 15). G-CLOUD5 (CLD10, CLD11) chỉ chạy được sau lệnh push nhánh và lệnh deploy.
 
 ## Ghi chú cho plan 02/03
 
@@ -223,4 +226,4 @@ Không điểm nào xảy ra.
 - Mảng điều khoản bàn giao có đúng 11 phần tử (`HANDOFF_CLAUSES`).
 - Bộ chấm lấy `robots[0]`/`arms[0]`, không khớp theo `armId`; id mặt đỡ `'tray'` viết cứng.
 - Artifact `arm-task-nominal.json` là vỏ `{report, ...}` (R7), không phải `ArmTaskReportV1` trần.
-- CI không có `.venv-mujoco`, nên các suite MuJoCo tự bỏ qua ở CI và test ARS05 đỏ không hiện ở đó.
+- CI không có `.venv-mujoco`, nên các suite MuJoCo tự bỏ qua ở CI.

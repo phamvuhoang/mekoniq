@@ -4,14 +4,14 @@ A0 cho tay máy một project, kịch bản (`ARM-PP01` trên mock, `MJ-ARM-PP01
 
 | Gate | Case | Suite (bảng `SUITES_A0`) |
 |---|---|---|
-| G-ARM1 | ARS01–ARS07: scenario `armTask`, admit, mock, MuJoCo, ba hỏng hóc, cô lập, cấu hình kẹp/nhả trùng đường ghép | `ars-unit`, `ars-gateway`, `ars-mujoco`, `ars-mujoco-grip` (chỉ ARS05) |
+| G-ARM1 | ARS01–ARS07: scenario `armTask`, admit, mock, MuJoCo, ba hỏng hóc, cô lập, cấu hình kẹp/nhả trùng đường ghép | `ars-unit`, `ars-gateway`, `ars-mujoco` |
 | G-HIF1 | HIF01–HIF04: giao diện, tuân thủ tĩnh bên nhận và bên giao, campaign `handoff-standin-v1` | `hif-unit`, `hif-standin` |
 | G-JOINT1 | JNT01 suite `cell-contracts` + `cell-runtime` của bảng R2b; JNT02 run `MJ-CELL-BV01` được chấm; JNT03 digest bốn fixture; JNT04 phép thử âm của bộ chấm | `cell-contracts`, `cell-runtime`, `joint`, `hif-unit` |
 | G-WEB5 | WEB17 hành trình trên runtime MuJoCo thật; WEB18 nhóm kịch bản (ba ngôn ngữ, ba bề rộng, axe); WEB19 mẫu tĩnh offline | `e2e-arm-journey` (launcher MuJoCo, cổng 42455/42456), `web-unit`, `e2e-arm-groups`, `e2e-arm-sample` |
 | G-REG8 | REG08 record R6 **cùng tuple** đọc lại sạch; test cơ chế record tuyến xanh | `inputs/r6`, `track-unit` |
 | G-CLOUD5 | CLD10 image x86-64 chạy `MJ-ARM-PP01` cho cùng kết quả với Mac; CLD11 Cloud Run phục vụ kịch bản | `not_run` trong bảng cho tới khi có lệnh push nhánh và lệnh deploy |
 
-`ars-mujoco-grip` chỉ có test ARS05 nguyên văn spec (`GRIP_NOT_FORMED` ở ma sát má kẹp 0.01). Test này đỏ cho tới khi người dùng quyết spec (xem phát hiện ARS05 trong `status-a0.md`), nên một record A0 hôm nay cho ARS05 `failed` và G-ARM1 không `tested`. ARS04, ARS06, ARS07 không chọn suite này.
+ARS05 chọn `ars-unit` và `ars-mujoco`. `GRIP_NOT_FORMED` **chỉ được chứng minh trên mock** (`tests/unit/armtask-runner-mock.test.ts`, trong `ars-unit`). Trên MuJoCo, má kẹp trơn nghĩa là việc gắp không bao giờ `completed` và kết thúc bằng đúng một trong hai cặp (`failed`, `LIFT_NOT_REACHED`) hoặc (`unknown`, `ARM_COLLISION`), tùy ma sát; việc đặt `skipped` và không được gửi, run `needs_attention`, không gửi lại (quyết định của người dùng về phát hiện ARS05, xem `status-a0.md`).
 
 ## Ghi record
 
@@ -33,7 +33,7 @@ Recorder chạy suite theo thứ tự bảng (`joint` trước `ars-mujoco`, vì
 
 ## Thứ tự chuỗi
 
-`Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r3 → r4 → r5 → r6 → a0` ở **một tuple**, mỗi bước exit 0, không commit Lab nào ở giữa. Driver gần nhất là `robot/evidence-archive/r6-handover-75be1edb/run-r6-chain-v2.sh` (xem [r6-qualification.md](r6-qualification.md)): nó không có bước r3 riêng (r4 đọc thẳng r2b), và dừng ở bước R6 (`32-r6`). Bản cho A0 thêm sau R6 một bước gọi recorder A0 với `--r6-record` là thư mục R6 vừa ghi, rồi reader và guard A0; mọi điều kiện khác của chuỗi R6 giữ nguyên (`MEKONIQ_RETAINED_INPUTS`/`_SHA256`, bước `owned-source-ci` dừng stack Supabase `mekoniq-w00-w04` rồi bật lại, umask 022 ở các bước dựng, archive thô ngoài Git). Chuỗi R5 cần khoảng 12 GB và vài giờ; đo đĩa trước. Ghi cần lệnh của người dùng.
+`Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r3 → r4 → r5 → r6 → a0` ở **một tuple**, mỗi bước exit 0, không commit Lab nào ở giữa. Driver gần nhất là `robot/evidence-archive/r6-handover-75be1edb/run-r6-chain-v2.sh` (xem [r6-qualification.md](r6-qualification.md)): nó không có bước r3 riêng (r4 đọc thẳng r2b), và kết thúc ở bước 34 (`32-r6`, `33-r6-readback`, `34-r6-guard`). Bản cho A0 đặt sau bước 34 một bước gọi recorder A0 với `--r6-record` là thư mục R6 vừa ghi, rồi reader và guard A0; mọi điều kiện khác của chuỗi R6 giữ nguyên (`MEKONIQ_RETAINED_INPUTS`/`_SHA256`, bước `owned-source-ci` dừng stack Supabase `mekoniq-w00-w04` rồi bật lại, umask 022 ở các bước dựng, archive thô ngoài Git). Chuỗi R5 cần khoảng 12 GB và vài giờ; đo đĩa trước. Ghi cần lệnh của người dùng.
 
 ## Record tuyến (sau A0)
 
@@ -42,7 +42,7 @@ node scripts/track-record.mjs record --track arm|serve --stage <id> --release-re
 node scripts/track-record.mjs verify <dir>
 ```
 
-Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong listing đã commit (`SENTINEL_TOLERANCE_UNSET:…`), khi listing đang dùng khác listing đã commit (`SENTINEL_LISTING_NOT_COMMITTED`) và khi record vào là record tuyến. Dung sai do người dùng chốt từ bảng đề xuất trong `status-a0.md`; record tuyến không bao giờ được ký.
+Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong listing đã commit (`SENTINEL_TOLERANCE_UNSET:…`), khi listing đang dùng khác listing đã commit (`SENTINEL_LISTING_NOT_COMMITTED`) và khi record vào là record tuyến. Dung sai đã được người dùng chốt: `arm.mujoco.endTick` 1 tick, `arm.mujoco.maxPlaceOffsetM` 0,0001 m, `joint.endTick` 1 tick. Giá trị canh chỉ so trên **cùng nền tảng** (TQ-04): `sentinels.json` của record phát hành và record tuyến ghi `platform` (`process.platform-process.arch`, ví dụ `darwin-arm64`); recorder tuyến từ chối trước khi chạy suite nào khi nền tảng khác baseline hoặc baseline không ghi (`SENTINEL_PLATFORM_MISMATCH`), reader kiểm lại (record phát hành thiếu `platform`: `SENTINEL_PLATFORM_MISSING`; reader không so với máy đang đọc). Record tuyến không bao giờ được ký.
 
 ## Phần cloud (G-CLOUD5)
 
