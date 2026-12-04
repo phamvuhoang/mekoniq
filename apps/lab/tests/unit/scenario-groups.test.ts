@@ -30,6 +30,13 @@ test('a runtime without scenarioGroups gives one unlabelled group in today\'s or
  expect(g[0]!.items.find(i=>i.id==='arm-mock')).toMatchObject({runnable:false});expect(g[0]!.items.find(i=>i.id==='arm-mock')!.reasons.length).toBeGreaterThan(0);
  expect(scenarioPicker(g,'coffee',true)).not.toContain('picker-group');
 });
+test('a runtime that cannot read arm-cell-v1 (lab:irsim, lab:webots, offline) disables the arm mock preset with the server\'s reason',()=>{
+ const h=health({scenarioGroups:{'ARM-PP01':'arm',BV01:'joint',FD01:'serve'}}),off={...h,scenarioRequirementsByBackendSet:{'ARM-PP01':{'mock-arm':{supported:false,required:['mock_arm'],reasonCodes:['ARM_CELL_FIXTURE_UNAVAILABLE']}}}};
+ expect(pickerItems(presets,h).find(i=>i.id==='arm-mock')).toMatchObject({runnable:true,reasons:[]});
+ expect(pickerItems(presets,off).find(i=>i.id==='arm-mock')).toMatchObject({runnable:false,reasons:['ARM_CELL_FIXTURE_UNAVAILABLE']});
+ expect(scenarioPicker(pickerGroups(presets,off),'coffee',true)).toContain('<code>ARM_CELL_FIXTURE_UNAVAILABLE</code>');
+ expect(pickerItems(presets,off).find(i=>i.id==='delivery')!.runnable).toBe(pickerItems(presets,h).find(i=>i.id==='delivery')!.runnable); // nothing else moves
+});
 test('no health answer: every preset listed, nothing claimed',()=>{expect(pickerGroups(presets,null)).toHaveLength(1);expect(pickerGroups(presets,null)[0]!.items.every(i=>i.runnable)).toBe(true);});
 test('the picker draws one headed list per group; each preset button keeps its action and disabled state',()=>{
  const g=pickerGroups(presets,health({scenarioGroups:{'ARM-PP01':'arm',BV01:'joint',FD01:'serve'}})),html=scenarioPicker(g,'arm-mock',true);

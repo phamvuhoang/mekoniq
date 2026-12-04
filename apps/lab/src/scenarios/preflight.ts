@@ -38,6 +38,9 @@ export function preflight(p:TwinPreset,health:TwinHealth|null,paired:boolean,sna
  * (`required`: the backends a matching readiness answer names; default the set's). Empty: nothing known against it. */
 export function backendReasons(p:TwinPreset,health:TwinHealth,required?:readonly string[]):string[]{
  const set=health.backendSets.find(s=>s.id===p.backendSetId);
- return [...!set?[`BACKEND_SET_UNKNOWN:${p.backendSetId}`]:[...set.mode===(p.mode??'mock')?[]:[`BACKEND_SET_MODE:${set.mode}`],...setReasons(health,set,required)],...health.scenarioIds.includes(p.scenarioId)?[]:['SCENARIO_NOT_OFFERED']];
+ const local=[...!set?[`BACKEND_SET_UNKNOWN:${p.backendSetId}`]:[...set.mode===(p.mode??'mock')?[]:[`BACKEND_SET_MODE:${set.mode}`],...setReasons(health,set,required)],...health.scenarioIds.includes(p.scenarioId)?[]:['SCENARIO_NOT_OFFERED']];
+ // what only the runtime knows (A0: ARM_CELL_FIXTURE_UNAVAILABLE where its worker root has no arm cell): its own `supported:false` for this pairing, shown when nothing above already says why
+ const server=health.scenarioRequirementsByBackendSet?.[p.scenarioId]?.[p.backendSetId];
+ return local.length||server?.supported!==false?local:[...server.reasonCodes];
 }
 export const ready=(checks:Check[])=>checks.every(c=>c.ok);
