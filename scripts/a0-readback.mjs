@@ -1,7 +1,7 @@
 // A0 directory-level artifact reader. Nothing is taken from a status in qualification.json: the ARS04 report is re-validated against arm-task-report-v1, the HIF04 campaign and the JNT02 score
 // are re-read against the handoff interface digest of the fixture in the recorded source commit (git show, not the working tree), ARS07 needs the joint run report it read, and REG08
 // re-reads the nested R6 record through scripts/r6-readback.mjs. Fail-closed: a missing artifact makes its case `not_run`, anything else wrong `failed`, and either one is a readback problem.
-// The sentinel values (sentinels.json) are Task 14's: scripts/track-record.mjs plugs into collectA0ArtifactDispositions and verifyA0Directory.
+// The R6 input must be a release record (never a track record), and sentinels.json must equal the sentinel values re-collected from the artifacts (scripts/track-record.mjs).
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {join,resolve,dirname} from 'node:path';
@@ -11,11 +11,12 @@ import {tsImport} from 'tsx/esm/api';
 import {checkA0Structure,CASES_A0,ARTIFACTS_A0} from './sim-extension-a0.mjs';
 import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
 import {verifyR6Directory} from './r6-readback.mjs';
+import {checkReleaseInput,collectSentinels} from './track-record.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),root0=resolve(dirname(fileURLToPath(import.meta.url)),'..'),ENGINE=join(root0,'packages/lab-runtime/src/');
 const INTERFACE='robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json',STANDIN_CASES=12,NOMINAL_JOBS=4,R6_EXEMPT=['G-CLOUD4'];
-const readJson=(dir,p)=>{let b;try{b=boundedEvidenceRead(dir,p);}catch{return null;}try{return JSON.parse(b);}catch{return undefined;}};
+export const readJson=(dir,p)=>{let b;try{b=boundedEvidenceRead(dir,p);}catch{return null;}try{return JSON.parse(b);}catch{return undefined;}};
 const absent=(x,p)=>x===null?['ARTIFACT_MISSING:'+p]:x===undefined?['ARTIFACT_CORRUPT:'+p]:null;
-const disposition=issues=>({status:!issues.length?'tested':issues.every(x=>/_MISSING(:|$)/.test(x))?'not_run':'failed',issues});
+export const disposition=issues=>({status:!issues.length?'tested':issues.every(x=>/_MISSING(:|$)/.test(x))?'not_run':'failed',issues});
 /** The handoff interface digest as committed at `commit` (null when the commit or the file cannot be read). */
 export function interfaceDigestAt(commit){
  if(!/^[a-f0-9]{40}$/.test(commit??''))return null;
@@ -88,6 +89,8 @@ export async function verifyA0Directory(dir){
  const again=await collectA0ArtifactDispositions(dir,m);
  for(const id of Object.keys(CASES_A0)){const d=again.artifactDispositions[id];if(JSON.stringify(d)!==JSON.stringify(m.artifactDispositions?.[id]))issues.push('ARTIFACT_DISPOSITION_MISMATCH:'+id);
   if(!CASES_A0[id].notRun)issues.push(...d.issues);} // fail-closed: a missing or failed artifact is a problem even when the record states it honestly
+ issues.push(...checkReleaseInput(join(dir,'inputs/r6')));
+ {const recorded=readJson(dir,'sentinels.json');if(!recorded)issues.push('SENTINELS_MISSING');else try{if(JSON.stringify(collectSentinels(dir))!==JSON.stringify(recorded))issues.push('SENTINELS_MISMATCH');}catch(e){issues.push(e.message);}}
  const listed=new Set((m.artifacts??[]).map(a=>a.file));for(const f of evidenceInventory(dir))if(f.file!=='qualification.json'&&!listed.has(f.file))issues.push('ARTIFACT_UNLISTED:'+f.file);
  return [...new Set(issues)];
 }

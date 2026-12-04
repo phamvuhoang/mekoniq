@@ -15,7 +15,7 @@ describe.skipIf(!existsSync(resolve('.venv-mujoco/bin/python')))('joint handoff 
   const f=await readWorldFixture(cellRoot,ARM_CELL_JOINT_FIXTURE_ID);cell=readArmCellFixture(cellRoot);
   expect(j.scene.models).toEqual(f.scene.models);expect(j.scene.handoffPolicyRef).toEqual(f.scene.handoffPolicyRef);expect(j.scene.armCell.arm.baseInMap).toEqual(f.scene.armCell.arm.baseInMap);
   sampled=worldStreamSamples(j.records,jointHandoffOptions(cell,jointWorldFiles(f.scene,f.files)));score=scoreHandoff(cell.handoff,sampled.samples);
-  writeArtifact('joint-handoff-score.json',{interfaceDigest:cell.handoff.digest,seed:j.report.manifest.seed,served:j.report.outcome.served,handoffs:score.handoffs,violations:score.violations,complete:score.complete,gaps:sampled.gaps});
+  writeArtifact('joint-handoff-score.json',{interfaceDigest:cell.handoff.digest,seed:j.report.manifest.seed,served:j.report.outcome.served,endTick:j.report.outcome.tick,handoffsPassed:score.handoffs.filter(h=>h.clauses.length>0&&h.clauses.every(c=>c.status==='pass')).length,handoffs:score.handoffs,violations:score.violations,complete:score.complete,gaps:sampled.gaps});
  },900_000);
  test('the recorded stream carries every field the scorer reads, at every tick',()=>{
   expect(j.complete).toBe(true);expect(j.issues).toEqual([]);expect(j.report.outcome).toMatchObject({status:'completed',served:'2'});

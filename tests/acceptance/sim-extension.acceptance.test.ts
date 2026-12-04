@@ -15,6 +15,8 @@ import {verifyA0Directory} from '../../scripts/a0-readback.mjs';
 // @ts-expect-error plain ESM script without types
 import {GATES_A0,EXTERNAL_GATES_A0} from '../../scripts/sim-extension-a0.mjs';
 // @ts-expect-error plain ESM script without types
+import {refuseTrackAcceptance} from '../../scripts/track-record.mjs';
+// @ts-expect-error plain ESM script without types
 import {GATES_R4,CLOSING_GATES_R4} from '../../scripts/sim-extension-r4.mjs';
 import {GATES_R5,CLOSING_GATES_R5,CUTTABLE_R5,checkR5Closing} from '../../scripts/sim-extension-r5.mjs';
 // @ts-expect-error plain ESM script without types
@@ -40,6 +42,8 @@ test('a candidate directory is named and holds a qualification record',()=>{
  expect(dir,'EVIDENCE_MISSING: set LAB_SIMEXT_EVIDENCE_DIR to a recorded candidate directory').toBeTruthy();
  expect(manifest()).toMatchObject({schemaVersion:1,documentType:'sim-extension-qualification'});
  expect(['r1','r1.1','r2a','r2b','r3','r4','r5','r6','a0']).toContain(manifest().release);
+ // spec 03 §9: a track record never stands where a release record is asked for, and is never signed
+ expect(manifest().recordKind).not.toBe('track');expect(refuseTrackAcceptance(dir)).toEqual([]);
 });
 test('the record is complete and consistent with every file beside it (fail-closed check shared with the recorder)',async()=>{
  expect(manifest().release==='r3'?await verifyR3Directory(dir):manifest().release==='r2b'?await verifyR2bDirectory(dir):manifest().release==='r4'?await verifyR4Directory(dir):manifest().release==='r5'?await verifyR5Directory(dir):manifest().release==='r6'?await verifyR6Directory(dir):manifest().release==='a0'?await verifyA0Directory(dir):checkQualification(manifest(),read)).toEqual([]);

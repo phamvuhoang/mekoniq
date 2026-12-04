@@ -8,6 +8,7 @@ import { startLabGateway, type LabGateway } from '../../packages/lab-runtime/src
 import { readArmCellFixture } from '../../packages/lab-runtime/src/v2/armtask/fixture';
 import type { ArmTaskReportV1 } from '../../packages/lab-runtime/src/v2/armtask/report';
 import { coffeeProject, restaurant } from '../support/lab-v2';
+import { writeArtifact } from '../support/joint-handoff';
 
 const cell = readArmCellFixture(resolve('robotics/simulation-mujoco')), hash = 'a'.repeat(64), origin = 'http://127.0.0.1:4175';
 const gateways: LabGateway[] = [], dirs: string[] = [];
@@ -29,7 +30,7 @@ async function runToEnd(g: LabGateway, owner: Record<string, string>, body: obje
   const act = async (kind: string, payload: object) => { const r = await post(url + '/actions', owner, { actionId: `${kind}-${view.run.runRevision}`, expectedRevision: view.run.runRevision, kind, payload }); expect(r.status).toBe(200); view = await r.json() as typeof view; };
   await act('start', {});
   for (let i = 0; i < 40 && view.run.status === 'running'; i++) await act('step', { ticks: 3000 });
-  return { view, report: await (await fetch(url + '/report', { headers: owner })).json() as { outcome: { status: string }; armTask?: ArmTaskReportV1 } };
+  return { view, report: await (await fetch(url + '/report', { headers: owner })).json() as { outcome: { status: string; served: string; tick: number }; armTask?: ArmTaskReportV1 } };
 }
 
 test('health lists the arm sets, the arm scenario and its group', async () => {
@@ -50,6 +51,8 @@ test('ARM-PP01 runs to completed through the HTTP API and serves the arm task re
   expect(report.armTask!.jobs.map(j => [j.jobId, j.status])).toEqual([['pick-1', 'completed'], ['place-1', 'completed'], ['pick-2', 'completed'], ['place-2', 'completed']]);
   expect(report.armTask!.plant).toEqual({ id: 'mock_arm', engineVersion: null, grip: 'commanded_mock' });
   expect(report.armTask!.receiver).toMatchObject({ offsetM: [0, 0, 0], envelope: 'inside' });
+  // sentinel arm.mock.jobsCompleted (scripts/track-sentinels.json); the report schema is closed, so the summary sits beside it
+  writeArtifact('arm-task-mock.json', { report: report.armTask, completedJobs: report.armTask!.jobs.filter(j => j.status === 'completed').length, endTick: report.outcome.tick });
 });
 
 test('an offset inside the envelope reaches the run; one outside the envelope is refused at creation, not clipped', async () => {
@@ -76,4 +79,6 @@ test('BV01 on mock-default and FD01 on mock-amr still run as before', async () =
   expect(bv01.view.run.status).toBe('completed'); expect(bv01.report.armTask).toBeUndefined();
   const fd01 = await runToEnd(g, owner, request({ project: restaurant(), scenarioId: 'FD01', backendSetId: 'mock-amr' }));
   expect(fd01.view.run.status).toBe('completed'); expect(fd01.report.armTask).toBeUndefined();
+  // sentinels serve.mock.fd01Served and serve.mock.fd01EndTick (scripts/track-sentinels.json)
+  writeArtifact('serve-mock.json', { scenarioId: 'FD01', backendSetId: 'mock-amr', status: fd01.report.outcome.status, served: fd01.report.outcome.served, endTick: fd01.report.outcome.tick });
 });
