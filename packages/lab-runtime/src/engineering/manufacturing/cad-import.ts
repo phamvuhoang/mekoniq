@@ -85,3 +85,45 @@ export function importCad(base:CadTreeV1,manifest:CadExportManifestV1,fileDigest
  const after=[...validateCadTree(tree),...checkCadTree(tree)];
  return after.length?{ok:false,problems:after}:{ok:true,tree,report};
 }
+
+type V3=readonly number[];
+const dot3=(a:V3,b:V3)=>a[0]!*b[0]!+a[1]!*b[1]!+a[2]!*b[2]!,length3=(a:V3)=>Math.sqrt(dot3(a,a));
+/** The angle between two axis lines (0 … π/2) and the distance of a point from the line through a measured hole. */
+const axisAngle=(a:V3,b:V3)=>Math.atan2(length3([a[1]!*b[2]!-a[2]!*b[1]!,a[2]!*b[0]!-a[0]!*b[2]!,a[0]!*b[1]!-a[1]!*b[0]!]),Math.abs(dot3(a,b)));
+function offAxis(point:V3,hole:CadHole){
+ const n=length3(hole.axis),d=hole.axis.map(v=>v/n),r=point.map((v,i)=>v-hole.centerMm[i]!),t=dot3(r,d);
+ return length3(r.map((v,i)=>v-t*d[i]!));
+}
+
+/** Empty when every declared number agrees with the measure within the policy's tolerances (spec 5.3, plan choice P5): a hole is its diameter and its axis line, not where along that line its centre was written. */
+export function compareMeasure(part:CadManifestPart,measure:CadMeasureV1,policy:CadIntakePolicyV1):Problem[]{
+ const out:Problem[]=[],bad=(path:string,d:string)=>out.push(problem('CAD_MEASURE_MISMATCH',path,`${part.nodeId}: ${d}`));
+ if(measure.file.sha256!==part.file?.sha256){bad('file/sha256',`the measure is of ${measure.file.sha256.slice(0,8)}, the part is ${part.file?.sha256.slice(0,8)??'without a file'}`);return out;}
+ const want=part.declared;
+ if(!want){bad('declared','nothing is declared');return out;}
+ const length=policy.lengthToleranceMm.value;
+ if(want.solids!==measure.solids)bad('declared/solids',`declared ${want.solids}, measured ${measure.solids}`);
+ want.bboxMm.forEach((v,i)=>{if(!(Math.abs(v-measure.bboxMm[i]!)<=length))bad(`declared/bboxMm/${i}`,`declared ${v} mm, measured ${measure.bboxMm[i]} mm`);});
+ if(!(Math.abs(want.volumeMm3-measure.volumeMm3)<=policy.volumeToleranceFraction.value*measure.volumeMm3))bad('declared/volumeMm3',`declared ${want.volumeMm3} mm³, measured ${measure.volumeMm3} mm³`);
+ const free=new Set(measure.holes.keys());
+ const score=(d:CadHole,k:number)=>{
+  const m=measure.holes[k]!,ok={diameterMm:Math.abs(d.diameterMm-m.diameterMm)<=length,axis:axisAngle(d.axis,m.axis)<=policy.axisToleranceRad.value,centerMm:offAxis(d.centerMm,m)<=length};
+  return {k,ok,passes:Object.values(ok).filter(Boolean).length,far:length3(d.centerMm.map((v,i)=>v-m.centerMm[i]!))};
+ };
+ // each declared hole takes one measured hole of its own: full matches first, nearest centre first (coaxial holes differ in nothing else). ponytail: greedy, not a maximum matching
+ const take=(d:CadHole)=>[...free].map(k=>score(d,k)).sort((a,b)=>b.passes-a.passes||a.far-b.far)[0];
+ const left=want.holes.map((d,i)=>{const best=take(d);if(best?.passes!==3)return {d,i};free.delete(best.k);return null;});
+ for(const l of left){
+  if(!l)continue;
+  const best=take(l.d);
+  if(!best){bad(`declared/holes/${l.i}`,'no measured hole is left for this declared hole');continue;}
+  free.delete(best.k);
+  const field=(['centerMm','diameterMm','axis'] as const).find(f=>!best.ok[f])!,m=measure.holes[best.k]!;
+  bad(`declared/holes/${l.i}/${field}`,`declared Ø${l.d.diameterMm} at ${JSON.stringify(l.d.centerMm)} along ${JSON.stringify(l.d.axis)}; the nearest measured hole is Ø${m.diameterMm} at ${JSON.stringify(m.centerMm)} along ${JSON.stringify(m.axis)}`);
+ }
+ for(const k of free){const m=measure.holes[k]!;bad('declared/holes',`HOLE_UNDECLARED Ø${m.diameterMm} at ${JSON.stringify(m.centerMm)}`);}
+ return out;
+}
+
+/** Modelled mass (kg) of the measured solid at a given density; printed with the label 'modelled', it overwrites no mass anywhere (T-D27). */
+export const modelledMassKg=(measure:CadMeasureV1,densityKgM3:number)=>measure.volumeMm3*1e-9*densityKgM3;

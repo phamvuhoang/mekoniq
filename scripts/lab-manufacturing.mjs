@@ -6,7 +6,11 @@
 //   node scripts/lab-manufacturing.mjs quote  … [--option ID]…                          prints quote.md for the configuration to stdout
 //   node scripts/lab-manufacturing.mjs verify --package DIR                             0 when the package reads back and regenerates byte for byte
 // S-CAD (spec MKQ-ENG-SCAD-01). No command here runs a CAD source script; its bytes are only hashed (T-D22).
+//   node scripts/lab-manufacturing.mjs seal-manifest --draft FILE --files DIR [--sources DIR] --out FILE   the author's side: fills every sha256 and the digest; --sources defaults to the repo root
 //   node scripts/lab-manufacturing.mjs import-cad --base FILE --manifest FILE --files DIR --out FILE    0 written, 2 refused/usage
+//   node scripts/lab-manufacturing.mjs measure --step FILE --out FILE [--policy FILE] [--python PATH]    the one command that starts Python: the repo's measuring tool (.venv-cad), never a file a manifest names
+import {spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {mkdir,readFile,readdir,realpath,rm,stat,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {dirname,join,resolve,sep} from 'node:path';
@@ -16,17 +20,17 @@ import {tsImport} from 'tsx/esm/api';
 const crash=(e)=>{console.error(`REFUSED INPUT_UNREADABLE ${e?.message??e}`);process.exit(2);};
 process.on('uncaughtException',crash);process.on('unhandledRejection',crash);
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const usage=(m)=>{console.error(`${m}\nusage: lab-manufacturing.mjs check|build|quote|verify --candidate DIR --cad FILE --mbom FILE --policy FILE [--options FILE] --date YYYY-MM-DD [--files DIR] [--out DIR] [--update] [--option ID] [--package DIR]\n       lab-manufacturing.mjs import-cad --base FILE --manifest FILE --files DIR --out FILE`);process.exit(2);};
+const usage=(m)=>{console.error(`${m}\nusage: lab-manufacturing.mjs check|build|quote|verify --candidate DIR --cad FILE --mbom FILE --policy FILE [--options FILE] --date YYYY-MM-DD [--files DIR] [--out DIR] [--update] [--option ID] [--package DIR]\n       lab-manufacturing.mjs import-cad --base FILE --manifest FILE --files DIR --out FILE\n       lab-manufacturing.mjs seal-manifest --draft FILE --files DIR [--sources DIR] --out FILE | measure --step FILE --out FILE [--policy FILE] [--python PATH]`);process.exit(2);};
 const refuse=(m)=>{console.error(`REFUSED ${m}`);process.exit(2);};
 const [command,...args]=process.argv.slice(2),o={option:[]};
 for(let i=0;i<args.length;i++){
  const a=args[i];
  if(a==='--update'){o.update=true;continue;}
- if(!['--candidate','--cad','--mbom','--policy','--options','--date','--files','--out','--option','--package','--base','--manifest'].includes(a)||!args[i+1]||args[i+1].startsWith('--'))usage(`BAD_ARGUMENT:${a}`);
+ if(!['--candidate','--cad','--mbom','--policy','--options','--date','--files','--out','--option','--package','--base','--manifest','--draft','--sources','--step','--python'].includes(a)||!args[i+1]||args[i+1].startsWith('--'))usage(`BAD_ARGUMENT:${a}`);
  const v=args[++i];
  if(a==='--option')o.option.push(v);else o[a.slice(2)]=a==='--date'?v:resolve(v);
 }
-if(!['check','build','quote','verify','import-cad'].includes(command??''))usage(`UNKNOWN_COMMAND:${command??''}`);
+if(!['check','build','quote','verify','import-cad','seal-manifest','measure'].includes(command??''))usage(`UNKNOWN_COMMAND:${command??''}`);
 const {buildManufacturingPackage,verifyManufacturingPackage}=await tsImport(join(root,'packages/lab-runtime/src/engineering/manufacturing/package.ts'),import.meta.url);
 const walk=async(d,p='')=>(await Promise.all((await readdir(join(d,p),{withFileTypes:true})).map(e=>e.isDirectory()?walk(d,join(p,e.name)):[join(p,e.name)]))).flat();
 const posix=(p)=>p.split(sep).join('/');
@@ -62,6 +66,41 @@ if(command==='import-cad'){
  await writeNew(o.out,r.tree);
  for(const l of r.report)console.log(`${l.status} ${l.nodeId}`);
  console.log(`origin.kind=${r.tree.origin.kind}`);process.exit(0);
+}
+if(command==='seal-manifest'){
+ for(const k of ['draft','files','out'])if(!o[k])usage(`${k.toUpperCase()}_REQUIRED`);
+ const doc=await readManifest(o.draft),parts=Array.isArray(doc?.parts)?doc.parts:[];
+ const drawn=parts.flatMap(p=>[p?.file,p?.source]).filter(f=>typeof f?.path==='string');
+ const cited=parts.flatMap(p=>Array.isArray(p?.parameters)?p.parameters:[]).map(x=>x?.source).filter(f=>typeof f?.path==='string');
+ const fill=async(dir,refs)=>{const found=await digestsInside(dir,refs.map(f=>f.path));for(const f of refs){if(!found[f.path])refuse(`CAD_FILE_MISSING ${f.path}`);f.sha256=found[f.path];}return found;};
+ const files=await fill(o.files,drawn);await fill(o.sources??root,cited);
+ const {checkCadManifest}=await cadModule(),{sealMfg}=await tsImport(join(root,'packages/lab-runtime/src/engineering/manufacturing/contracts.ts'),import.meta.url);
+ const {digest:_,...unsealed}=doc,sealed=sealMfg(unsealed),problems=checkCadManifest(sealed,files);
+ if(problems.length)refuseAll(problems);
+ await writeNew(o.out,sealed);console.log(`sealed ${sealed.id} revision ${sealed.revision} ${sealed.digest}`);process.exit(0);
+}
+if(command==='measure'){
+ for(const k of ['step','out'])if(!o[k])usage(`${k.toUpperCase()}_REQUIRED`);
+ const {validateCadMeasure,validateCadPolicy,sealMfg}=await tsImport(join(root,'packages/lab-runtime/src/engineering/manufacturing/contracts.ts'),import.meta.url);
+ const policy=JSON.parse(await readFile(o.policy??join(root,'robotics/manufacturing/fixtures/cad-intake-policy-v1.json'),'utf8')),invalid=validateCadPolicy(policy);
+ if(invalid.length)refuseAll(invalid.map(p=>({...p,code:'CAD_POLICY_INVALID'})));
+ if(existsSync(o.out))refuse(`OUT_EXISTS ${o.out}`);
+ const python=o.python??join(root,'.venv-cad/bin/python');
+ if(!existsSync(python)){console.log(JSON.stringify({status:'blocked',code:'CAD_VENV_MISSING'}));process.exit(2);}
+ // a STEP file is untrusted input: bounded in size before anything reads it, and in time by killing the child
+ const limit=policy.maxStepBytes.value,size=(await stat(o.step)).size;
+ if(size>limit)refuse(`CAD_STEP_TOO_LARGE ${size} bytes; the policy allows ${limit}`);
+ const step=await readFile(o.step);
+ const r=spawnSync(python,['-B','-E','-s','-m','cad_intake','measure','--step',o.step],{cwd:join(root,'robotics/cad-intake'),encoding:'utf8',timeout:policy.measureTimeoutS.value*1000,killSignal:'SIGKILL',maxBuffer:4<<20});
+ if(r.error?.code==='ETIMEDOUT')refuse(`CAD_MEASURE_TIMEOUT after ${policy.measureTimeoutS.value} s`);
+ let said=null;try{said=JSON.parse(r.stdout);}catch{/* not one JSON line */}
+ if(r.status===1&&said?.status==='refused')refuse(String(said.code));
+ if(r.status===2&&said?.status==='blocked'){console.log(JSON.stringify(said));process.exit(2);}
+ if(r.status!==0||!said||typeof said!=='object')refuse(`CAD_MEASURE_FAILED exit ${r.status} ${(r.stderr??r.error?.message??'').trim().split('\n').at(-1)}`);
+ const measure=sealMfg({...said,file:{sha256:sha(step),bytes:step.length},tool:{...said.tool,lockSha256:sha(await readFile(join(root,'robotics/cad-intake/requirements.lock')))}});
+ const problems=validateCadMeasure(measure);
+ if(problems.length)refuse(`CAD_MEASURE_FAILED ${problems.map(p=>`${p.path} ${p.detail}`).join('; ')}`);
+ await writeNew(o.out,measure);console.log(`measured ${measure.file.sha256} solids=${measure.solids} bboxMm=${measure.bboxMm.join('x')} holes=${measure.holes.length}`);process.exit(0);
 }
 if(command==='verify'){
  if(!o.package)usage('PACKAGE_REQUIRED');
