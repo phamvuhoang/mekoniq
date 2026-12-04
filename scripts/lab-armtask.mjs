@@ -3,7 +3,7 @@
 //   node scripts/lab-armtask.mjs run --scenario MJ-ARM-PP01 --seed N --out DIR
 //   node scripts/lab-armtask.mjs campaign --id handoff-standin-v1 --out DIR [--only run-01,run-12]
 // run: DIR/arm-task-report.json (ArmTaskReportV1), DIR/run-report.json, the run's own files under DIR/run; passes when it conforms as campaign case run-01 does (nominal stand-in).
-// campaign: DIR/campaign.json (the result and the campaign document's sha256), one DIR/<case id> per case (the run's files and its arm-task-report.json).
+// campaign: DIR/campaign.json (the result, `only` (null = every case), the campaign document's sha256), one DIR/<case id> per case (the run's files and its arm-task-report.json).
 // Both end with DIR/manifest.json: sha256 and size of every other file under DIR. DIR must not exist. Nothing is accepted: accepted:false everywhere.
 // Exit 0 every case passed, 1 a case failed or a run broke, 2 bad usage, an existing DIR or a missing prerequisite (nothing ran), 130/143 on SIGINT/SIGTERM (the running run is closed first).
 import {spawnSync} from 'node:child_process';
@@ -63,7 +63,7 @@ try{
  }else{
   const r=await runStandinCampaign({runtime,directory:out,campaign,cell,...only?{only}:{},sourceCommit:commit,signal:abort.signal});
   for(const c of r.cases)await writeFile(join(out,c.id,'arm-task-report.json'),json(c.armTask),{flag:'wx'});
-  await writeFile(join(out,'campaign.json'),json({...r,campaignSha256:sha(campaignBytes),sourceCommit:commit}),{flag:'wx'});
+  await writeFile(join(out,'campaign.json'),json({...r,only:only??null,campaignSha256:sha(campaignBytes),sourceCommit:commit,calibration:'not_calibrated',provenance:'assumed',accepted:false}),{flag:'wx'});
   verdicts=r.cases.map(c=>c.verdict);summary={command,campaignId:r.campaignId,cases:r.cases.map(c=>({id:c.id,verdict:c.verdict,reasons:c.reasons})),maxPlaceOffsetM:r.maxPlaceOffsetM};
  }
  await writeFile(join(out,'manifest.json'),json({schemaVersion:1,command,sourceCommit:commit,...command==='run'?{scenarioId:o.scenario,seed:Number(o.seed)}:{campaignId:o.id,campaignSha256:sha(campaignBytes),...only?{only}:{}},

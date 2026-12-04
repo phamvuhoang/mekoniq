@@ -90,14 +90,14 @@ export async function runArmTask(o:ArmTaskRunOptions):Promise<{view:RunView;repo
   return {view:v,report:await run.report() as RunReport&{armTask:ArmTaskReportV1}};
  }finally{await run.close();}
 }
-/** The campaign's cases (or `only` of them, in campaign order; an unknown id is STANDIN_CASE_UNKNOWN), one run each in `directory`/<case id>. Every case may run outside the envelope (campaign seam);
- * the report says which it was. maxPlaceOffsetM: the largest offsetFromStationM of a completed place over the cases run (NaN when none: no data never passes a bound). */
+/** The campaign's cases (or `only` of them, in campaign order; an unknown id is STANDIN_CASE_UNKNOWN), one run each in `directory`/<case id>. Only a fail_release case gets the campaign seam
+ * (outsideEnvelope): a conform case goes through the runner's own admission, so an offset outside the envelope is refused (ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE), never run. maxPlaceOffsetM: the largest offsetFromStationM of a completed place over the cases run (NaN when none: no data never passes a bound). */
 export async function runStandinCampaign(o:{runtime:MujocoRuntimeOptions;directory:string;campaign:unknown;cell:ArmCellFixture;only?:readonly string[];sourceCommit?:string;signal?:AbortSignal}):Promise<{campaignId:string;interfaceDigest:string;accepted:false;cases:StandinCaseResult[];maxPlaceOffsetM:number}>{
  const doc=parse(o.campaign),iface=o.cell.handoff,all=standinCases(o.campaign,iface);
  for(const id of o.only??[])if(!all.some(c=>c.id===id))throw new Error(`STANDIN_CASE_UNKNOWN: ${id}`);
  const cases:StandinCaseResult[]=[];
  for(const c of all.filter(c=>!o.only||o.only.includes(c.id))){
-  const {report}=await runArmTask({runtime:o.runtime,directory:join(o.directory,c.id),cell:o.cell,scenarioId:doc.scenarioId,seed:doc.seed,offsetM:c.offsetM,outsideEnvelope:true,...o.sourceCommit?{sourceCommit:o.sourceCommit}:{},...o.signal?{signal:o.signal}:{}});
+  const {report}=await runArmTask({runtime:o.runtime,directory:join(o.directory,c.id),cell:o.cell,scenarioId:doc.scenarioId,seed:doc.seed,offsetM:c.offsetM,...c.expect==='fail_release'?{outsideEnvelope:true as const}:{},...o.sourceCommit?{sourceCommit:o.sourceCommit}:{},...o.signal?{signal:o.signal}:{}});
   cases.push({id:c.id,offsetM:c.offsetM,envelope:report.armTask.receiver.envelope,...judgeStandinCase(c,report.armTask,iface),armTask:report.armTask});
  }
  const offsets=cases.flatMap(c=>c.armTask.jobs.filter(j=>j.program==='cup-place'&&j.status==='completed').map(j=>j.place?.offsetFromStationM??Number.NaN));

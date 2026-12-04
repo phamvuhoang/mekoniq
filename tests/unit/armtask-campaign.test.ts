@@ -2,14 +2,16 @@
 // A conform case needs every job completed, both handoffs reaching depart_allowed with every clause pass (R18: not_run never passes), places inside placeToleranceM and no contact;
 // the fail_release case needs the first place failed RELEASE_NOT_ON_RECEIVER, the later jobs skipped and the offset outside the envelope.
 import { expect, test } from 'vitest';
-import { resolve } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import campaign from '../../robotics/simulation-mujoco/campaigns/handoff-standin-v1.json';
-import { judgeStandinCase, standinCases, type StandinCase } from '../../packages/lab-runtime/src/v2/armtask/campaign';
+import { judgeStandinCase, runStandinCampaign, standinCases, type StandinCase } from '../../packages/lab-runtime/src/v2/armtask/campaign';
 import { readArmCellFixture } from '../../packages/lab-runtime/src/v2/armtask/fixture';
 import type { ArmTaskReportV1 } from '../../packages/lab-runtime/src/v2/armtask/report';
 import { HANDOFF_CLAUSES } from '../../packages/lab-runtime/src/v2/simulation3d/handoff-score';
 
-const h = readArmCellFixture(resolve('robotics/simulation-mujoco')).handoff;
+const cell = readArmCellFixture(resolve('robotics/simulation-mujoco')), h = cell.handoff;
 const job = (jobId: string, program: 'cup-pick' | 'cup-place', propId: string, status: string, reasonCode: string | null = null, offset = 0.008) => ({ jobId, program, programHash: 'a'.repeat(64), propId,
   commandId: status === 'skipped' ? null : `r:${jobId}`, acceptedTick: 1, endedTick: 2, status, reasonCode, ticks: 1, seconds: 0.02,
   grip: program === 'cup-pick' ? { openingM: 0.079, objectPresent: true, liftM: 0.15, maxSlipM: 0.003 } : null,
@@ -73,4 +75,16 @@ test.each([
 test('judge: a fail_release case fails when the offset was inside the envelope or the release failed another way', () => {
   const inside = released(); inside.receiver.envelope = 'inside'; expect(judgeStandinCase(failRelease, inside, h)).toEqual({ verdict: 'fail', reasons: ['RECEIVER_INSIDE_ENVELOPE'] });
   const other = released(); other.jobs[1]!.reasonCode = 'ARM_COLLISION'; expect(judgeStandinCase(failRelease, other, h).reasons).toEqual(['PLACE_1_NOT_RELEASE_NOT_ON_RECEIVER: place-1 failed ARM_COLLISION']);
+});
+
+test('only the fail_release case gets the outside-envelope seam: a conform case past the envelope is refused by the runner\'s own admission', async () => {
+  // a runtime whose python does not exist: admission runs at creation, before any worker; a case that got past it fails later, at start, on the missing interpreter
+  const runtime = { python: '/nonexistent/python', workerRoot: resolve('robotics/simulation-mujoco'), schemaDir: resolve('packages/contracts/schemas'), lockDigest: '0'.repeat(64), engineVersion: '3.17.0' } as never;
+  const one = (expect: string) => ({ ...structuredClone(campaign), runs: [{ id: 'run-x', offset: { kind: 'radial', angleDeg: 0, ofCenterTolerance: 1.5 }, expect }] });
+  const dir = await mkdtemp(join(tmpdir(), 'standin-seam-'));
+  try {
+    await expect(runStandinCampaign({ runtime, directory: join(dir, 'conform'), campaign: one('conform'), cell })).rejects.toThrow(/^ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE/);
+    const past = await runStandinCampaign({ runtime, directory: join(dir, 'release'), campaign: one('fail_release'), cell }).then(() => null, (e: Error) => e.message);
+    expect(past).not.toBeNull(); expect(past).not.toMatch(/ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
