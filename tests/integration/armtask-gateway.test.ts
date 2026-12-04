@@ -83,7 +83,7 @@ test('without arm-cell-v1 under the worker root, ARM-PP01 is unsupported in heal
 });
 
 test('a rejected arm task project is a 422 with codes only, never a 500: readiness admits it as the runner does', async () => {
-  const { g, owner } = await gateway(), { armCollisionProfile: _, ...noProfile } = cell.project;
+  const { g, owner } = await gateway(), noProfile = { ...cell.project, armCollisionProfile: undefined };
   const readiness = await (await post(g.url + '/lab/v2/readiness', owner, { scenarioId: 'ARM-PP01', backendSetId: 'mock-arm', project: noProfile })).json() as { canStart: boolean; checks: { id: string; reasonCodes: string[] }[] };
   expect(readiness.canStart).toBe(false); expect(readiness.checks.find(c => c.id === 'world')!.reasonCodes).toEqual(['ARM_SCENE_UNAVAILABLE']);
   const created = await post(g.url + '/lab/v2/runs', owner, request({ project: noProfile }));
