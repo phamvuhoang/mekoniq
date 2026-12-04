@@ -1,7 +1,8 @@
 // S-CAD (spec MKQ-ENG-SCAD-01): the one door a CAD part enters the manufacturing package through — a STEP file plus a manifest that declares where it came from.
 // Pure: it reads documents and digests, never a file, and never runs the source script a manifest points at (T-D22).
+import {hashJson} from '../../v2/hash';
 import {checkCadTree} from './cad-tree';
-import {cmp,problem,sealMfg,validateCadManifest,validateCadTree,type CadNode,type CadTreeV1,type Problem,type Sourced} from './contracts';
+import {blocker,cmp,problem,sealMfg,validateCadManifest,validateCadTree,type CadNode,type CadTreeV1,type Problem,type Sourced} from './contracts';
 
 export interface CadParameter{name:string;value:number;unit:string|null;basis:'pinned_document'|'derived'|'assumed';source:{path:string;sha256:string;locator:string}|null}
 export interface CadHole{diameterMm:number;centerMm:[number,number,number];axis:[number,number,number]}
@@ -127,3 +128,54 @@ export function compareMeasure(part:CadManifestPart,measure:CadMeasureV1,policy:
 
 /** Modelled mass (kg) of the measured solid at a given density; printed with the label 'modelled', it overwrites no mass anywhere (T-D27). */
 export const modelledMassKg=(measure:CadMeasureV1,densityKgM3:number)=>measure.volumeMm3*1e-9*densityKgM3;
+
+export interface CadInputs{manifests:CadExportManifestV1[];measures:CadMeasureV1[];policy:CadIntakePolicyV1|null;sourceDigests:Record<string,string>;toolLockSha256:string|null}
+
+/** What a manifest says about a file, apart from which node uses it: two manifests may not say two things about one file. */
+const claim=(p:CadManifestPart)=>hashJson({source:p.source,parameters:p.parameters,declared:p.declared,material:p.material,process:p.process});
+
+/** The four rules of spec 5.4 and plan choices P7 to P9. blockers: the package is written, manufacturable:false. refusals: the build refuses. Tree order, then parameter name.
+ *  compared counts the files whose measure was really compared. The inputs are already validated documents; cad null means none were given, which clears nothing. */
+export function cadRules(tree:CadTreeV1,cad:CadInputs|null):{blockers:Problem[];refusals:Problem[];compared:number}{
+ const c=cad??{manifests:[],measures:[],policy:null,sourceDigests:{},toolLockSha256:null};
+ const blockers:Problem[]=[],refusals:Problem[]=[],refuse=(code:string,path:string,d:string)=>refusals.push(problem(code,path,d));
+ const files=new Set(tree.nodes.flatMap(n=>n.file?[n.file.sha256]:[]));
+ // nothing wins by being first: contradictions and unused inputs refuse (P9)
+ const parts=new Map<string,CadManifestPart>(),names=new Map<string,string>(),measures=new Map<string,CadMeasureV1>();
+ c.manifests.forEach((m,i)=>{
+  const name=`${m.id} revision ${m.revision}`,other=names.get(name);
+  if(other!==undefined&&other!==m.digest)refuse('CAD_MANIFEST_CONFLICT',`/cad/manifests/${i}`,`two different manifests are both ${name}`);
+  names.set(name,m.digest);
+  for(const p of m.parts){
+   if(!p.file)continue;
+   const seen=parts.get(p.file.sha256);
+   if(!seen)parts.set(p.file.sha256,p);
+   else if(claim(seen)!==claim(p))refuse('CAD_MANIFEST_CONFLICT',`/cad/manifests/${i}`,`${p.nodeId}: ${name} says something else about file ${p.file.sha256.slice(0,8)}`);
+  }
+  if(!m.parts.some(p=>p.file&&files.has(p.file.sha256)))refuse('CAD_INPUT_UNUSED',`/cad/manifests/${i}`,`${name} names no file of the tree`);
+ });
+ c.measures.forEach((m,i)=>{
+  const seen=measures.get(m.file.sha256);
+  if(seen&&seen.digest!==m.digest)refuse('CAD_MEASURE_CONFLICT',`/cad/measures/${i}`,`two different measures of file ${m.file.sha256.slice(0,8)}`);
+  measures.set(m.file.sha256,m);
+  if(!files.has(m.file.sha256))refuse('CAD_INPUT_UNUSED',`/cad/measures/${i}`,`file ${m.file.sha256.slice(0,8)} is no file of the tree`);
+ });
+ if(c.measures.length&&!c.policy)refuse('CAD_POLICY_REQUIRED','/cad/policy','measures cannot be compared without a policy');
+ if(refusals.length)return {blockers,refusals,compared:0};
+ let compared=0;
+ tree.nodes.forEach((n,i)=>{
+  if(n.kind!=='make'||!n.file)return;
+  const at=`/cadTree/nodes/${i}`,part=parts.get(n.file.sha256),measure=measures.get(n.file.sha256);
+  if(!part)blockers.push(blocker('CAD_PROVENANCE_MISSING',at,`${n.nodeId}: no manifest declares file ${n.file.sha256.slice(0,8)}`));
+  for(const x of [...part?.parameters??[]].sort((a,b)=>cmp(a.name,b.name))){
+   const verified=x.basis!=='assumed'&&x.source&&Object.hasOwn(c.sourceDigests,x.source.path)&&c.sourceDigests[x.source.path]===x.source.sha256;
+   if(!verified)blockers.push(blocker('CAD_PARAMETER_ASSUMED',`${at}/parameters/${x.name}`,`${n.nodeId}: ${x.name} ${x.basis==='assumed'?'is assumed':`is ${x.basis}, source not verified`}`));
+  }
+  if(!measure)return void blockers.push(blocker('CAD_MEASURE_NOT_RUN',at,`${n.nodeId}: no measure of file ${n.file.sha256.slice(0,8)}`));
+  if(measure.tool.lockSha256!==c.toolLockSha256)return void blockers.push(blocker('CAD_MEASURE_NOT_RUN',at,`${n.nodeId}: measured with another tool lock`));
+  if(!part)return;
+  compared++;
+  for(const p of compareMeasure({...part,nodeId:n.nodeId},measure,c.policy!))refuse(p.code,`${at}/${p.path}`,p.detail);
+ });
+ return {blockers,refusals,compared};
+}

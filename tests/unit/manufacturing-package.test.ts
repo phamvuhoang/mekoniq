@@ -55,6 +55,8 @@ describe('manufacturing package',()=>{
   const of=(r:typeof checked,code:string)=>r.ok?r.manifest.blockers.filter(b=>b.code===code&&b.detail.startsWith('chassis')):[];
   expect(of(checked,'FABRICATION_FILE_MISSING')).toEqual([]);expect(of(checked,'FABRICATION_FILE_UNCHECKED')).toEqual([]);
   expect(of(unchecked,'FABRICATION_FILE_UNCHECKED')).toHaveLength(1);
+  // S-CAD: a file alone, checked or not, clears nothing about where it came from or whether it was measured
+  for(const r of [checked,unchecked])for(const code of ['CAD_PROVENANCE_MISSING','CAD_MEASURE_NOT_RUN'])expect(of(r,code)).toHaveLength(1);
  });
 });
 

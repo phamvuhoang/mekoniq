@@ -5,6 +5,7 @@
 //   node scripts/lab-manufacturing.mjs build  … --out DIR [--files DIR] [--update]    writes the package (also with blockers); a non-empty DIR needs --update
 //   node scripts/lab-manufacturing.mjs quote  … [--option ID]…                          prints quote.md for the configuration to stdout
 //   node scripts/lab-manufacturing.mjs verify --package DIR                             0 when the package reads back and regenerates byte for byte
+//   S-CAD inputs of check, build and quote: [--cad-manifest FILE]… [--cad-measure FILE]… [--cad-policy FILE] [--cad-sources DIR]   (--cad-sources: where the parameter sources are hashed again)
 // S-CAD (spec MKQ-ENG-SCAD-01). No command here runs a CAD source script; its bytes are only hashed (T-D22).
 //   node scripts/lab-manufacturing.mjs seal-manifest --draft FILE --files DIR [--sources DIR] --out FILE   the author's side: fills every sha256 and the digest; --sources defaults to the repo root
 //   node scripts/lab-manufacturing.mjs import-cad --base FILE --manifest FILE --files DIR --out FILE    0 written, 2 refused/usage
@@ -20,15 +21,15 @@ import {tsImport} from 'tsx/esm/api';
 const crash=(e)=>{console.error(`REFUSED INPUT_UNREADABLE ${e?.message??e}`);process.exit(2);};
 process.on('uncaughtException',crash);process.on('unhandledRejection',crash);
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const usage=(m)=>{console.error(`${m}\nusage: lab-manufacturing.mjs check|build|quote|verify --candidate DIR --cad FILE --mbom FILE --policy FILE [--options FILE] --date YYYY-MM-DD [--files DIR] [--out DIR] [--update] [--option ID] [--package DIR]\n       lab-manufacturing.mjs import-cad --base FILE --manifest FILE --files DIR --out FILE\n       lab-manufacturing.mjs seal-manifest --draft FILE --files DIR [--sources DIR] --out FILE | measure --step FILE --out FILE [--policy FILE] [--python PATH]`);process.exit(2);};
+const usage=(m)=>{console.error(`${m}\nusage: lab-manufacturing.mjs check|build|quote|verify --candidate DIR --cad FILE --mbom FILE --policy FILE [--options FILE] --date YYYY-MM-DD [--files DIR] [--out DIR] [--update] [--option ID] [--package DIR] [--cad-manifest FILE]… [--cad-measure FILE]… [--cad-policy FILE] [--cad-sources DIR]\n       lab-manufacturing.mjs import-cad --base FILE --manifest FILE --files DIR --out FILE\n       lab-manufacturing.mjs seal-manifest --draft FILE --files DIR [--sources DIR] --out FILE | measure --step FILE --out FILE [--policy FILE] [--python PATH]`);process.exit(2);};
 const refuse=(m)=>{console.error(`REFUSED ${m}`);process.exit(2);};
-const [command,...args]=process.argv.slice(2),o={option:[]};
+const [command,...args]=process.argv.slice(2),o={option:[],'cad-manifest':[],'cad-measure':[]};
 for(let i=0;i<args.length;i++){
  const a=args[i];
  if(a==='--update'){o.update=true;continue;}
- if(!['--candidate','--cad','--mbom','--policy','--options','--date','--files','--out','--option','--package','--base','--manifest','--draft','--sources','--step','--python'].includes(a)||!args[i+1]||args[i+1].startsWith('--'))usage(`BAD_ARGUMENT:${a}`);
+ if(!['--candidate','--cad','--mbom','--policy','--options','--date','--files','--out','--option','--package','--base','--manifest','--draft','--sources','--step','--python','--cad-manifest','--cad-measure','--cad-policy','--cad-sources'].includes(a)||!args[i+1]||args[i+1].startsWith('--'))usage(`BAD_ARGUMENT:${a}`);
  const v=args[++i];
- if(a==='--option')o.option.push(v);else o[a.slice(2)]=a==='--date'?v:resolve(v);
+ if(a==='--option')o.option.push(v);else if(Array.isArray(o[a.slice(2)]))o[a.slice(2)].push(resolve(v));else o[a.slice(2)]=a==='--date'?v:resolve(v);
 }
 if(!['check','build','quote','verify','import-cad','seal-manifest','measure'].includes(command??''))usage(`UNKNOWN_COMMAND:${command??''}`);
 const {buildManufacturingPackage,verifyManufacturingPackage}=await tsImport(join(root,'packages/lab-runtime/src/engineering/manufacturing/package.ts'),import.meta.url);
@@ -48,11 +49,12 @@ const digestsInside=async(dir,paths)=>{
  return out;
 };
 /** A manifest or draft is untrusted: its size is checked before it is read. */
-const readManifest=async(f)=>{
+const manifestBytes=async(f)=>{
  const {CAD_LIMITS}=await cadModule();
  if((await stat(f)).size>CAD_LIMITS.manifestBytes)refuse(`CAD_LIMIT ${f} is over ${CAD_LIMITS.manifestBytes} bytes`);
- return JSON.parse(await readFile(f,'utf8'));
+ return readFile(f);
 };
+const readManifest=async(f)=>JSON.parse(await manifestBytes(f));
 const strings=(a)=>a.filter(p=>typeof p==='string');
 const writeNew=async(f,doc)=>{await mkdir(dirname(f),{recursive:true});await writeFile(f,JSON.stringify(doc,null,2)+'\n',{flag:'wx'}).catch(e=>{if(e.code==='EEXIST')refuse(`OUT_EXISTS ${f}`);throw e;});};
 const refuseAll=(problems)=>{for(const p of problems)console.error(`REFUSED ${p.code} ${p.path} ${p.detail}`);process.exit(2);};
@@ -126,8 +128,20 @@ if(o.files){
   const b=await readFile(p).catch(()=>null);if(b)fileDigests[n.file.path]=createHash('sha256').update(b).digest('hex');
  }
 }
+let cad=null;
+if(o['cad-manifest'].length||o['cad-measure'].length||o['cad-policy']||o['cad-sources']){
+ const manifests=[];for(const f of o['cad-manifest'])manifests.push(new Uint8Array(await manifestBytes(f)));
+ let sourceDigests={};
+ if(o['cad-sources']){
+  // the paths come from the manifests, which are untrusted: digestsInside refuses one that leaves --cad-sources
+  const cited=manifests.flatMap(b=>{try{return JSON.parse(new TextDecoder().decode(b)).parts.flatMap(p=>p.parameters.map(x=>x.source?.path));}catch{return [];/* the build refuses the manifest */}});
+  sourceDigests=await digestsInside(o['cad-sources'],strings(cited));
+ }
+ const lock=await readFile(join(root,'robotics/cad-intake/requirements.lock')).catch(()=>null);
+ cad={manifests,measures:await Promise.all(o['cad-measure'].map(bytes)),policy:o['cad-policy']?await bytes(o['cad-policy']):null,sourceDigests,toolLockSha256:lock?sha(lock):null};
+}
 const inputs={candidate:await Promise.all((await walk(o.candidate)).map(async p=>({path:posix(p),bytes:await bytes(join(o.candidate,p))}))),
- cadTree,mbom:await bytes(o.mbom),policy:await bytes(o.policy),options:o.options?await bytes(o.options):null,date:o.date,fileDigests};
+ cadTree,mbom:await bytes(o.mbom),policy:await bytes(o.policy),options:o.options?await bytes(o.options):null,date:o.date,fileDigests,...cad?{cad}:{}};
 const r=await buildManufacturingPackage(inputs,command==='quote'?o.option:[]);
 if(!r.ok){for(const p of r.problems)console.error(`REFUSED ${p.code} ${p.path} ${p.detail}`);process.exit(2);}
 if(command==='quote'){const {renderQuoteMarkdown}=await tsImport(join(root,'packages/lab-runtime/src/engineering/manufacturing/quote.ts'),import.meta.url);process.stdout.write(renderQuoteMarkdown(r.quote));process.exit(0);}

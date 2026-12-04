@@ -40,7 +40,9 @@ export const BLOCKER_CODES=['CAD_TREE_REFERENCE','NO_DOCUMENTED_OPTION','FABRICA
 export interface ManufacturingPackageV1{schemaVersion:1;documentType:'manufacturing-package';status:'draft';hardwareValidated:false;controlAuthority:false;
  manufacturable:boolean;blockers:Problem[];date:string;
  inputs:{candidateManifestSha256:string;bundleDigest:string;designId:string;cadTree:{id:string;revision:number;digest:string};mbom:{id:string;revision:number;digest:string};
-  policy:{id:string;revision:number;digest:string};options:{id:string;revision:number;digest:string}|null;fileDigests:Record<string,string>|null};
+  policy:{id:string;revision:number;digest:string};options:{id:string;revision:number;digest:string}|null;fileDigests:Record<string,string>|null;
+  /** present only when CAD inputs were given to the build (S-CAD, plan choice P10) */
+  cad?:{manifests:{id:string;revision:number;digest:string}[];measures:{fileSha256:string;digest:string}[];policy:{id:string;revision:number;digest:string}|null;toolLockSha256:string|null;sourceDigests:Record<string,string>}};
  files:{path:string;sha256:string;bytes:number}[]}
 
 export {problem};
