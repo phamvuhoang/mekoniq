@@ -1,10 +1,12 @@
 // Static samples (R5.5): a hardware candidate package and four stop reports, shipped as files and read back byte for byte before they are shown. Nothing here asks a runtime.
+// A0 WEB19: the arm task report of one MJ-ARM-PP01 run (source scripts/lab-armtask.mjs sample).
 import type {DeviceProfileV1,ElectricalBundleV1,ElectricalDesignV1,HardwareCandidateV1} from '../shared/engineering';
-import type {StopReportV1} from '../shared/navigation2d';
-export interface SampleEntry {id:'hardware-candidate'|'stop-report';kind:'hardware_candidate'|'stop_report';manifest:string;sha256:string;calibration:'not_calibrated';accepted:false}
+import type {ArmTaskReportV1,StopReportV1} from '../shared/navigation2d';
+const KINDS={'hardware-candidate':'hardware_candidate','stop-report':'stop_report','arm-task':'arm_task'} as const;
+export interface SampleEntry {id:keyof typeof KINDS;kind:(typeof KINDS)[keyof typeof KINDS];manifest:string;sha256:string;calibration:'not_calibrated';accepted:false}
 const hex=async(b:Uint8Array)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b as BufferSource))].map(x=>x.toString(16).padStart(2,'0')).join('');
 /** A catalog entry is usable only when it says it is not calibrated and not accepted. */
-export const validEntry=(e:unknown):e is SampleEntry=>{const x=e as Partial<SampleEntry>|null;return !!x&&typeof x==='object'&&(x.id==='hardware-candidate'||x.id==='stop-report')&&typeof x.manifest==='string'&&/^[0-9a-f]{64}$/.test(String(x.sha256))&&x.calibration==='not_calibrated'&&x.accepted===false;};
+export const validEntry=(e:unknown):e is SampleEntry=>{const x=e as Partial<SampleEntry>|null;return !!x&&typeof x==='object'&&Object.hasOwn(KINDS,String(x.id))&&KINDS[x.id!]===x.kind&&typeof x.manifest==='string'&&/^[0-9a-f]{64}$/.test(String(x.sha256))&&x.calibration==='not_calibrated'&&x.accepted===false;};
 const dirOf=(p:string)=>p.slice(0,p.lastIndexOf('/')+1);
 /** Hashes the manifest against the catalog and every file the manifest lists against the manifest. `mismatched` names each file that differs or cannot be read. */
 export async function verifySample(entry:SampleEntry,fetchBytes:(path:string)=>Promise<Uint8Array>):Promise<{ok:boolean;mismatched:string[]}>{
@@ -27,5 +29,15 @@ export async function loadHardwareSample(entry:SampleEntry,fetchBytes:(path:stri
 export async function loadStopSample(entry:SampleEntry,fetchBytes:(path:string)=>Promise<Uint8Array>):Promise<StopReportV1[]>{
  const base=dirOf(entry.manifest),m=JSON.parse(new TextDecoder().decode(await fetchBytes(entry.manifest))) as {files:{path:string}[]};
  return Promise.all(m.files.map(async f=>JSON.parse(new TextDecoder().decode(await fetchBytes(base+f.path))) as StopReportV1));
+}
+export interface ArmTaskSampleManifest {schemaVersion:1;documentType:'arm-task-sample';accepted:false;calibration:'not_calibrated';provenance:'assumed';sourceCommit:string;scenarioId:string;seed:number;files:{path:string;sha256:string}[]}
+/** Reads the arm task sample back (manifest against the catalog, the report against the manifest) and refuses it on any difference: SAMPLE_HASH_MISMATCH with the file names. */
+export async function loadArmTaskSample(entry:SampleEntry,fetchBytes:(path:string)=>Promise<Uint8Array>):Promise<{manifest:ArmTaskSampleManifest;report:ArmTaskReportV1}>{
+ // the bytes shown are the bytes hashed: each file is fetched once
+ const seen=new Map<string,Promise<Uint8Array>>(),once=(p:string)=>{if(!seen.has(p))seen.set(p,fetchBytes(p));return seen.get(p)!;};
+ const v=await verifySample(entry,once);if(!v.ok)throw new Error(`SAMPLE_HASH_MISMATCH: ${v.mismatched.join(', ')}`);
+ const base=dirOf(entry.manifest),json=async<T>(p:string)=>JSON.parse(new TextDecoder().decode(await once(p))) as T;
+ const manifest=await json<ArmTaskSampleManifest>(entry.manifest);if(!manifest.files?.some(f=>f.path==='arm-task-report.json'))throw new Error('SAMPLE_HASH_MISMATCH: arm-task-report.json');
+ return {manifest,report:await json<ArmTaskReportV1>(base+'arm-task-report.json')};
 }
 export const fetchStatic=async(path:string):Promise<Uint8Array>=>{const r=await fetch('/'+path,{cache:'no-store'});if(!r.ok)throw new Error('SAMPLE_UNAVAILABLE:'+path);return new Uint8Array(await r.arrayBuffer());};

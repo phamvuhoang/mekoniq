@@ -14,5 +14,13 @@
     "sha256": "13a8573e9ca57df1bd53cba5e2cd871744747d15a69d7ac89d18a222abde437d",
     "calibration": "not_calibrated",
     "accepted": false
+  },
+  {
+    "id": "arm-task",
+    "kind": "arm_task",
+    "manifest": "samples/arm-task/manifest.json",
+    "sha256": "20f2c1ca8fc3c4ad186a9e0b82419d820a8e43ed20096ef2e724902455a94160",
+    "calibration": "not_calibrated",
+    "accepted": false
   }
 ]

@@ -1,13 +1,15 @@
-// The two static samples (R5.5), shown without any runtime after their bytes are read back. A mismatch shows the file names and nothing of the sample.
+// The static samples (R5.5, and A0 WEB19's arm task report), shown without any runtime after their bytes are read back. A mismatch shows the file names and nothing of the sample.
 import type {StopReportV1} from '../shared/navigation2d';
 import {stopRows} from '../reports/stop';
 import {electricalPanel} from './electrical-panel';
 import {electricalView,ELECTRICAL_CAPABILITY} from '../design/electrical';
-import type {HardwareSample,SampleEntry} from '../reports/samples';
+import {armTaskReportHtml} from '../reports/arm-task';
+import type {ArmTaskSampleManifest,HardwareSample,SampleEntry} from '../reports/samples';
+import type {ArmTaskReportV1} from '../shared/navigation2d';
 import {tr} from '../i18n';
 import {esc} from './icons';
 
-export interface SamplesState {entries:SampleEntry[]|null;error:string;open:SampleEntry['id']|null;verify:{ok:boolean;mismatched:string[]}|null;hardware:HardwareSample|null;stop:StopReportV1[]|null}
+export interface SamplesState {entries:SampleEntry[]|null;error:string;open:SampleEntry['id']|null;verify:{ok:boolean;mismatched:string[]}|null;hardware:HardwareSample|null;stop:StopReportV1[]|null;armTask:{manifest:ArmTaskSampleManifest;report:ArmTaskReportV1}|null}
 const fmt=(n:number|null,unit:string)=>n===null?`<span class="unknown-text">${tr('không có dữ liệu','データなし','no data')}</span>`:`${+n.toFixed(3)} ${unit}`;
 export function stopSampleHtml(reports:readonly StopReportV1[]):string{
  const rows=stopRows(reports);
@@ -15,7 +17,7 @@ export function stopSampleHtml(reports:readonly StopReportV1[]):string{
 <p data-testid="sample-calibration"><b>not_calibrated</b> · accepted: false</p><ul>${[...new Set(reports.flatMap(r=>r.limits))].map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;
 }
 export function samplesPanel(s:SamplesState):string{
- const names:Record<string,string>={'hardware-candidate':tr('Gói ứng viên phần cứng','ハードウェア候補パッケージ','Hardware candidate package'),'stop-report':tr('Báo cáo dừng','停止レポート','Stop report')};
+ const names:Record<string,string>={'hardware-candidate':tr('Gói ứng viên phần cứng','ハードウェア候補パッケージ','Hardware candidate package'),'stop-report':tr('Báo cáo dừng','停止レポート','Stop report'),'arm-task':tr('Báo cáo việc tay máy','アーム作業レポート','Arm task report')};
  const buttons=(s.entries??[]).map(e=>`<button class="button ${s.open===e.id?'primary':'quiet'}" data-action="el-sample" data-value="${e.id}" aria-pressed="${s.open===e.id}">${names[e.id]}</button>`).join('');
  let body='';
  if(s.open&&s.verify&&!s.verify.ok)body=`<p role="alert" data-testid="sample-verify" data-ok="false">${tr('Mẫu không khớp checksum, không hiển thị:','サンプルがチェックサム不一致のため表示しません:','The sample does not match its checksum and is not shown:')} <code>${s.verify.mismatched.map(esc).join(', ')}</code></p>`;
@@ -25,6 +27,7 @@ export function samplesPanel(s:SamplesState):string{
    electricalPanel({view:electricalView({capabilities:[ELECTRICAL_CAPABILITY],bundle:h.bundle,design:h.design,rejection:null,busy:false,profiles:h.profiles}),options:[],optionId:h.design.id,bundle:h.bundle,design:h.design,filter:'all',selectedWire:null,compare:null,compareError:'',busy:false,packaging:false,readOnly:true})+
    `<h4>${tr('Danh sách kiểm','チェックリスト','Checklist')}</h4><pre data-testid="sample-checklist">${esc(h.checklist)}</pre><ul>${h.manifest.readiness.map(r=>`<li data-readiness="${esc(r.id)}">${esc(r.id)}: ${esc(r.status)}</li>`).join('')}</ul>`;}
   else if(s.open==='stop-report'&&s.stop)body=ok+stopSampleHtml(s.stop);
+  else if(s.open==='arm-task'&&s.armTask){const m=s.armTask.manifest;body=ok+`<p data-testid="sample-arm-source"><small>${tr('Từ một run thật trên runtime, nguồn','ランタイムの実際の実行から、ソース','From a real runtime run, source')} <code>${esc(m.sourceCommit.slice(0,12))}</code> · ${esc(m.scenarioId)} · seed ${esc(m.seed)} · accepted: false</small></p>`+armTaskReportHtml(s.armTask.report);}
  }
  return `<section class="panel samples" data-testid="samples" aria-labelledby="samples-title"><h3 id="samples-title">${tr('Mẫu có sẵn (không cần runtime)','同梱サンプル(ランタイム不要)','Shipped samples (no runtime needed)')}</h3>
 ${s.error?`<p role="status" data-testid="samples-error"><code>${esc(s.error)}</code></p>`:''}<p>${buttons}</p>${body}</section>`;

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-task-sample",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "provenance": "assumed",
+  "sourceCommit": "04385478cce1ec58f87f7d561cbc01532598b128",
+  "scenarioId": "MJ-ARM-PP01",
+  "seed": 7,
+  "files": [
+    {
+      "path": "arm-task-report.json",
+      "sha256": "247fdb549721604149d4cc0953f4a1ad0923aea1e29e57aa7d11cd8e870e4bed"
+    }
+  ]
+}

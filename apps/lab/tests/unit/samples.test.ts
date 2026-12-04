@@ -1,7 +1,7 @@
 import {describe,expect,test} from 'vitest';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {loadHardwareSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../../src/reports/samples';
+import {loadArmTaskSample,loadHardwareSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../../src/reports/samples';
 import {stopRows} from '../../src/reports/stop';
 
 const root=join(__dirname,'../../public');
@@ -9,10 +9,10 @@ const bytes=async(p:string)=>new Uint8Array(await readFile(join(root,p)));
 const catalog=async()=>JSON.parse(await readFile(join(root,'samples/catalog.json'),'utf8')) as SampleEntry[];
 
 describe('shipped samples',()=>{
- test('the catalog has the two samples, each not calibrated and not accepted',async()=>{
-  const c=await catalog();expect(c.map(e=>e.id)).toEqual(['hardware-candidate','stop-report']);expect(c.every(validEntry)).toBe(true);
+ test('the catalog has the three samples, each not calibrated and not accepted',async()=>{
+  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task']]);expect(c.every(validEntry)).toBe(true);
  });
- test('both read back byte for byte',async()=>{for(const e of await catalog())expect(await verifySample(e,bytes)).toEqual({ok:true,mismatched:[]});});
+ test('all read back byte for byte',async()=>{for(const e of await catalog())expect(await verifySample(e,bytes)).toEqual({ok:true,mismatched:[]});});
  test('one changed byte names its file; a changed manifest is the manifest',async()=>{
   const [hw,stop]=await catalog() as [SampleEntry,SampleEntry];
   const flip=(target:string)=>async(p:string)=>{const b=await bytes(p);if(p.endsWith(target)){const c=new Uint8Array(b);c[5]=c[5]!^1;return c;}return b;};
@@ -36,5 +36,21 @@ describe('shipped samples',()=>{
   expect(rows.map(r=>`${r.function}${r.function==='emergency'?':'+r.onDisable:''}`)).toEqual(['normal','protective','emergency:brake','emergency:coast']);
   expect(rows.every(r=>r.distanceM!==null&&r.verdict==='fired')).toBe(true);
   const reports=await loadStopSample(stop,bytes);expect(reports.every(r=>r.accepted===false&&r.calibration==='not_calibrated')).toBe(true);expect(reports[0]!.limits.length).toBeGreaterThan(0);
+ });
+ test('WEB19: the arm task sample is one real MJ-ARM-PP01 run on MuJoCo: four completed jobs, every handoff clause passing, not calibrated, at a clean source commit',async()=>{
+  const arm=(await catalog()).find(e=>e.id==='arm-task')!,{manifest,report}=await loadArmTaskSample(arm,bytes);
+  expect(manifest).toMatchObject({documentType:'arm-task-sample',accepted:false,calibration:'not_calibrated',provenance:'assumed',scenarioId:'MJ-ARM-PP01',seed:7});expect(manifest.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
+  expect([report.scenario.id,report.seed,report.plant.id,report.plant.grip]).toEqual(['MJ-ARM-PP01',7,'mujoco_arm','contact']);
+  expect(report.jobs.map(j=>[j.jobId,j.status])).toEqual([['pick-1','completed'],['place-1','completed'],['pick-2','completed'],['place-2','completed']]);
+  expect(report.handoffs.flatMap(h=>h.clauses).filter(c=>c.status!=='pass')).toEqual([]);expect([report.calibration,report.provenance,report.accepted]).toEqual(['not_calibrated','assumed',false]);
+ });
+ test('WEB19: loadArmTaskSample refuses a report or a manifest that does not match its checksum, naming the file',async()=>{
+  const arm=(await catalog()).find(e=>e.id==='arm-task')!,flip=(target:string)=>async(p:string)=>{const b=await bytes(p);if(p.endsWith(target)){const c=new Uint8Array(b);c[5]=c[5]!^1;return c;}return b;};
+  await expect(loadArmTaskSample(arm,flip('arm-task-report.json'))).rejects.toThrow('SAMPLE_HASH_MISMATCH: arm-task-report.json');
+  await expect(loadArmTaskSample(arm,flip('arm-task/manifest.json'))).rejects.toThrow('SAMPLE_HASH_MISMATCH: samples/arm-task/manifest.json');
+  const unlisted=async(p:string)=>{const b=await bytes(p);return p.endsWith('arm-task/manifest.json')?new TextEncoder().encode(JSON.stringify({...JSON.parse(new TextDecoder().decode(b)),files:[]})):b;};
+  const resealed=async()=>{const {createHash}=await import('node:crypto');return {...arm,sha256:createHash('sha256').update(await unlisted(arm.manifest)).digest('hex')};};
+  await expect(loadArmTaskSample(await resealed(),unlisted)).rejects.toThrow('SAMPLE_HASH_MISMATCH: arm-task-report.json');
+  expect(validEntry({...arm,kind:'stop_report'})).toBe(false);
  });
 });

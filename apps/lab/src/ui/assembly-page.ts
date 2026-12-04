@@ -14,7 +14,7 @@ import {loadBom,loadCompiledScene} from '../scenarios/engineering';
 import {hashJson} from '../twin/hash';
 import {electricalPanel} from './electrical-panel';
 import {samplesPanel,type SamplesState} from './samples-panel';
-import {fetchStatic,loadHardwareSample,loadStopSample,validEntry,verifySample} from '../reports/samples';
+import {fetchStatic,loadArmTaskSample,loadHardwareSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../reports/samples';
 import {electricalView,packageFiles,pinSignal,serveOptions} from '../design/electrical';
 import {storedZip} from '../reports/replay-save';
 import type {ElectricalBundleV1,ElectricalDesignV1,TcoComparisonV1} from '../shared/engineering';
@@ -43,7 +43,7 @@ export class AssemblyWorkspace {
   private validating=false;
   private validationError='';
   // R5 electrical section: the server's bundles by option id; nothing here is computed locally
-  private samples:SamplesState={entries:null,error:'',open:null,verify:null,hardware:null,stop:null};
+  private samples:SamplesState={entries:null,error:'',open:null,verify:null,hardware:null,stop:null,armTask:null};
   private caps:string[]|null=null;private elOption='serve-hw-c-v1';private elDesigns=new Map<string,ElectricalDesignV1>();private elBundles=new Map<string,ElectricalBundleV1>();
   private elRejection:string[]|null=null;private elBusy=false;private elFilter:'all'|'blocking'|'warning'|'unverified'='all';private elWire:string|null=null;private elCompare:TcoComparisonV1|null=null;private elCompareError='';private elPackaging=false;
   constructor(private readonly rerender:()=>void,private readonly rt:TwinRuntime=httpTwinRuntime(),private readonly download:(name:string,data:string|Blob)=>void=()=>{}) {
@@ -193,7 +193,7 @@ ${samplesPanel(this.samples)}
       case 'asm-serve3d': this.openServe(serve3dProject(),serve3dCatalog);break;
       case 'asm-fleet3d': this.openServe(fleet3dProject(),serve3dCatalog);break;
       case 'asm-validate': if (value) void this.validate(value);break;
-      case 'el-sample': if (value) void this.openSample(value as 'hardware-candidate'|'stop-report');break;
+      case 'el-sample': if (value) void this.openSample(value as SampleEntry['id']);break;
       case 'el-option': if (value) {this.elOption=value;this.elRejection=null;this.elWire=null;this.rerender();}break;
       case 'el-compile': void this.compileElectrical();break;
       case 'el-filter': this.elFilter=value as typeof this.elFilter;this.rerender();break;
@@ -230,12 +230,12 @@ ${samplesPanel(this.samples)}
     catch (e) {this.samples={...this.samples,entries:[],error:(e as Error).message};}
     this.rerender();
   }
-  private async openSample(id:'hardware-candidate'|'stop-report'):Promise<void> {
+  private async openSample(id:SampleEntry['id']):Promise<void> {
     const entry=this.samples.entries?.find(e=>e.id===id);if (!entry) return;
-    this.samples={...this.samples,open:id,verify:null,hardware:null,stop:null,error:''};this.rerender();
+    this.samples={...this.samples,open:id,verify:null,hardware:null,stop:null,armTask:null,error:''};this.rerender();
     try {
       const verify=await verifySample(entry,fetchStatic);
-      this.samples={...this.samples,verify,hardware:verify.ok&&id==='hardware-candidate'?await loadHardwareSample(entry,fetchStatic):null,stop:verify.ok&&id==='stop-report'?await loadStopSample(entry,fetchStatic):null};
+      this.samples={...this.samples,verify,hardware:verify.ok&&id==='hardware-candidate'?await loadHardwareSample(entry,fetchStatic):null,stop:verify.ok&&id==='stop-report'?await loadStopSample(entry,fetchStatic):null,armTask:verify.ok&&id==='arm-task'?await loadArmTaskSample(entry,fetchStatic):null};
     } catch (e) {this.samples={...this.samples,error:(e as Error).message};}
     this.rerender();
   }
