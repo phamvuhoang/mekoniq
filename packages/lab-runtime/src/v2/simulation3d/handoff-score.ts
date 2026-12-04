@@ -26,7 +26,7 @@ export function restingInsideMargin(iface:HandoffInterfaceV1,receiverCentreXyM:r
 }
 
 /** Scores every handoff of `stream` (spec §7.3). A handoff starts at `place`: the first tick of a hold episode of a prop at which the gripper is commanded open while holding it (held at that tick or the one before).
- * Scoring stops at the first missing tick; a clause that needs ticks the stream lacks is not_run 'stream_incomplete' (never pass), and the first fail blocks the later clauses (P10). */
+ * complete: a contiguous, non-empty stream in which every handoff reached depart_allowed (a failed handoff that never departs is incomplete too). Scoring stops at the first missing tick; a clause that needs ticks the stream lacks is not_run 'stream_incomplete' (never pass), and the first fail blocks the later clauses (P10). */
 export function scoreHandoff(iface:HandoffInterfaceV1,stream:readonly HandoffTickSample[]):HandoffScore{
  let n=0;while(n<stream.length&&stream[n]!.tick===stream[0]!.tick+n)n++;
  if(!n)return {handoffs:[],violations:[],complete:false};
@@ -86,7 +86,7 @@ export function scoreHandoff(iface:HandoffInterfaceV1,stream:readonly HandoffTic
   return {propId:id,steps:{receiver_ready:readyTick,place:P,release_observed:rel,receipt,giver_withdrawn:withdrawn,depart_allowed:withdrawn},clauses};
  });
  return {handoffs,violations:handoffs.flatMap(x=>x.clauses.filter(c=>c.status==='fail').map(c=>({propId:x.propId,clause:c.clause}))),
-  complete:n===stream.length&&handoffs.every(x=>x.clauses.every(c=>c.reason!==INCOMPLETE))};
+  complete:n===stream.length&&handoffs.every(x=>x.steps.depart_allowed!==null&&x.clauses.every(c=>c.reason!==INCOMPLETE))};
 }
 
 /** Luồng world của run ghép thành mẫu trạm. Trả reason khi một tick thiếu trường.

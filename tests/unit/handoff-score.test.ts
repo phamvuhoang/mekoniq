@@ -54,10 +54,11 @@ test('place counts a prop held on the tick before the open command, as in the re
   const s = scoreHandoff(h, nominal().map(x => x.tick >= 100 ? { ...x, gripper: { ...x.gripper, heldPropIds: [] } } : x));
   expect(s.handoffs.map(x => [x.propId, x.steps.place, x.steps.release_observed])).toEqual([['cup-1', 100, 110]]); expect(s.violations).toEqual([]);
 });
-test('a prop outside the margin is not_run while its release deadline lies beyond the stream end', () => {
+test('a prop outside the margin is not_run while its release deadline lies beyond the stream end; decided, it fails and leaves complete false (R15)', () => {
   const s = nominal({ propOffsetXyM: [0.061, 0] }), deadline = 110 + h.transfer.releaseTimeoutTicks;
   const cut = scoreHandoff(h, s.slice(0, deadline)); expect(cut.violations).toEqual([]); expect(cut.complete).toBe(false);
   expect(cut.handoffs[0]!.clauses.find(c => c.clause === 'giver.insideMargin')).toMatchObject({ status: 'not_run', reason: 'stream_incomplete' });
+  const full = scoreHandoff(h, s); expect(full.violations).toEqual([{ propId: 'cup-1', clause: 'giver.insideMargin' }]); expect(full.handoffs[0]!.steps.depart_allowed).toBeNull(); expect(full.complete).toBe(false);
   expect(scoreHandoff(h, s.slice(0, deadline + 1)).violations).toEqual([{ propId: 'cup-1', clause: 'giver.insideMargin' }]);
 });
 test('restingInsideMargin: on the receiver, released, and radiusM + comMarginM inside the region edge', () => {
