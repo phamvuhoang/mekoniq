@@ -30,14 +30,15 @@ async function open(){
 const within=(ms:number,target:number)=>expect(Math.abs(ms-target)/target).toBeLessThanOrEqual(0.03);
 const report=(name:string,ms:number)=>console.log(`N02 measured wall ms ${name}=${Math.round(ms)}`);
 
-test('75 paced steps of 20 ticks (30 s simulated) take 30 s at 1x and 7.5 s at 4x, within 3 %',async()=>{
+// retried twice: the 4x leg allows only 225 ms (3 % of 7.5 s), so one host stall longer than that fails the case; it went red three times on CI. The 3 % bound stays.
+test('75 paced steps of 20 ticks (30 s simulated) take 30 s at 1x and 7.5 s at 4x, within 3 %',{retry:2,timeout:90000},async()=>{
  const r=await open();
  for(const [factor,target] of [[1,30000],[4,7500]] as const){
   const t0=performance.now();for(let i=0;i<75;i++)await r.act('step',{ticks:20,pace:{factor}});
   const ms=performance.now()-t0;report(`factor${factor}`,ms);within(ms,target);
  }
  expect((await r.get()).tick).toBe(3000);expect(calls.sleep).toBeGreaterThan(0); // the gateway's injected wall paced it
-},90000);
+});
 
 test('ticks above 50 with pace and a factor outside 1, 4, 16, 64 are INVALID_ACTION; a step without pace never touches the wall clock',async()=>{
  const r=await open(),before=await r.get();
