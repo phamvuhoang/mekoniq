@@ -291,6 +291,24 @@
           "items": {
             "$ref": "drive-io-v1.schema.json#/definitions/StopScheduleEntryV1"
           }
+        },
+        "armTask": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "receiverOffsetM"
+          ],
+          "description": "A0 arm-only runs (a scenario with armTask) only: the receiver stand-in's offset from nominal, station frame (m), x, y, z. Admitted by the server against the handoff interface's envelope; outside it the run is refused, never clipped. Absent: nominal.",
+          "properties": {
+            "receiverOffsetM": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            }
+          }
         }
       },
       "required": [

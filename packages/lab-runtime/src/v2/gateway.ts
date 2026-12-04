@@ -14,7 +14,8 @@ import type {FaultScheduleEntry} from './fault-schedule';
 import {validateDriveFaultEntryShape} from './control/drive-io';
 import {classifyField,validateProjectV2,validateRunRequestV2,validateActionV2,type Issue} from './contracts';
 import {collectReadiness,type ReadinessProbe,type NativeReadinessChecks} from './readiness';
-import {offeredScenarios,requirementsByBackendSet,resolveBackends,scenarioOffered} from './scenario-matrix';
+import {offeredScenarios,requirementsByBackendSet,resolveBackends,scenarioGroups,scenarioOffered} from './scenario-matrix';
+import {createArmTaskRun} from './armtask/runner';
 import {scenarioRegistry} from './scenario-registry';
 import {createScenarioRun,type ScenarioRun,type RunManifestInput,type RunProviders} from './scenario-runner';
 import {serveRunStream,STREAM_DEFAULTS,type StreamOptions} from './event-stream';
@@ -63,6 +64,8 @@ export interface V2Deps {
  calibrationConfigDigests?:Record<string,string>;
  /** Present only when this runtime can run drive faults (a MuJoCo drive runtime): what a schedule may name for a request, and the switch for `faultCatalog` in health. */
  driveFaultContext?:import('./control/fault-context').DriveFaultContextOf;
+ /** The MuJoCo worker root whose fixtures hold arm-cell-v1 (the launcher's --mujoco-worker or its default): a mock arm task reads its cell there, since an exported runtime has no source tree. Absent: the source checkout's. */
+ armTaskWorkerRoot?:string;
 }
 const COOKIE='mekoniq_lab_session_v2';
 // Local demo pairing may only drive simulations and read-only shadow; hil/live belong to native provisioning.
@@ -72,7 +75,7 @@ const UUID='[0-9a-f-]{36}';
 const PAIRING_FAILURES=5,PAIRING_WINDOW_MS=60000;
 const codesOf=(issues:Issue[])=>[...new Set(issues.map(i=>i.code))];
 // the MuJoCo slot is taken: a conflict, as IR-SIM's; the engine could not create the cell: unavailable, not a runtime failure (the Webots codes keep 500)
-const statusOf=(m:string)=>m==='SESSION_REQUIRED'?401:m==='RUN_NOT_FOUND'?404:m==='RECLAIM_READ_ONLY'?403:m==='BACKEND_EXECUTION_DISABLED'?501:m==='RUN_CLOSED'?410:m==='MUJOCO_ARM_CREATE_FAILED'?503:/CONFLICT|^WORLD_TERMINAL$|MISMATCH|ENGINEERING_CLOSURE_MISSING|INVALID_STATE|PAUSED|NOT_PENDING|DURATION_EXCEEDED|^IRSIM_CAPACITY$|^MUJOCO_CAPACITY$|^RECOVERY_(STATE_INVALID|CHECKPOINT_MISSING)$/.test(m)?409:/^(INVALID_|SCENARIO_|BACKEND_|ACTION_LIMIT|MODE_|FAULT_(SCHEDULE|BACKEND)_UNSUPPORTED$|FAULT_(UNKNOWN|TARGET_INVALID|PARAM_INVALID|OVERLAP|CAMPAIGN_ONLY|SCHEDULE_TOO_LONG|SCHEDULE_INVALID|TRIGGER_INVALID)$)/.test(m)?422:500;
+const statusOf=(m:string)=>m==='SESSION_REQUIRED'?401:m==='RUN_NOT_FOUND'?404:m==='RECLAIM_READ_ONLY'?403:m==='BACKEND_EXECUTION_DISABLED'?501:m==='RUN_CLOSED'?410:m==='MUJOCO_ARM_CREATE_FAILED'?503:/CONFLICT|^WORLD_TERMINAL$|MISMATCH|ENGINEERING_CLOSURE_MISSING|INVALID_STATE|PAUSED|NOT_PENDING|DURATION_EXCEEDED|^IRSIM_CAPACITY$|^MUJOCO_CAPACITY$|^RECOVERY_(STATE_INVALID|CHECKPOINT_MISSING)$/.test(m)?409:/^(INVALID_|SCENARIO_|BACKEND_|ARM_TASK_|ACTION_LIMIT|MODE_|FAULT_(SCHEDULE|BACKEND)_UNSUPPORTED$|FAULT_(UNKNOWN|TARGET_INVALID|PARAM_INVALID|OVERLAP|CAMPAIGN_ONLY|SCHEDULE_TOO_LONG|SCHEDULE_INVALID|TRIGGER_INVALID)$)/.test(m)?422:500;
 export function createV2Gateway(deps:V2Deps){
  const catalog=deps.catalog??defaultCatalog,enabled=new Set(deps.enabledBackends??[]);
  const sessions=new Map<string,{publicId:string;csrf:string;expiresAt:number}>();
@@ -129,13 +132,15 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
   return ids.length?{...deps.benchInfo?.tuningEnvelope?{tuningEnvelope:structuredClone(deps.benchInfo.tuningEnvelope)}:{},benchReadiness:{reasonCodes:deps.benchInfo?.reasonCodes??['BENCH_CATALOG_UNAVAILABLE']},benchIdleLease:deps.benchInfo?.idleLease??benchIdleLease(),benchSignals:{kinds:[...BENCH_SIGNAL_KINDS],maxTicks:BENCH_MAX_TICKS,amplitudes:structuredClone(BENCH_AMPLITUDES),suggestOptions:structuredClone(SUGGEST_OPTIONS),wheelDirection:BENCH_WHEEL_DIRECTION},
    ...served?{benchCatalog:Object.fromEntries(ids.filter(id=>Object.hasOwn(served,id)).map(id=>[id,structuredClone(served[id as keyof BenchCatalog])]))}:{}}:{};
  };
+ // the run factory of a request: simulation goes to the server's dispatcher; a mock arm task to the arm task runner (its cell from the operator's worker root; nothing of it from the request), any other mock run to the scenario runner
+ const factoryOf=(input:RunManifestInput):((input:RunManifestInput,providers:RunProviders)=>Promise<ScenarioRun>)|undefined=>input.mode==='simulation'?deps.simulationFactory:scenarioRegistry.get(input.scenarioId)?.armTask?(i,p)=>createArmTaskRun(i,{...p,...deps.armTaskWorkerRoot?{worldWorkerRoot:deps.armTaskWorkerRoot}:{}}):createScenarioRun;
  const readinessOptions=()=>({catalog,enabledBackends:[...enabled],now:deps.now,probes:deps.readinessProbes,nativeChecks:deps.nativeChecks,portableChecks:deps.portableChecks});
  const handle=async function handle(request:IncomingMessage,response:ServerResponse,path:string,origin:string|undefined){
   const method=request.method,{send}=deps,sub=path.slice('/lab/v2'.length);
   if(method==='GET'&&sub==='/health')return send(response,200,{
    ...deps.engineering?{engineeringCompilerProfiles:deps.engineering.compilerProfiles}:{},protocolMajor:2,protocolMajors:[1,2],sourceCommit:deps.sourceCommit,schemaHash:deps.schemaHash,
    backends:catalog.backends.map(b=>({id:b.id,modes:b.modes,accesses:b.accesses,installed:b.installed,compatible:b.compatible,reachable:b.reachable,commissioned:b.commissioned,enabled:enabled.has(b.id)&&b.installed,...b.reason?{reason:b.reason}:{}})),
-   backendSets:Object.entries(catalog.sets).map(([id,s])=>({id,mode:s.mode,access:s.access,backends:s.backends,...s.execution?{execution:structuredClone(s.execution)}:{}})),scenarioIds:offeredScenarios(catalog).map(([id])=>id),scenarioRequirements:Object.fromEntries(offeredScenarios(catalog).map(([id,def])=>[id,{mock:resolveBackends(def,'mock').required,simulation:resolveBackends(def,'simulation').required}])),scenarioRequirementsByBackendSet:requirementsByBackendSet(catalog,{engineering:!!deps.engineering}),features:{polling:true,sse:true,readiness:true,bearer:true,pacedStep:true,replayExport:{version:1,available:deps.worldExperiments===true,maxVersionsPerRun:2,maxRetainedVersions:8,maxConcurrentExports:2,maxConcurrentDownloads:4,maxDownloadBytes:16*1024*1024,maxPackageBytes:25*1024*1024,backendSetIds:['engineering-mujoco-cell-v1']}},deployment:{bind:deps.deployment?.bind??'loopback'},
+   backendSets:Object.entries(catalog.sets).map(([id,s])=>({id,mode:s.mode,access:s.access,backends:s.backends,...s.execution?{execution:structuredClone(s.execution)}:{}})),scenarioIds:offeredScenarios(catalog).map(([id])=>id),scenarioGroups:scenarioGroups(catalog),scenarioRequirements:Object.fromEntries(offeredScenarios(catalog).map(([id,def])=>[id,{mock:resolveBackends(def,'mock').required,simulation:resolveBackends(def,'simulation').required}])),scenarioRequirementsByBackendSet:requirementsByBackendSet(catalog,{engineering:!!deps.engineering}),features:{polling:true,sse:true,readiness:true,bearer:true,pacedStep:true,replayExport:{version:1,available:deps.worldExperiments===true,maxVersionsPerRun:2,maxRetainedVersions:8,maxConcurrentExports:2,maxConcurrentDownloads:4,maxDownloadBytes:16*1024*1024,maxPackageBytes:25*1024*1024,backendSetIds:['engineering-mujoco-cell-v1']}},deployment:{bind:deps.deployment?.bind??'loopback'},
    ...deps.engineering&&enabled.has('mujoco_3d')&&catalog.backends.some(b=>b.id==='mujoco_3d'&&b.installed&&b.reachable)?{mobilePayloadExperiments:Object.entries(PAYLOAD_EXPERIMENTS).map(([id,e])=>({id,loadProfileId:e.load,maxLinearMps:e.maxLinearMps,maxAngularRadps:e.maxAngularRadps,calibration:'not_calibrated',requiresNewRun:true})),trayExperiments:Object.entries(TRAY_EXPERIMENTS).map(([id,e])=>({id,loadProfileId:e.load,driveExperimentId:e.driveExperimentId,accelerationPolicy:e.accelerationPolicy,actor:e.actor,comparedWith:e.comparedWith,calibration:'not_calibrated',requiresNewRun:true}))}:{},
    ...deps.worldExperiments?{graspModes:[{id:'fixed_program'},{id:'belief_ground_truth',recoveryPolicyIds:['pick-recovery-v1'],programIds:GRASP_PROGRAM_IDS},{id:'belief_estimated',profileIds:['perception-nominal-v1'],recoveryPolicyIds:['pick-recovery-v1'],programIds:GRASP_PROGRAM_IDS}]}:{},
    ...deps.worldExperiments?{worldExperiments:[{id:'world-nominal-v1',requiresNewRun:true},{id:'world-dock-drift-v1',requiresNewRun:true,cause:'registered_external_impulse'},{id:'world-cup-fall-v1',requiresNewRun:true,cause:'registered_external_impulse'},{id:MEASURED_CUP_NUDGE,requiresNewRun:true,cause:'registered_external_impulse',graspProgramId:MEASURED_GRASP_PROGRAM,graspModes:['belief_ground_truth','belief_estimated']}]}:{},
@@ -400,8 +405,8 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    if(runs.size+creating>=20)return deny(response,429,'RUN_LIMIT',[]);
    creating++;const directory=join(deps.directory,randomUUID());let run:ScenarioRun|undefined;
    try{
-    const input:RunManifestInput={project,...r.bench?{bench:r.bench as unknown as NonNullable<RunManifestInput['bench']>}:{},scenarioId:r.scenarioId,scenarioRevision:r.scenarioRevision,seed:r.seed,mode:r.mode,access:r.access,backendSetId:r.backendSetId,sourceCommit:deps.sourceCommit,...r.worldExperimentId?{worldExperimentId:r.worldExperimentId}:{},...r.driveExperimentId?{driveExperimentId:r.driveExperimentId}:{},...r.graspMode?{graspMode:r.graspMode}:{},...r.perceptionProfileId?{perceptionProfileId:r.perceptionProfileId}:{},...r.recoveryPolicyId?{recoveryPolicyId:r.recoveryPolicyId}:{},...r.graspProgramId?{graspProgramId:r.graspProgramId}:{},...r.driveFaultSchedule?.length?{driveFaultSchedule:r.driveFaultSchedule as FaultScheduleEntry[]}:{},...r.stopSchedule?.length?{stopSchedule:r.stopSchedule}:{},...engineering?{engineering}:{}};
-    run=await (input.mode==='simulation'?deps.simulationFactory!:createScenarioRun)(input,{directory,catalog,enabledBackends:[...enabled],...deps.wall?{wall:deps.wall}:{},...engineering?{assets:engineering.runtimeProjection.assets as never,bundleFile}:{}});
+    const input:RunManifestInput={project,...r.bench?{bench:r.bench as unknown as NonNullable<RunManifestInput['bench']>}:{},scenarioId:r.scenarioId,scenarioRevision:r.scenarioRevision,seed:r.seed,mode:r.mode,access:r.access,backendSetId:r.backendSetId,sourceCommit:deps.sourceCommit,...r.worldExperimentId?{worldExperimentId:r.worldExperimentId}:{},...r.driveExperimentId?{driveExperimentId:r.driveExperimentId}:{},...r.graspMode?{graspMode:r.graspMode}:{},...r.perceptionProfileId?{perceptionProfileId:r.perceptionProfileId}:{},...r.recoveryPolicyId?{recoveryPolicyId:r.recoveryPolicyId}:{},...r.graspProgramId?{graspProgramId:r.graspProgramId}:{},...r.driveFaultSchedule?.length?{driveFaultSchedule:r.driveFaultSchedule as FaultScheduleEntry[]}:{},...r.stopSchedule?.length?{stopSchedule:r.stopSchedule}:{},...r.armTask?{armTask:{receiverOffsetM:[...r.armTask.receiverOffsetM] as [number,number,number]}}:{},...engineering?{engineering}:{}};
+    run=await factoryOf(input)!(input,{directory,catalog,enabledBackends:[...enabled],...deps.wall?{wall:deps.wall}:{},...engineering?{assets:engineering.runtimeProjection.assets as never,bundleFile}:{}});
     const reclaimToken=token();await saveReclaim(directory,{runId:run.id,proofHash:proofHash(reclaimToken),schemaHash:deps.schemaHash,input});
     // the run → bundle association is durable before the client hears about the run
     if(engineering)await deps.engineering!.bindRun(run.id,engineering.ref);
@@ -442,7 +447,7 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    const currentSession=()=>{if(sessions.get(sessionId)!==session||deps.now()>=session.expiresAt)throw Error('SESSION_REQUIRED');};
    reclaiming.add(id);if(!entry)creating++;let reopened:ScenarioRun|undefined;
    try{
-    const factory=stored.record.input.mode==='simulation'?deps.simulationFactory:createScenarioRun;if(!factory)throw new Error('BACKEND_EXECUTION_DISABLED');
+    const factory=factoryOf(stored.record.input);if(!factory)throw new Error('BACKEND_EXECUTION_DISABLED');
     const locked=stored.record.input.engineering;
     const run=entry?.run??(reopened=await factory(stored.record.input,{directory:stored.directory,reclaimOnly:true,catalog,enabledBackends:[...enabled],...deps.wall?{wall:deps.wall}:{},...locked?{assets:locked.runtimeProjection.assets as never}:{}}));
     currentSession();

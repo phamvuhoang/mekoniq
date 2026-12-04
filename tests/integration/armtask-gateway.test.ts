@@ -1,0 +1,79 @@
+// A0 Task 11: arm task runs through the HTTP gateway on the mock (no MuJoCo). Health lists the arm sets, ARM-PP01 and the server-side scenario groups; ARM-PP01 on mock-arm runs to completed
+// and serves its arm task report; an offset outside the handoff envelope is refused at creation (never clipped, no run left behind); BV01 and FD01 run as before.
+import { afterEach, expect, test } from 'vitest';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { startLabGateway, type LabGateway } from '../../packages/lab-runtime/src/gateway';
+import { readArmCellFixture } from '../../packages/lab-runtime/src/v2/armtask/fixture';
+import type { ArmTaskReportV1 } from '../../packages/lab-runtime/src/v2/armtask/report';
+import { coffeeProject, restaurant } from '../support/lab-v2';
+
+const cell = readArmCellFixture(resolve('robotics/simulation-mujoco')), hash = 'a'.repeat(64), origin = 'http://127.0.0.1:4175';
+const gateways: LabGateway[] = [], dirs: string[] = [];
+afterEach(async () => { for (const g of gateways.splice(0)) await g.close(); for (const d of dirs.splice(0)) await rm(d, { force: true, recursive: true }); });
+const post = (url: string, headers: Record<string, string>, body: unknown) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+async function gateway() {
+  const directory = await mkdtemp(join(tmpdir(), 'armtask-gw-')); dirs.push(directory);
+  const g = await startLabGateway({ port: 0, directory, sourceCommit: 'test-commit', schemaHash: hash, v2: { enabledBackends: ['mock_amr', 'mock_coffee', 'mock_arm'] } }); gateways.push(g);
+  const r = await post(g.url + '/lab/v2/sessions', { Origin: origin, 'Content-Type': 'application/json' }, { token: g.issuePairingToken() }); expect(r.status).toBe(201);
+  const owner = { Origin: origin, 'Content-Type': 'application/json', Cookie: r.headers.get('set-cookie')!.split(';')[0]!, 'X-CSRF-Token': (await r.json() as { csrfToken: string }).csrfToken };
+  return { g, directory, owner };
+}
+const request = (over: object = {}) => ({ project: cell.project, scenarioId: 'ARM-PP01', scenarioRevision: 1, seed: 42, mode: 'mock', backendSetId: 'mock-arm', access: 'simulated', runtimeIdentity: { sourceCommit: 'test-commit', schemaHash: hash }, ...over });
+/** create, start and step (3000-tick actions) until the run leaves running; returns the final view and the served report */
+async function runToEnd(g: LabGateway, owner: Record<string, string>, body: object) {
+  const created = await post(g.url + '/lab/v2/runs', owner, body); expect(created.status).toBe(201);
+  let view = await created.json() as { run: { id: string; status: string; runRevision: number }; tick: number };
+  const url = `${g.url}/lab/v2/runs/${view.run.id}`;
+  const act = async (kind: string, payload: object) => { const r = await post(url + '/actions', owner, { actionId: `${kind}-${view.run.runRevision}`, expectedRevision: view.run.runRevision, kind, payload }); expect(r.status).toBe(200); view = await r.json() as typeof view; };
+  await act('start', {});
+  for (let i = 0; i < 40 && view.run.status === 'running'; i++) await act('step', { ticks: 3000 });
+  return { view, report: await (await fetch(url + '/report', { headers: owner })).json() as { outcome: { status: string }; armTask?: ArmTaskReportV1 } };
+}
+
+test('health lists the arm sets, the arm scenario and its group', async () => {
+  const { g } = await gateway();
+  const h = await (await fetch(g.url + '/lab/v2/health')).json() as { scenarioIds: string[]; scenarioGroups: Record<string, string>; backendSets: { id: string }[] };
+  expect(h.scenarioIds).toContain('ARM-PP01'); expect(h.scenarioIds).not.toContain('MJ-ARM-PP01');
+  expect(h.scenarioGroups['ARM-PP01']).toBe('arm'); expect(h.scenarioGroups.BV01).toBe('joint'); expect(h.scenarioGroups.FD01).toBe('serve');
+  expect(h.backendSets.map(s => s.id)).toContain('mock-arm');
+  expect(Object.keys(h.scenarioGroups)).toEqual(h.scenarioIds); // one group per offered scenario, nothing else
+});
+
+test('ARM-PP01 runs to completed through the HTTP API and serves the arm task report', async () => {
+  const { g, owner } = await gateway();
+  const readiness = await post(g.url + '/lab/v2/readiness', owner, { scenarioId: 'ARM-PP01', backendSetId: 'mock-arm', project: cell.project });
+  expect(readiness.status).toBe(200); expect(await readiness.json()).toMatchObject({ canStart: true });
+  const { view, report } = await runToEnd(g, owner, request());
+  expect(view.run.status).toBe('completed'); expect(report.outcome.status).toBe('completed');
+  expect(report.armTask!.jobs.map(j => [j.jobId, j.status])).toEqual([['pick-1', 'completed'], ['place-1', 'completed'], ['pick-2', 'completed'], ['place-2', 'completed']]);
+  expect(report.armTask!.plant).toEqual({ id: 'mock_arm', engineVersion: null, grip: 'commanded_mock' });
+  expect(report.armTask!.receiver).toMatchObject({ offsetM: [0, 0, 0], envelope: 'inside' });
+});
+
+test('an offset inside the envelope reaches the run; one outside the envelope is refused at creation, not clipped', async () => {
+  const { g, directory, owner } = await gateway(), before = (await readdir(directory)).sort();
+  const outside = await post(g.url + '/lab/v2/runs', owner, request({ armTask: { receiverOffsetM: [cell.handoff.receiver.centerToleranceM * 2, 0, 0] } }));
+  expect(outside.status).toBeGreaterThanOrEqual(400); expect(outside.status).toBeLessThan(500);
+  expect(await outside.json()).toMatchObject({ error: 'ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE' });
+  const high = await post(g.url + '/lab/v2/runs', owner, request({ armTask: { receiverOffsetM: [0, 0, cell.handoff.receiver.topHeightToleranceM * 2] } }));
+  expect(high.status).toBe(422); expect(await high.json()).toMatchObject({ error: 'ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE' });
+  expect((await readdir(directory)).sort()).toEqual(before); // no run, no run directory
+  const offset = [cell.handoff.receiver.centerToleranceM / 2, 0, 0], inside = await post(g.url + '/lab/v2/runs', owner, request({ armTask: { receiverOffsetM: offset } }));
+  expect(inside.status).toBe(201); expect((await inside.json() as { armTask: { receiver: unknown } }).armTask.receiver).toMatchObject({ offsetM: offset, envelope: 'inside' });
+});
+
+test('an arm-only project on a scenario without armTask, and an arm task on another set, are refused', async () => {
+  const { g, owner } = await gateway();
+  expect((await post(g.url + '/lab/v2/runs', owner, request({ backendSetId: 'mock-default' }))).status).toBe(422);
+  expect((await post(g.url + '/lab/v2/runs', owner, request({ scenarioId: 'FD01', backendSetId: 'mock-amr', armTask: { receiverOffsetM: [0, 0, 0] } }))).status).toBe(422);
+});
+
+test('BV01 on mock-default and FD01 on mock-amr still run as before', async () => {
+  const { g, owner } = await gateway();
+  const bv01 = await runToEnd(g, owner, request({ project: coffeeProject(), scenarioId: 'BV01', backendSetId: 'mock-default' }));
+  expect(bv01.view.run.status).toBe('completed'); expect(bv01.report.armTask).toBeUndefined();
+  const fd01 = await runToEnd(g, owner, request({ project: restaurant(), scenarioId: 'FD01', backendSetId: 'mock-amr' }));
+  expect(fd01.view.run.status).toBe('completed'); expect(fd01.report.armTask).toBeUndefined();
+});

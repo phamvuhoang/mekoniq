@@ -2,7 +2,7 @@ import {defaultCatalog,MUJOCO_ARM,type CapabilityCatalog} from './capabilities';
 import {scenarioRegistry,resolveRoles} from './scenario-registry';
 import {validateProjectV2} from './contracts';
 import {validateArmCollisionProfile} from './models/arm-scene';
-import {PUMA560_SI} from './models/arm-kinematics';
+import {PUMA560_SI,XARM6_SI} from './models/arm-kinematics';
 import {hashJson} from './hash';
 import {TICK_MS} from './clock';
 import {resolveBackends} from './scenario-matrix';
@@ -54,14 +54,16 @@ export async function collectReadiness(context:ReadinessContext,o:ReadinessOptio
   const hostReasons=[...process.versions.node.startsWith('24.')?[]:['NODE_24_REQUIRED'],...native&&process.platform!=='linux'?['HOST_NOT_LINUX']:[],...portable&&!['darwin','linux'].includes(process.platform)?['HOST_UNSUPPORTED']:[]];
   checks.push({...check('host',hostReasons),evidenceRef:`${process.platform}/${process.arch}/node-${process.versions.node}`},
    {...check('protocol',[]),evidenceRef:'protocol-major:2'},
-   {...check('model',missing('MODEL_PROVIDER_UNAVAILABLE'),'unknown'),evidenceRef:provider?null:scenario.coffee?`${PUMA560_SI.id}:${hashJson(PUMA560_SI)}`:'mock_amr'},
+   {...check('model',missing('MODEL_PROVIDER_UNAVAILABLE'),'unknown'),evidenceRef:provider?null:scenario.armTask?`${XARM6_SI.id}:${hashJson(XARM6_SI)}`:scenario.coffee?`${PUMA560_SI.id}:${hashJson(PUMA560_SI)}`:'mock_amr'},
    {...check('clock',missing('CLOCK_PROVIDER_UNAVAILABLE'),'unknown'),evidenceRef:provider?null:`fixed-tick-ms:${TICK_MS}`},
    check('fixture',missing('NATIVE_FIXTURE_UNAVAILABLE'),'unknown'),
    check('profile',missing('PROFILE_PROVIDER_UNAVAILABLE'),'unknown'));
   if(context.project!==undefined){
    const valid=validateProjectV2(context.project),reasons:string[]=[];
    if(!valid.ok)reasons.push(...valid.issues.map(i=>i.code));
-   else try{resolveRoles(scenario,valid.value);if(!provider&&valid.value.armCollisionProfile)validateArmCollisionProfile(valid.value.armCollisionProfile);}catch(e){reasons.push(e instanceof Error?e.message:'PROJECT_INVALID');}
+   // an arm task's project is admitted by its runner (admitArmTaskProject: the first arm, the receiving point, the xArm profile, the cell layout); resolveRoles would read a coffee station an
+   // arm-only project does not have, and the mock profile check is the Puma's
+   else if(!scenario.armTask)try{resolveRoles(scenario,valid.value);if(!provider&&valid.value.armCollisionProfile)validateArmCollisionProfile(valid.value.armCollisionProfile);}catch(e){reasons.push(e instanceof Error?e.message:'PROJECT_INVALID');}
    checks.push({...check('world',reasons),evidenceRef:valid.ok?`world:${valid.value.world.id}:r${valid.value.world.revision}:${hashJson(valid.value.world)}`:null});
   }else if(scenario.bench)checks.push({...check('world',[]),evidenceRef:`bench:${scenario.id}:server-fixture`});   // a bench takes no project: the server builds its plant from a fixture
   else if(provider)checks.push(check('world',['WORLD_PROVIDER_UNAVAILABLE'],'unknown'));

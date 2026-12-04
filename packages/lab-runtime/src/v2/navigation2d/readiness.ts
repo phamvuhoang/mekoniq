@@ -26,6 +26,7 @@ import {mujocoArmPorts,mujocoArmProgram} from '../simulation3d/mujoco-arm-ports'
 import type {MujocoRuntimeOptions} from '../simulation3d/mujoco';
 import {BENCH_SET_ID} from '../capabilities';
 import {benchIdleLease,loadBenchCatalog,benchReadiness,createBenchRun,type BenchCatalog,type BenchInfo} from '../control/bench-runner';
+import {createArmTaskRun} from '../armtask/runner';
 
 /** The server catalog with irsim_2d marked usable (`usable`) or left unconfigured. Production code sets it usable only after a real worker describe. */
 export const portableCatalog=(usable:boolean,base:CapabilityCatalog=defaultCatalog,reason?:string):CapabilityCatalog=>({...base,backends:base.backends.map(b=>{
@@ -131,7 +132,10 @@ export async function portableSimulationFromOptions(o:PortableSimulationOptions)
   if(!pick)throw new Error('PORTABLE_PROVIDER_UNAVAILABLE');
   return pick(context,signal);
  }:undefined;
- const dispatch=plantDispatcher(catalog,plants,o.nativeFactory,arms);const simulationFactory:SimulationFactory=async(input,providers)=>{if(input.bench!==undefined||scenarioRegistry.get(input.scenarioId)?.bench){const runtime=runtimeFor(input.scenarioId);if(!runtime||benchInfo.reasonCodes.length)throw Error(benchInfo.reasonCodes[0]??'BACKEND_EXECUTION_DISABLED');return createBenchRun(input,{...providers,runtime,idleLeaseMs:benchInfo.idleLease.durationMs});}const set=catalog.sets[input.backendSetId];if(set?.execution?.composition==='single_world'&&input.backendSetId==='engineering-mujoco-cell-v1'&&!providers.worldPorts){if(!worldReady)throw Error('WORLD_COMPOSITION_UNAVAILABLE');return dispatch(input,{...providers,worldPorts:configuredWorld!.factory,worldWorkerRoot:configuredWorld!.runtime.workerRoot});}return dispatch(input,providers);};
+ const dispatch=plantDispatcher(catalog,plants,o.nativeFactory,arms);const simulationFactory:SimulationFactory=async(input,providers)=>{if(input.bench!==undefined||scenarioRegistry.get(input.scenarioId)?.bench){const runtime=runtimeFor(input.scenarioId);if(!runtime||benchInfo.reasonCodes.length)throw Error(benchInfo.reasonCodes[0]??'BACKEND_EXECUTION_DISABLED');return createBenchRun(input,{...providers,runtime,idleLeaseMs:benchInfo.idleLease.durationMs});}
+  // A0: an arm task runs on its own runner with the operator's MuJoCo arm runtime (its worker root holds arm-cell-v1), ahead of the coffee cell's arm ports; the runner refuses any set but its own
+  if(scenarioRegistry.get(input.scenarioId)?.armTask){if(!mr)throw Error('BACKEND_EXECUTION_DISABLED');return createArmTaskRun(input,{...providers,runtime:mr});}
+  const set=catalog.sets[input.backendSetId];if(set?.execution?.composition==='single_world'&&input.backendSetId==='engineering-mujoco-cell-v1'&&!providers.worldPorts){if(!worldReady)throw Error('WORLD_COMPOSITION_UNAVAILABLE');return dispatch(input,{...providers,worldPorts:configuredWorld!.factory,worldWorkerRoot:configuredWorld!.runtime.workerRoot});}return dispatch(input,providers);};
  return {...base,...worldReady?{worldExperiments:true as const}:{},...mr||mobile?{benchInfo,driveFaultContext:driveFaultContextOf((mr??mobile)!.workerRoot)}:{},...catalogOfBench?{benchCatalog:catalogOfBench}:{},...modelMaturityOf?{modelMaturity:modelMaturityOf,calibrationConfigDigests:configDigests}:{},catalog,enabledBackends:[...base.enabledBackends,...live?[WEBOTS_ID]:[],...wr?[WEBOTS_ARM_ID]:[],...mr?[MUJOCO_ARM_ID]:[],...mm?.plant&&mm.capability.installed?['mujoco_3d']:[]],plants,simulationFactory,...readinessChecks?{readinessChecks}:{}};
 }
 

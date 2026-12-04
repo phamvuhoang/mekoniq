@@ -985,6 +985,16 @@ export interface CreateRunRequest {
    * @maxItems 4
    */
   stopSchedule?: StopScheduleEntryV1[];
+  /**
+   * A0 arm-only runs (a scenario with armTask) only: the receiver stand-in's offset from nominal, station frame (m), x, y, z. Admitted by the server against the handoff interface's envelope; outside it the run is refused, never clipped. Absent: nominal.
+   */
+  armTask?: {
+    /**
+     * @minItems 3
+     * @maxItems 3
+     */
+    receiverOffsetM: number[];
+  };
 }
 /**
  * A fault-schedule entry of the R4 drive catalog (V08): the shape of FaultScheduleEntry plus catalog parameters, and targets named like axes (robot/axis). It is a separate document so the frozen FaultScheduleEntry schema keeps its bytes.

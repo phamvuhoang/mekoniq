@@ -55,6 +55,15 @@ export function validateRunRequestV2(value:unknown):Validated<CreateRunRequest>{
  const shape=checkRun(value);
  if(!shape.ok)return shape;
  const v=shape.value,bench=v.bench;
+ // A0: the stand-in offset belongs to an arm task, and an arm task is a run of its own kind: a project (the arm-only cell) and nothing of the engineering, bench, world, drive, stop or grasp runs
+ if(v.armTask!==undefined||scenarioRegistry.get(v.scenarioId)?.armTask){
+  const scope=(message:string):Validated<CreateRunRequest>=>({ok:false,issues:[{path:'/armTask',code:'ARM_TASK_SCOPE_INVALID',message}]});
+  if(!scenarioRegistry.get(v.scenarioId)?.armTask)return scope('A receiver offset is a field of an arm task run only');
+  if([v.engineeringRef,bench,v.worldExperimentId,v.driveExperimentId,v.driveFaultSchedule,v.stopSchedule,v.graspProgramId,v.graspMode,v.perceptionProfileId,v.recoveryPolicyId].some(x=>x!==undefined))return scope('An arm task runs the arm-only cell from its project: no engineering bundle, bench, world or drive experiment, fault or stop schedule, or grasp choice');
+  if(v.project===undefined)return {ok:false,issues:[{path:'/project',code:'FIELD_REQUIRED',message:'Missing "project" (the arm-only cell)'}]};
+  const project=validateProjectV2(v.project);
+  return project.ok?shape:{ok:false,issues:project.issues.map(i=>({...i,path:'/project'+i.path}))};
+ }
  // a bench (R4.2) is a run of its own kind: only the two bench scenarios on the bench set, always with a bench request, and nothing of a mission run (its plant is built by the server, so no project or bundle)
  if(bench!==undefined||scenarioRegistry.get(v.scenarioId)?.bench){
   const scope=(message:string):Validated<CreateRunRequest>=>({ok:false,issues:[{path:'/bench',code:'BENCH_SCOPE_INVALID',message}]});
