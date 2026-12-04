@@ -19,7 +19,7 @@
     "id": "arm-task",
     "kind": "arm_task",
     "manifest": "samples/arm-task/manifest.json",
-    "sha256": "e7c32785f5c336fdd80544ac17478a2c7676e07adc1e5ea948509147875ea196",
+    "sha256": "9a6117ebd94ad32df35ef404a28baab8c47986d178a714e989bc558af2f3d19c",
     "calibration": "not_calibrated",
     "accepted": false
   }

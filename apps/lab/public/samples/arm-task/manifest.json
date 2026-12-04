@@ -4,13 +4,13 @@
   "accepted": false,
   "calibration": "not_calibrated",
   "provenance": "assumed",
-  "sourceCommit": "9a5498d49672bdd48ed4ea87e01d152ba4c92a65",
+  "sourceCommit": "a39b336155112ecb8ae6777b361a34fdd8c9b079",
   "scenarioId": "MJ-ARM-PP01",
   "seed": 7,
   "files": [
     {
       "path": "arm-task-report.json",
-      "sha256": "b13c941a13e401663634bd7614a1c04d513a052476077f681748ed6c16138e5a"
+      "sha256": "25610c1d2e8e93650c96dc5036b008f9d9dbd59d7be2021bd643903549c85e37"
     }
   ]
 }
