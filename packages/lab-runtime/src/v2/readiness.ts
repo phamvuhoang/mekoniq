@@ -14,7 +14,9 @@ export interface ReadinessContext {scenarioId:string;backendSetId:string;project
 export type ReadinessProbe=(context:ReadinessContext,signal:AbortSignal)=>Promise<Omit<ReadinessCheck,'id'>>;
 export type NativeReadinessChecks=(context:ReadinessContext,signal:AbortSignal)=>Promise<ReadinessCheck[]>;
 /** `portableChecks` answer for portable_python sets (irsim_2d) only; `nativeChecks` for the native simulation sets only. */
-export interface ReadinessOptions {nativeChecks?:NativeReadinessChecks;portableChecks?:NativeReadinessChecks;catalog?:CapabilityCatalog;enabledBackends:readonly string[];now?:()=>number;probes?:Readonly<Record<string,ReadinessProbe>>}
+/** A mock arm task's cell, as the gateway read it once from its worker root: `fixtureReasons` [] when arm-cell-v1 is readable, and `admit` the runner's project admission (its first code). */
+export interface ArmTaskReadiness {fixtureReasons:string[];admit(project:unknown):string[]}
+export interface ReadinessOptions {nativeChecks?:NativeReadinessChecks;portableChecks?:NativeReadinessChecks;catalog?:CapabilityCatalog;enabledBackends:readonly string[];now?:()=>number;probes?:Readonly<Record<string,ReadinessProbe>>;armTask?:ArmTaskReadiness}
 export function canStartFromChecks(checks:readonly ReadinessCheck[],expired:boolean):boolean{return !expired&&checks.length>0&&checks.every(c=>c.status==='ready'&&c.reasonCodes.length===0);}
 const check=(id:string,reasonCodes:string[],status:ReadinessCheck['status']='blocked'):ReadinessCheck=>({id,status:reasonCodes.length?status:'ready',reasonCodes,evidenceRef:null});
 async function probe(id:string,fn:ReadinessProbe,context:ReadinessContext):Promise<ReadinessCheck>{
@@ -51,18 +53,20 @@ export async function collectReadiness(context:ReadinessContext,o:ReadinessOptio
  if(scenario&&set){
   // provider policy: native simulation (Gazebo/ROS/LinuxCNC) needs Linux and its native probes; the portable provider runs on macOS or Linux and answers through portableChecks
   const portable=set.execution?.host==='portable_python',native=set.mode==='simulation'&&!portable,provider=native||portable,missing=(code:string)=>native?[code]:portable?['IRSIM_PROVIDER_UNAVAILABLE']:[];
+  const arm=scenario.armTask&&set.mode==='mock'?o.armTask:undefined; // the mock arm task runner reads its cell where the gateway probed it
   const hostReasons=[...process.versions.node.startsWith('24.')?[]:['NODE_24_REQUIRED'],...native&&process.platform!=='linux'?['HOST_NOT_LINUX']:[],...portable&&!['darwin','linux'].includes(process.platform)?['HOST_UNSUPPORTED']:[]];
   checks.push({...check('host',hostReasons),evidenceRef:`${process.platform}/${process.arch}/node-${process.versions.node}`},
    {...check('protocol',[]),evidenceRef:'protocol-major:2'},
    {...check('model',missing('MODEL_PROVIDER_UNAVAILABLE'),'unknown'),evidenceRef:provider?null:scenario.armTask?`${XARM6_SI.id}:${hashJson(XARM6_SI)}`:scenario.coffee?`${PUMA560_SI.id}:${hashJson(PUMA560_SI)}`:'mock_amr'},
    {...check('clock',missing('CLOCK_PROVIDER_UNAVAILABLE'),'unknown'),evidenceRef:provider?null:`fixed-tick-ms:${TICK_MS}`},
-   check('fixture',missing('NATIVE_FIXTURE_UNAVAILABLE'),'unknown'),
+   arm?check('fixture',arm.fixtureReasons):check('fixture',missing('NATIVE_FIXTURE_UNAVAILABLE'),'unknown'),
    check('profile',missing('PROFILE_PROVIDER_UNAVAILABLE'),'unknown'));
   if(context.project!==undefined){
    const valid=validateProjectV2(context.project),reasons:string[]=[];
    if(!valid.ok)reasons.push(...valid.issues.map(i=>i.code));
-   // an arm task's project is admitted by its runner (admitArmTaskProject: the first arm, the receiving point, the xArm profile, the cell layout); resolveRoles would read a coffee station an
-   // arm-only project does not have, and the mock profile check is the Puma's
+   // an arm task's project is admitted as its runner admits it (admitArmTaskProject: the first arm, the receiving point, the xArm profile, the cell layout), on the mock here and by the MuJoCo
+   // provider's scene check in simulation; resolveRoles would read a coffee station an arm-only project does not have, and the mock profile check is the Puma's
+   else if(arm){if(!arm.fixtureReasons.length)reasons.push(...arm.admit(valid.value));}
    else if(!scenario.armTask)try{resolveRoles(scenario,valid.value);if(!provider&&valid.value.armCollisionProfile)validateArmCollisionProfile(valid.value.armCollisionProfile);}catch(e){reasons.push(e instanceof Error?e.message:'PROJECT_INVALID');}
    checks.push({...check('world',reasons),evidenceRef:valid.ok?`world:${valid.value.world.id}:r${valid.value.world.revision}:${hashJson(valid.value.world)}`:null});
   }else if(scenario.bench)checks.push({...check('world',[]),evidenceRef:`bench:${scenario.id}:server-fixture`});   // a bench takes no project: the server builds its plant from a fixture

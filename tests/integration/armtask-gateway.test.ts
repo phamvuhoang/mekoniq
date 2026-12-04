@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { startLabGateway, type LabGateway } from '../../packages/lab-runtime/src/gateway';
 import { readArmCellFixture } from '../../packages/lab-runtime/src/v2/armtask/fixture';
+import { statusOf } from '../../packages/lab-runtime/src/v2/gateway';
 import type { ArmTaskReportV1 } from '../../packages/lab-runtime/src/v2/armtask/report';
 import { coffeeProject, restaurant } from '../support/lab-v2';
 import { completionTick, writeArtifact } from '../support/joint-handoff';
@@ -15,9 +16,9 @@ const cell = readArmCellFixture(resolve('robotics/simulation-mujoco')), hash = '
 const gateways: LabGateway[] = [], dirs: string[] = [];
 afterEach(async () => { for (const g of gateways.splice(0)) await g.close(); for (const d of dirs.splice(0)) await rm(d, { force: true, recursive: true }); });
 const post = (url: string, headers: Record<string, string>, body: unknown) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-async function gateway() {
+async function gateway(v2: { armTaskWorkerRoot?: string } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'armtask-gw-')); dirs.push(directory);
-  const g = await startLabGateway({ port: 0, directory, sourceCommit: 'test-commit', schemaHash: hash, v2: { enabledBackends: ['mock_amr', 'mock_coffee', 'mock_arm'] } }); gateways.push(g);
+  const g = await startLabGateway({ port: 0, directory, sourceCommit: 'test-commit', schemaHash: hash, v2: { enabledBackends: ['mock_amr', 'mock_coffee', 'mock_arm'], ...v2 } }); gateways.push(g);
   const r = await post(g.url + '/lab/v2/sessions', { Origin: origin, 'Content-Type': 'application/json' }, { token: g.issuePairingToken() }); expect(r.status).toBe(201);
   const owner = { Origin: origin, 'Content-Type': 'application/json', Cookie: r.headers.get('set-cookie')!.split(';')[0]!, 'X-CSRF-Token': (await r.json() as { csrfToken: string }).csrfToken };
   return { g, directory, owner };
@@ -66,6 +67,33 @@ test('an offset inside the envelope reaches the run; one outside the envelope is
   expect((await readdir(directory)).sort()).toEqual(before); // no run, no run directory
   const offset = [cell.handoff.receiver.centerToleranceM / 2, 0, 0], inside = await post(g.url + '/lab/v2/runs', owner, request({ armTask: { receiverOffsetM: offset } }));
   expect(inside.status).toBe(201); expect((await inside.json() as { armTask: { receiver: unknown } }).armTask.receiver).toMatchObject({ offsetM: offset, envelope: 'inside' });
+});
+
+test('without arm-cell-v1 under the worker root, ARM-PP01 is unsupported in health, blocked in readiness and refused with that code (lab:irsim, lab:webots, offline)', async () => {
+  const empty = await mkdtemp(join(tmpdir(), 'armtask-noroot-')); dirs.push(empty);
+  const { g, directory, owner } = await gateway({ armTaskWorkerRoot: empty }), before = await readdir(directory);
+  const h = await (await fetch(g.url + '/lab/v2/health')).json() as { scenarioIds: string[]; scenarioRequirementsByBackendSet: Record<string, Record<string, unknown>> };
+  expect(h.scenarioIds).toContain('ARM-PP01'); expect(h.scenarioRequirementsByBackendSet['ARM-PP01']!['mock-arm']).toEqual({ supported: false, required: ['mock_arm'], reasonCodes: ['ARM_CELL_FIXTURE_UNAVAILABLE'] });
+  expect(h.scenarioRequirementsByBackendSet.FD01!['mock-amr']).toMatchObject({ supported: true });
+  const readiness = await (await post(g.url + '/lab/v2/readiness', owner, { scenarioId: 'ARM-PP01', backendSetId: 'mock-arm', project: cell.project })).json() as { canStart: boolean; checks: { id: string; reasonCodes: string[] }[] };
+  expect(readiness.canStart).toBe(false); expect(readiness.checks.find(c => c.id === 'fixture')!.reasonCodes).toEqual(['ARM_CELL_FIXTURE_UNAVAILABLE']);
+  const created = await post(g.url + '/lab/v2/runs', owner, request());
+  expect(created.status).toBe(422); expect(await created.json()).toEqual({ error: 'BACKEND_UNAVAILABLE', reasonCodes: ['ARM_CELL_FIXTURE_UNAVAILABLE'] });
+  expect(await readdir(directory)).toEqual(before);
+});
+
+test('a rejected arm task project is a 422 with codes only, never a 500: readiness admits it as the runner does', async () => {
+  const { g, owner } = await gateway(), { armCollisionProfile: _, ...noProfile } = cell.project;
+  const readiness = await (await post(g.url + '/lab/v2/readiness', owner, { scenarioId: 'ARM-PP01', backendSetId: 'mock-arm', project: noProfile })).json() as { canStart: boolean; checks: { id: string; reasonCodes: string[] }[] };
+  expect(readiness.canStart).toBe(false); expect(readiness.checks.find(c => c.id === 'world')!.reasonCodes).toEqual(['ARM_SCENE_UNAVAILABLE']);
+  const created = await post(g.url + '/lab/v2/runs', owner, request({ project: noProfile }));
+  expect(created.status).toBe(422); expect(await created.json()).toEqual({ error: 'BACKEND_UNAVAILABLE', reasonCodes: ['ARM_SCENE_UNAVAILABLE'] });
+  // the envelope refusal's message is free text: none of it becomes a reason code
+  const outside = await post(g.url + '/lab/v2/runs', owner, request({ armTask: { receiverOffsetM: [cell.handoff.receiver.centerToleranceM * 2, 0, 0] } }));
+  expect(outside.status).toBe(422); expect(await outside.json()).toEqual({ error: 'ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE', reasonCodes: [] });
+  // client-caused arm task codes are 422; the runner's own faults stay 500
+  for (const code of ['ARM_TASK_SCOPE_INVALID', 'ARM_TASK_ARM_MISSING', 'ARM_TASK_PROJECT_NOT_ARM_ONLY', 'ARM_TASK_RECEIVER_POINT_MISSING', 'ARM_TASK_RECEIVER_OFFSET_OUT_OF_ENVELOPE', 'ARM_SCENE_UNAVAILABLE', 'ARM_SCENE_INVALID']) expect(statusOf(code), code).toBe(422);
+  for (const code of ['ARM_TASK_REPORT_INVALID', 'ARM_TASK_RUNNER_REQUIRED', 'ARM_TASK_SUPPORT_UNKNOWN']) expect(statusOf(code), code).toBe(500);
 });
 
 test('an arm-only project on a scenario without armTask, and an arm task on another set, are refused', async () => {
