@@ -24,6 +24,8 @@ const paths: Record<string, string> = {
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
   undo: '<path d="m8 3-5 5 5 5M3 8h10a7 7 0 0 1 0 14"/>',
   cross: '<path d="m6 6 12 12M6 18 18 6"/>',
+  circle: '<circle cx="12" cy="12" r="8"/>',
+  minus: '<path d="M5 12h14"/>',
   home: '<path d="m3 11 9-8 9 8M5 9v12h14V9"/>',
   fit: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',

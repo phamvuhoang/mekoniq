@@ -2802,3 +2802,22 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
   .venue-report section{break-inside:avoid}
   .venue-report-panel{border:0;padding:0}
 }
+/* S-LADDER strip: words and icon first, the border only helps (as .maturity-badge). One column on narrow screens, seven from 720px. */
+.ladder { display: grid; gap: 8px; margin: 12px 0; }
+.ladder-summary { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ladder-rungs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 720px) { .ladder-rungs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.ladder-rungs > li { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.ladder-rungs > li[data-status="tested"] { border-color: var(--accent); }
+.ladder-rungs > li[data-status="failed"] { border-color: var(--danger); }
+.ladder-rungs > li[data-status="blocked_external"] { border-color: var(--amber); }
+.ladder-rungs > li[data-note="floating"], .ladder-rungs > li[data-note="stale"] { border-style: dashed; }
+.ladder-rungs summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 6px 8px; cursor: pointer; overflow-wrap: anywhere; font-size: 13px; }
+.ladder-rungs summary b { min-width: 0; }
+.ladder-icon { display: inline-flex; align-self: center; }
+.ladder-labels { flex-basis: 100%; color: var(--muted); }
+.ladder-rungs details > :not(summary) { margin: 0; padding: 0 8px 6px; font-size: 12px; overflow-wrap: anywhere; }
+.ladder-facts { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 2px 8px; }
+.ladder-facts dd { margin: 0; min-width: 0; }
+.ladder-facts code { word-break: break-all; }
+.ladder-split { margin: 0; overflow-wrap: anywhere; }

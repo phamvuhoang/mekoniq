@@ -26,7 +26,7 @@ export function maturityOf(health:unknown):Record<string,MaturityLevels>|null{
 }
 /** A plant is as mature as its weakest group. */
 export const overallLevel=(levels:MaturityLevels):MaturityLevel=>MATURITY_GROUPS.map(g=>levels[g]).reduce((a,b)=>RANK[b]<RANK[a]?b:a);
-const LEVEL_WORDS:Record<MaturityLevel,()=>string>={illustrative:()=>tr('Minh họa','イラスト','Illustrative'),assumed:()=>tr('Giả định','仮定','Assumed'),nominal:()=>tr('Danh định','公称','Nominal'),calibrated:()=>tr('Đã hiệu chuẩn','校正済み','Calibrated')};
+export const LEVEL_WORDS:Record<MaturityLevel,()=>string>={illustrative:()=>tr('Minh họa','イラスト','Illustrative'),assumed:()=>tr('Giả định','仮定','Assumed'),nominal:()=>tr('Danh định','公称','Nominal'),calibrated:()=>tr('Đã hiệu chuẩn','校正済み','Calibrated')};
 const GROUP_WORDS:Record<MaturityGroup,()=>string>={geometry:()=>tr('Hình học','形状','Geometry'),inertia:()=>tr('Quán tính','慣性','Inertia'),drive:()=>tr('Drive','ドライブ','Drive'),contact:()=>tr('Tiếp xúc','接触','Contact'),sensing:()=>tr('Cảm biến','センシング','Sensing')};
 /** The level in words (never by colour alone), every group, and what a level is not. Empty without a plant. */
 export function maturityBadgeHtml(levels:MaturityLevels|null,options:{testid:string}):string{
