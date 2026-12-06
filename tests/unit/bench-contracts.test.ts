@@ -37,6 +37,23 @@ describe('bench kit',()=>{
  it('the optional worker knobs (channel quick-stop rest/hold, wkc loss; axis faultMap) are valid, an unknown fault name is not',()=>{
   expect(codes(variant(k=>{Object.assign(k.channel,{quickStopRestRadS:0.05,quickStopHoldMs:2000,wkcErrorCyclesToLoss:5,enableTimeoutTicks:100});k.axes[0].faultMap={'0x7500':'COMMAND_TIMEOUT','0x2222':'OTHER'};}))).toEqual([]);
   expect(codes(variant(k=>{k.axes[0].faultMap={'0x7500':'MELTDOWN'};}))).toEqual(['SCHEMA_INVALID']);});
+ // P4 (plan 02): every channel knob has a lower and an upper bound, at admission and in the worker (tests/hardware/test_bench_session.py: the same bounds,
+ // read from this schema). Out of range is a schema error on that field; the boundaries themselves are admitted.
+ it.each([['watchdogTicks',1,2,10,11],['quickStopRestRadS',0,0.001,0.5,0.51],['quickStopHoldMs',19,20,4000,4001],['wkcErrorCyclesToLoss',0,1,25,201],['enableTimeoutTicks',9,10,500,501]] as const)(
+  'channel.%s: %s and the upper outlier are refused, %s and %s are admitted',(key,below,lo,hi,above)=>{
+  for(const v of [below,above]){const r=validateBenchKit(variant(k=>{k.channel[key]=v;}));expect(r.ok,`${key}=${v}`).toBe(false);if(!r.ok)expect(r.problems.map(p=>p.path),`${key}=${v}`).toContain(`/channel/${key}`);}
+  for(const v of [lo,hi])expect(codes(variant(k=>{k.channel[key]=v;})),`${key}=${v}`).toEqual([]);
+ });
+ it('the review values: quickStopRestRadS 1000 and watchdogTicks 1000000 are refused',()=>{
+  expect(codes(variant(k=>{k.channel.quickStopRestRadS=1000;}))).toEqual(['SCHEMA_INVALID']);expect(codes(variant(k=>{k.channel.watchdogTicks=1_000_000;}))).toEqual(['SCHEMA_INVALID']);
+ });
+ it('wkcErrorCyclesToLoss: feedback loss is declared no later than the command watchdog (cycles x cycleMs <= watchdogTicks x 20 ms; defaults 5 and the kit\'s own)',()=>{
+  expect(codes(variant(k=>{k.channel.wkcErrorCyclesToLoss=25;}))).toEqual([]);                                   // 25 x 4 ms = 100 ms = 5 ticks
+  expect(validateBenchKit(variant(k=>{k.channel.wkcErrorCyclesToLoss=26;}))).toMatchObject({ok:false,problems:[{code:'KIT_CHANNEL_WKC_AFTER_WATCHDOG',path:'/channel/wkcErrorCyclesToLoss'}]});
+  expect(codes(variant(k=>{k.channel.watchdogTicks=2;}))).toEqual([]);                                           // default 5 x 4 ms = 20 ms <= 40 ms
+  expect(codes(variant(k=>{k.bus.cycleMs=1;k.channel.watchdogTicks=2;k.channel.wkcErrorCyclesToLoss=40;}))).toEqual([]);
+  expect(codes(variant(k=>{k.bus.cycleMs=1;k.channel.watchdogTicks=2;k.channel.wkcErrorCyclesToLoss=41;}))).toEqual(['KIT_CHANNEL_WKC_AFTER_WATCHDOG']);
+ });
  it('simSlave with the soem backend is refused',()=>{expect(codes(variant(k=>{k.bus.backend='soem';k.bus.interface='eth0';}))).toEqual(['KIT_SIM_SLAVE_FORBIDDEN']);});
 });
 

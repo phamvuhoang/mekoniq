@@ -392,24 +392,33 @@
         },
         "watchdogTicks": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 2,
+          "maximum": 10,
+          "description": "P4: >= 2 (one 20 ms tick plus policy tickLatenessMaxMs 5 ms must not trip); <= 10 (200 ms, the step ACK deadline; decision to review)"
         },
         "quickStopRestRadS": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "maximum": 0.5,
+          "description": "P4: <= policy creepSpeedRadS 0.5 (at rest must be slower than the slowest deliberate motion; decision to review)"
         },
         "quickStopHoldMs": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 4000
+          "minimum": 20,
+          "maximum": 4000,
+          "description": "P4: >= one tick (the rest rule needs one whole tick at rest); <= 4000 (inside the 5 s stop ACK)"
         },
         "wkcErrorCyclesToLoss": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 200,
+          "description": "P4: x bus.cycleMs <= watchdogTicks x 20 ms (KIT_CHANNEL_WKC_AFTER_WATCHDOG; decision to review); 200 = 10 ticks at 1 ms"
         },
         "enableTimeoutTicks": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 10,
+          "maximum": 500,
+          "description": "P4: 10..500 ticks (0.2..10 s), assumed until KMS02 measures the enable delay (decision to review)"
         }
       },
       "required": [

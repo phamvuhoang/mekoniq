@@ -7,3 +7,29 @@ class BenchError(Exception):
     def __init__(self, code, detail=""):
         super().__init__(f"{code}: {detail}")
         self.code, self.detail = code, str(detail)[:1000]
+
+
+CHANNEL_DEFAULTS = {"quickStopRestRadS": 0.05, "quickStopHoldMs": 2000, "wkcErrorCyclesToLoss": 5, "enableTimeoutTicks": 100}   # kit `channel` knobs: tuning for real hardware, not code
+
+# P4: (lower, upper, lower exclusive) of every channel knob, the same as robotics/bench/schemas/bench-kit-v1.schema.json (test_the_worker_bounds_are_the_kit_schema_bounds);
+# the worker refuses a kit outside them before it touches the bus, whoever admitted it. Plus wkcErrorCyclesToLoss x cycleMs <= watchdogTicks x 20 ms.
+CHANNEL_BOUNDS = {"watchdogTicks": (2, 10, False), "quickStopRestRadS": (0, 0.5, True), "quickStopHoldMs": (20, 4000, False),
+                  "wkcErrorCyclesToLoss": (1, 200, False), "enableTimeoutTicks": (10, 500, False)}
+
+
+def channel_problems(kit):
+    """Every way the kit's channel knobs leave their bounds, for people; [] when none. Read by both roles (no bus module imported here)."""
+    ch, out = kit["channel"], []
+    for key, (lo, hi, lo_open) in CHANNEL_BOUNDS.items():
+        if key not in ch and key in CHANNEL_DEFAULTS:
+            continue
+        v, integer = ch.get(key), key != "quickStopRestRadS"
+        if isinstance(v, bool) or not isinstance(v, int if integer else (int, float)):
+            out.append(f"channel.{key} {v!r} is not {'an integer' if integer else 'a number'}")
+        elif v < lo or (lo_open and v == lo) or v > hi:
+            out.append(f"channel.{key} {v} outside {'(' if lo_open else '['}{lo}, {hi}]")
+    if not out:
+        wkc = ch.get("wkcErrorCyclesToLoss", CHANNEL_DEFAULTS["wkcErrorCyclesToLoss"])
+        if wkc * kit["bus"]["cycleMs"] > ch["watchdogTicks"] * 20:
+            out.append(f"channel.wkcErrorCyclesToLoss {wkc} x {kit['bus']['cycleMs']} ms is after watchdogTicks {ch['watchdogTicks']} x 20 ms")
+    return out

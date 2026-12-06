@@ -34,7 +34,7 @@ import threading
 import time
 from collections import deque
 
-from . import BenchError
+from . import CHANNEL_BOUNDS, CHANNEL_DEFAULTS, BenchError, channel_problems  # noqa: F401  CHANNEL_BOUNDS: the tests read it here
 
 
 class WorkerFatal(BenchError):
@@ -50,8 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.2.0"   # the bench record carries it (worker.version); bump on any change of behaviour
-CHANNEL_DEFAULTS = {"quickStopRestRadS": 0.05, "quickStopHoldMs": 2000, "wkcErrorCyclesToLoss": 5, "enableTimeoutTicks": 100}   # kit `channel` knobs: tuning for real hardware, not code
+WORKER_VERSION = "1.3.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF
@@ -85,6 +84,8 @@ class BenchSession:
         self.kit, self.bus, self.read_only, self.clock, self.on_event, self.on_fatal = kit, bus, read_only, clock, on_event, on_fatal
         self.axes = kit["axes"]
         self.n = len(self.axes)
+        if problems := channel_problems(kit):
+            raise BenchError("BENCH_KIT_INVALID", "; ".join(problems))
         b, lim, ch = kit["bus"], kit["limits"], kit["channel"]
         self.cycle_ms, self.cpt = b["cycleMs"], 20 // b["cycleMs"]
         self.max_speed = lim["maxSpeedRadS"]

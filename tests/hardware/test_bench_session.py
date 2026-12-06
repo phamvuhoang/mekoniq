@@ -1180,3 +1180,46 @@ def test_the_worker_process_stops_and_exits_on_a_free_run_error_while_the_client
         assert p.wait(10) == 1
     finally:
         p.kill()
+
+
+# ---- P4 (plan 02): bounds of the five channel knobs, in the worker as at admission -------------------------------------------------------------------------------
+SCHEMA = json.loads((BENCH / "schemas/bench-kit-v1.schema.json").read_text())
+
+
+def test_the_worker_bounds_are_the_kit_schema_bounds():
+    from bench_worker.session import CHANNEL_BOUNDS
+    props = SCHEMA["properties"]["channel"]["properties"]
+    assert set(CHANNEL_BOUNDS) == {"watchdogTicks", "quickStopRestRadS", "quickStopHoldMs", "wkcErrorCyclesToLoss", "enableTimeoutTicks"}
+    for key, (lo, hi, lo_open) in CHANNEL_BOUNDS.items():
+        p = props[key]
+        assert (p.get("exclusiveMinimum") if lo_open else p.get("minimum")) == lo and p["maximum"] == hi, key
+
+
+@pytest.mark.parametrize("key,value", [("watchdogTicks", 1), ("watchdogTicks", 11), ("watchdogTicks", 1_000_000), ("quickStopRestRadS", 0), ("quickStopRestRadS", 1000),
+                                       ("quickStopHoldMs", 19), ("quickStopHoldMs", 4001), ("wkcErrorCyclesToLoss", 0), ("wkcErrorCyclesToLoss", 26),
+                                       ("enableTimeoutTicks", 9), ("enableTimeoutTicks", 501), ("watchdogTicks", None), ("quickStopHoldMs", "2000"), ("enableTimeoutTicks", 10.5)])
+def test_a_channel_knob_out_of_bounds_is_refused_before_the_bus_is_touched(key, value):
+    k = kit()
+    k["channel"][key] = value
+    bus = SimBus(k)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, bus, read_only=False)
+    assert e.value.code == "BENCH_KIT_INVALID" and key in e.value.detail and bus.cycle == 0
+
+
+@pytest.mark.parametrize("key,value", [("watchdogTicks", 2), ("watchdogTicks", 10), ("quickStopRestRadS", 0.5), ("quickStopHoldMs", 20), ("quickStopHoldMs", 4000),
+                                       ("wkcErrorCyclesToLoss", 25), ("enableTimeoutTicks", 10), ("enableTimeoutTicks", 500)])
+def test_a_channel_knob_on_its_bound_is_taken(key, value):
+    k = kit()
+    k["channel"][key] = value
+    BenchSession(k, SimBus(k), read_only=False)
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_the_worker_process_refuses_a_kit_with_a_knob_out_of_bounds_and_exits_2_without_answering(tmp_path, role):
+    k = kit()
+    k["channel"]["quickStopRestRadS"] = 1000
+    p = tmp_path / "kit.json"
+    p.write_text(json.dumps(k))
+    out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
+    assert out.returncode == 2 and out.stdout == "" and "quickStopRestRadS" in out.stderr

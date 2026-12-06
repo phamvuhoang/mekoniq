@@ -128,7 +128,7 @@ Exit 0: mọi case `tested`. Exit 1: bị từ chối hoặc thất bại lúc c
 | Mã | Ý nghĩa | Việc phải làm |
 |---|---|---|
 | `MISSING_OPTION`, `INVALID_OPTION` | Thiếu tùy chọn bắt buộc, hoặc tùy chọn không có (không có `--yes`, `--force`, `--no-arm`, `--skip-identity`) | Sửa dòng lệnh |
-| `BENCH_KIT_INVALID`, `BENCH_POLICY_INVALID`, `BENCH_SESSION_INVALID` | File không đúng schema hoặc digest không khớp | Sửa file; kit và policy phải niêm phong lại bằng revision mới |
+| `BENCH_KIT_INVALID`, `BENCH_POLICY_INVALID`, `BENCH_SESSION_INVALID` | File không đúng schema hoặc digest không khớp. Với kit, gồm cả một tham số `channel` ngoài cận: `watchdogTicks` 2–10 nhịp, `quickStopRestRadS` lớn hơn 0 và tối đa 0,5 rad/s, `quickStopHoldMs` 20–4000 ms, `wkcErrorCyclesToLoss` 1–200 chu kỳ và không quá `watchdogTicks × 20 ms` (`KIT_CHANNEL_WKC_AFTER_WATCHDOG`), `enableTimeoutTicks` 10–500 nhịp. Worker kiểm lại các cận này trước khi mở bus và thoát 2 | Sửa file; kit và policy phải niêm phong lại bằng revision mới |
 | `BENCH_BUS_MISMATCH` | `--bus` khác `bus.backend` của kit | Bỏ `--bus` hoặc dùng đúng kit |
 | `BENCH_BUS_UNAVAILABLE` | Kit `soem`: bus thật chưa có | Chờ buổi phần cứng đầu |
 | `OUT_EXISTS` | Thư mục kết quả đã có | Chọn thư mục mới, hoặc `--from` để chạy tiếp |

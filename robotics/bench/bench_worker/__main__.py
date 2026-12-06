@@ -95,6 +95,10 @@ def main(argv=None):
     if kit["bus"]["backend"] != args.bus:
         print(f"bench_worker: the kit's bus backend is {kit['bus']['backend']!r}, not {args.bus!r}", file=sys.stderr)
         return 2
+    from . import channel_problems                          # P4: both roles refuse a kit whose channel knobs are out of bounds, before any bus or port
+    if problems := channel_problems(kit):
+        print(f"bench_worker: BENCH_KIT_INVALID {'; '.join(problems)}", file=sys.stderr)
+        return 2
     if args.role == "sensors":
         from .sensor_session import SensorSession
         return serve(SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only), args.session_id)

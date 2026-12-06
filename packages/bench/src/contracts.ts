@@ -100,6 +100,10 @@ function kitRules(k:BenchKitV1):Problem[]{
   if(noTx.length)out.push(problem('KIT_PDO_TX_INCOMPLETE',`${base}/pdo/tx`,`missing ${noTx.join(', ')}`));
   a.sdoWrites.forEach((w,j)=>{if(sdoForbidden(w.object))out.push(problem('KIT_SDO_FORBIDDEN',`${base}/sdoWrites/${j}/object`,w.object));});
  });
+ // P4: the fixed bounds of the channel knobs are in the schema (the worker holds the same, CHANNEL_BOUNDS); this one depends on the bus cycle: a lost feedback is
+ // declared no later than a lost command stream (worker default wkcErrorCyclesToLoss 5)
+ const wkc=k.channel.wkcErrorCyclesToLoss??5;
+ if(wkc*k.bus.cycleMs>k.channel.watchdogTicks*20)out.push(problem('KIT_CHANNEL_WKC_AFTER_WATCHDOG','/channel/wkcErrorCyclesToLoss',`${wkc} cycles x ${k.bus.cycleMs} ms > watchdogTicks ${k.channel.watchdogTicks} x 20 ms`));
  for(const key of Object.keys(BENCH_CEILINGS) as (keyof typeof BENCH_CEILINGS)[])if(k.limits[key]>BENCH_CEILINGS[key])out.push(problem('KIT_LIMIT_ABOVE_CEILING',`/limits/${key}`,`${k.limits[key]} > ${BENCH_CEILINGS[key]}`));
  return out;
 }
