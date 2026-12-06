@@ -101,11 +101,14 @@ const fitted=async(dir)=>{
 };
 if(command==='fit'){
  need('manifest','survey','marks','slice','based-on');const x=await fitted(null);stopOnBlocking([...x.issues,...x.marksIssues]);
- // the scale is judged by the distances alone; a frame that does not fit (a mirrored scan, RF2) is reported here and refused by build --stage draft
+ // the scale is judged by the distances alone; a frame that does not fit (a mirrored scan, RF2) is printed with the scale and the CLI exits 2, as build --stage draft does
  const fit=attempt(()=>F.fitScale(x.survey,x.marksDoc,x.manifest.declared));let frame=null,frameRefused=null;try{frame=F.registerFrame(x.marksDoc,fit);}catch(e){frameRefused=e.message;}
- const out={fit,frame,frameRefused,layout:frame?F.layoutIssues(x.survey,x.marksDoc,frame,x.base.levels[0].outline):[]};if(o.out)await writeNew(o.out,out);console.log(JSON.stringify(out));process.exit(0);
+ const out={fit,frame,frameRefused,layout:frame?F.layoutIssues(x.survey,x.marksDoc,frame,x.base.levels[0].outline):[]};if(o.out)await writeNew(o.out,out);console.log(JSON.stringify(out));
+ if(frameRefused){console.error(`REFUSED ${frameRefused}`);process.exit(2);}                                       // the scale stays printed for diagnosis; a refused frame is a refusal
+ process.exit(0);
 }
 const R=await tsImport(join(root,'packages/lab-runtime/src/venue/capture/revision.ts'),import.meta.url);
+const V=await tsImport(join(root,'packages/lab-runtime/src/venue/contracts.ts'),import.meta.url);
 if(command==='build'&&o.stage==='draft'){
  need('manifest','survey','marks','slice','dir','based-on','out');
  const x=await fitted(o.dir);stopOnBlocking([...x.issues,...x.marksIssues]);
@@ -121,9 +124,13 @@ if(command==='build'&&o.stage==='draft'){
   const f=x.manifest.files[0].path;parametric=JSON.parse((await readFile(join(await realpath(o.dir),f))).toString('utf8'));
   const p=C.validateCaptureParametric(parametric);if(p.length)refuse(`CAPTURE_PARAMETRIC_INVALID ${p[0].path} ${p[0].detail}`);
  }
- const surveyBytes=(await readFile(o.survey)).length;
- const draft=attempt(()=>R.buildDraft({base:x.base,manifest:x.manifest,survey:x.survey,surveyBytes,fit,frame,slice,parametric,lockDigest:slice?.tool.lockDigest??'',issues:[...x.issues,...x.marksIssues,...layout]}));
- await writeNew(join(o.out,'observed-draft.json'),draft);print(draft.issues.map(i=>({...i,subject:null})));console.log(`observed-draft ${draft.digest}`);process.exit(0);
+ const surveyBytes=(await readFile(o.survey)).length,lock=slice?.tool.lockDigest??await lockDigest();   // a parametric source has no slice: the lock of the repo's capture tool
+ const draft=attempt(()=>R.buildDraft({base:x.base,manifest:x.manifest,survey:x.survey,surveyBytes,fit,frame,slice,parametric,lockDigest:lock,issues:[...x.issues,...x.marksIssues,...layout]}));
+ await writeNew(join(o.out,'observed-draft.json'),draft);print(draft.issues.map(i=>({...i,subject:null})));console.log(`observed-draft ${draft.digest}`);
+ // read the file back: a draft is blocked by design (P19: untraced, and a parametric draft may carry provisional geometry that the tracing replaces), so it fails here
+ // only when the file itself is not a valid, sealed venue document; build --stage final gates on the full admission
+ const extra=V.admitVenue(await json(join(o.out,'observed-draft.json'))).issues.filter(i=>i.code==='VENUE_SCHEMA_INVALID'||i.code==='VENUE_DIGEST_MISMATCH');
+ for(const i of extra)console.log(`BLOCKING ${i.code} ${i.path} ${i.detail}`);process.exit(extra.length?1:0);
 }
 if(command==='build'&&o.stage==='final'){
  need('draft-dir','traced','survey','based-on','out');
@@ -131,7 +138,10 @@ if(command==='build'&&o.stage==='final'){
  const traced=await json(o.traced),base=await json(o['based-on']),survey=await json(o.survey);
  const f=attempt(()=>R.finalizeObserved({draft,traced,base,survey,slice}));
  await writeNew(o.out,f.venue);print(f.issues);for(const a of f.answered)console.log(`ANSWER ${a.distanceId} ${a.key} -> ${a.elementId??'unchanged'}`);
- console.log(`observed ${f.venue.digest} untraced ${f.untraced.cells}`);process.exit(f.venue.issues.some(i=>i.severity==='blocking')?1:0);
+ console.log(`observed ${f.venue.digest} untraced ${f.untraced.cells}`);
+ // the written file is read back and admitted: written to be looked at even when blocked (P19), the exit code is the admission
+ const a=V.admitVenue(await json(o.out));for(const i of a.issues.filter(i=>i.severity==='blocking'&&!f.issues.some(d=>d.code===i.code)))console.log(`BLOCKING ${i.code} ${i.path} ${i.detail}`);
+ process.exit(a.ok?0:1);
 }
 if(command==='build')usage('STAGE_REQUIRED');
 const P=await tsImport(join(root,'packages/lab-runtime/src/venue/capture/report.ts'),import.meta.url);
