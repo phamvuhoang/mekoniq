@@ -62,6 +62,24 @@ describe('bench kit',()=>{
  it('simSlave with the soem backend is refused',()=>{expect(codes(variant(k=>{k.bus.backend='soem';k.bus.interface='eth0';}))).toEqual(['KIT_SIM_SLAVE_FORBIDDEN']);});
 });
 
+// P7 (plan 02): identity fields are 0x and 8 hex digits (revision may be null); a soem kit names the interface it opens.
+describe('bench kit identity fields and the soem interface (P7)',()=>{
+ it.each([['vendorId','53494D00'],['vendorId','0x53494D'],['productCode','1'],['productCode','0x0000000G'],['revision','0x1'],['revision','1']] as const)('expect.%s %s is SCHEMA_INVALID',(f,v)=>{
+  const r=validateBenchKit(variant(k=>{(k.axes as {expect:Record<string,unknown>}[])[1]!.expect[f]=v;}));
+  expect(r.ok).toBe(false);if(!r.ok)expect(r.problems.map(p=>[p.code,p.path])).toContainEqual(['SCHEMA_INVALID',`/axes/1/expect/${f}`]);
+ });
+ it('lower-case hex and a null or 8-digit revision are valid',()=>{
+  expect(codes(variant(k=>{Object.assign((k.axes as {expect:Record<string,unknown>}[])[0]!.expect,{vendorId:'0x53494d00',revision:'0x00000001'});}))).toEqual([]);
+ });
+ it('soem without an interface is SCHEMA_INVALID at /bus/interface; with one it is valid; sim needs none',()=>{
+  const r=validateBenchKit(variant(k=>{Object.assign(k.bus as object,{backend:'soem',interface:null});delete k.simSlave;}));
+  expect(r.ok).toBe(false);if(!r.ok)expect(r.problems.map(p=>p.path)).toContain('/bus/interface');
+  expect(codes(variant(k=>{Object.assign(k.bus as object,{backend:'soem',interface:''});delete k.simSlave;}))).not.toEqual([]);
+  expect(codes(variant(k=>{Object.assign(k.bus as object,{backend:'soem',interface:'enp3s0'});delete k.simSlave;}))).toEqual([]);   // a soem kit has no simulated slave
+  expect(codes(dc)).toEqual([]);
+ });
+});
+
 describe('bench session',()=>{
  const session:BenchSessionV1={schemaVersion:1,documentType:'bench-session',operator:'op',observer:null,location:'bench',startedAt:'2026-11-26T09:00:00Z',declarations:{estopCutsMotorPower:true,estopTestedToday:true,motorsClamped:true,shaftLoad:'bare',powerWiredBy:'An',mainsQualified:null,readManualSections:['3.2']},instruments:[]};
  const edit=(d:Partial<BenchSessionV1['declarations']>)=>({...session,declarations:{...session.declarations,...d}});

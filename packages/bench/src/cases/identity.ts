@@ -31,7 +31,9 @@ export function simDescriptions(kit:BenchKitV1,kitPath:string):Record<string,Des
  return Object.fromEntries(kit.axes.map(a=>[a.axisId,d]));
 }
 
-const verdict=(failed:string[],missing:string[],observed?:Record<string,string>):CaseVerdict=>failed.length?{status:'failed',reason:failed[0]!,measurements:[]}
+// a failed verdict keeps what was read (P7: a firmware row is contradicted only with the firmware KID02 read for that device)
+const seen=(o?:Record<string,string>)=>o&&Object.keys(o).length?{observed:o}:{};
+const verdict=(failed:string[],missing:string[],observed?:Record<string,string>):CaseVerdict=>failed.length?{status:'failed',reason:failed[0]!,measurements:[],...seen(observed)}
  :missing.length?{status:'not_run',reason:missing[0]!,measurements:[]}:{status:'tested',reason:null,measurements:[],...observed?{observed}:{}};
 /** A read-only case: every kit axis with the slave found at its position and its summary; problems are collected, a contradiction wins over a missing read. */
 function idCase(id:string,needsDescription:boolean,judge:(a:Axis,s:ScanSlave,d:DescriptionSummary|undefined,out:{failed:string[];missing:string[];observed:Record<string,string>},t:CaseTrace,kit:BenchKitV1)=>void):BenchCase{
@@ -48,7 +50,19 @@ function idCase(id:string,needsDescription:boolean,judge:(a:Axis,s:ScanSlave,d:D
  }};
 }
 
-/** Slave count and order; vendor, product and revision against the kit's `expect` and the summary; a serial on every slave, none twice; the firmware string (observed). */
+/** Why `o` was not read on `s`, for a reason: ' (<code> <detail>)' when the slave refused the read (P7), '' when it was not asked. */
+const why=(s:ScanSlave,o:string)=>s.readErrors?.[o]?` (${s.readErrors[o]})`:'';
+/** P7: where KID02 files an axis's firmware: /devices/<drive device id> of the kit's electrical design (the R5 checklist path), or /axes/<axisId> when the kit names no
+ * design (an axis id is never passed off as a device id). A kit with a design and no map in the trace is not judged; an axis the design does not have fails. */
+const firmwarePath=(a:Axis,t:CaseTrace,kit:BenchKitV1,out:{failed:string[];missing:string[]}):string|null=>{
+ if(!kit.electricalDesign)return `/axes/${a.axisId}`;
+ if(!t.deviceIds){out.missing.push(`ELECTRICAL_DESIGN_NOT_LOADED ${a.axisId}`);return null;}
+ const id=t.deviceIds[a.axisId];
+ if(!id){out.failed.push(`AXIS_NOT_IN_ELECTRICAL_DESIGN ${a.axisId}`);return null;}
+ return `/devices/${id}`;
+};
+/** Slave count and order; vendor, product and revision against the kit's `expect` and the summary; a serial on every slave, none twice; the firmware string (observed
+ * under the electrical design's device id; two axes of one drive must read the same firmware). */
 const KID02=idCase('KID02',true,(a,s,d,out,t,kit)=>{
  const f=out.failed;
  if(a===kit.axes[0]){
@@ -59,8 +73,10 @@ const KID02=idCase('KID02',true,(a,s,d,out,t,kit)=>{
  for(const k of ['vendorId','productCode','revision'] as const)if(a.expect[k]!==null&&num(s[k])!==num(a.expect[k]))f.push(`IDENTITY_MISMATCH ${a.axisId} ${k}`);
  for(const k of ['vendorId','productCode','revision'] as const)if(num(s[k])!==num(d![k]))f.push(`DESCRIPTION_MISMATCH ${a.axisId} ${k}`);
  if(!s.serial)f.push(`SERIAL_MISSING ${a.axisId}`);
- const fw=s.strings?.['100A:00'];
- if(fw)out.observed[`/devices/${a.axisId}`]=fw;else out.missing.push(`FIRMWARE_NOT_READ ${a.axisId}`);
+ const fw=s.strings?.['100A:00'],path=firmwarePath(a,t,kit,out);
+ if(!fw)out.missing.push(`FIRMWARE_NOT_READ ${a.axisId}${why(s,'100A:00')}`);
+ else if(path&&out.observed[path]!==undefined&&out.observed[path]!==fw)f.push(`FIRMWARE_CONFLICT ${path.slice('/devices/'.length)}`);
+ else if(path)out.observed[path]=fw;
 });
 
 /** Every object the kit relies on was read on the bus and is in the summary with the access and PDO mapping the kit uses it for. */
@@ -69,7 +85,7 @@ const KID03=idCase('KID03',true,(a,s,d,out)=>{
  const rx=new Set(a.pdo.rx.map(up)),tx=new Set(a.pdo.tx.map(up)),sdo=new Set(a.sdoWrites.map(w=>up(w.object)));
  for(const o of reliedObjects(a)){
   const e=desc.get(o);
-  if(!Object.hasOwn(s.objects,o))out.missing.push(`OBJECT_NOT_READ ${a.axisId} ${o}`);
+  if(!Object.hasOwn(s.objects,o))out.missing.push(`OBJECT_NOT_READ ${a.axisId} ${o}${why(s,o)}`);
   if(!e){out.failed.push(`OBJECT_NOT_IN_DESCRIPTION ${a.axisId} ${o}`);continue;}
   if(rx.has(o)&&(!e.pdoMappable||e.access==='ro'))out.failed.push(`RX_NOT_MAPPABLE ${a.axisId} ${o}`);
   if(tx.has(o)&&!e.pdoMappable)out.failed.push(`TX_NOT_MAPPABLE ${a.axisId} ${o}`);

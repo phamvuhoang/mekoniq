@@ -1,5 +1,8 @@
 """MEKONIQ bench worker: the only process that opens the bus (spec B1 §3). Standard library only."""
+import hashlib
 import math
+import re
+from pathlib import Path
 
 
 class BenchError(Exception):
@@ -16,6 +19,30 @@ CHANNEL_DEFAULTS = {"quickStopRestRadS": 0.05, "quickStopHoldMs": 2000, "wkcErro
 # the worker refuses a kit outside them before it touches the bus, whoever admitted it. Plus wkcErrorCyclesToLoss x cycleMs <= watchdogTicks x 20 ms.
 CHANNEL_BOUNDS = {"watchdogTicks": (2, 10, False), "quickStopRestRadS": (0, 0.5, True), "quickStopHoldMs": (20, 4000, False),
                   "wkcErrorCyclesToLoss": (1, 200, False), "enableTimeoutTicks": (10, 500, False)}
+
+
+# P7: the lock the bench venv is installed from (runbook: pip install --require-hashes -r robotics/bench/requirements.lock); describe reports its sha256 in both roles
+LOCK_FILE = Path(__file__).resolve().parents[1] / "requirements.lock"
+
+
+def lock_digest():
+    """sha256 of the lock file's bytes; None only when the file is absent."""
+    try:
+        return hashlib.sha256(LOCK_FILE.read_bytes()).hexdigest()
+    except FileNotFoundError:
+        return None
+
+
+IDENTITY_HEX = re.compile(r"0x[0-9A-Fa-f]{8}")   # the kit schema's pattern for axes[].expect vendorId, productCode and revision
+
+
+def kit_problems(kit):
+    """P7 (the kit schema's rules, for a worker called without the TS client): identity fields 0x + 8 hex digits, a soem kit names its interface; then the channel."""
+    out = [f"axes[{i}].expect.{k} {v!r} is not 0x and 8 hex digits" for i, a in enumerate(kit["axes"]) for k, v in a["expect"].items()
+           if not (k == "revision" and v is None) and not (isinstance(v, str) and IDENTITY_HEX.fullmatch(v))]
+    if kit["bus"]["backend"] == "soem" and not (isinstance(kit["bus"]["interface"], str) and kit["bus"]["interface"]):
+        out.append("bus.interface is required on soem (the NIC the worker opens)")
+    return out + channel_problems(kit)
 
 
 def channel_problems(kit):

@@ -28,6 +28,8 @@ export interface RunContext{
  objects?:Record<string,Record<string,number>>;
  /** Identity runs: the whole scan and each axis's description summary, copied into every trace (KID02–KID05 judge them). */
  scan?:CaseTrace['scan'];descriptions?:Record<string,DescriptionSummary>;
+ /** P7: axisId -> drive device id of the kit's electrical design (the CLI reads the design); KID02 files the firmware under it. */
+ deviceIds?:Record<string,string>;
  /** Set, never cleared, when a case ended abnormally: the run is no longer armed and the suite must stop (BK-D11). */
  disarmed?:boolean;
  /** How many torque cases this run holds (the suite runner knows it): the arming question says that many follow without a pause. Text only. */
@@ -87,6 +89,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  if(ctx.objects)trace.objects=ctx.objects;
  if(ctx.scan)trace.scan=ctx.scan;
  if(ctx.descriptions)trace.descriptions=ctx.descriptions;
+ if(ctx.deviceIds)trace.deviceIds=ctx.deviceIds;
  if(s.meta)trace.meta=s.meta;
  const t0=worker.tick,start=clock.nowNs(),expected=new Set<string>(s.expectedFaults??[]);
  let k=0,stepped=false,fb:DriveFeedbackV1[]=[],vendor:BenchTickRecord['vendor']=[],reason:string|null=null,scriptError:string|null=null,sensorError:string|null=null;

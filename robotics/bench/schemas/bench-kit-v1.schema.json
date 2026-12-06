@@ -130,7 +130,24 @@
         "cycleMs",
         "sync",
         "mode"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "backend": {
+            "const": "soem"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "interface": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "description": "P7: a soem kit names the NIC the worker opens"
+      }
     },
     "simSlave": {
       "type": "object",
@@ -197,20 +214,20 @@
             "properties": {
               "vendorId": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 200
+                "pattern": "^0x[0-9A-Fa-f]{8}$",
+                "description": "P7: 0x and 8 hex digits, as scan reports it (the case of the digits is free)"
               },
               "productCode": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 200
+                "pattern": "^0x[0-9A-Fa-f]{8}$",
+                "description": "P7: 0x and 8 hex digits, as scan reports it (the case of the digits is free)"
               },
               "revision": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                    "pattern": "^0x[0-9A-Fa-f]{8}$",
+                    "description": "P7: 0x and 8 hex digits, as scan reports it (the case of the digits is free)"
                   },
                   {
                     "type": "null"

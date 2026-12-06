@@ -34,7 +34,7 @@ import threading
 import time
 from collections import deque
 
-from . import CHANNEL_BOUNDS, CHANNEL_DEFAULTS, BenchError, channel_problems  # noqa: F401  CHANNEL_BOUNDS: the tests read it here
+from . import CHANNEL_BOUNDS, CHANNEL_DEFAULTS, BenchError, kit_problems, lock_digest  # noqa: F401  CHANNEL_BOUNDS: the tests read it here
 
 
 class WorkerFatal(BenchError):
@@ -50,7 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.5.0"   # the bench record carries it (worker.version); bump on any change of behaviour
+WORKER_VERSION = "1.6.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF
@@ -85,7 +85,7 @@ class BenchSession:
         self.kit_sha256 = kit_sha256                         # P5: the hash __main__ checked (None in-process, where no file was read)
         self.axes = kit["axes"]
         self.n = len(self.axes)
-        if problems := channel_problems(kit):
+        if problems := kit_problems(kit):
             raise BenchError("BENCH_KIT_INVALID", "; ".join(problems))
         b, lim, ch = kit["bus"], kit["limits"], kit["channel"]
         self.cycle_ms, self.cpt = b["cycleMs"], 20 // b["cycleMs"]
@@ -127,8 +127,8 @@ class BenchSession:
 
     def _describe(self, payload):
         return {"protocol": "mekoniq-bench/1", "role": "bus", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"], "kitSha256": self.kit_sha256,
-                "readOnly": self.read_only, "phase": self.phase, "lockDigest": None,
-                "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None}   # ponytail: no lock file before .venv-bench exists (K08); then its sha256
+                "readOnly": self.read_only, "phase": self.phase, "lockDigest": lock_digest(),
+                "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None}   # P7: the lock's bytes; pysoem: K08 reports the imported version
 
     def _open(self, payload):
         self.phase = "open"
@@ -138,6 +138,18 @@ class BenchSession:
     def _read_map(self, pos, idx):
         n = self.bus.sdo_read(pos, f"{idx}:00", 1)
         return [f"{v >> 16:04X}:{v >> 8 & 0xFF:02X}" for v in (self.bus.sdo_read(pos, f"{idx}:{k:02X}", 4) for k in range(1, n + 1))]
+
+    def _reads(self, pos, objects, strings):
+        """P7: every requested read on one slave; a read the slave aborts is that object's error (readErrors), the others are kept."""
+        # ponytail: 4-byte reads; SoemBus (K08) sizes and signs each object from the device profile
+        out, errors = {"objects": {}, "strings": {}}, {}
+        for key, objs, read in (("objects", objects, lambda o: self.bus.sdo_read(pos, o, 4)), ("strings", strings, lambda o: self.bus.sdo_read_string(pos, o))):
+            for o in objs:
+                try:
+                    out[key][o] = read(o)
+                except BenchError as e:
+                    errors[o] = f"{e.code} {e.detail}"[:300]
+        return out | ({"readErrors": errors} if errors else {})
 
     def _scan(self, payload):
         # read by SDO on every slave, e.g. 605A:00 for KCF05, and visible strings such as 100A:00 (firmware) for KID02; reading is allowed in read-only mode
@@ -157,9 +169,7 @@ class BenchSession:
             ok = ok and match
             out.append(s | {"vendorId": _hex(s["vendorId"]), "productCode": _hex(s["productCode"]), "axisId": a and a["axisId"], "identityMatches": match,
                             "rxPdo": self._read_map(s["position"], "1600"), "txPdo": self._read_map(s["position"], "1A00"),
-                            # ponytail: 4-byte reads; SoemBus (K08) sizes and signs each object from the device profile
-                            "objects": {o: self.bus.sdo_read(s["position"], o, 4) for o in objects},
-                            "strings": {o: self.bus.sdo_read_string(s["position"], o) for o in strings}})
+                            **self._reads(s["position"], objects, strings)})
         self.identity_ok, self.phase = ok, "scanned"
         return {"slaves": out}
 

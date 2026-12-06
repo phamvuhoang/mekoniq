@@ -39,12 +39,16 @@ export const BENCH_DEVIATIONS:BenchRecordV1['deviations']=[
 /** What every part keeps of its session (`<part>/<part>.json`): host and worker identity (node:os and the worker's describe), what `scan` read on every slave
  * (vendorId, productCode, revision, serial, name, axisId, default PDO maps, requested objects), and the R5 checklist rows of the kit for closuresFor. */
 export type SessionExtra={host:Omit<HostIdentity,'testLevel'>;worker:Omit<WorkerIdentity,'busBackend'>;checks:{ruleId:string;path:string;detail:string}[];
- slaves:{position:number;axisId:string;vendorId:string;productCode:string;revision:number|string;serial:string;name:string;rxPdo:string[];txPdo:string[];objects:Record<string,number>}[]};
+ slaves:{position:number;axisId:string;vendorId:string;productCode:string;revision:number|string;serial:string;name:string;rxPdo:string[];txPdo:string[];objects:Record<string,number>;
+  strings?:Record<string,string>;readErrors?:Record<string,string>}[];
+ /** P7, identity part: axisId -> drive device id of the kit's electrical design (cli-flow electricalDeviceIds); absent when the kit names none. */
+ deviceIds?:Record<string,string>};
 const str=(x:unknown):x is string=>typeof x==='string';
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 /** The shape derive relies on; anything else in a stored `<part>.json` is RECORD_SCHEMA_INVALID. */
 const extraOk=(x:unknown):x is SessionExtra=>obj(x)&&obj(x.host)&&obj(x.worker)&&Array.isArray(x.checks)&&x.checks.every(c=>obj(c)&&str(c.ruleId)&&str(c.path)&&str(c.detail))
- &&Array.isArray(x.slaves)&&x.slaves.every(v=>obj(v)&&str(v.serial)&&str(v.axisId)&&str(v.vendorId)&&str(v.productCode)&&(str(v.revision)||typeof v.revision==='number'));
+ &&Array.isArray(x.slaves)&&x.slaves.every(v=>obj(v)&&str(v.serial)&&str(v.axisId)&&str(v.vendorId)&&str(v.productCode)&&(str(v.revision)||typeof v.revision==='number')
+  &&(v.strings===undefined||obj(v.strings)&&Object.values(v.strings).every(str)))&&(x.deviceIds===undefined||obj(x.deviceIds)&&Object.values(x.deviceIds).every(str));
 export function sessionExtra(describe:Record<string,unknown>,scan:Record<string,unknown>,checks:SessionExtra['checks']=[]):SessionExtra{
  const s=(x:unknown)=>typeof x==='string'&&x?x:null;   // nicDriver, nicMacSha256, pysoem: null on the simulated bus; lockDigest null until a lock file exists
  return {host:{os:platform(),kernel:`${release()} ${version()}`.slice(0,200),cpu:cpus()[0]?.model||'unknown',nicDriver:s(describe.nicDriver),nicMacSha256:s(describe.nicMacSha256),
@@ -159,7 +163,9 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
  const testLevel=kit.bus.backend==='sim'?'protocol_double' as const:'hardware' as const;   // derived from the sealed kit, never declared
  return {issues,notes,fields:{host:{...identity.host,testLevel},worker:{...identity.worker,busBackend:kit.bus.backend},kit:{id:kit.id,revision:kit.revision,digest:kit.digest},parts,
   policyDigest:policy.digest,conditions:{shaftLoad:loads.conformance??loads.measure??loads.identity??'bare',busMode:kit.bus.mode,cycleMs:kit.bus.cycleMs,sync:kit.bus.sync},
-  devices:identity.slaves.map(s=>({deviceId:s.axisId,profileId:kit.axes.find(a=>a.axisId===s.axisId)?.profile.id??'',vendorId:s.vendorId,productCode:s.productCode,revision:String(s.revision),serial:s.serial,firmware:null})),
+  // P7: the design's device id when the kit names a design (else the axis id), and the firmware string scan read (1 slave per axis on the bench)
+  devices:identity.slaves.map(s=>({deviceId:identity!.deviceIds?.[s.axisId]??s.axisId,profileId:kit.axes.find(a=>a.axisId===s.axisId)?.profile.id??'',vendorId:s.vendorId,productCode:s.productCode,
+   revision:String(s.revision),serial:s.serial,firmware:s.strings?.['100A:00']||null})),
   deviations:BENCH_DEVIATIONS,cases,gates:Object.fromEntries(HARDWARE_GATES_BENCH.map(g=>[g,{status:gateStatus(g,cases,{testLevel}),accepted:false as const}])),
   closures:closuresFor(identity.checks,verdicts,kit),measurements,
   externalGates:{'G-SAFE1':{status:'blocked_external',accepted:false}}}};

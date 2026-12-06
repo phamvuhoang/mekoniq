@@ -25,6 +25,7 @@ It is configured only through the kit's `simSlave` object (ruling R4); every kno
                               inject_error {position, code} | force_velocity {position, rawVelocity|null} | wkc_loss {cycles} | cut_power {logic: bool}
                               | restore_power {} (motor power only) | bus_error {exchanges} (the next n exchanges raise BENCH_SYNC_LOST, as a lost
                               frame on a real bus would)
+    sdoAbort            []    [{position, object}]: that slave aborts the SDO read of that object (P7: scan keeps it as the object's readErrors entry)
 
 The same knobs are Python attributes/methods for the bench's own tests (`writes`, `corrupt_readback`, `inject_error`, `force_velocity`, `wkc_loss`, `cut_power`);
 the events call those methods, so both routes share one implementation. All numbers are `assumed`.
@@ -89,11 +90,17 @@ class SimBus:
         return [{"position": i, "vendorId": VENDOR_ID, "productCode": PRODUCT_CODE, "revision": 1, "serial": s.serial, "name": "MEKONIQ simulated CiA 402 slave"}
                 for i, s in enumerate(self.slaves, 1)]
 
+    def _abort(self, position, obj):
+        if {"position": position, "object": obj} in self.cfg.get("sdoAbort", []):   # P7: this slave aborts this read (a real drive: object does not exist)
+            raise BenchError("BENCH_SDO_ABORT", f"slave {position}: {obj} abort code 0x06020000 (object does not exist)")
+
     def sdo_read(self, position, obj, size):
+        self._abort(position, obj)
         v = self.slaves[position - 1].od.get(obj, 0)
         return v + 0x100 if obj == self.corrupt_readback else v
 
     def sdo_read_string(self, position, obj):
+        self._abort(position, obj)
         return self.cfg["strings"].get(obj, "")
 
     def sdo_write(self, position, obj, value, size):

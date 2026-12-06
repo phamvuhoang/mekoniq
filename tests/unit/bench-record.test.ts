@@ -226,7 +226,7 @@ describe('part provenance (P6)',()=>{
  it('what a part keeps: the source commit and tree state given, a digest of the machine, each worker as its describe said; the record carries it per part',()=>{
   const p=base().provenance;
   expect(p).toMatchObject({sourceCommit:'abc1234',sourceDirty:false});expect(p.machineSha256).toMatch(/^[0-9a-f]{64}$/);
-  expect(p.workers).toEqual([{role:'bus',protocol:'mekoniq-bench/1',version:identity.describe.version,backend:'sim',python:identity.describe.python,pysoem:null,lockSha256:null,
+  expect(p.workers).toEqual([{role:'bus',protocol:'mekoniq-bench/1',version:identity.describe.version,backend:'sim',python:identity.describe.python,pysoem:null,lockSha256:identity.describe.lockDigest,
    kitSha256:identity.describe.kitSha256}]);
   expect(record.parts.identity!.provenance).toEqual(JSON.parse(readFileSync(join(out,'identity/identity.json'),'utf8')).provenance);
   expect(record.parts.conformance!.provenance!.sourceCommit).toBe(record.sourceCommit);

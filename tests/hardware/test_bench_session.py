@@ -734,7 +734,7 @@ def test_a_lost_enable_latches_and_never_restarts_without_a_reset_edge(faults):
     assert states(r.until(lambda x: states(x) == ["enabled"] * 2, n=10)) == ["enabled"] * 2
 
 
-@pytest.mark.parametrize("rev,ok", [(None, True), ("1", True), ("0x00000001", True), ("2", False)])
+@pytest.mark.parametrize("rev,ok", [(None, True), ("0x00000001", True), ("0x00000002", False)])   # P7: "1" and "2" are no longer identity fields (0x + 8 hex)
 def test_identity_includes_the_revision_when_the_kit_expects_one(rev, ok):
     k = kit()
     k["axes"][0]["expect"]["revision"] = rev
@@ -1330,3 +1330,49 @@ def test_a_kit_file_with_a_nan_or_infinity_literal_is_refused_by_the_process_bef
     p = kit_text(tmp_path, f'"watchdogTicks": 5, "quickStopRestRadS": {literal}')
     out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
     assert out.returncode == 2 and out.stdout == "" and "BENCH_KIT_INVALID" in out.stderr
+
+
+# ---- P7 (plan 02): kit identity fields, the lock the worker runs on, one failed read is that object's ------------------------------------------------------------
+# vendorId, productCode and revision are 0x + 8 hex digits; a soem kit names its interface; describe reports the sha256 of robotics/bench/requirements.lock in both
+# roles (null only when the file is absent); a read that the slave aborts is kept as that object's error and every other read of the scan is kept.
+from bench_worker.sensor_session import SensorSession  # noqa: E402
+
+
+def test_describe_reports_the_sha256_of_the_lock_file_bytes_in_both_roles():
+    lock = hashlib.sha256((BENCH / "requirements.lock").read_bytes()).hexdigest()
+    assert Rig(upto=None).do("describe")["lockDigest"] == lock
+    assert SensorSession(kit(), str(FIX), read_only=True).handle("describe", {}, 0)["lockDigest"] == lock
+
+
+@pytest.mark.parametrize("field,value", [("vendorId", "53494D00"), ("vendorId", "0x53494D"), ("productCode", "1"), ("productCode", "0x0000000G"), ("revision", "0x1"),
+                                         ("revision", 1)])
+def test_an_identity_field_not_0x_and_8_hex_digits_is_refused_before_the_bus(field, value):
+    k = kit()
+    k["axes"][1]["expect"][field] = value
+    bus = SimBus(k)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, bus, read_only=True)
+    assert e.value.code == "BENCH_KIT_INVALID" and field in e.value.detail and bus.cycle == 0
+
+
+def test_lower_case_hex_and_a_null_revision_are_identity_fields_as_written():
+    k = kit()
+    k["axes"][0]["expect"].update(vendorId="0x53494d00", revision="0x00000001")
+    BenchSession(k, SimBus(k), read_only=True)
+
+
+def test_a_soem_kit_without_an_interface_is_refused_before_any_port():
+    k = kit()
+    k["bus"].update(backend="soem", interface=None)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, SimBus(k), read_only=True)
+    assert e.value.code == "BENCH_KIT_INVALID" and "interface" in e.value.detail
+
+
+def test_an_aborted_read_is_that_objects_error_and_the_rest_of_the_scan_is_kept():
+    r = Rig(kit(sdoAbort=[{"position": 2, "object": "6502:00"}, {"position": 2, "object": "100A:00"}]), read_only=True, upto="open")
+    left, right = r.do("scan", {"objects": ["6502:00", "605A:00"], "strings": ["100A:00", "1009:00"]})["slaves"]
+    assert left["objects"] == {"6502:00": 0x104, "605A:00": 2} and left["strings"] == {"100A:00": "SIM-FW 1.0.0", "1009:00": "SIM-HW 1"} and "readErrors" not in left
+    assert right["objects"] == {"605A:00": 2} and right["strings"] == {"1009:00": "SIM-HW 1"}
+    assert sorted(right["readErrors"]) == ["100A:00", "6502:00"] and right["readErrors"]["6502:00"].startswith("BENCH_SDO_ABORT")
+    assert r.s.phase == "scanned" and r.bus.writes == []

@@ -15,10 +15,14 @@ export interface ImuRow{tick:number;tMonoNs:number;sensorTime:number|null;accelM
 export interface CaseTrace{ticks:BenchTickRecord[];cycles:BenchCycleRow[];prompts:{id:string;answer:string}[];objects?:Record<string,Record<string,number>>;meta?:Record<string,unknown>;silence?:Record<string,unknown>;stop?:Record<string,unknown>;
  lidar?:(LidarFrameRow|LidarScanRow)[];imu?:ImuRow[];sensorDropped?:{lidarBytes:number;imuBytes:number};
  /** Identity runs (K07a): the whole `scan` result and the description summary of each axis (by axisId), what KID02–KID05 judge. */
- scan?:{slaves:ScanSlave[]};descriptions?:Record<string,DescriptionSummary>}
+ scan?:{slaves:ScanSlave[]};descriptions?:Record<string,DescriptionSummary>;
+ /** P7: axisId -> the drive's device id in the kit's electrical design (design.axes[].driveDeviceId); absent when the kit names no design. */
+ deviceIds?:Record<string,string>}
 /** One slave as `scan` read it (session.py _scan), before any write: identity, the PDO maps it booted with, the requested objects and visible strings. */
 export interface ScanSlave{position:number;vendorId:string;productCode:string;revision:number|string;serial:string;name:string;axisId:string|null;identityMatches:boolean;
- rxPdo:string[];txPdo:string[];objects:Record<string,number>;strings?:Record<string,string>}
+ rxPdo:string[];txPdo:string[];objects:Record<string,number>;strings?:Record<string,string>;
+ /** P7: each object (or string) whose read the slave refused, with the worker's code and detail; its other reads are kept. */
+ readErrors?:Record<string,string>}
 /** `observed`: what an identity case read, by checklist path (KID02: '/devices/drive-left' -> the firmware string); closuresFor copies it into the record. */
 export interface CaseVerdict{status:'tested'|'failed'|'not_run'|'unsupported_by_device';reason:string|null;measurements:Measurement[];observed?:Record<string,string>}
 export interface CaseScript{

@@ -53,6 +53,32 @@ describe('kit numbers as written (review 14fa96b8, P4)',()=>{
  },120_000);
 });
 
+// P7: the kit's identity fields and the soem interface are checked by the CLI before any worker; a kit on an electrical design files KID02's firmware under its device ids.
+describe('kit identity and electrical design through the CLI (P7)',()=>{
+ const variantFile=(edit:(k:BenchKitV1)=>void)=>{
+  const fx=fresh('fixtures');cpSync(FIXTURES,fx,{recursive:true});
+  const {digest:_,...k}=JSON.parse(readFileSync(KIT,'utf8')) as BenchKitV1;void _;edit(k as BenchKitV1);
+  const f=join(fx,'kit-p7.json');writeFileSync(f,JSON.stringify(sealBench<BenchKitV1>(k)));return f;
+ };
+ it('a vendorId not in hex, or soem without an interface: exit 2 BENCH_KIT_INVALID naming the field; soem with one passes the kit and stops at the bus',()=>{
+  let r=cli('bench',['identify','--kit',variantFile(k=>{k.axes[0]!.expect.vendorId='53494D00';}),'--policy',P,'--session',S,'--out',fresh('identity')]);
+  expect(r.status).toBe(2);expect(r.out).toMatch(/BENCH_KIT_INVALID .*\/axes\/0\/expect\/vendorId/);
+  r=cli('bench',['identify','--kit',variantFile(k=>{Object.assign(k.bus,{backend:'soem',interface:null});delete k.simSlave;}),'--policy',P,'--session',S,'--out',fresh('identity')]);
+  expect(r.status).toBe(2);expect(r.out).toMatch(/BENCH_KIT_INVALID .*\/bus\/interface/);
+  r=cli('bench',['identify','--kit',variantFile(k=>{Object.assign(k.bus,{backend:'soem',interface:'enp3s0'});delete k.simSlave;}),'--policy',P,'--session',S,'--out',fresh('identity')]);
+  expect(r.status).toBe(2);expect(r.out).toMatch(/BENCH_BUS_UNAVAILABLE/);expect(r.out).not.toMatch(/BENCH_KIT_INVALID/);
+ },120_000);
+ it('a kit on serve-hw-a-v1: identify exit 0, KID02 under /devices/drive-left and drive-right; another digest: refused before any worker',()=>{
+  const hw=JSON.parse(readFileSync(join(ROOT,'robotics/catalog/electrical/serve-hw-a-v1.json'),'utf8')) as {id:string;revision:number;digest:string},out=fresh('identity');
+  let r=cli('bench',['identify','--kit',variantFile(k=>{k.electricalDesign={id:hw.id,revision:hw.revision,digest:hw.digest};}),'--policy',P,'--session',S,'--out',out]);
+  expect(r.status,r.out).toBe(0);
+  const v=JSON.parse(readFileSync(join(out,'cases/KID02/case.json'),'utf8')) as {deviceIds?:Record<string,string>};
+  expect(v.deviceIds).toEqual({'amr-1/wheel-left':'drive-left','amr-1/wheel-right':'drive-right'});
+  r=cli('bench',['identify','--kit',variantFile(k=>{k.electricalDesign={id:hw.id,revision:hw.revision,digest:'0'.repeat(64)};}),'--policy',P,'--session',S,'--out',fresh('identity')]);
+  expect(r.status).toBe(1);expect(r.out).toMatch(/ELECTRICAL_DESIGN_MISMATCH/);expect(r.out).not.toMatch(/worker stopped/);
+ },120_000);
+});
+
 describe('a session on the simulated slave, end to end',()=>{
  it('identify, run one armed case, record-bench, verify: every hardware gate blocked_external, no G-KSW1, and the summary says it proves nothing about a drive',()=>{
   const conformance=fresh('conformance');

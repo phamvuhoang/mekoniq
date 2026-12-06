@@ -38,7 +38,7 @@ afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 /** A kit file (beside a copy of fixtures/bytes), the spawn the CLI would use, and what the flow did: spawned roles, ops sent, printed lines.
  * `serials` makes the worker's scan report other drives (as on real hardware, where the serials are not in the kit: same kit digest); `kitDigest` makes its describe
  * report another kit; `closeFails` makes close() reject after the worker stopped; `lostAt` / `abortAt` act on the n-th bus step. */
-function rig(kit=KIT,o:{source?:{sourceCommit:string|null;sourceDirty:boolean};serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
+function rig(kit=KIT,o:{lockDigest?:{bus?:string|null;sensors?:string|null};source?:{sourceCommit:string|null;sourceDirty:boolean};serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
  summary?:(s:{objects:{index:string}[]})=>void}={}){
  const d=fresh('rig');mkdirSync(d);cpSync(join(FIXTURES,'bytes'),join(d,'bytes'),{recursive:true});
  const kitPath=join(d,'kit.json'),workerPath=o.workerBytes?join(d,'kit-worker.json'):kitPath;
@@ -61,6 +61,7 @@ function rig(kit=KIT,o:{source?:{sourceCommit:string|null;sourceDirty:boolean};s
      if(a.ok&&op==='scan'&&o.serials)a.result={...a.result,slaves:(a.result!.slaves as ScanSlave[]).map((x,i)=>({...x,serial:o.serials![i]!}))};
      if(a.ok&&op==='describe'&&o.kitDigest)a.result={...a.result,kitDigest:o.kitDigest};
      if(a.ok&&op==='describe'&&o.kitSha256?.[role])a.result={...a.result,kitSha256:o.kitSha256[role]};
+     if(a.ok&&op==='describe'&&o.lockDigest&&Object.hasOwn(o.lockDigest,role))a.result={...a.result,lockDigest:o.lockDigest[role]};
      return a;
     });
    }};
@@ -444,4 +445,48 @@ describe('part provenance through the CLI flow (P6)',()=>{
   const r=rig();expect(await run(r.l,{identity,suite:'conformance',out:legacy,from:'KCF03'},r.io)).toBe(1);
   expect(r.calls).toEqual([]);expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED.*before P6/);
  },180_000);
+});
+
+// P7 (plan 02): the lock the worker reports is the lock file's sha256 (both roles); a kit on an electrical design carries its device ids into KID02 and the record;
+// a read the slave aborts keeps the rest of the scan.
+describe('lock, electrical design and per-object reads through the CLI flow (P7)',()=>{
+ const LOCK=createHash('sha256').update(readFileSync(new URL('../../robotics/bench/requirements.lock',import.meta.url))).digest('hex');
+ const HW_A=JSON.parse(readFileSync(new URL('../../robotics/catalog/electrical/serve-hw-a-v1.json',import.meta.url),'utf8')) as {id:string;revision:number;digest:string};
+ const reseal=(edit:(k:BenchKitV1)=>void)=>{const {digest:_,...k}=structuredClone(KIT);void _;edit(k as BenchKitV1);return sealBench<BenchKitV1>(k);};
+ it('describe reports the lock file\'s sha256; another lock in either role is BENCH_LOCK_CHANGED before the scan',async()=>{
+  const ok=rig(),out=fresh('identity');expect(await identify(ok.l,out,ok.io)).toBe(0);
+  expect((JSON.parse(readFileSync(join(out,'identity.json'),'utf8')) as {worker:{lockSha256:string}}).worker.lockSha256).toBe(LOCK);
+  for(const lockDigest of [{bus:'0'.repeat(64)},{bus:null}]){
+   const r=rig(KIT,{lockDigest});expect(await identify(r.l,fresh('identity'),r.io)).toBe(1);
+   expect(r.lines.join('\n')).toMatch(/BENCH_LOCK_CHANGED/);expect(r.ops).not.toContain('bus:scan');
+  }
+  const s=rig(SENSOR_KIT,{lockDigest:{sensors:'1'.repeat(64)}});expect(await sensors(s.l,{out:fresh('sensors'),only:SENSOR_CASES[0]!.id},s.io)).toBe(1);
+  expect(s.lines.join('\n')).toMatch(/BENCH_LOCK_CHANGED/);expect(s.ops).not.toContain('bus:start');
+ },120_000);
+ it('a kit on serve-hw-a-v1: KID02 under the drive ids, the record\'s devices carry them with the firmware; another digest is refused before any worker',async()=>{
+  const kit=reseal(k=>{k.electricalDesign={id:HW_A.id,revision:HW_A.revision,digest:HW_A.digest};}),r=rig(kit),identity=fresh('identity');
+  expect(await identify(r.l,identity,r.io)).toBe(0);
+  expect(r.lines.join('\n')).toMatch(/KID02 tested/);
+  const out=fresh('record'),rec=await assembleBenchRecord({identity},out,{candidateId:'p7',sourceCommit:'abc1234'});
+  expect(rec.devices.map(d=>[d.deviceId,d.firmware])).toEqual([['drive-left','SIM-FW 1.0.0'],['drive-right','SIM-FW 1.0.0']]);
+  expect(await verifyBenchRecord(out)).toEqual({ok:true,issues:[]});
+  const bad=rig(reseal(k=>{k.electricalDesign={id:HW_A.id,revision:HW_A.revision,digest:'0'.repeat(64)};}));
+  await expect(identify(bad.l,fresh('identity'),bad.io)).rejects.toMatchObject({code:'ELECTRICAL_DESIGN_MISMATCH'});expect(bad.calls).toEqual([]);
+  const unknown=rig(reseal(k=>{k.electricalDesign={id:'no-such-design',revision:1,digest:HW_A.digest};}));
+  await expect(identify(unknown.l,fresh('identity'),unknown.io)).rejects.toMatchObject({code:'ELECTRICAL_DESIGN_NOT_FOUND'});expect(unknown.calls).toEqual([]);
+ },120_000);
+ it('a kit without a design: the record\'s devices are the axes with their firmware, never a made-up device id',async()=>{
+  const r=rig(),identity=fresh('identity');expect(await identify(r.l,identity,r.io)).toBe(0);
+  const rec=await assembleBenchRecord({identity},fresh('record'),{candidateId:'p7',sourceCommit:'abc1234'});
+  expect(rec.devices.map(d=>[d.deviceId,d.firmware])).toEqual([['amr-1/wheel-left','SIM-FW 1.0.0'],['amr-1/wheel-right','SIM-FW 1.0.0']]);
+ },60_000);
+ it('slave 2 aborts two reads: identify writes the part with slave 1 complete and slave 2\'s errors; KID02/KID03 not_run naming them',async()=>{
+  const r=rig(reseal(k=>{k.simSlave!.sdoAbort=[{position:2,object:'100A:00'},{position:2,object:'6502:00'}];})),out=fresh('identity');
+  expect(await identify(r.l,out,r.io)).toBe(1);
+  const x=JSON.parse(readFileSync(join(out,'identity.json'),'utf8')) as {slaves:{readErrors?:Record<string,string>;objects:Record<string,number>}[]};
+  expect(x.slaves[0]!.readErrors).toBeUndefined();expect(Object.keys(x.slaves[1]!.readErrors!).sort()).toEqual(['100A:00','6502:00']);
+  expect(Object.hasOwn(x.slaves[1]!.objects,'6041:00')).toBe(true);
+  expect(r.lines.join('\n')).toMatch(/KID02 not_run FIRMWARE_NOT_READ amr-1\/wheel-right \(BENCH_SDO_ABORT/);
+  expect(r.lines.join('\n')).toMatch(/KID03 not_run OBJECT_NOT_READ amr-1\/wheel-right 6502:00 \(BENCH_SDO_ABORT/);
+ },60_000);
 });

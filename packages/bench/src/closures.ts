@@ -9,7 +9,9 @@ export const CLOSING_CASES:Readonly<Record<string,string>>={UNVERIFIED_FIRMWARE:
 export function closuresFor(checks:{ruleId:string;path:string;detail:string}[],results:Map<string,CaseVerdict>,_kit:BenchKitV1):BenchRecordV1['closures']{
  return checks.map(({ruleId,path})=>{
   const caseId=Object.hasOwn(CLOSING_CASES,ruleId)?CLOSING_CASES[ruleId]!:null,v=caseId?results.get(caseId):undefined;
-  const result=v?.status==='tested'?'confirmed':v?.status==='failed'?'contradicted':'not_measured';
+  // P7: a firmware row is settled only by what KID02 read for that device; a row it read nothing for (another device id, no design) stays not_measured
+  const read=ruleId!=='UNVERIFIED_FIRMWARE'||v?.observed?.[path]!==undefined;
+  const result=!read?'not_measured':v?.status==='tested'?'confirmed':v?.status==='failed'?'contradicted':'not_measured';
   return {ruleId,path,result,caseId,observed:result==='not_measured'?null:v?.observed?.[path]??null};
  });
 }

@@ -6,14 +6,16 @@
 import {existsSync,readFileSync,realpathSync} from 'node:fs';
 import {mkdir,readdir,rename,rm,writeFile} from 'node:fs/promises';
 import {dirname,join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
+import {electricalDigest,validateElectricalDesign,type ElectricalDesignV1} from '../../lab-runtime/src/engineering/electrical/contracts';
 import {ttyArming,type Arming} from './arming';
 import {exportCalibration} from './calibration-export';
 import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,identityScan,simDescriptions,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict,
  type ScanSlave} from './cases/index';
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
-import {checkManifest,readJsonFile,readManifest,readTrace,writeManifest} from './evidence';
+import {checkManifest,readJsonFile,readManifest,readTrace,sha256,writeManifest} from './evidence';
 import {partProvenance,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
 import type {BenchOp,BenchWorker} from './worker';
@@ -161,11 +163,30 @@ async function writePart(dir:string,kind:PartKind,data:Parameters<typeof writeBe
 /** The describes of the workers that answered (a worker that never described did not run a case). */
 const workersRan=(ds:Record<string,unknown>[])=>ds.filter(d=>d.role!==undefined);
 const call=async(w:BenchWorker,op:BenchOp)=>{const a=await w.request(op,{},w.tick);if(!a.ok)throw refused(a.error!.code,a.error!.detail);return a.result!;};
+const SOURCE=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
+/** P7: the lock the bench venv is installed from; both roles report the sha256 of its bytes in describe (null only when it is absent). */
+export const BENCH_LOCK=join(SOURCE,'robotics/bench/requirements.lock'),ELECTRICAL_CATALOG=join(SOURCE,'robotics/catalog/electrical');
+const lockSha256=()=>existsSync(BENCH_LOCK)?sha256(readFileSync(BENCH_LOCK)):null;
+/** P7: the kit's electrical design (catalog/electrical/<id>.json, valid, of the kit's revision and digest) as axisId -> drive device id; null when the kit names none.
+ * Refused before any worker: ELECTRICAL_DESIGN_NOT_FOUND, ELECTRICAL_DESIGN_MISMATCH. */
+export function electricalDeviceIds(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Record<string,string>|null{
+ const ref=kit.electricalDesign;
+ if(!ref)return null;
+ const f=join(dir,`${ref.id}.json`);
+ if(!/^[A-Za-z0-9_.-]+$/.test(ref.id)||!existsSync(f))throw refused('ELECTRICAL_DESIGN_NOT_FOUND',`the kit's electrical design ${ref.id} is not in ${dir}`);
+ let d:ElectricalDesignV1;try{d=JSON.parse(readFileSync(f,'utf8')) as ElectricalDesignV1;}catch(e){throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f}: ${msg(e)}`);}
+ const v=validateElectricalDesign(d);
+ if(!v.ok||d.id!==ref.id||d.revision!==ref.revision||d.digest!==ref.digest||electricalDigest(d)!==ref.digest)
+  throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f} is not ${ref.id} r${ref.revision} ${ref.digest}${v.ok?'':` (${v.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`}`);
+ return Object.fromEntries(d.axes.map(a=>[a.axisId,a.driveDeviceId]));
+}
 /** The worker re-reads the kit file: what it loaded must be the kit the CLI validated. */
 const describeOf=async(w:BenchWorker,l:Loaded)=>{
  const d=await call(w,'describe');
  if(d.kitDigest!==l.kit.digest)throw refused('BENCH_KIT_CHANGED',`the worker loaded kit ${String(d.kitDigest)}, the CLI validated ${l.kit.digest}`);
  if(d.kitSha256!==l.kitSha256)throw refused('BENCH_KIT_CHANGED',`the worker read kit bytes ${String(d.kitSha256)}, the CLI validated ${l.kitSha256}`);   // P5: the bytes, not only the digest
+ const lock=lockSha256();
+ if(d.lockDigest!==lock)throw refused('BENCH_LOCK_CHANGED',`the ${String(d.role)} worker reports lock ${String(d.lockDigest)}, ${BENCH_LOCK} is ${String(lock)}`);   // P7
  return d;
 };
 /** Closes every worker even when one rejects; prints each worker's final `stopped` line. The close failures, as lines. */
@@ -179,6 +200,7 @@ const protocolDouble=(l:Loaded,log:Log)=>{if(l.kit.bus.backend==='sim')log('This
 /** `identify` (BK-D09; spec B1 §6 "read-only first"): a read-only bus worker; describe, open, scan, then KID02-KID05 judged on what scan read. Never configure,
  * start or a step. A refused scan is recorded (identity.json `refusal`) and KID02 is failed with its code. */
 export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'|'source'>):Promise<number>{
+ const deviceIds=electricalDeviceIds(l.kit);   // P7: before any worker; a missing or other design throws
  let w:BenchWorker|undefined,describe:Record<string,unknown>={},scan:{slaves:ScanSlave[]}|null=null,refusal:{code:string;detail:string}|null=null;
  const results:CaseResult[]=[];
  try{
@@ -188,7 +210,7 @@ export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'|
   catch(e){refusal={code:codeOf(e),detail:msg(e)};}
   const descriptions=simDescriptions(l.kit,l.kitPath);
   for(const c of IDENTITY_CASES){
-   const trace:CaseTrace={ticks:[],cycles:[],prompts:[],...scan?{scan,descriptions}:{}};
+   const trace:CaseTrace={ticks:[],cycles:[],prompts:[],...scan?{scan,descriptions}:{},...deviceIds?{deviceIds}:{}};
    results.push(!scan&&c.id==='KID02'?decided(c,l,'failed',refusal!.code,refusal!.detail):{caseId:c.id,trace,verdict:verdictOf(c,trace,l.kit,l.policy)});
   }
  }catch(e){refusal??={code:codeOf(e),detail:msg(e)};}
@@ -196,7 +218,7 @@ export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'|
  if(refusal)io.log(`REFUSED ${refusal.detail}`);
  for(const c of IDENTITY_CASES)if(!results.some(r=>r.caseId===c.id))results.push(decided(c,l,'failed',refusal!.code,refusal!.detail));
  for(const r of results)io.log(show(r));
- await writePart(out,'identity',{...l,results,extra:{...sessionExtra(describe,scan??{slaves:[]}),describe,...refusal?{refusal}:{},provenance:partProvenance(io.source(),workersRan([describe]))}},false,io.log);
+ await writePart(out,'identity',{...l,results,extra:{...sessionExtra(describe,scan??{slaves:[]}),describe,...refusal?{refusal}:{},...deviceIds?{deviceIds}:{},provenance:partProvenance(io.source(),workersRan([describe]))}},false,io.log);
  for(const c of closing)io.log(c);
  protocolDouble(l,io.log);
  return results.every(r=>r.verdict.status==='tested')&&!closing.length?0:1;
