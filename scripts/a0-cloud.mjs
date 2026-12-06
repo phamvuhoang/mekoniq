@@ -80,16 +80,17 @@ export function checkActions(a,runId){
 export function checkRunCompleted(report,actions,pin){
  const m=report?.manifest,o=report?.outcome;
  must(uuid.test(m?.runId??'')&&m.sourceCommit===pin.sourceCommit&&report.schemaHash===pin.schemaHash&&m.scenario?.id===CLD10.scenarioId&&m.scenario.revision===CLD10.scenarioRevision&&
-  m.seed===CLD10.seed&&m.backendSetId===CLD10.backendSetId&&m.mode==='simulation'&&m.access==='simulated','RUN_IDENTITY');
+  m.seed===CLD10.seed&&m.backendSetId===CLD10.backendSetId&&m.mode==='simulation'&&m.access==='simulated'&&report.armTask?.runId===m.runId,'RUN_IDENTITY');
  must(o?.status==='completed'&&Number.isSafeInteger(o.tick)&&o.tick===checkActions(actions,m.runId)&&report.armTask&&typeof report.armTask==='object','RUN_NOT_COMPLETED');
 }
-/** CLD10 on one run report (RunReport with `armTask`) against the handoff interface of the record's source commit. Never throws. */
+/** CLD10 on one run report (RunReport with `armTask`, which must be this run's: armTask.runId = manifest.runId) against the handoff interface of the record's source commit. Never throws. */
 export async function checkCld10(report,iface){
  const a=report?.armTask,tick=report?.outcome?.tick;
  if(!a||typeof a!=='object')return {issues:['CLD10_ARM_TASK_MISSING'],measured:null};
  const {validateArmTaskReport}=await tsImport(ENGINE+'v2/navigation2d/contracts.ts',import.meta.url),{HANDOFF_CLAUSES}=await tsImport(ENGINE+'v2/simulation3d/handoff-score.ts',import.meta.url);
  const v=validateArmTaskReport(a);if(!v.ok)return {issues:['CLD10_SCHEMA'],measured:null};
  const r=[],limit=iface?.giver?.placeToleranceM,places=a.jobs.filter(j=>j.program==='cup-place'),offsets=places.map(j=>j.place?.offsetFromStationM);
+ if(a.runId!==report.manifest?.runId)r.push('CLD10_RUN_MISMATCH');
  if(a.scenario.id!==CLD10.scenarioId||a.seed!==CLD10.seed)r.push('CLD10_SCENARIO');
  if(a.plant?.id!=='mujoco_arm'||a.plant.grip!=='contact')r.push('CLD10_PLANT');
  if(!iface||!Number.isFinite(limit))r.push('HANDOFF_INTERFACE_UNREADABLE');else if(a.identity?.handoffInterfaceDigest!==iface.digest)r.push('CLD10_INTERFACE_MISMATCH');

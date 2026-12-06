@@ -21,7 +21,7 @@ const image='asia-southeast1-docker.pkg.dev/mekoniq/lab/mekoniq-lab-runtime@sha2
 const dirs:string[]=[];afterEach(()=>{for(const d of dirs.splice(0))rmSync(d,{recursive:true,force:true});});
 
 const report=(tick=1319,over:Doc={})=>({schemaHash:pin.schemaHash,manifest:{runId,sourceCommit:src,scenario:{id:'MJ-ARM-PP01',revision:1},seed:7,backendSetId:'engineering-mujoco-arm-only-v1',mode:'simulation',access:'simulated'},
- outcome:{status:'completed',tick},armTask:structuredClone(armTask),...over});
+ outcome:{status:'completed',tick},armTask:{...structuredClone(armTask),runId},...over});
 const actions=(tick:number)=>({created:{runId,runRevision:0,tick:0,status:'ready'},start:{kind:'start',runId,expectedRevision:0,runRevision:1,startTick:0,endTick:0,status:'running'},
  steps:[...Array(Math.ceil(tick/250)).keys()].map(i=>({kind:'step',ticks:250,runId,expectedRevision:i+1,runRevision:i+2,startTick:i*250,endTick:Math.min(tick,(i+1)*250),status:(i+1)*250>=tick?'completed':'running'}))});
 function cloudDocs(tick=1319,over:Doc={}){
@@ -82,6 +82,16 @@ test('a complete supplement reads back with CLD10 and CLD11 tested',async()=>{
 });
 test('CLD11 passes while CLD10 fails: the revision served the pin and completed the run, but the end tick left the 2 % band',async()=>{
  expect(await read(await supplement({tick:1346}))).toEqual({CLD10:['CLD10_END_TICK:1346'],CLD11:[]});
+});
+test('one run: the arm task report, the manifest and every action receipt name the same runId; the fixture binds them, another ID breaks the binding by case',async()=>{
+ const r=report();expect([r.armTask.runId,r.manifest.runId,...cloudDocs().actions.steps.map((x:Doc)=>x.runId)].every(x=>x===runId)).toBe(true);
+ const otherArm=report();otherArm.armTask.runId='0f0e0d0c-0b0a-4000-8000-000000000002';
+ expect((await checkCld10(otherArm,iface)).issues).toEqual(['CLD10_RUN_MISMATCH']);
+ expect(await read(await supplement({docs:{report:otherArm}}))).toEqual({CLD10:['CLD10_RUN_MISMATCH'],CLD11:['RUN_IDENTITY']});
+ const a=cloudDocs().actions;a.steps[2].runId='0f0e0d0c-0b0a-4000-8000-000000000003';
+ expect(await read(await supplement({docs:{actions:a}}))).toEqual({CLD10:[],CLD11:['ACTION_RECEIPT_INVALID']});
+ // the right identity with a slow end: CLD11 tested, CLD10 failed
+ expect(await read(await supplement({tick:1300+46}))).toEqual({CLD10:['CLD10_END_TICK:1346'],CLD11:[]});
 });
 test('CLD11 fails on its own when the run did not complete or health names another commit; CLD10 is still scored from the report',async()=>{
  const stuck=await supplement({docs:{report:{...report(),outcome:{status:'needs_attention',tick:1319}}}});
