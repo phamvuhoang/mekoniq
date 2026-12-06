@@ -58,6 +58,6 @@ describe('shipped samples',()=>{
   const m=JSON.parse(await readFile(join(root,'samples/arm-cell-report/manifest.json'),'utf8'));
   expect(m).toMatchObject({documentType:'arm-cell-report-sample',accepted:false,calibration:'not_calibrated',provenance:'assumed'});expect(m.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
   expect(m.files.map((f:{path:string})=>f.path)).toEqual(['layout.json','report.json']);
-  const report=JSON.parse(await readFile(join(root,'samples/arm-cell-report/report.json'),'utf8'));expect(report.stations.map((s:{verdict:string})=>s.verdict)).toEqual(['reachable','reachable']);expect(report.accepted).toBe(false);
+  const report=JSON.parse(await readFile(join(root,'samples/arm-cell-report/report.json'),'utf8'));expect(report.stations.map((s:{verdict:string})=>s.verdict)).toEqual(['reachable','needs_measurement']); // the handoff under the plan policyexpect(report.accepted).toBe(false);
  });
 });
