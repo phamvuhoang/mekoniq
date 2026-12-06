@@ -29,6 +29,10 @@
 | `b8c842c1` | Mục 3: recorder và reader của stage a1 |
 | `46e619bc` | Pin `b8c842c1` |
 | `475f56a2`, `73aa672f` | Lab: mẫu sinh lại, spec e2e và test mẫu theo kết luận thật |
+| `5171cd2f`, `4aa0e84b` | Tài liệu vòng sửa thứ nhất và pin của nó |
+| `1a680f69` | Vòng sửa thứ hai, mục 3: IK không có lời giải giữa đoạn là `CONTINUITY_UNVERIFIED` |
+| `86f3bf78` | Mục 1 và 2: reader A1 xử lý mọi cách thoát của tiến trình kiểm, FEA04 chỉ tính trên báo cáo toàn vẹn, run gắn với source sạch của record |
+| `f5663d2a` | Mục 4: journey WEB20 so với một run MuJoCo thật, nhãn ba ngôn ngữ của mã mới |
 
 Commit tài liệu này đổi source commit, nên sau nó có một commit pin chỉ chạm `apps/lab`.
 
@@ -270,6 +274,125 @@ Ngoài ra có 2 test của `a0-track-readback` hỏng vì thay đổi của đ�
 
 Pin `46e619bc` khớp source `b8c842c1`, `pnpm check:source` qua. Sau các lần chạy, không có `__pycache__` hay `.pytest_cache` dưới `robotics/`.
 
+## Vòng sửa thứ hai (06/12/2026)
+
+Theo lệnh của người dùng: giữ fixture v1, khoảng hở 20 mm, ngưỡng IK 1 rad và chính sách chu kỳ.
+
+### 1. Reader: oracle, báo cáo và FEA04
+
+- Mỗi cách một tiến trình kiểm (`lab-arm.mjs verify --oracle` hoặc `--report`) kết thúc mà không phải exit 0 đều có mã riêng (`spawnIssues`), và case của nó thành `failed`:
+  - hết giờ: `A1_ORACLE_TIMEOUT`, `A1_REPORT_TIMEOUT`;
+  - bị signal: `…_SIGNAL:<tên>`;
+  - không chạy được: `…_SPAWN_FAILED:<mã>`;
+  - exit khác 0 mà không in mã nào: `…_EXIT:<n>`. Trước đây trường hợp này không để lại vấn đề nào, nên KIN01 và KIN02 có thể thành `tested` dù oracle không được kiểm.
+- FEA04 chỉ `tested` khi báo cáo tồn tại, `verify --report` qua (tái sinh trùng byte), bố trí và chính sách đầu vào là của fixture đã commit, và trạm giao đủ 8/8 góc.
+- Các lý do về kết luận trạm và về so sánh chỉ thuộc FEA03. Vì vậy với fixture hiện nay FEA04 `tested`, còn FEA03 `failed` chỉ vì `A1_STATION_NOT_REACHABLE:handoff:needs_measurement`.
+
+### 2. Run gắn với record
+
+`collectA1Evidence` nhận source commit của record (`identity.before.sourceCommit`); reader lấy nó từ record. FEA03 `failed` khi:
+- `manifest.json` của run mang `-dirty` (`A1_RUN_SOURCE_DIRTY`), hoặc khác source của record (`A1_RUN_SOURCE_NOT_THE_RECORD`);
+- hai manifest (`manifest.json` và `run-report.json` → `manifest`) khác nhau về source commit hoặc khác `runId` của báo cáo tay máy (`A1_RUN_MANIFESTS_DISAGREE`);
+- `armTask` trong báo cáo run khác `arm-task-report.json` (`A1_RUN_REPORT_NOT_THE_ARM_TASK`);
+- kịch bản hoặc seed ở bất kỳ chỗ nào trong ba tài liệu khác `MJ-ARM-PP01` seed 7 (`A1_RUN_NOT_MJ_ARM_PP01_SEED_7`);
+- backend không phải chỉ `mujoco_arm` (`A1_RUN_BACKEND_NOT_MUJOCO`);
+- `outcome.status` hoặc một việc không `completed` (`A1_RUN_NOT_COMPLETED`).
+
+Bằng chứng `run` của record ghi thêm `sourceCommit`, `backends` và `outcome`.
+
+Lần chạy thật ở vòng trước (`evidence-archive/arm-a1-evidence-b8c842c1/`) được làm khi cây còn tài liệu chưa commit, nên run của nó mang `b8c842c1…-dirty`. Reader mới từ chối run đó (`A1_RUN_SOURCE_DIRTY`), đúng như mong muốn. Recorder chỉ chạy trên cây sạch, nên run của record chính thức sẽ mang source sạch.
+
+### 3. IK hỏng giữa đoạn
+
+- Nếu IK không có lời giải ở một điểm bên trong đoạn thẳng giữa hai đích của cùng một trạm, trạm nhận lý do `CONTINUITY_UNVERIFIED`. Lý do ghi đoạn, đích cuối và vị trí (`fraction`) của điểm đầu tiên hỏng. Điều này đúng cả khi hai đầu đoạn đều có lời giải và cách nhau ≤ 1 rad.
+- Trước đây trường hợp này lấy độ lệch giữa hai đầu làm độ nhảy, nên không báo gì khi độ lệch ≤ 1 rad.
+- Lý do này không làm trạm thành `unreachable`, nhưng trạm không còn `reachable`.
+- Test (`arm-cell-continuity.test.ts`) dùng solver thật, chỉ từ chối các pose nằm hẳn bên trong đường nhấc của `nozzle-stand`. Hai đầu giữ đúng nghiệm cũ (cách nhau ≤ 1 rad), và lý do được báo trên `1/nozzle-stand → 1/nozzle-stand/lift` tại 1/16. Test bước lớn hợp lệ giữa hai trạm (home tới pick approach, hơn 1,3 rad) vẫn giữ.
+- Fixture không có lý do mới, nên báo cáo và mẫu không đổi.
+
+### 4. WEB20 so với run thật
+
+Journey `mujoco-arm-cell-journey.spec.ts` thêm một phần sau phần cũ:
+1. Chạy `MJ-ARM-PP01` trên worker MuJoCo thật từ preset nhóm Tay máy, tới khi xong (4/4 việc).
+2. Đọc id run, đặt vào ô "so với run" của `#arm-cell`, rồi tính lại fixture.
+3. Kiểm dòng so sánh: đúng run đó, dự đoán 553, chu kỳ mô phỏng bằng trung bình chu kỳ trong báo cáo của run, ngưỡng 15,0 %, kết luận "trong ngưỡng".
+
+Lần chạy đầu, trên pin `4aa0e84b`: run `fde0e28a`, 645,0 tick, chênh −92,0 tick (−14,3 %), có ảnh `WEB20-compared.png`. Chạy lại trên pin `74c63fc3`: 1/1, bốn ảnh.
+
+### 5. Chạy lại
+
+Source `86f3bf78`, Lab pin `74c63fc3`, darwin-arm64. Chạy lần lượt từng suite, không phải record.
+
+- `contracts:check`, `typecheck`, `lint` và `build` đều exit 0. Mẫu `arm-cell-report` khớp (`--check`).
+- **Chín suite A1:**
+
+  | Suite | Kết quả |
+  |---|---|
+  | `kin-unit` | 34/34 |
+  | `kin-oracle` | 32/32 |
+  | `kin-py` | 3/3 |
+  | `fea-unit` (thêm `arm-cell-continuity`) | 64/64 |
+  | `fea-gateway` | 11/11 |
+  | `web-unit-a1` | 28/28 |
+  | `e2e-arm-cell-journey` (MuJoCo thật, có so sánh) | 1/1 |
+  | `e2e-arm-cell-i18n` | 10/10 |
+  | `e2e-arm-cell-sample` | 4/4 |
+
+- **Reader và bảng** (`a1-track-record` 25, `a1-qualification`, `track-record`, `a0-qualification`, `a0-track-readback`, cùng các file của `fea-unit`): 105/105.
+- **`pnpm test:unit` toàn bộ**, với `MEKONIQ_RETAINED_INPUTS` là `evidence-archive/retained-corpus-copy/inputs.json`. Catalog có SHA-256 `30351aae…`, và cả ba mục (`cell-nominal-7`, `payload-cup-fall`, `cell-nominal-export`) qua `retainedInput` trước khi chạy.
+  - Kết quả: 3256 qua, 5 hỏng, 2 bỏ qua (3263).
+  - Các test cần kho giữ lại giờ đều qua.
+  - Năm test hỏng là 4 test `native-arm-tunnel` và 1 test `owned-source-ci`, hết giờ khi máy có load khoảng 7. Chạy riêng hai lần, cả hai lần đều 10/10. Nhánh này không sửa hai file đó.
+  - Hai test bỏ qua: `cad-measure-cli` và `cad-poc` CIN03 chỉ chạy khi có `.venv-cad`.
+- **Lab vitest toàn bộ:** 955 qua, 0 hỏng, 1 bỏ qua. Test bỏ qua là phép đo `twin-telemetry-measure`, chỉ bật khi đo.
+- Hồi quy A0 có MuJoCo không chạy lại: vòng này không đổi runtime tay máy của A0; lần chạy ở vòng trước đều xanh.
+- Không có `__pycache__` hay `.pytest_cache` dưới `robotics/`.
+
+## Số đo cần lấy cho trạm giao
+
+Kết luận `needs_measurement` của trạm giao chỉ dựa trên giá trị `assumed`. Để tách sai số mô hình khỏi việc thiếu khoảng hở thật, cần các số đo dưới đây. Đây là danh sách việc cần đo; đợt này không đo gì và không sửa fixture.
+
+**Điểm sát nhất hiện nay** (tính từ fixture, ở pose giao `3/handoff`):
+- đầu link 6, tức tâm mặt bích cổ tay ở cuối capsule link 6: (0,2439; 0,2439; 0,5698) m;
+- góc gần đế nhất của mặt trên khay: (0,2500; 0,2500; 0,5178) m;
+- khoảng cách giữa hai điểm này là 52,7 mm; trừ bán kính capsule link 6 là 39 mm (`linkRadiiM[5]`, `assumed`), còn 13,7 mm;
+- các pose tiếp cận và rút ra ở cách 120 mm thì xa hơn nhiều (trục cách khay 138,7 mm);
+- thiếu 6,3 mm so với ngưỡng 20 mm.
+
+**Hệ tọa độ tham chiếu:** hệ của cell trùng hệ đế tay máy (`arm.baseInMap` = gốc, yaw 0).
+- Gốc: tâm mặt lắp đế xArm 6. Trục z hướng lên. Trục x hướng về trạm vòi.
+- Mọi số đo phải quy về hệ này, kèm cách dựng hệ: ví dụ dùng chính tay máy chạm ba điểm, hoặc dùng thước laser từ hai mặt chuẩn của đế.
+- Phải ghi lại sai lệch giữa hệ dựng được và mặt lắp thật.
+
+**Vị trí và mép khay** (`/statics/1`, `/stations/1/mount`):
+- tọa độ góc khay gần đế nhất (đang giả định (0,25; 0,25) m) và độ cao mặt trên khay (0,5178 m);
+- kích thước khay (0,20 × 0,20 m), độ dày (20 mm) và góc quay quanh z (`mount.yawRad` π/2);
+- hình dạng mép tại góc đó: vuông, vát hay bo; có gờ hay không. Mô hình hiện coi khay là một hộp vuông cạnh;
+- gốc và góc quay của khung trạm giao `coffee-bar-handoff-v1` trong hệ đế, vì khay được đặt theo khung này.
+
+**Pose bàn giao** (`/stations/1`, `/via/0`):
+- vị trí TCP khi nhả cốc (đang là (0,3656; 0,3656; 0,5698) m trong hệ đế), tức độ cao đáy cốc so với mặt khay và vị trí cốc trên khay;
+- hướng dụng cụ khi nhả;
+- hướng và độ dài đoạn tiếp cận và rút ra (120 mm, dọc trục −z của dụng cụ);
+- điểm đi qua `high` trước và sau trạm giao.
+
+**Sai số của mô hình tay máy** (`/arm`, `/payload`):
+- đường bao thật của link 6 và phần nối gripper quanh mặt bích, so với capsule bán kính 39 mm. Nếu bán kính bao thật nhỏ hơn khoảng 32,7 mm, khoảng hở vượt 20 mm mà không cần đổi bố trí;
+- khoảng từ mặt bích tới TCP (`gripperBackM` 0,181 m) và bán kính gripper (63,3 mm);
+- mặt lắp đế (`arm.baseInMap`, đang là 0).
+
+**Độ bất định:**
+- Mỗi số đo phải ghi độ bất định mở rộng (k = 2) và cách đo.
+- Để quyết định được với chênh 6,3 mm, độ bất định gộp của khoảng hở (RSS các thành phần trên, nhất là góc khay, độ cao mặt khay, pose TCP khi nhả và bán kính bao link 6) phải nhỏ hơn rõ rệt 6,3 mm; đề xuất ±2 mm (k = 2).
+- Cách đọc sau khi đo:
+  - tính lại báo cáo với các giá trị `measured`;
+  - nếu khoảng hở trừ độ bất định ≥ 20 mm, độ lệch là sai số mô hình;
+  - nếu khoảng hở cộng độ bất định < 20 mm, cell thật thiếu khoảng hở, phải đổi bố trí;
+  - ở giữa hai trường hợp trên thì vẫn `needs_measurement`, cần đo chính xác hơn.
+- Run MuJoCo của cùng cell đã xong mà không va chạm. Mô hình va chạm của MuJoCo dùng hình khác với capsule của báo cáo khả thi, nên run đó không cho biết khoảng hở thật.
+
+Danh sách "Cần đo lại" của báo cáo nêu đúng các đường dẫn này cho trạm giao: `/arm`, `/payload`, `/statics/1`, `/stations/1`, `/stations/1/mount`, `/via/0`.
+
 ## Giá trị chính sách `coffee-bar-cell-policy` (người dùng giữ giá trị của plan)
 
 | Giá trị | Mức | Lý do |
@@ -325,7 +448,7 @@ P1–P15 giữ như bảng lựa chọn của plan. Chỗ thực hiện khác ho
 
 ## Còn mở
 
-1. **FEA03 / G-FEA1:** trạm giao của fixture cách khay 13,7 mm, dưới ngưỡng 20 mm. Cần đo lại khay và vị trí giao, hoặc đổi bố trí. Đây là quyết định của người dùng.
+1. **FEA03 / G-FEA1:** trạm giao của fixture cách khay 13,7 mm, dưới ngưỡng 20 mm. Các số đo cần lấy nằm ở [Số đo cần lấy cho trạm giao](#số-đo-cần-lấy-cho-trạm-giao). Đo hay đổi bố trí là quyết định của người dùng.
 2. **Record tuyến A1 chính thức:** chưa ghi.
    - Lệnh: `node scripts/track-record.mjs record --track arm --stage a1 --release-record <a0-candidate-01> --out <ngoài repo> --suites kin-unit,kin-oracle,kin-py,fea-unit,fea-gateway,web-unit-a1,e2e-arm-cell-journey,e2e-arm-cell-i18n,e2e-arm-cell-sample`.
    - Lệnh cần nhánh sạch, pin khớp source commit, baseline cùng nền tảng và slot MuJoCo.
