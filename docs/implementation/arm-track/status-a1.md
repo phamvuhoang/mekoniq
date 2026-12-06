@@ -18,6 +18,10 @@
 | `d027876a` | Task 10: mẫu tĩnh `samples/arm-cell-report` và bản in |
 | `0f364d59` | Task 11: bảng qualification A1, `stageSuites` cho `--stage a1`, runner chạy được suite pytest |
 | `9c7c943c` | Pin `0f364d59` (chỉ chạm `apps/lab`) |
+| `280a71fb`, `6cf29405` | Tài liệu này và pin của nó |
+| `b6be7540` | Sửa sau review: via và home thuộc trạm mà bước di chuyển phục vụ; CLI chỉ exit 0 khi chu kỳ đủ |
+| `4bcf4892` | Pin `b6be7540` |
+| `33bceb2c` | Sửa sau review: escape chữ của bố trí và mã lạ trên trang; từ chối bố trí thiếu đế tay máy; sinh lại mẫu |
 
 Commit tài liệu này đổi source commit, nên trước khi gộp phải pin lại một lần nữa.
 
@@ -90,6 +94,42 @@ Nguồn của độ lệch, tách theo việc:
 - Ngưỡng này chỉ chấp nhận độ lệch hệ thống hiện có, với dư 0,74 điểm phần trăm. Nó không cho biết mô hình chờ là đúng.
 - Có một cách khác cho người dùng chọn: sửa `gripWaitTicks` và `releaseWaitTicks` của bố trí theo số đo (khoảng 58 và 84 tick), rồi đặt ngưỡng chặt hơn, ví dụ 0,05. Cách này là hiệu chỉnh trên mô phỏng chưa hiệu chuẩn, nên giá trị vẫn là `assumed`.
 - **Ngưỡng chưa được điền vào chính sách, cũng chưa vào báo cáo.** `comparison.threshold.value` vẫn là `null` cho tới khi người dùng chốt.
+
+## Review toàn nhánh (reviewer mới, 06/12/2026)
+
+Không có lỗi Critical. Bốn lỗi Important:
+
+1. **Đã sửa:** via và home không thuộc trạm nào.
+   - Trước khi sửa, một via không tới được, hoặc va chạm trên bước về home, vẫn để mọi trạm `reachable`, và CLI exit 0.
+   - Giờ via và home thuộc trạm mà bước di chuyển phục vụ: trạm kế tiếp, hoặc trạm cuối nếu không còn trạm nào sau.
+   - CLI chỉ exit 0 khi chu kỳ đủ.
+   - Kết luận của fixture không đổi. Các chỉ số của trạm giờ tính cả home và via: số điều kiện lớn nhất của `nozzle-stand` là 32,9 (trước là 24,7), biên khớp nhỏ nhất của `handoff` là 0,516 rad (trước là 1,120 rad).
+   - Chu kỳ dự đoán vẫn là 553 tick, nên năm số đo ở trên vẫn đúng.
+2. **Chưa sửa, chờ người dùng:** `IK_BRANCH_JUMP` đo mọi bước khớp lớn, không đo việc đổi nhánh.
+   - Bước từ home tới pick approach là 1,35 rad, nên ngưỡng 1,0 rad của plan báo sai.
+   - Một lần đổi nhánh thật nhỏ hơn 1,5 rad sẽ không bị bắt.
+   - Reviewer đề xuất chỉ xét đổi nhánh trong nhóm approach/trạm/lift/retreat của một trạm, hoặc so với lời giải IK lấy seed từ chính pose của trạm.
+   - Việc này gắn với quyết định ngưỡng, nên tôi để người dùng chọn.
+3. **Chờ người dùng:** hai ngưỡng 1,5 rad và 0,01 m được nới sau khi thấy dữ liệu. Cho tới khi người dùng chốt, FEA02 và FEA03 chỉ xanh có điều kiện.
+4. **Đã sửa:** XSS lưu trong file.
+   - `revision` của một bố trí nhập vào được chèn vào HTML không escape.
+   - Mã lạ của lý do, kết luận và ghi chú cũng không escape.
+   - Một bố trí thiếu `arm.baseInMap` làm trang hỏng.
+
+Các lỗi Minor ghi lại, chưa sửa:
+
+- Route tính đồng bộ trên luồng gateway. Ở trần 64 bước, nó có thể chặn vài giây.
+- Không có cảnh báo khi `sequence` không quay về điểm đầu.
+- `reportSha256` của route và của CLI khác nhau cho cùng một run.
+- `--stage` giờ chỉ nhận `a0` hoặc `a1`. Tài liệu `a0-qualification.md` còn ghi `<id>`.
+- Kết quả pytest chỉ được kiểm qua exit code và phần tóm tắt.
+
+Sau khi sửa:
+
+- Unit nguồn của A1 qua 58/58, gateway 11/11.
+- Lab vitest: 950 qua, 2 hỏng (Webots, môi trường như trên), 3 bỏ qua.
+- Offline e2e 14/14, journey MuJoCo 1/1.
+- typecheck và lint exit 0.
 
 ## Giá trị chính sách `coffee-bar-cell-policy` (đều `assumed`, chờ người dùng xem)
 
