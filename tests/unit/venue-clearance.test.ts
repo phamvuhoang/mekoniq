@@ -191,3 +191,23 @@ describe('S-SCAN Task 11: routes through unobserved floor, the scan band and the
   expect(c.survey[0]!.thresholdsM.length).toBeGreaterThan(0);
  });
 });
+
+describe('S-SCAN Task 11 review (review-t11-31c3239e): a single-point route and shared unobserved points',()=>{
+ /** The sample venue observed with a zero band and no sliced band, some handoffs moved, as in the two models of the review. */
+ const moved=(h:Record<string,[P,number]>,regions:{outer:P[];holes:P[][]}[])=>{const v=readinessVenue({basis:'derived'});
+  return asObserved(v,{errorBandM:0,sliceBandM:null,declaredBy:'operator',regions,level:{stations:v.levels[0]!.stations.map(s=>h[s.id]?{...s,handoff:{position:h[s.id]![0],yawRad:h[s.id]![1]}}:s)}});};
+ const unobserved=(from:string,to:string,at:P,decisive:boolean)=>({at,openingId:null,elements:[],measure:`what stands on the route from ${from} to ${to} here: this area was not observed`,decisive,thresholdsM:[],reason:'route_through_unobserved'});
+ test('a planner route of one point is checked, though the centre of its widest-path cell was observed',()=>{
+  const p=pair(assess(moved({pass:[[1.41,3.61],0],'t-01':[[1.41,3.61],0]},[{outer:rectP(0,0,1.405,7),holes:[]}])));
+  expect(p.plannerRoute).toEqual([[1.41,3.61]]);expect(p.widestPath.length).toBe(1);expect(p.widestPath[0]![0]).toBeLessThan(1.405);   // premise: cell centre x 1.4 inside, route x 1.41 outside
+  expect([p.outcome,p.reason]).toEqual(['needs_survey','route_through_unobserved']);
+  expect(p.survey).toEqual([unobserved('pass','t-01',[1.41,3.61],true)]);
+ });
+ test('pairs that share their first unobserved point: the merged item is the decisive one, with its own route',()=>{
+  const a=assess(moved({'t-01':[[0.2,3.6],-Math.PI/2]},[]));
+  expect([pair(a).outcome,pair(a).reason]).toEqual(['blocked','narrower_than_robot']);
+  expect(pair(a).survey).toEqual([unobserved('pass','t-01',[1.4,3.6],false)]);
+  for(const id of ['t-02','t-03','t-04']){const p=pair(a,id);expect([p.outcome,p.reason]).toEqual(['needs_survey','route_through_unobserved']);expect(p.survey).toEqual([unobserved('pass',id,[1.4,3.6],true)]);}
+  expect(a.survey.filter(s=>s.reason==='route_through_unobserved')).toEqual([unobserved('pass','t-02',[1.4,3.6],true)]);
+ });
+});

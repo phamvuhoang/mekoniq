@@ -104,3 +104,15 @@ test('S-SCAN Task 11: a route through unobserved floor reaches the report as a s
  expect(valid(r)).toEqual([]);
  expect(r.reachability.find(x=>x.stationId==='t-02')).toMatchObject({reachable:'survey',reason:'route_through_unobserved'});
 });
+test('S-SCAN Task 11 review: a single-point route and a shared unobserved point reach the report as the clearance decided them',()=>{
+ const moved=(h:Record<string,[[number,number],number]>,regions:{outer:[number,number][];holes:[number,number][][]}[])=>{const v=readinessVenue({basis:'derived'});
+  return asObserved(v,{errorBandM:0,sliceBandM:null,declaredBy:'operator',regions,level:{stations:v.levels[0]!.stations.map(s=>h[s.id]?{...s,handoff:{position:h[s.id]![0],yawRad:h[s.id]![1]}}:s)}});};
+ const one=report(moved({pass:[[1.41,3.61],0],'t-01':[[1.41,3.61],0]},[{outer:rectP(0,0,1.405,7),holes:[]}]));
+ expect(valid(one)).toEqual([]);
+ expect(one.reachability.find(x=>x.stationId==='t-01')).toMatchObject({outcome:'needs_survey',reason:'route_through_unobserved',reachable:'survey'});
+ expect(one.survey).toContainEqual(expect.objectContaining({at:[1.41,3.61],decisive:true,reason:'route_through_unobserved'}));
+ const shared=report(moved({'t-01':[[0.2,3.6],-Math.PI/2]},[]));
+ expect(valid(shared)).toEqual([]);
+ expect(shared.reachability.find(x=>x.stationId==='t-01')).toMatchObject({outcome:'blocked',reachable:'no'});
+ expect(shared.survey.filter(s=>s.reason==='route_through_unobserved')).toEqual([{at:[1.4,3.6],openingId:null,elements:[],measure:'what stands on the route from pass to t-02 here: this area was not observed',decisive:true,thresholdsM:[],reason:'route_through_unobserved'}]);
+});

@@ -104,8 +104,9 @@ export function assessClearance(venue:VenueSpatialModelV1,model:NavigationModel2
  const firstUnobserved=(path:number[],route:[number,number][]|null):P|null=>{
   if(!cov)return null;
   for(const k of path){const q=at(k);if(!observed(q))return q;}
+  if(route?.length&&!observed(route[0]!))return route[0]!;                     // a route of one point (handoffs in one cell) is that point
   for(let i=1;route&&i<route.length;i++){const [a,b]=[route[i-1]!,route[i]!],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(res/2)));
-   for(let t=i===1?0:1;t<=n;t++){const q:P=[a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n];if(!observed(q))return q;}}
+   for(let t=1;t<=n;t++){const q:P=[a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n];if(!observed(q))return q;}}
   return null;
  };
 
@@ -150,7 +151,10 @@ export function assessClearance(venue:VenueSpatialModelV1,model:NavigationModel2
   }
   return {...base,outcome,reason,bottleneckWidthM:r4(width),bottleneckAt:[r4(q[0]),r4(q[1])],widthCapped:capped,limitingElements:lim,portal,widestPath:simplify(path),plannerRoute:route,survey};
  });
- const seen=new Set<string>(),survey=pairs.flatMap(x=>x.survey).filter(s=>{const k=`${s.openingId??s.elements.join('+')}@${s.at.join(',')}`;if(seen.has(k))return false;seen.add(k);return true;}).sort((x,y)=>Number(y.decisive)-Number(x.decisive));
+ // one item per place; at an unobserved point a decisive item (with its own route) wins over the note of a pair already blocked there, in the first one's place
+ const kept=new Map<string,SurveyItem>();
+ for(const s of pairs.flatMap(x=>x.survey)){const k=`${s.openingId??s.elements.join('+')}@${s.at.join(',')}`,o=kept.get(k);if(!o||(s.reason==='route_through_unobserved'&&s.decisive&&!o.decisive))kept.set(k,s);}
+ const survey=[...kept.values()].sort((x,y)=>Number(y.decisive)-Number(x.decisive));
  return sealDocument<ClearanceAssessmentV1>({schemaVersion:1,documentType:'venue-clearance-assessment',digest:'',method:CLEARANCE_METHOD,
   venue:{id:venue.id,revision:venue.revision,digest:venue.digest,kind:venue.kind},
   robot:{robotId,navigationModelDigest:model.modelDigest,heightBandM:robotBandM,footprintMinWidthM:r4(W),circumscribedRadiusM:r4(R)},
