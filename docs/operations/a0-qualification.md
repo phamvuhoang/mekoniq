@@ -65,7 +65,7 @@ Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong lis
 
 ## Phần cloud (G-CLOUD5)
 
-Bằng chứng bổ sung nằm **cạnh** record `a0-candidate-01`, không bao giờ nằm trong nó. Nó gắn với SHA-256 `df1121389f18…` của `qualification.json`; record giữ nguyên CLD10/CLD11 `not_run`. Producer: [`scripts/record-a0-cloud.mjs`](../../scripts/record-a0-cloud.mjs). Reader và quy tắc: [`scripts/a0-cloud.mjs`](../../scripts/a0-cloud.mjs). Guard: `cloud-run`.
+Bằng chứng bổ sung nằm **cạnh** record `a0-candidate-01`, không bao giờ nằm trong nó. Nó gắn với SHA-256 `df1121389f18…` của `qualification.json`; record giữ nguyên CLD10/CLD11 `not_run`. Producer và reader đều đối chiếu SHA-256 này với digest đầy đủ mà `index.json` ghi tại commit bằng chứng `beeb4e43` (`QUALIFICATION_NOT_INDEXED`). Producer: [`scripts/record-a0-cloud.mjs`](../../scripts/record-a0-cloud.mjs). Reader và quy tắc: [`scripts/a0-cloud.mjs`](../../scripts/a0-cloud.mjs). Guard: `cloud-run`.
 
 ### Quy tắc (người dùng chốt 06/12/2026, trước mọi phép đo x86-64)
 
@@ -83,6 +83,9 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
   - health trả đúng pin và schema (`1386e5c5`, `30e144b0…`), bind `public`, có `MJ-ARM-PP01` và `mujoco_arm`;
   - readiness `canStart`;
   - run `completed` ở đúng tick của lệnh bước cuối, rồi được archive.
+- **Một run:** `armTask.runId`, `manifest.runId`, mọi biên nhận lệnh và biên nhận archive (`cloud/archive.json`) phải cùng một run. `armTask` của run khác làm CLD10 hỏng (`CLD10_RUN_MISMATCH`) và CLD11 hỏng (`RUN_IDENTITY`). Biên nhận lệnh hoặc archive sai chỉ làm CLD11 hỏng.
+- **Deployment trước/sau:** producer ghi bản đọc deployment trước run (`cloud/`) và sau run (`cloud/after/`, lưu đúng như đọc được). Reader kiểm cả hai, và đòi cùng revision, image, traffic, promotion; nếu khác thì báo `DEPLOYMENT_CHANGED` cho cả hai case.
+- **Smoke hỏng giữa chừng:** artifact đã thu được giữ lại; `summary.json` ghi `failedStep` (`health`, `pairing`, `readiness`, `create`, `start`, `step`, `report`, `archive`, `deployment-after`) và mã lỗi. Reader báo `PRODUCER_FAILURE:<bước>:<mã>` cho cả hai case. Run vẫn được archive trong `finally`.
 - **Hỏng chung:** deployment sai, binding hỏng, tuple sai, image khác nguồn, `toolCommit` chạm runtime, hoặc artifact thiếu/sai digest. Khi đó cả hai case hỏng. CLD11 đạt mà CLD10 trượt vẫn là kết quả được ghi; G-CLOUD5 khi đó chưa `tested`.
 - **`toolCommit`** (HEAD sạch của cây chạy producer):
   - là hậu duệ của `1386e5c5`;
