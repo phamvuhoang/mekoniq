@@ -50,7 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.4.0"   # the bench record carries it (worker.version); bump on any change of behaviour
+WORKER_VERSION = "1.5.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF

@@ -99,6 +99,18 @@ describe('the kit bytes (P5)',()=>{
   expect((await w.request('describe',{},0)).result).toMatchObject({kitSha256:sha,kitDigest:KIT.digest});
   await expect(spawnBenchWorker({role,python:PY,kitPath:file,kitSha256:'0'.repeat(64),bus:'sim',readOnly:true,sessionId:'t'})).rejects.toMatchObject({code:'BENCH_KIT_CHANGED',outcome:'not_sent'});
  },20_000);
+ it.each(['bus','sensors'] as const)('review 14fa96b8: watchdogTicks written 5, 5.0 or 5e0 starts the %s worker the same way, each bound to its own bytes; a NaN literal is BENCH_KIT_INVALID, not sent',async role=>{
+  const text=readFileSync(file,'utf8');expect(text.split('"watchdogTicks": 5\n').length).toBe(2);
+  const seen:unknown[]=[];
+  for(const w of ['5','5.0','5e0']){
+   const p=join(dir,`kit-written-${role}-${w}.json`);writeFileSync(p,text.replace('"watchdogTicks": 5\n',`"watchdogTicks": ${w}\n`));
+   const own=createHash('sha256').update(readFileSync(p)).digest('hex'),x=await spawnBenchWorker({role,python:PY,kitPath:p,kitSha256:own,bus:'sim',readOnly:true,sessionId:'t'});workers.push(x);
+   const d=(await x.request('describe',{},0)).result!;expect(d.kitSha256).toBe(own);expect(d.kitDigest).toBe(KIT.digest);seen.push({...d,kitSha256:null});
+  }
+  expect(seen[1]).toEqual(seen[0]);expect(seen[2]).toEqual(seen[0]);
+  const nan=join(dir,`kit-nan-${role}.json`);writeFileSync(nan,text.replace('"watchdogTicks": 5\n','"watchdogTicks": 5, "quickStopRestRadS": NaN\n'));
+  await expect(spawnBenchWorker({role,python:PY,kitPath:nan,bus:'sim',readOnly:true,sessionId:'t'})).rejects.toMatchObject({code:'BENCH_KIT_INVALID',outcome:'not_sent'});
+ },30_000);
  it('without an expected hash the client passes the hash of the bytes it validated itself',async()=>{
   const w=await spawnBenchWorker({role:'bus',python:PY,kitPath:file,bus:'sim',readOnly:true,sessionId:'t'});workers.push(w);
   expect((await w.request('describe',{},0)).result).toMatchObject({kitSha256:sha});

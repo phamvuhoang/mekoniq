@@ -1,4 +1,5 @@
 """MEKONIQ bench worker: the only process that opens the bus (spec B1 §3). Standard library only."""
+import math
 
 
 class BenchError(Exception):
@@ -18,18 +19,24 @@ CHANNEL_BOUNDS = {"watchdogTicks": (2, 10, False), "quickStopRestRadS": (0, 0.5,
 
 
 def channel_problems(kit):
-    """Every way the kit's channel knobs leave their bounds, for people; [] when none. Read by both roles (no bus module imported here)."""
-    ch, out = kit["channel"], []
+    """Every way the kit's channel knobs leave their bounds, for people; [] when none. Read by both roles (no bus module imported here).
+    JSON has one number type: an integer knob written 5, 5.0 or 5e0 is the integer 5 (as for the TS client and the kit digest), and with no problem the kit's
+    channel is rewritten to hold ints. A fraction, a boolean, a string, NaN or an infinity is a problem (review 14fa96b8)."""
+    ch, out, whole = kit["channel"], [], {}
     for key, (lo, hi, lo_open) in CHANNEL_BOUNDS.items():
         if key not in ch and key in CHANNEL_DEFAULTS:
             continue
         v, integer = ch.get(key), key != "quickStopRestRadS"
-        if isinstance(v, bool) or not isinstance(v, int if integer else (int, float)):
-            out.append(f"channel.{key} {v!r} is not {'an integer' if integer else 'a number'}")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or (integer and not float(v).is_integer()):
+            out.append(f"channel.{key} {v!r} is not {'an integer' if integer else 'a finite number'}")
         elif v < lo or (lo_open and v == lo) or v > hi:
             out.append(f"channel.{key} {v} outside {'(' if lo_open else '['}{lo}, {hi}]")
+        elif integer:
+            whole[key] = int(v)
     if not out:
         wkc = ch.get("wkcErrorCyclesToLoss", CHANNEL_DEFAULTS["wkcErrorCyclesToLoss"])
         if wkc * kit["bus"]["cycleMs"] > ch["watchdogTicks"] * 20:
             out.append(f"channel.wkcErrorCyclesToLoss {wkc} x {kit['bus']['cycleMs']} ms is after watchdogTicks {ch['watchdogTicks']} x 20 ms")
+    if not out:
+        ch.update(whole)
     return out

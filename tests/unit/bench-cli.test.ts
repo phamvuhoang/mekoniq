@@ -41,6 +41,18 @@ beforeAll(()=>{
 },120_000);
 afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 
+describe('kit numbers as written (review 14fa96b8, P4)',()=>{
+ it('identify with watchdogTicks written 5.0 or 5e0 runs as with 5; a NaN literal is a usage error (exit 2, BENCH_KIT_INVALID) before any worker',()=>{
+  const text=readFileSync(KIT,'utf8'),fx=fresh('fixtures');cpSync(FIXTURES,fx,{recursive:true});   // the kit's relative files (ESI summary, bytes) beside it
+  for(const w of ['5.0','5e0']){
+   const k=join(fx,`kit-${w}.json`);writeFileSync(k,text.replace('"watchdogTicks": 5\n',`"watchdogTicks": ${w}\n`));
+   const r=cli('bench',['identify','--kit',k,'--policy',P,'--session',S,'--out',fresh('identity')]);expect(r.status,r.out).toBe(0);
+  }
+  const nan=join(fx,'kit-nan.json');writeFileSync(nan,text.replace('"watchdogTicks": 5\n','"watchdogTicks": 5, "quickStopRestRadS": NaN\n'));
+  const r=cli('bench',['identify','--kit',nan,'--policy',P,'--session',S,'--out',fresh('identity')]);expect(r.status).toBe(2);expect(r.out).toMatch(/BENCH_KIT_INVALID/);
+ },120_000);
+});
+
 describe('a session on the simulated slave, end to end',()=>{
  it('identify, run one armed case, record-bench, verify: every hardware gate blocked_external, no G-KSW1, and the summary says it proves nothing about a drive',()=>{
   const conformance=fresh('conformance');

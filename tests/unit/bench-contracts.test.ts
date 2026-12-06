@@ -44,6 +44,11 @@ describe('bench kit',()=>{
   for(const v of [below,above]){const r=validateBenchKit(variant(k=>{k.channel[key]=v;}));expect(r.ok,`${key}=${v}`).toBe(false);if(!r.ok)expect(r.problems.map(p=>p.path),`${key}=${v}`).toContain(`/channel/${key}`);}
   for(const v of [lo,hi])expect(codes(variant(k=>{k.channel[key]=v;})),`${key}=${v}`).toEqual([]);
  });
+ it.each(['watchdogTicks','quickStopRestRadS','quickStopHoldMs','wkcErrorCyclesToLoss','enableTimeoutTicks'] as const)('channel.%s: NaN, the infinities, a boolean and a string are refused; an integer knob also refuses a fraction (review 14fa96b8)',key=>{
+  const bad:unknown[]=[NaN,Infinity,-Infinity,true,'5',...key==='quickStopRestRadS'?[]:[5.5]];
+  for(const v of bad){const r=validateBenchKit(variant(k=>{k.channel[key]=v;}));expect(r.ok,`${key}=${String(v)}`).toBe(false);}
+  for(const text of ['5','5.0','5e0'])expect(codes(variant(k=>{k.channel.watchdogTicks=JSON.parse(text) as number;}))).toEqual([]);   // one JSON number however written
+ });
  it('the review values: quickStopRestRadS 1000 and watchdogTicks 1000000 are refused',()=>{
   expect(codes(variant(k=>{k.channel.quickStopRestRadS=1000;}))).toEqual(['SCHEMA_INVALID']);expect(codes(variant(k=>{k.channel.watchdogTicks=1_000_000;}))).toEqual(['SCHEMA_INVALID']);
  });

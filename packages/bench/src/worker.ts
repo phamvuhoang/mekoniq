@@ -51,7 +51,9 @@ export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kit
  // refused before python starts, and the worker re-hashes what it reads (exit 2 on another hash). The worker does not check the digest: never start it on a kit TS refuses
  const kitPath=resolve(o.kitPath),bytes=readFileSync(kitPath),sha=createHash('sha256').update(bytes).digest('hex');
  if(o.kitSha256!==undefined&&o.kitSha256!==sha)throw new BenchWorkerError('BENCH_KIT_CHANGED','not_sent',`${kitPath} is ${sha}, the caller validated ${o.kitSha256}`);
- const kit=validateBenchKit(JSON.parse(bytes.toString('utf8')));
+ let doc:unknown;
+ try{doc=JSON.parse(bytes.toString('utf8'));}catch(e){throw new BenchWorkerError('BENCH_KIT_INVALID','not_sent',`${kitPath}: ${e instanceof Error?e.message:String(e)}`);}   // NaN/Infinity are not JSON
+ const kit=validateBenchKit(doc);
  if(!kit.ok)throw new BenchWorkerError('BENCH_KIT_INVALID','not_sent',kit.problems.map(p=>`${p.code} ${p.path}`).join('; '));
  const args=isolatedPythonArgs([ROOT],['-m','bench_worker'],['--role',o.role,'--kit',kitPath,'--kit-sha256',sha,'--bus',o.bus,'--session-id',o.sessionId,...o.readOnly?['--read-only']:[]]);
  const child=spawn(o.python,args,{cwd:ROOT,env:{PATH:'/usr/bin:/bin',...bytecodeEnv(),LANG:'C.UTF-8'} as unknown as NodeJS.ProcessEnv,stdio:['pipe','pipe','pipe'],detached:true});

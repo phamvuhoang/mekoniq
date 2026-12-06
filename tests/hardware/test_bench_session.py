@@ -1260,3 +1260,73 @@ def test_a_missing_or_malformed_kit_sha256_is_a_usage_error(sha):
     extra = [] if sha is None else ["--kit-sha256", sha]
     out = subprocess.run([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *args, *extra], input=req("describe") + "\n", capture_output=True, text=True, cwd=BENCH, timeout=60)
     assert out.returncode == 2 and out.stdout == ""
+
+
+# ---- P4 follow-up (review 14fa96b8: admission.json, channel.json): one number, however it is written; never NaN or infinite -----------------------------------------
+# JSON has one number type: 5, 5.0 and 5e0 are the same value (the TS client and the kit digest already see 5). An integer knob takes any of them; a fraction, a
+# boolean, NaN or an infinity is refused before any bus or port, on the direct path (BenchSession) and in the process (both roles); NaN/Infinity literals are not JSON.
+KIT_TEXT = (FIX / "kit-sim-v1.json").read_text()
+INTEGER_KNOBS = ("watchdogTicks", "quickStopHoldMs", "wkcErrorCyclesToLoss", "enableTimeoutTicks")
+
+
+def kit_text(tmp_path, replacement, name="kit.json"):
+    assert KIT_TEXT.count('"watchdogTicks": 5\n') == 1
+    p = tmp_path / name
+    p.write_text(KIT_TEXT.replace('"watchdogTicks": 5\n', replacement + "\n"))
+    return p
+
+
+@pytest.mark.parametrize("key", ["quickStopRestRadS", *INTEGER_KNOBS])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_nan_or_an_infinity_is_refused_on_the_direct_path(key, value):
+    k = kit()
+    k["channel"][key] = value
+    bus = SimBus(k)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, bus, read_only=False)
+    assert e.value.code == "BENCH_KIT_INVALID" and key in e.value.detail and bus.cycle == 0
+
+
+@pytest.mark.parametrize("key", INTEGER_KNOBS)
+@pytest.mark.parametrize("value", [5.5, True, False, "5"])
+def test_a_fraction_a_boolean_or_a_string_is_refused_for_an_integer_knob(key, value):
+    k = kit()
+    k["channel"][key] = value
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, SimBus(k), read_only=False)
+    assert e.value.code == "BENCH_KIT_INVALID" and key in e.value.detail
+
+
+@pytest.mark.parametrize("written", ["5.0", "5e0", "50e-1"])
+def test_an_integer_knob_written_as_a_float_literal_behaves_as_the_integer(written):
+    k = json.loads(KIT_TEXT.replace('"watchdogTicks": 5\n', f'"watchdogTicks": {written}\n'))
+    s, base = BenchSession(k, SimBus(k), read_only=False), BenchSession(kit(), SimBus(kit()), read_only=False)
+    assert s.deadline_ns == base.deadline_ns == 5 * TICK_NS and type(s.deadline_ns) is int and s.channels[0].deadline == base.channels[0].deadline and type(s.channels[0].deadline) is int
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_5_5_0_and_5e0_give_the_same_worker_each_bound_to_its_own_bytes(tmp_path, role):
+    results = []
+    for i, written in enumerate(["5", "5.0", "5e0"]):
+        p = kit_text(tmp_path, f'"watchdogTicks": {written}', f"kit-{i}.json")
+        lines = [req("describe")] + ([req("open"), req("scan"), req("configure"), req("start"),
+                                      req("step", 0, {"commands": [{"axisId": a, "seq": 1, "mode": "csv", "target": 1.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]})]
+                                     if role == "bus" else [])
+        out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin="\n".join(lines) + "\n")
+        acks = [json.loads(x) for x in out.stdout.splitlines()]
+        assert out.returncode == 0 and all(a["ok"] for a in acks), out.stderr
+        assert acks[0]["result"]["kitSha256"] == hashlib.sha256(p.read_bytes()).hexdigest()
+        results.append([{k: v for k, v in a["result"].items() if k not in ("kitSha256",)} for a in acks] if role == "sensors" else acks[-1]["result"]["feedback"])
+    assert results[0] == results[1] == results[2]
+    other = kit_text(tmp_path, '"watchdogTicks": 5.0', "kit-other.json")   # still bound to the bytes: the hash of the "5" file is not this file's
+    out = run_worker("--role", role, "--kit", str(other), "--bus", "sim", "--session-id", "t", "--kit-sha256", hashlib.sha256((tmp_path / "kit-0.json").read_bytes()).hexdigest(),
+                     stdin=req("describe") + "\n")
+    assert out.returncode == 2 and "BENCH_KIT_CHANGED" in out.stderr
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
+def test_a_kit_file_with_a_nan_or_infinity_literal_is_refused_by_the_process_before_anything_opens(tmp_path, role, literal):
+    p = kit_text(tmp_path, f'"watchdogTicks": 5, "quickStopRestRadS": {literal}')
+    out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
+    assert out.returncode == 2 and out.stdout == "" and "BENCH_KIT_INVALID" in out.stderr

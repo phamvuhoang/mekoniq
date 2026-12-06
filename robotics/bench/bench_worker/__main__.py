@@ -101,7 +101,11 @@ def main(argv=None):
     if sha != args.kit_sha256:
         print(f"bench_worker: BENCH_KIT_CHANGED the kit file is {sha}, the client validated {args.kit_sha256}", file=sys.stderr)
         return 2
-    kit = json.loads(raw.decode("utf-8"))
+    try:                                                    # strict JSON: NaN and Infinity are not numbers of a kit (review 14fa96b8); the TS client refuses them too
+        kit = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
+    except (ValueError, UnicodeDecodeError) as e:
+        print(f"bench_worker: BENCH_KIT_INVALID {e}", file=sys.stderr)
+        return 2
     if kit["bus"]["backend"] != args.bus:
         print(f"bench_worker: the kit's bus backend is {kit['bus']['backend']!r}, not {args.bus!r}", file=sys.stderr)
         return 2
@@ -120,6 +124,10 @@ def main(argv=None):
         ctl["fatal"] = True
         os.kill(os.getpid(), signal.SIGTERM)
     return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only, free_run=True, on_event=_event_line, on_fatal=on_fatal, kit_sha256=sha), args.session_id, ctl)
+
+
+def _no_constant(name):
+    raise ValueError(f"{name} is not a JSON number")
 
 
 def _sha256(v):
