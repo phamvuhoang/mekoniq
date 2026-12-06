@@ -134,6 +134,8 @@ export interface TwinRuntime {
  /** R6: present only against a runtime that advertises venue_readiness_v1. Admission is the runtime's; the report is built there from the bundle. */
  admitVenue?(venue:unknown):Promise<{ok:boolean;issues:{code:string;severity:'blocking'|'warning';elementId:string|null;path:string;detail:string}[];world:unknown}>;
  venueReport?(engineeringRef:EngineeringRef,robotId:string,fleet?:{single:string;double:string;repeatSingle?:string;repeatDouble?:string}):Promise<unknown>;
+ /** A1: present only against a runtime that advertises arm_cell_feasibility_v1. The runtime seals the layout, admits it and builds the report; a refusal throws ARM_CELL_REFUSED with its codes. */
+ armCellFeasibility?(body:{layout:unknown;simulatedRunId?:string}):Promise<{layout:import('../shared/navigation2d').ArmCellLayoutV1;report:import('../shared/navigation2d').ArmCellFeasibilityReportV1}>;
  /** R5: present only against a runtime that advertises electrical_bundle_v1. The server's bundle is all the page shows. */
  compileElectrical?(ref:EngineeringRef,design:ElectricalDesignV1):Promise<ElectricalBundleV1>;
  compareElectrical?(digests:string[]):Promise<TcoComparisonV1>;
@@ -212,6 +214,7 @@ export function httpTwinRuntime(target:RuntimeTarget={base:'/lab/v2',kind:'same_
   compileEngineering:project=>request<BundleReceipt>('/engineering/compile',{project}),
   admitVenue:venue=>request('/venue/admit',{venue}),
   venueReport:(engineeringRef,robotId,fleet)=>request<unknown>('/venue/report',{engineeringRef,robotId,...fleet?{fleet}:{}}),
+  armCellFeasibility:body=>request('/arm-cell/feasibility',body),
   async validateEngineeringModel(engineeringRef,robotId){const r=await request<{report?:unknown}>('/engineering/validate',{engineeringRef,robotId});if(!validModelValidationReport(r.report))throw new TwinRuntimeError('MODEL_VALIDATION_SCHEMA_UNKNOWN',[],502);return r.report;},
   async readModelValidation(digest){
    if(!/^[0-9a-f]{64}$/.test(digest))throw new TwinRuntimeError('INVALID_REPORT_DIGEST',[],0);

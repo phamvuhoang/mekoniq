@@ -14,18 +14,20 @@ import { robotSvg } from "./viewer/fallback";
 import { TwinWorkspace } from "./ui/workspace";
 import { AssemblyWorkspace } from "./ui/assembly-page";
 import { VenueWorkspace } from "./ui/venue-page";
+import { ArmCellWorkspace } from "./ui/arm-cell-page";
 import { httpTwinRuntime } from "./scenarios/controls";
 import { loadTarget, loopbackPage } from "./runtime/target";
 import { businessSimulationNote, illustrativeNote } from "./ui/labels";
 
-type Page = "design" | "assembly" | "restaurant" | "venue" | "scenarios" | "twin" | "results" | "deployment";
-const PAGES: Page[] = ["design", "assembly", "restaurant", "venue", "scenarios", "twin", "results", "deployment"];
-const NAV_ICON: Record<Page, string> = { design: "design", assembly: "cube", restaurant: "map", venue: "pin", scenarios: "play", twin: "eye", results: "result", deployment: "deploy" };
+type Page = "design" | "assembly" | "restaurant" | "venue" | "arm-cell" | "scenarios" | "twin" | "results" | "deployment";
+const PAGES: Page[] = ["design", "assembly", "restaurant", "venue", "arm-cell", "scenarios", "twin", "results", "deployment"];
+const NAV_ICON: Record<Page, string> = { design: "design", assembly: "cube", restaurant: "map", venue: "pin", "arm-cell": "coffee", scenarios: "play", twin: "eye", results: "result", deployment: "deploy" };
 const names = () => ({
   design: tr("Thiết kế", "設計", "Design"),
   assembly: tr("Lắp ráp", "組立", "Assembly"),
   restaurant: tr("Mặt bằng", "レストラン", "Restaurant"),
   venue: tr("Đánh giá mặt bằng", "会場評価", "Venue readiness"),
+  "arm-cell": tr("Cell tay máy", "アームセル", "Arm cell"),
   scenarios: tr("Kịch bản", "シナリオ", "Scenarios"),
   twin: tr("Bản sao số", "デジタルツイン", "Digital twin"),
   results: tr("Kết quả", "結果", "Results"),
@@ -102,6 +104,7 @@ export class LabApp {
   private runtime = httpTwinRuntime(loadTarget(location.origin));
   private assembly = new AssemblyWorkspace(() => this.render(), this.runtime, (name, data) => this.download(name, data));
   private venue = new VenueWorkspace(() => this.render(), this.runtime, () => this.assembly.engineeringInput().project, (name, data) => this.download(name, data), () => this.assembly.capabilities());
+  private armCell = new ArmCellWorkspace(() => this.render(), this.runtime, (name, data) => this.download(name, data), () => this.assembly.capabilities());
   private twin = new TwinWorkspace(() => this.render(), this.runtime, () => this.assembly.projectDigest(), () => this.assembly.engineeringInput(), (d) => this.assembly.electricalFor(d));
   constructor(host: HTMLElement) {
     this.host = host;
@@ -228,7 +231,7 @@ export class LabApp {
 <div>
 <div class="eyebrow">${tr("THIẾT KẾ. KIỂM CHỨNG. TRIỂN KHAI.", "設計。検証。運用。", "DESIGN. VALIDATE. DEPLOY.")}</div>
 <h1>${this.page === "design" ? tr("Robot của bạn, từng chi tiết.", "ロボットを、細部まで。", "Your robot, down to the details.") : ns[this.page]}</h1>
-<p>${this.page === "design" ? tr("Lắp ráp cấu hình phục vụ phù hợp với không gian của bạn.", "店舗に合ったサービスロボットを構成。", "Build a service robot around the way your space works.") : this.page === "restaurant" ? tr("Một mặt bằng chung cho thiết kế và kiểm chứng nghiệp vụ.", "設計と業務検証のための共通レイアウト。", "A shared layout for design and workflow validation.") : this.page === "scenarios" ? tr("Mỗi kết quả bắt đầu từ một lần chạy có nguồn gốc rõ ràng.", "根拠のある実行から結果が生まれます。", "Every result begins with a traceable run.") : this.page === "venue" ? tr("Bàn nào robot tới được, chỗ nào hẹp, chỗ nào cần đo lại: quan sát trong mô hình, không thay khảo sát hiện trường.", "ロボットが届くテーブル、狭所、再測定箇所。モデル内の観察であり、現地調査の代わりではありません。", "Which tables the robot reaches, where it is tight, what to re-measure: an observation in the model, not a site survey.") : this.page === "results" ? tr("Bằng chứng phần mềm, phạm vi được ghi rõ.", "範囲を明示したソフトウェア検証記録。", "Software evidence, with its limits in view.") : tr("Gói cấu hình dự thảo. Robot thật cần nghiệm thu riêng.", "設定ドラフト。実機は別途受入試験が必要です。", "A configuration draft. Physical robots require commissioning.")}</p>
+<p>${this.page === "design" ? tr("Lắp ráp cấu hình phục vụ phù hợp với không gian của bạn.", "店舗に合ったサービスロボットを構成。", "Build a service robot around the way your space works.") : this.page === "restaurant" ? tr("Một mặt bằng chung cho thiết kế và kiểm chứng nghiệp vụ.", "設計と業務検証のための共通レイアウト。", "A shared layout for design and workflow validation.") : this.page === "scenarios" ? tr("Mỗi kết quả bắt đầu từ một lần chạy có nguồn gốc rõ ràng.", "根拠のある実行から結果が生まれます。", "Every result begins with a traceable run.") : this.page === "arm-cell" ? tr("Tay máy tới được trạm nào, đoạn nào va chạm, chu kỳ dự đoán bao lâu: phân tích trên mô hình chưa hiệu chuẩn, không kết luận về an toàn với người.", "アームが届くステーション、干渉する区間、予測サイクル。未校正モデル上の解析で、人の安全については結論しません。", "Which stations the arm reaches, which segments collide, how long the predicted cycle is: an analysis of an uncalibrated model, with no conclusion about the safety of people.") : this.page === "venue" ? tr("Bàn nào robot tới được, chỗ nào hẹp, chỗ nào cần đo lại: quan sát trong mô hình, không thay khảo sát hiện trường.", "ロボットが届くテーブル、狭所、再測定箇所。モデル内の観察であり、現地調査の代わりではありません。", "Which tables the robot reaches, where it is tight, what to re-measure: an observation in the model, not a site survey.") : this.page === "results" ? tr("Bằng chứng phần mềm, phạm vi được ghi rõ.", "範囲を明示したソフトウェア検証記録。", "Software evidence, with its limits in view.") : tr("Gói cấu hình dự thảo. Robot thật cần nghiệm thu riêng.", "設定ドラフト。実機は別途受入試験が必要です。", "A configuration draft. Physical robots require commissioning.")}</p>
 </div>
 <div class="heading-actions">${btn(tr("Hoàn tác", "元に戻す", "Undo"), "undo", "undo", "quiet", this.history.length ? "" : "disabled")}${btn(tr("Làm lại", "やり直す", "Redo"), "redo", "rotate", "quiet", this.future.length ? "" : "disabled")}${btn(tr("Xuất dự án", "プロジェクト出力", "Export project"), "export-project", "download", "secondary")}</div>
 </div>
@@ -245,7 +248,7 @@ export class LabApp {
 <button aria-label="${tr("Đóng", "閉じる", "Dismiss")}" data-action="dismiss">${icon("cross", 16)}</button>
 </div>`
         : ""
-    }${this.page === "design" ? this.design() : this.page === "restaurant" ? this.restaurant() : this.page === "scenarios" ? this.scenarios() : this.page === "twin" ? this.twin.html() : this.page === "assembly" ? this.assembly.html() : this.page === "venue" ? this.venue.html() : this.page === "results" ? this.results() : this.deployment()}${
+    }${this.page === "design" ? this.design() : this.page === "restaurant" ? this.restaurant() : this.page === "scenarios" ? this.scenarios() : this.page === "twin" ? this.twin.html() : this.page === "assembly" ? this.assembly.html() : this.page === "venue" ? this.venue.html() : this.page === "arm-cell" ? this.armCell.html() : this.page === "results" ? this.results() : this.deployment()}${
       this.page === "twin"
         ? ""
         : `<footer class="main-footer">
@@ -923,6 +926,7 @@ ${p ? `<label class="field-label" for="world-object">${tr("Chọn đối tượn
     else this.twin.leave();
     if (this.page === "assembly") this.assembly.mounted();
     else this.assembly.leave();
+    if (this.page === "arm-cell") { this.armCell.mounted(); void this.assembly.ensureCapabilities().then((changed) => changed && this.render()); }
     if (this.page === "venue") { this.venue.mounted(); void this.assembly.ensureCapabilities().then((changed) => changed && this.render()); }
     if (focusId)
       document.getElementById(focusId)?.focus({ preventScroll: true });
@@ -977,6 +981,7 @@ ${p ? `<label class="field-label" for="world-object">${tr("Chọn đối tượn
       if (a?.startsWith("twin-")) return this.twin.click(a, v);
       if (a?.startsWith("asm-") || a?.startsWith("el-")) return this.assembly.click(a, v);
       if (a?.startsWith("venue-")) return this.venue.click(a, v);
+      if (a?.startsWith("arm-cell-")) return this.armCell.click(a);
       if (a === "locale") {
         setLocale(v as Locale);
         this.render();
@@ -1121,6 +1126,8 @@ ${p ? `<label class="field-label" for="world-object">${tr("Chọn đối tượn
       if (input.id.startsWith("twin-")) return this.twin.change(input.id, input.value);
       if (input.id.startsWith("asm-") && input.id !== "asm-import") return this.assembly.change(input.id, input.value);
       if ((input.id === "venue-image" || input.id === "venue-import") && input.files?.[0]) return void this.venue.file(input.id, input.files[0]);
+      if (input.id === "arm-cell-import" && input.files?.[0]) return void this.armCell.file(input.id, input.files[0]);
+      if (input.id.startsWith("arm-cell-")) return this.armCell.change(input.id, input.value);
       if (input.id.startsWith("venue-")) return this.venue.change(input.id, input.value);
       if (input.id === "import-project" && input.files?.[0]) {
         const file = input.files[0];
