@@ -55,6 +55,7 @@ def test_preview_document(tmp_path):
     doc = run_preview(manifest, scan, tmp_path / "out", "0" * 64)
     png = (tmp_path / "out" / "slice-preview.png").read_bytes()
     assert doc["pass"] == "preview" and doc["grid"]["unit"] == "scan" and doc["band"]["rule"] == "relative_half_height"
+    assert doc["counts"]["outsideGrid"] == 0
     assert max(doc["image"]["widthPx"], doc["image"]["heightPx"]) == 1024 and doc["image"]["sha256"] == hashlib.sha256(png).hexdigest()
     assert sum(doc["cells"].values()) == doc["image"]["widthPx"] * doc["image"]["heightPx"] and doc["cells"]["occupied"] > 0 and doc["cells"]["free"] > 0
     assert doc["transform"] is None and doc["coverage"] is None and doc["occupiedRuns"] is None and doc["generator"] is None
@@ -94,3 +95,29 @@ def test_cli_refuses_to_overwrite(tmp_path, capsys):
     assert "digest" in json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert main(args) == 2
     assert capsys.readouterr().err.startswith("REFUSED OUT_EXISTS")
+
+
+@pytest.mark.parametrize("lo,hi", [
+    ([0.0, 0.0], [0.0002, 0.0001]),                                   # tiny scan units: q9 used to round the cell to 1026 x 513
+    ([0.0, 0.0], [0.0001, 0.00005]),                                  # and to 1021 x 511
+    ([-123.456789123, 987.654321987], [-123.456789123 + 0.37, 987.654321987 + 2.91]),  # offset origin, long side along y
+    ([-3.2, 1.1], [12.7, 5.3]),                                       # metres
+    ([5.0, 5.0], [5.0 + 1e-7, 5.0 + 1e-7]),                           # square, both sides long
+])
+def test_preview_grid_long_side_is_1024_and_holds_both_extremes(lo, hi):
+    origin, cell, nx, ny = capture._preview_grid(np.array(lo), np.array(hi))
+    g = json.loads(json.dumps({"origin": origin, "unitsPerPx": cell}))  # check with the values the slice JSON carries
+    assert g["unitsPerPx"] > 0 and max(nx, ny) == 1024 and min(nx, ny) >= 1
+    assert (nx, ny)[int(hi[1] - lo[1] > hi[0] - lo[0])] == 1024  # the long side, x or y
+    pts = np.array([[lo[0], lo[1], 0.0], [hi[0], hi[1], 0.0], [lo[0], hi[1], 0.0], [hi[0], lo[1], 0.0]])
+    assert grid_states(pts, g["origin"], g["unitsPerPx"], nx, ny, (0.03, 1.2), 0.03)[1]["outsideGrid"] == 0
+    i = np.floor((pts[:, 0] - g["origin"][0]) / g["unitsPerPx"])
+    j = np.floor((pts[:, 1] - g["origin"][1]) / g["unitsPerPx"])
+    assert (i.min(), j.min()) == (0, 0) and (i.max(), j.max()) == (nx - 1, ny - 1)
+
+
+@pytest.mark.parametrize("lo,hi", [([1.0, 2.0], [1.0, 2.0]), ([0.0, 0.0], [np.inf, 1.0]), ([0.0, 0.0], [np.nan, 1.0]), ([0.0, 0.0], [1.0, np.nan])])
+def test_preview_grid_refuses_an_extent_that_makes_no_grid(lo, hi):
+    with pytest.raises(CaptureError) as e:
+        capture._preview_grid(np.array(lo), np.array(hi))
+    assert e.value.code == "CAPTURE_EXTENT_DEGENERATE"

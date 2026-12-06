@@ -264,10 +264,14 @@ def _write_slice(out_dir, stem, doc, states):
 
 
 def _preview_grid(lo, hi):
-    """Origin rounded down to 1e-9 and cell = long side / (PX - 0.5), so the long side is PREVIEW_LONG_PX cells and every point, the extremes included,
-    lands inside: n = floor((hi - origin) / cell) + 1."""
-    origin = [q9(np.floor(lo[0] * 1e9) / 1e9), q9(np.floor(lo[1] * 1e9) / 1e9)]
-    cell = q9(max(hi[0] - lo[0], hi[1] - lo[1], 1e-9) / (PREVIEW_LONG_PX - 0.5))
+    """origin = the low corner and cell = long side / (PX - 0.5), both unrounded (JSON keeps a float exactly), so the long side is
+    floor(PX - 0.5) + 1 = PREVIEW_LONG_PX cells in any scan unit and every point, the extremes included, lands inside. q9 is not used here: it made
+    the size depend on the unit (1026 or 1021 cells for a 0.0002 or 0.0001 long side). An extent with no positive finite long side is refused."""
+    origin = [float(lo[0]), float(lo[1])]
+    span = max(float(hi[0]) - origin[0], float(hi[1]) - origin[1])
+    cell = span / (PREVIEW_LONG_PX - 0.5) if np.isfinite([*lo[:2], *hi[:2]]).all() else 0.0
+    if not (np.isfinite(cell) and cell > 0):
+        raise CaptureError("CAPTURE_EXTENT_DEGENERATE", f"scan extent {lo} .. {hi} has no positive finite long side")
     return origin, cell, int(np.floor((hi[0] - origin[0]) / cell)) + 1, int(np.floor((hi[1] - origin[1]) / cell)) + 1
 
 
