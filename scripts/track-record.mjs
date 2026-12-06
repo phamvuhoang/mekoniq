@@ -9,7 +9,8 @@ import {existsSync,readFileSync} from 'node:fs';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {SUITES_A0,CASES_A0,GATES_A0,ARTIFACTS_A0,tableA0,validateA0Selectors} from './sim-extension-a0.mjs';
+import {SUITES_A0,CASES_A0,GATES_A0,ARTIFACTS_A0,tableA0} from './sim-extension-a0.mjs';
+import {SUITES_A1,validateA1Selectors} from './sim-extension-a1.mjs';
 import {readJson,disposition,checkJointScore,interfaceDigestAt,bytesAt} from './a0-readback.mjs';
 import {runA0Suites} from './record-sim-extension-a0.mjs';
 import {evidenceInventory,boundedEvidenceRead} from './r2b-readback.mjs';
@@ -61,6 +62,15 @@ export function jointGate(dir,suites,commit){
  const dispositions=Object.fromEntries(JOINT.map(id=>[id,{status:'tested',issues:[]}]));dispositions.JNT02=disposition(checkJointScore(readJson(dir,ARTIFACTS_A0.jointScore),interfaceDigestAt(commit)));
  return qualify({suites,lab:true,artifactDispositions:dispositions},{...tableA0(),cases:Object.fromEntries(JOINT.map(id=>[id,CASES_A0[id]])),gates:{'G-JOINT1':JOINT}});
 }
+/** The suites a stage's track record runs, pure: the stage's own (each id must be a suite of that stage's table, in table order), then the A0 suites of G-JOINT1 and of the
+ * compared sentinel rows (the other track's and the joint rows) it does not already name. a0: the A0 table alone, as before A1. Throws UNKNOWN_STAGE / UNKNOWN_SUITE. */
+export function stageSuites(stage,ids,track,listing){
+ const own={a0:SUITES_A0,a1:SUITES_A1}[stage];if(!own)throw Error('UNKNOWN_STAGE:'+stage);
+ for(const id of ids)if(!own.some(s=>s.id===id))throw Error('UNKNOWN_SUITE:'+id);
+ const extra=new Set([...JOINT_SUITES,...listing.sentinels.filter(s=>s.track!==track).map(s=>s.artifact.split('/')[1])]);
+ if(own===SUITES_A0)return SUITES_A0.filter(s=>ids.includes(s.id)||extra.has(s.id));
+ return [...own.filter(s=>ids.includes(s.id)),...SUITES_A0.filter(s=>extra.has(s.id))];
+}
 /** --track arm|serve --stage ID --release-record DIR --out DIR --suites id,id,… [--lab DIR]. Every refusal comes before any suite starts. Exit 1 when the record does not read back.
  * `listing` is a programmatic seam for refusal tests only (the CLI passes argv alone): any listing other than the committed one is refused right after the tolerance check. */
 export async function recordTrack(args,listing=loadListing()){
@@ -74,9 +84,8 @@ export async function recordTrack(args,listing=loadListing()){
  const refused=checkReleaseInput(release);if(refused.length)throw Error(refused.join(','));
  const baseline=json(release,'sentinels.json');if(!baseline)throw Error('BASELINE_SENTINELS_MISSING'); // a release record before A0: no track record yet
  if(baseline.platform!==HOST_PLATFORM)throw Error('SENTINEL_PLATFORM_MISMATCH:baseline='+(baseline.platform??'unrecorded')+',host='+HOST_PLATFORM);
- const stage=o.suites.split(',');for(const id of stage)if(!SUITES_A0.some(s=>s.id===id))throw Error('UNKNOWN_SUITE:'+id);
- const compared=listing.sentinels.filter(s=>s.track!==o.track),need=new Set([...stage,...JOINT_SUITES,...compared.map(s=>s.artifact.split('/')[1])]),list=SUITES_A0.filter(s=>need.has(s.id)); // table order
- validateA0Selectors({suites:list},{source:root,lab});
+ const stage=o.suites.split(','),list=stageSuites(o.stage,stage,o.track,listing),compared=listing.sentinels.filter(s=>s.track!==o.track);
+ validateA1Selectors({suites:list},{source:root,lab});
  const bytecode=bytecodeUnder(root,PORTABLE_TOOL_PATHS);if(bytecode.length)throw Error('BYTECODE_UNDER_TOOL_ROOTS:'+bytecode.slice(0,3).join(','));
  const identity=()=>({sourceCommit:srcCommit(root),dirty:!!srcDirty(root),toolClosures:closureIdentity(),node:process.version}),before=identity();if(before.dirty)throw Error('SOURCE_DIRTY');
  const committed=listingAt(before.sourceCommit);if(committed?.sha256!==sha(readFileSync(LISTING)))throw Error('SENTINEL_LISTING_NOT_COMMITTED'); // the reader reads the listing at this commit
