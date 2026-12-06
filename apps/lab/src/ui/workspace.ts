@@ -38,7 +38,7 @@ import {transportBar,transportTime,type TransportState} from './transport';
 import {keyAction,shortcutsDialog,TWIN_ONLY_KEYS} from './keys';
 import {inspector,loadUi,saveUi,TABS,type InspectorTab} from './inspector';
 import {ControlPanel} from './control-panel';
-import {CalibrationFile,calibrationHtml,maturityBadgeHtml,maturityForBackends,maturityOfReport} from '../reports/calibration';
+import {CalibrationFile,calibrationHtml,maturityBadgeHtml,maturityForBackends,maturityOf,maturityOfReport} from '../reports/calibration';
 import {engineeringPanel,engineeringInspection,telemetryLine} from './engineering-panel';
 import type {Twin3d,TwinPoses} from '../viewer/twin3d';
 import {LivePlayback} from '../twin/live-playback';
@@ -53,6 +53,8 @@ import {reportCsv,reportHtml,reportJson} from '../reports/metrics';
 import {diagnosticsPanel} from './diagnostics-panel';
 import {alarmsOf,diagnosticsFor,selectableTargets,stopOf} from '../reports/diagnostics';
 import type {ElectricalBundleV1,ElectricalDesignV1} from '../shared/engineering';
+import {evidenceLadder,type ArmTaskInputs,type DriveInputs} from '../reports/ladder';
+import {ladderStripHtml} from '../reports/ladder-view';
 import {reportPanel,reportSummary,navigationAtCursor,replayBody,replayMarks,controllerVerificationHtml,type ReplayState} from './report-panel';
 import {tr} from '../i18n';
 import {businessSimulationNote,illustrativeNote,stateLabel} from './labels';
@@ -149,7 +151,7 @@ export class TwinWorkspace {
   this.ui={...this.ui,[k]:false};this.liveRender();
  };
  /** The Control tab (R4.2): its own bench runs on this workspace's runtime client and health; it never reads or changes the twin's run or preset. */
- private control=new ControlPanel({rt:()=>this.rt,health:()=>this.health,pinBlock:()=>this.pinBlock(),render:()=>this.liveRender(),engineHolder:()=>this.engineHolder(),freeEngine:async()=>{await this.call(()=>this.settlePrevious());if(this.engineHolder())throw Error(this.notice||'ENGINE_STILL_HELD');}});
+ private control=new ControlPanel({ladderHtml:()=>ladderStripHtml(evidenceLadder('drive',this.ladderInputs().drive),{testid:'control-ladder'}),rt:()=>this.rt,health:()=>this.health,pinBlock:()=>this.pinBlock(),render:()=>this.liveRender(),engineHolder:()=>this.engineHolder(),freeEngine:async()=>{await this.call(()=>this.settlePrevious());if(this.engineHolder())throw Error(this.notice||'ENGINE_STILL_HELD');}});
  /** The twin's own finished run that keeps the one MuJoCo slot until it is archived (a bench is then refused MUJOCO_CAPACITY): the cell, or a run with the MuJoCo arm. A mobile run gives it back when it ends. */
  private engineHolder(){const v=this.view;return v&&!this.replay&&!this.archived&&ENDED.includes(v.run.status)&&(v.run.backendSetId===CELL_SET||v.run.backends.includes('mujoco_arm'))&&this.retired!==v.run.id&&this.lostRun!==v.run.id?v.run.id:null;}
  /** The Control tab has the main area (the twin's viewport is hidden): open, not watching, and the bench can run here. An unavailable bench sits beside the viewport. */
@@ -351,9 +353,16 @@ export class TwinWorkspace {
  private reportMissing(){const v=this.view;return v&&!this.replay&&!this.archived&&['completed','failed','cancelled'].includes(v.run.status)&&!this.reportFits()&&!this.reportPending()
   ?`<p class="field-error" data-testid="report-missing" role="status">${tr('Trang chưa có báo cáo khớp với lần chạy này (tải báo cáo không thành công hoặc báo cáo cũ hơn): lưu, xuất và xem lại cần báo cáo đó.','この実行に一致するレポートがページにありません(取得に失敗したか、古いレポートです)。保存・書き出し・再生にはそのレポートが必要です。','The page has no report that matches this run (its fetch failed, or it is older): saving, export and replay need that report.')}</p><button class="button secondary" data-action="twin-report-reload"${this.busy?' disabled':''}>${icon('rotate',16)}${tr('Tải lại báo cáo','レポートを再読み込み','Reload report')}</button>`:'';}
  /** V15: the model-maturity badge of the plant this page is showing: the run's own report when it rates itself, else the plant of the run's backends (a mock one is illustrative everywhere), else the preset's arm cell. Never typed here. */
- private maturityHtml(f=this.frame(),testid:string){
-  const r=f.view?.run,levels=maturityOfReport(f.report,this.health)??maturityForBackends(r?.backends??(f.preset.id==='mujoco-cell'?['mujoco_arm']:null),this.health);
-  return maturityBadgeHtml(levels,{testid});
+ private maturityLevels(f=this.frame()){const r=f.view?.run;return maturityOfReport(f.report,this.health)??maturityForBackends(r?.backends??(f.preset.id==='mujoco-cell'?['mujoco_arm']:null),this.health);}
+ private maturityHtml(f=this.frame(),testid:string){return maturityBadgeHtml(this.maturityLevels(f),{testid});}
+ /** S-LADDER (P11): what this page holds for the arm task and drive ladders. The viewer counts only when it is mounted in 3D (P7); nothing not loaded is guessed. */
+ ladderInputs(f=this.frame()):{arm_task:ArmTaskInputs;drive:DriveInputs}{
+  const full=this.report??f.report,c=this.vs.view==='3d'?this.viewer?.canvas:undefined,model=c?.dataset.armModel;
+  const view:ArmTaskInputs['view']=c?{armModel:model==='mesh'||model==='chain'?model:null,issues:(c.dataset.armFallback??'').split(' ').filter(Boolean).length}:null;
+  const b=this.control.lastBench(),project=this.engineeringProjectDigest(),el=project?this.electricalFor(project):null;
+  return {arm_task:{report:full?.armTask??null,maturity:this.maturityLevels(f),view,platform:full?.verification?.target??null},
+   drive:{bench:b?{runId:b.runId,driveDigest:b.driveDigest,controlProfile:b.controlProfile,status:b.status}:null,maturity:(b&&maturityOf(this.health)?.[b.scenarioId==='MJ-BENCH-WHEEL'?'mujoco_3d':'mujoco_arm'])||null,
+    electrical:el?{digest:el.bundle.digest,state:el.bundle.state}:null,stop:full?.stopReport?[full.stopReport]:null}};
  }
  /** V15: a calibration record read from a local file (no runtime needed); shown beside the bench it was made for. */
  private calibrationBlock(){
@@ -500,7 +509,7 @@ ${this.notice?`<div class="notice" role="status">${icon('info',17)}<span>${esc(t
   const panels={
    objects:`${this.objects(f)}<div class="panel-heading"><h3 id="ent-title">${tr('Đối tượng trong twin','ツイン内の対象','Twin objects')}</h3><span class="pill">${ents.length}</span></div>${list}`,
    engineering:`${f.world?`<details class="cell-physics"><summary>${tr('Vật lý tại tick','このtickの物理','Physics at tick')} ${f.world.record.snapshot.tick}</summary><p>${tr('Nghiêng / bánh xe lệnh và thực / tiếp xúc native','傾斜・車輪指令と実測・ネイティブ接触','Tilt / wheel command and actual / native contacts')}</p><pre>${esc(JSON.stringify({base:f.world.record.snapshot.physics?.base,wheels:f.world.record.snapshot.physics?.wheels,contacts:f.world.record.snapshot.physics?.contacts},null,2))}</pre><p>${tr('Trượt và quãng dừng tổng hợp: không khả dụng tại tick này; chỉ có dữ liệu capture được khai báo trong báo cáo.','滑りと停止距離の集計はこのtickでは利用不可。レポートで宣言された取得データのみです。','Aggregate slip and stop distance are unavailable at this tick; only declared report capture data applies.')}</p></details>`:''}${f.view?telemetryLine(this.linkText(),this.replay?'recorded':this.fresh().f.state):''}${this.identity(f)}${engineeringPanel(insp,{hasRun:!!this.view&&!isMobilePreset(f.preset.id),busy:this.busy||this.playing||!!this.replay,fault:this.fault,coffee:!!f.view?.coffee})}`,
-   report:comparisonTabs(this.studyTab,`${this.reportMissing()}${reportPanel(f.report,{replay:this.replay,previous:this.previous,selected:sel,business:this.business,full:this.report,busy:this.busy,maturityHtml:this.maturityHtml(f,'report-model-maturity')})||`<p class="empty-inline">${tr('Chưa có báo cáo: báo cáo xuất hiện khi một lần chạy bắt đầu.','レポートなし:実行を開始すると表示されます。','No report yet: it appears once a run starts.')}</p>`}${this.evidenceHtml()}${this.perceptionStudyBlock()}`,semanticStudyHtml(this.study)),
+   report:comparisonTabs(this.studyTab,`${this.reportMissing()}${reportPanel(f.report,{replay:this.replay,previous:this.previous,selected:sel,business:this.business,full:this.report,busy:this.busy,maturityHtml:this.maturityHtml(f,'report-model-maturity'),ladderHtml:(this.report??f.report)?.armTask?ladderStripHtml(evidenceLadder('arm_task',this.ladderInputs(f).arm_task),{testid:'arm-ladder'}):''})||`<p class="empty-inline">${tr('Chưa có báo cáo: báo cáo xuất hiện khi một lần chạy bắt đầu.','レポートなし:実行を開始すると表示されます。','No report yet: it appears once a run starts.')}</p>`}${this.evidenceHtml()}${this.perceptionStudyBlock()}`,semanticStudyHtml(this.study)),
    setup:`${this.runSettings()}${this.showChecks()?this.checks():''}`,
    // M1: the full panel (its plots) only while it is the tab shown; a light one otherwise, so a twin repaint never re-serializes the plots
    control:this.ui.inspectorOpen&&this.ui.tab==='control'?this.control.html()+this.calibrationBlock():this.control.stub(),

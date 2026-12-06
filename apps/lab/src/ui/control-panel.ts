@@ -4,6 +4,7 @@ import {canonicalJson} from '../twin/hash';
 // pinned runtime, read the recorded trace as plots and the response metrics, compare with the previous bench, take a model-based starting point, export and import
 // a control profile. It shares the workspace's runtime client and pairing and never touches the twin's own run or preset. A bench locks its draft when it is
 // created (later edits go to the next one); a finished bench is read once (report, then trace) and archived, so tuning never fills the runtime's open-run limit.
+import type {DriveInputs} from '../reports/ladder';
 import type {AxisControl,AxisEnvelope,ControlProfileV1,DriveTrace,GainSuggestion,TuningResultV1} from '../shared/navigation2d';
 import {TwinRuntimeError,type BenchCreateRun,type RunView,type TwinHealth,type TwinRuntime} from '../scenarios/controls';
 import {BENCH_SET,DRAFT_FIELDS,MAX_PROFILE_BYTES,validBenchCatalog,validBenchTraces,validTuning,exportLosesAttribution,benchDraft,comparable,draftOf,exportControlProfile,importControlProfile,offeredFields,parseDraft,parseSignal,sizesFor,traceSeries,
@@ -18,7 +19,7 @@ import {maturityBadgeHtml,maturityOf} from '../reports/calibration';
 const STEP_TICKS=50,SEED=7,SCENARIO_REVISION=1;
 /** `engineHolder`: the twin's own finished MuJoCo run while it is still open (it keeps the runtime's one MuJoCo slot until it is archived), or null;
  *  `freeEngine` closes it the way the twin's next run would (evidence first, then archive). */
-export interface ControlHost {rt():TwinRuntime;health():TwinHealth|null;pinBlock():string[]|null;render():void;engineHolder?():string|null;freeEngine?():Promise<void>}
+export interface ControlHost {rt():TwinRuntime;health():TwinHealth|null;pinBlock():string[]|null;render():void;engineHolder?():string|null;freeEngine?():Promise<void>;/** S-LADDER: the drive's evidence ladder strip, shown under the maturity badge */ladderHtml?():string}
 /** `unread`: its report could not be read; `open`: its archive failed (a bench that lost contact mid-run may still hold the engine). Either way it stays open on the runtime, its
  *  proof and mark kept, and is listed to read again or close until an archive succeeds (final-fix V07 I2). */
 interface Bench {owner:BenchSession;confirmed:boolean;recoveryOnly?:boolean;pendingAction?:BenchAction;lastTick:number;revision:number;reclaimTick?:number;terminalTick?:number;runId:string;request:BenchCreateRun;axisIds:string[];driveDigest:string;load:string;scenarioId:BenchScenarioId;axis:BenchAxisName;unit:string;base:ControlProfileV1;control:AxisControl;sourceCommit:string;status:string;tuning:TuningResultV1|null;trace:DriveTrace|null;issues:string[];unread?:boolean;open?:boolean}
@@ -85,7 +86,9 @@ export class ControlPanel {
  private errors:Record<string,string>={};private reasons:string[]=[];private notice='';private noticeOk=false;private suggestion=0;private tableOpen=false;
  /** The latest benches, newest last; only the newest keeps its trace (up to ~1 MB) for the plots. */
  private validatedHealth=new WeakMap<TwinHealth,boolean>();
- private history:Bench[]=[];private plotCache={key:'',plots:'',table:''};
+ private history:Bench[]=[];
+ /** S-LADDER: the newest bench of this page (its run, drive model, base control profile and tuning outcome), or null. */
+ lastBench():(DriveInputs['bench']&{scenarioId:string})|null{const b=this.history.at(-1);return b?{runId:b.runId,driveDigest:b.driveDigest,controlProfile:{id:b.base.id,revision:b.base.revision,digest:b.base.digest},status:b.tuning?.status??null,scenarioId:b.scenarioId}:null;}private plotCache={key:'',plots:'',table:''};
  /** This page's open bench runs (in flight, or finished and not read yet): its marks, refreshed every MARK_REFRESH_MS while any is open. */
  private page=pageId();private own=new Set<string>();private beat:ReturnType<typeof setInterval>|undefined;private freeing=false;private closing=false;
  constructor(private host:ControlHost){}
@@ -405,7 +408,7 @@ export class ControlPanel {
   const c=this.ctx(),pin=this.host.pinBlock(),engine=[...this.history].reverse().find(b=>b.tuning)?.tuning?.engine;
   // V15 / R4-D48: the level is the runtime's, per group, never a string typed here (an older runtime that lists none shows none)
   const maturity=maturityBadgeHtml((c.ok&&maturityOf(this.host.health())?.[c.scenarioId==='MJ-BENCH-WHEEL'?'mujoco_3d':'mujoco_arm'])||null,{testid:'control-model-maturity'});
-  const head=`<header class="control-head"><h2 id="control-title" class="visually-hidden">${tr('Điều khiển · bàn chỉnh một trục','制御 · 単軸チューニングベンチ','Control · single-axis tuning bench')}</h2>${c.ok?`<p class="control-plant" data-testid="control-plant">Plant: MuJoCo${engine?` ${esc(engine.version)}`:''} · ${esc(c.entry.plant.id)} r${esc(c.entry.plant.revision)} · ${esc(c.experiment)} · ${tr('tải','負荷','load')} ${esc(c.entry.plant.load)} · profile ${esc(this.base(c).id)} r${esc(this.base(c).revision)} · SHA-256 <abbr title="${esc(this.base(c).digest)}">${esc(this.base(c).digest.slice(0,12))}</abbr>${this.edited(c)?' · '+tr('Bản nháp gain đã sửa','編集したゲイン下書き','Edited gain draft'):''}</p>`:''}<p class="control-banner" data-testid="control-banner"><b>${tr('Mô phỏng · chưa hiệu chuẩn','シミュレーション · 未校正','Simulation · not calibrated')}</b></p></header>${maturity?`<p class="control-maturity">${maturity}</p>`:''}`;
+  const head=`<header class="control-head"><h2 id="control-title" class="visually-hidden">${tr('Điều khiển · bàn chỉnh một trục','制御 · 単軸チューニングベンチ','Control · single-axis tuning bench')}</h2>${c.ok?`<p class="control-plant" data-testid="control-plant">Plant: MuJoCo${engine?` ${esc(engine.version)}`:''} · ${esc(c.entry.plant.id)} r${esc(c.entry.plant.revision)} · ${esc(c.experiment)} · ${tr('tải','負荷','load')} ${esc(c.entry.plant.load)} · profile ${esc(this.base(c).id)} r${esc(this.base(c).revision)} · SHA-256 <abbr title="${esc(this.base(c).digest)}">${esc(this.base(c).digest.slice(0,12))}</abbr>${this.edited(c)?' · '+tr('Bản nháp gain đã sửa','編集したゲイン下書き','Edited gain draft'):''}</p>`:''}<p class="control-banner" data-testid="control-banner"><b>${tr('Mô phỏng · chưa hiệu chuẩn','シミュレーション · 未校正','Simulation · not calibrated')}</b></p></header>${maturity?`<p class="control-maturity">${maturity}</p>`:''}${this.host.ladderHtml?.()??''}`;
   if(!c.ok)return `<section class="control-bench" data-testid="control-bench" aria-labelledby="control-title">${head}<p class="field-help" data-testid="control-unavailable" role="status">${icon('info',15)}${tr('Bàn chỉnh không khả dụng','ベンチは利用できません','The bench is unavailable')}: ${esc(codeWords(c.reason))}${c.reason==='UNPAIRED'?'':` (<code>${esc(c.reason)}</code>)`}</p>${this.recovery()}</section>`;
   const d=this.draft(c),s=this.signal(c),busy=this.phase!=='idle',sizes=sizesFor(c.axis,c.signals),labels=GAIN_LABEL(),err=(k:string)=>this.errors[k];
   const invalid=(k:string)=>err(k)?` aria-invalid="true" aria-describedby="twin-ctl-${k}-error"`:'',why=(k:string)=>err(k)?`<p class="field-error" id="twin-ctl-${k}-error">${esc(err(k))}</p>`:'';

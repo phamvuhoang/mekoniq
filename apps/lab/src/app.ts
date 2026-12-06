@@ -15,6 +15,8 @@ import { TwinWorkspace } from "./ui/workspace";
 import { AssemblyWorkspace } from "./ui/assembly-page";
 import { VenueWorkspace } from "./ui/venue-page";
 import { httpTwinRuntime } from "./scenarios/controls";
+import { evidenceLadder } from "./reports/ladder";
+import { ladderStripHtml } from "./reports/ladder-view";
 import { loadTarget, loopbackPage } from "./runtime/target";
 import { businessSimulationNote, illustrativeNote } from "./ui/labels";
 
@@ -767,6 +769,13 @@ ${p ? `<label class="field-label" for="world-object">${tr("Chọn đối tượn
     }</ol>
 </section>`;
   }
+  /** S-LADDER (VL-42): the three ladders of this session, beside the readiness list (which stays as it is). */
+  private deploymentLadders() {
+    const t = this.twin.ladderInputs();
+    return `<section class="panel deployment-ladders" data-testid="deployment-ladders"><h2>${tr("Thang kiểm chứng của phiên này", "このセッションの検証ラダー", "Evidence ladder of this session")}</h2>
+<p class="field-help">${tr("Tính từ những gì Lab đã nạp trong phiên; thứ chưa nạp hiện là chưa chạy.", "このセッションで読み込んだ内容から計算します。未読み込みのものは未実行と表示します。", "Computed from what the Lab has loaded in this session; anything not loaded shows as not run.")}</p>
+${ladderStripHtml(evidenceLadder("arm_task", t.arm_task), { testid: "deployment-ladder-arm_task" })}${ladderStripHtml(evidenceLadder("venue", this.venue.ladderInputs()), { testid: "deployment-ladder-venue" })}${ladderStripHtml(evidenceLadder("drive", t.drive), { testid: "deployment-ladder-drive" })}</section>`;
+  }
   private deployment() {
     return `<div class="deployment-grid">
 <section class="panel">
@@ -846,6 +855,7 @@ ${p ? `<label class="field-label" for="world-object">${tr("Chọn đối tượn
 <div class="export-code">schemaVersion: 1<br>status: "draft"<br>hardwareValidated: false</div>${btn(tr("Xuất candidate dự thảo", "ドラフト候補を出力", "Export draft candidate"), "export-bundle", "download", "primary full", this.busy ? "disabled" : "")}<button class="button secondary full" disabled>${icon("lock", 17)}${tr("Triển khai lên robot · bị chặn", "実機へデプロイ · ブロック中", "Deploy to robot · blocked")}</button>
 <p class="field-help">${tr("Không có điều khiển phần cứng trong Lab public.", "公開Labに実機操作権限はありません。", "The public Lab has no hardware control authority.")}</p>
 </section>
+${this.deploymentLadders()}
 </div>`;
   }
   private async mountViewer(

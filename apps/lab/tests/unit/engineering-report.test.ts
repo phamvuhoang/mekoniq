@@ -108,3 +108,11 @@ test('engineering identity without an assessment blocks ranking and hides that s
   expect(legacy).toMatchObject({comparable:true,reasons:[]});
   expect(legacy.kpis.find(k=>k.id==='served')).toMatchObject({available:true,a:1,b:1,delta:0});
 });
+test('S-LADDER the arm task ladder strip stands before the arm task report; without it the panel is unchanged',async()=>{
+ const {readFileSync}=await import('node:fs');const {reportPanel}=await import('../../src/ui/report-panel');
+ const armTask=JSON.parse(readFileSync(new URL('../../public/samples/arm-task/arm-task-report.json',import.meta.url),'utf8'));
+ const report={...coffeeReplay().report,armTask} as Report,o={replay:null,previous:null,selected:null,business:0};
+ const strip='<section data-testid="arm-ladder"></section>',html=reportPanel(report,{...o,ladderHtml:strip});
+ expect(html.indexOf(strip)).toBeGreaterThan(-1);expect(html.indexOf(strip)).toBeLessThan(html.indexOf('data-testid="arm-task-report"'));
+ expect(reportPanel(report,o)).not.toContain('arm-ladder');expect(reportPanel(coffeeReplay().report,{...o,ladderHtml:strip})).not.toContain('arm-ladder');
+});

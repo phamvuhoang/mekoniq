@@ -7,6 +7,8 @@ import {tr} from '../i18n';
 import {esc} from './icons';
 import {sha256Hex} from '../twin/hash';
 import {addDoor,addObstacle,addStation,addWall,attachVenue,blankVenue,checkScale,nextRevision,removeElement,setOpening,traceScale,tracedVenue,type Basis,type P,type StationKind,type TraceScale,type Venue} from '../venue/model';
+import {evidenceLadder,type VenueInputs} from '../reports/ladder';
+import {ladderStripHtml} from '../reports/ladder-view';
 import {isReadinessReport,readinessReportDocument,readinessReportHtml,type ReadinessReport} from '../venue/report-view';
 
 type Tool='wall'|'obstacle'|'door'|'station'|'scale'|'check'|'outline';
@@ -24,6 +26,8 @@ export class VenueWorkspace {
   private clicks:P[]=[];
   private trace:Trace|null=null;
   private admission:Admission|null=null;
+  /** S-LADDER (P11): the readiness report, the runtime's admission and the draft drawn on this page. */
+  ladderInputs():VenueInputs{return {report:this.report,admission:this.admission?{digest:this.admission.digest,ok:this.admission.ok}:null,drawnDigest:this.draft?.digest??null};}
   private report:ReadinessReport|null=null;
   private reportFrom:'runtime'|'sample'|null=null;
   private receipt:BundleReceipt|null=null;
@@ -86,7 +90,7 @@ ${this.receipt&&this.receipt.state!=='compiled'?`<p class="venue-issues">${tr('B
 ${this.report?`<section class="panel venue-report-panel" aria-label="${tr('Báo cáo','レポート','Report')}"><div class="venue-toolbar venue-report-actions">
 <span class="pill" data-testid="venue-report-source">${this.reportFrom==='sample'?tr('Báo cáo mẫu (offline)','サンプル（オフライン）','Sample report (offline)'):tr('Từ runtime','ランタイムから','From the runtime')}</span>
 <button class="button" data-action="venue-print">${tr('In','印刷','Print')}</button><button class="button quiet" data-action="venue-export-json">${tr('Xuất JSON','JSONを書き出す','Export JSON')}</button><button class="button quiet" data-action="venue-export-html">${tr('Xuất HTML','HTMLを書き出す','Export HTML')}</button></div>
-${readinessReportHtml(this.report)}</section>`:''}
+${ladderStripHtml(evidenceLadder('venue',this.ladderInputs()),{testid:'venue-ladder'})}${readinessReportHtml(this.report)}</section>`:''}
 </div>`;
   }
   private editor():string{

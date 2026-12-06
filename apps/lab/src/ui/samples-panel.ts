@@ -4,6 +4,8 @@ import {stopRows} from '../reports/stop';
 import {electricalPanel} from './electrical-panel';
 import {electricalView,ELECTRICAL_CAPABILITY} from '../design/electrical';
 import {armTaskReportHtml} from '../reports/arm-task';
+import {evidenceLadder} from '../reports/ladder';
+import {ladderStripHtml} from '../reports/ladder-view';
 import type {ArmTaskSampleManifest,HardwareSample,SampleEntry} from '../reports/samples';
 import type {ArmTaskReportV1} from '../shared/navigation2d';
 import {tr} from '../i18n';
@@ -27,7 +29,7 @@ export function samplesPanel(s:SamplesState):string{
    electricalPanel({view:electricalView({capabilities:[ELECTRICAL_CAPABILITY],bundle:h.bundle,design:h.design,rejection:null,busy:false,profiles:h.profiles}),options:[],optionId:h.design.id,bundle:h.bundle,design:h.design,filter:'all',selectedWire:null,compare:null,compareError:'',busy:false,packaging:false,readOnly:true})+
    `<h4>${tr('Danh sách kiểm','チェックリスト','Checklist')}</h4><pre data-testid="sample-checklist">${esc(h.checklist)}</pre><ul>${h.manifest.readiness.map(r=>`<li data-readiness="${esc(r.id)}">${esc(r.id)}: ${esc(r.status)}</li>`).join('')}</ul>`;}
   else if(s.open==='stop-report'&&s.stop)body=ok+stopSampleHtml(s.stop);
-  else if(s.open==='arm-task'&&s.armTask){const m=s.armTask.manifest;body=ok+`<p data-testid="sample-arm-source"><small>${tr('Từ một run thật trên runtime, nguồn','ランタイムの実際の実行から、ソース','From a real runtime run, source')} <code>${esc(m.sourceCommit.slice(0,12))}</code> · ${esc(m.scenarioId)} · seed ${esc(m.seed)} · accepted: false</small></p>`+armTaskReportHtml(s.armTask.report);}
+  else if(s.open==='arm-task'&&s.armTask){const m=s.armTask.manifest;body=ok+`<p data-testid="sample-arm-source"><small>${tr('Từ một run thật trên runtime, nguồn','ランタイムの実際の実行から、ソース','From a real runtime run, source')} <code>${esc(m.sourceCommit.slice(0,12))}</code> · ${esc(m.scenarioId)} · seed ${esc(m.seed)} · accepted: false</small></p>`+ladderStripHtml(evidenceLadder('arm_task',{report:s.armTask.report,maturity:null,view:null}),{testid:'arm-ladder'})+armTaskReportHtml(s.armTask.report);}
  }
  return `<section class="panel samples" data-testid="samples" aria-labelledby="samples-title"><h3 id="samples-title">${tr('Mẫu có sẵn (không cần runtime)','同梱サンプル(ランタイム不要)','Shipped samples (no runtime needed)')}</h3>
 ${s.error?`<p role="status" data-testid="samples-error"><code>${esc(s.error)}</code></p>`:''}<p>${buttons}</p>${body}</section>`;
