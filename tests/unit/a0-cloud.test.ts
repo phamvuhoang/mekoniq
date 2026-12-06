@@ -9,7 +9,7 @@ import {dirname,join} from 'node:path';
 // @ts-expect-error plain ESM script
 import {A0_BASE,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues,indexedQualificationIssues} from '../../scripts/a0-cloud.mjs';
 // @ts-expect-error plain ESM script
-import {smoke} from '../../scripts/record-a0-cloud.mjs';
+import {smoke,writeCloudSupplement} from '../../scripts/record-a0-cloud.mjs';
 import {createServer} from 'node:http';
 
 type Doc=Record<string,any>;// eslint-disable-line @typescript-eslint/no-explicit-any
@@ -46,15 +46,20 @@ function cloudDocs(tick=1319,over:Doc={}){
 const after=(d:Doc)=>Object.fromEntries(['deployment','service','revision','promotion'].map(k=>['after/'+k,structuredClone(d[k])]));
 const asFiles=(docs:Doc)=>new Map(Object.entries(docs).map(([k,v])=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(v,null,1)+'\n')]));
 /** A whole supplement on disk, its summary's verdicts computed as the producer computes them; `edit` runs before checksums.json is written. */
+/** The r6-cld-native.yml artifact as the runner writes it, under `n`; returns its SHA256SUMS. */
+function nativeArtifact(n:string,nativeSource=src){
+ const f:Record<string,string>={'run.txt':`sha=${nativeSource}\nrunner=r\narch=X64\nurl=${runUrl}\n`,'host.txt':`source=${nativeSource}\nhead=${nativeSource}\nrunner_arch=X64\nrun=${runUrl}\nLinux h 6.8.0 #1 SMP x86_64 GNU/Linux\ndaemon=linux/amd64\n`,
+  'image.json':JSON.stringify({Id:imageId,Os:'linux',Architecture:'amd64',revision:nativeSource}),'qualification-exit.txt':'0\n','container/cld07.json':'{}',
+  'container/test.json':JSON.stringify({success:true,numFailedTests:0,numPendingTests:0,numPassedTests:1,testResults:[{name:'/w/tests/integration/r6-container.test.ts',assertionResults:[{status:'passed'}]}]})};
+ for(const k of ['install','build','container']){f[k+'.log']='ok\n';f[k+'-exit.txt']='0\n';}
+ const sums=Object.keys(f).sort().map(k=>`${sha(f[k]!)}  ./${k}`).join('\n')+'\n';
+ for(const [k,v] of Object.entries(f)){mkdirSync(dirname(join(n,k)),{recursive:true});writeFileSync(join(n,k),v);}writeFileSync(join(n,'SHA256SUMS'),sums);
+ return sums;
+}
 async function supplement({tick=1319,docs={} as Doc,summary={} as Doc,nativeSource=src,edit=(_d:string)=>{}}={}){
  const dir=mkdtempSync(join(tmpdir(),'a0-cloud-'));dirs.push(dir);
  const put=(p:string,b:string|Buffer)=>{mkdirSync(dirname(join(dir,p)),{recursive:true});writeFileSync(join(dir,p),b);};
- const n:Record<string,string>={'run.txt':`sha=${nativeSource}\nrunner=r\narch=X64\nurl=${runUrl}\n`,'host.txt':`source=${nativeSource}\nhead=${nativeSource}\nrunner_arch=X64\nrun=${runUrl}\nLinux h 6.8.0 #1 SMP x86_64 GNU/Linux\ndaemon=linux/amd64\n`,
-  'image.json':JSON.stringify({Id:imageId,Os:'linux',Architecture:'amd64',revision:nativeSource}),'qualification-exit.txt':'0\n','container/cld07.json':'{}',
-  'container/test.json':JSON.stringify({success:true,numFailedTests:0,numPendingTests:0,numPassedTests:1,testResults:[{name:'/w/tests/integration/r6-container.test.ts',assertionResults:[{status:'passed'}]}]})};
- for(const k of ['install','build','container']){n[k+'.log']='ok\n';n[k+'-exit.txt']='0\n';}
- const sums=Object.keys(n).sort().map(k=>`${sha(n[k]!)}  ./${k}`).join('\n')+'\n';
- for(const [k,v] of Object.entries(n))put('native/'+k,v);put('native/SHA256SUMS',sums);
+ const sums=nativeArtifact(join(dir,'native'),nativeSource);
  const before=cloudDocs(tick),all={...before,...after(before),...docs};for(const [k,v] of Object.entries(all))if(v!==undefined)put(`cloud/${k}.json`,JSON.stringify(v,null,1)+'\n');
  const cases=await scoreCloud(asFiles(Object.fromEntries(Object.entries(all).filter(([,v])=>v!==undefined))),q,qBytes,imageId,iface);
  put('summary.json',JSON.stringify({schema:'mekoniq-a0-cloud/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:src,labCommit:lab,toolCommit:'7'.repeat(40),
@@ -144,10 +149,44 @@ test('the deployment read before and after the run must be one revision, image, 
  expect(await read(await supplement({docs:next}))).toEqual({CLD10:['DEPLOYMENT_CHANGED'],CLD11:['DEPLOYMENT_CHANGED']});
  expect(await read(await supplement({docs:{'after/deployment':undefined}}))).toEqual({CLD10:['ARTIFACT_MISSING:cloud/after/deployment.json'],CLD11:['ARTIFACT_MISSING:cloud/after/deployment.json']});
 });
-test('a smoke that failed midway is a producer failure naming its step in both cases, beside what was kept',async()=>{
+test('a smoke that failed midway is charged to CLD11 with its step; CLD10 is judged on its evidence; a shared failure (after-readback, unknown step) fails both',async()=>{
  const half=await supplement({docs:{report:undefined},summary:{failedStep:'step',failure:'HTTP_503_/runs/id/actions'}});
- const why='PRODUCER_FAILURE:step:HTTP_503_/runs/id/actions';
- expect(await read(half)).toEqual({CLD10:[why,'ARTIFACT_MISSING:cloud/report.json'],CLD11:[why,'ARTIFACT_MISSING:cloud/report.json']});
+ expect(await read(half)).toEqual({CLD10:['ARTIFACT_MISSING:cloud/report.json'],CLD11:['PRODUCER_FAILURE:step:HTTP_503_/runs/id/actions','ARTIFACT_MISSING:cloud/report.json']});
+ const late=await supplement({docs:{archive:undefined},summary:{failedStep:'archive',failure:'HTTP_500_/runs/id/archive'}});
+ expect(await read(late)).toEqual({CLD10:[],CLD11:['PRODUCER_FAILURE:archive:HTTP_500_/runs/id/archive','ARTIFACT_MISSING:cloud/archive.json']});
+ const gone=await supplement({docs:{'after/deployment':undefined},summary:{failedStep:'deployment-after',failure:'GCLOUD_READBACK_FAILED'}});
+ const shared=['PRODUCER_FAILURE:deployment-after:GCLOUD_READBACK_FAILED','ARTIFACT_MISSING:cloud/after/deployment.json'];
+ expect(await read(gone)).toEqual({CLD10:shared,CLD11:shared});
+ expect(await read(await supplement({summary:{failure:'RECORDER_OPERATION_FAILED'}}))).toEqual({CLD10:['PRODUCER_FAILURE:RECORDER_OPERATION_FAILED'],CLD11:['PRODUCER_FAILURE:RECORDER_OPERATION_FAILED']});
+});
+/** A loopback runtime that answers the producer's calls; `stepRun(i)` is the run id the i-th step receipt names, `stepStatus(i, tick)` its status. */
+async function fakeRuntime({stepRun=(_i:number)=>runId,fail=(_i:number)=>false}={}){
+ const local='http://127.0.0.1:4175',health={...cloudDocs().health,allowOrigin:undefined,deployment:{bind:'loopback'}};let steps=0,tick=0;
+ const server=createServer((req,res)=>{let body='';req.on('data',c=>body+=c);req.on('end',()=>{
+  const send=(status:number,v:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Access-Control-Allow-Origin':local});res.end(JSON.stringify(v));},path=req.url!.replace('/lab/v2','');
+  if(path==='/health')return send(200,health);if(path==='/sessions')return send(201,{sessionToken:'session-token-1'});if(path==='/readiness')return send(200,cloudDocs().readiness);
+  if(path==='/runs')return send(201,{run:{id:runId,runRevision:0,status:'ready'},tick:0});
+  if(path===`/runs/${runId}/archive`)return send(200,{runId,archived:true});
+  if(path===`/runs/${runId}/report`)return send(200,report(1319));
+  if(path===`/runs/${runId}/actions`){const a=JSON.parse(body);if(a.kind==='start')return send(200,{run:{id:runId,runRevision:1,status:'running'},tick:0});
+   const i=steps++;if(fail(i))return send(503,{});tick=Math.min(1319,tick+250);return send(200,{run:{id:stepRun(i),runRevision:a.expectedRevision+1,status:tick===1319?'completed':'running'},tick});}
+  send(404,{});});});
+ await new Promise<void>(ok=>server.listen(0,'127.0.0.1',ok));
+ return {endpoint:`http://127.0.0.1:${(server.address() as {port:number}).port}`,origin:local,close:()=>server.close()};
+}
+test('producer → artifact → reader: one action receipt naming another run, with the arm task report and manifest of the run, fails CLD11 alone; CLD10 keeps its evidence',async()=>{
+ const rt=await fakeRuntime({stepRun:i=>i===2?'0f0e0d0c-0b0a-4000-8000-000000000004':runId}),summary:Doc={schema:'mekoniq-a0-cloud/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},
+  sourceCommit:src,labCommit:lab,toolCommit:'7'.repeat(40)},docs:Doc={};
+ process.env.MEKONIQ_LAB_ACCESS_KEY='k'.repeat(40);
+ try{await smoke({endpoint:rt.endpoint,origin:rt.origin,pin,cloud:false,summary,docs}).catch((e:Error)=>{summary.failure=e.message;});}finally{delete process.env.MEKONIQ_LAB_ACCESS_KEY;rt.close();}
+ expect([summary.failedStep,summary.failure]).toEqual(['report','ACTION_RECEIPT_INVALID']);expect(docs.report.armTask.runId).toBe(runId);expect(docs.archive).toEqual({runId,archived:true});
+ // the deployment as the producer reads it before and after (Cloud Run is not called here), the native artifact beside, then the producer's own writer
+ const before=cloudDocs();for(const k of ['deployment','service','revision','promotion'])docs[k]=before[k];Object.assign(docs,after(before));
+ docs.health={...before.health};// the producer ran against a loopback fake; the cloud health it would have stored
+ const work=mkdtempSync(join(tmpdir(),'a0-producer-'));dirs.push(work);const sums=nativeArtifact(join(work,'native'));
+ summary.native={imageId,workflowRun:runUrl,resultSha256:sha(sums)};const out=join(work,'supplement');
+ await writeCloudSupplement({out,docs,summary,nativeDir:join(work,'native'),q,qBytes,imageId,iface});
+ expect(await read(out)).toEqual({CLD10:[],CLD11:['PRODUCER_FAILURE:report:ACTION_RECEIPT_INVALID','ACTION_RECEIPT_INVALID']});
 });
 test('the producer smoke keeps what it collected when a step fails, names the step and still archives the run',async()=>{
  const local='http://127.0.0.1:4175',health={...cloudDocs().health,allowOrigin:undefined,deployment:{bind:'loopback'}};let steps=0;

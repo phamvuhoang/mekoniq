@@ -5,7 +5,8 @@
 //   CLD11  the serving revision is the CI image of the record's source commit (deployment readback), health names the pin and schema, the arm-only set is ready, and the run really completed
 // Layout: native/ (the r6-cld-native.yml artifact at the source commit: image provenance), cloud/ (deployment, service, revision, promotion as read before the run, the same four under
 // cloud/after/ as read after it, health, readiness, actions, report, archive: the run's archive receipt), summary.json (binding, toolCommit, the producer's verdicts and, when the smoke
-// stopped, failedStep and failure), checksums.json. Whatever the producer collected before a failure is kept. Every verdict is recomputed here from the artifacts; a summary that says otherwise is SUMMARY_VERDICT_MISMATCH.
+// stopped, failedStep and failure), checksums.json. Whatever the producer collected before a failure is kept. A failed smoke step is charged to CLD11; CLD10 is still
+// judged on the report the run left. Binding, provenance and deployment failures (the after-readback included) fail both. Every verdict is recomputed here from the artifacts; a summary that says otherwise is SUMMARY_VERDICT_MISMATCH.
 // toolCommit (the producer's tree) must descend from the source commit, change nothing the runtime is built from, and carry the record's Lab pin unchanged.
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -27,6 +28,8 @@ export const A0_BASE=Object.freeze({candidateId:'a0-candidate-01',sourceCommit:'
  indexCommit:'beeb4e43f9eb576198594dcdea21acb16b56121d',indexPath:'docs/implementation/evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/index.json'});
 export const CLD10=Object.freeze({scenarioId:'MJ-ARM-PP01',scenarioRevision:1,seed:7,backendSetId:'engineering-mujoco-arm-only-v1',jobs:4,handoffs:2,endTickRelative:0.02});
 export const SUMMARY_SCHEMA='mekoniq-a0-cloud/1';
+/** The producer's smoke steps (scripts/record-a0-cloud.mjs smoke); a failure in one of them is charged to CLD11 only. */
+export const RUN_STEPS=Object.freeze(['health','pairing','readiness','create','start','step','report','archive']);
 /** Paths a tool commit must not touch: what the runtime, its image and its tool closure are built from. */
 const RUNTIME_PATHS=/^(?:packages\/|robotics\/|deploy\/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|scripts\/export-lab-runtime\.mjs$)/;
 const PIN='apps/lab/config/source-runtime.lock.json',PIN_KEYS=['sourceCommit','schemaHash','artifactSha256','portableToolsDigest'];
@@ -144,6 +147,9 @@ export async function readA0Supplement(dir,qBytes,sentinelsBytes,{iface=interfac
  const t=tool(root,s.toolCommit,q.lab.pin);if(t.length)return fail(t.join(';'));
  let native;try{const p=readNativeProvenance(join(dir,'native'),A0_BASE.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}catch(e){return fail(e.message);}
  if(!same(s.native,native))return fail('NATIVE_SUMMARY_MISMATCH');
- const v=await scoreCloud(files,q,qBytes,native.imageId,iface),producer=s.failure===undefined?[]:['PRODUCER_FAILURE:'+(s.failedStep?s.failedStep+':':'')+s.failure];
- return {CLD10:[...producer,...v.CLD10.issues,...same(s.cases?.CLD10,v.CLD10)?[]:['SUMMARY_VERDICT_MISMATCH']],CLD11:[...producer,...v.CLD11.issues,...same(s.cases?.CLD11,v.CLD11)?[]:['SUMMARY_VERDICT_MISMATCH']]};
+ const v=await scoreCloud(files,q,qBytes,native.imageId,iface),failed=s.failure===undefined?[]:['PRODUCER_FAILURE:'+(s.failedStep?s.failedStep+':':'')+s.failure];
+ // a step of the run is CLD11's evidence (serving and completing it); CLD10 is judged on the report it left, if any. The deployment readback after the run, or a failure without a known
+ // step, is shared and fails both.
+ const runStep=RUN_STEPS.includes(s.failedStep),own={CLD10:runStep?[]:failed,CLD11:failed};
+ return {CLD10:[...own.CLD10,...v.CLD10.issues,...same(s.cases?.CLD10,v.CLD10)?[]:['SUMMARY_VERDICT_MISMATCH']],CLD11:[...own.CLD11,...v.CLD11.issues,...same(s.cases?.CLD11,v.CLD11)?[]:['SUMMARY_VERDICT_MISMATCH']]};
 }

@@ -74,6 +74,22 @@ export async function smoke({endpoint,origin,pin,cloud,summary,docs}){
  finally{if(id&&!archived)try{await archive();}catch{/* the receipt stays missing; the reader names it */}}
  return docs;
 }
+const writeJson=(path,doc)=>writeFileSync(path,safeBytes(JSON.stringify(doc,null,1)+'\n'),{flag:'wx',mode:0o600});
+/** summary.json, then checksums.json over every file under `out`. */
+function sealDirectory(out,summary){
+ writeJson(join(out,'summary.json'),summary);
+ const files=Object.fromEntries(evidenceInventory(dirname(out),basename(out)).map(f=>[f.file.slice(basename(out).length+1),f.sha256]));
+ writeFileSync(join(out,'checksums.json'),JSON.stringify({algorithm:'sha256',files},null,1)+'\n',{flag:'wx',mode:0o600});
+}
+/** The execute output, exactly as the reader reads it: cloud/ (every collected document, cloud/after/ included), native/ (the CI artifact), the producer's verdicts recomputed from those
+ * very bytes into summary.cases, then summary.json and checksums.json. `out` must not exist. */
+export async function writeCloudSupplement({out,docs,summary,nativeDir,q,qBytes,imageId,iface}){
+ mkdirSync(join(out,'cloud','after'),{recursive:true,mode:0o700});
+ for(const [k,doc] of Object.entries(docs))writeJson(join(out,'cloud',k+'.json'),doc);
+ cpSync(nativeDir,join(out,'native'),{recursive:true});
+ summary.cases=await scoreCloud(new Map(Object.keys(docs).map(k=>[`cloud/${k}.json`,boundedEvidenceRead(out,`cloud/${k}.json`)])),q,qBytes,imageId,iface);
+ sealDirectory(out,summary);
+}
 async function main(){
  const {positionals,values:v}=parseArgs({allowPositionals:true,options:Object.fromEntries([...['candidate','native','endpoint','origin','out'].map(k=>[k,{type:'string'}]),['release-approved',{type:'boolean'}]])});
  const [mode]=positionals,local=mode==='reference';must(positionals.length===1&&['plan','reference','execute'].includes(mode),'MODE_REQUIRED');
@@ -91,9 +107,6 @@ async function main(){
   qualification:{sha256:sha(qBytes),candidateId:q.candidateId}};
  // before the run: must match, or nothing runs; after it: stored as read (cloud/after/), the reader judges it
  const metadata=mode==='execute'?deploymentReadback({schema:'mekoniq-cloud-run-deployment/2',...base},{imageId:native.imageId}):null;
- mkdirSync(out,{mode:0o700});
- const dir=mode==='execute'?join(out,'cloud'):out;mkdirSync(dir,{recursive:true,mode:0o700});
- const store=(k,doc)=>writeFileSync(join(dir,k+'.json'),safeBytes(JSON.stringify(doc,null,1)+'\n'),{flag:'wx',mode:0o600});
  const summary={schema:mode==='execute'?SUMMARY_SCHEMA:'mekoniq-a0-mac-reference/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:A0_BASE.sourceCommit,labCommit:A0_BASE.labCommit,
   toolCommit,endpoint:v.endpoint,origin:v.origin,...native?{native}:{hostArch:process.arch}};
  const docs={};
@@ -101,21 +114,16 @@ async function main(){
  if(mode==='execute'){
   for(const [k,doc] of Object.entries(metadata))docs[k]=doc;
   try{for(const [k,doc] of Object.entries(readDeployment(metadata.deployment)))docs['after/'+k]=doc;}catch(e){if(!summary.failure){summary.failedStep='deployment-after';summary.failure=failure(e);}}
-  cpSync(resolve(v.native),join(out,'native'),{recursive:true});
+  await writeCloudSupplement({out,docs,summary,nativeDir:resolve(v.native),q,qBytes,imageId:native.imageId,iface});
+  const back=await readA0Supplement(out,qBytes,sentinelsBytes,{iface});
+  console.log(JSON.stringify({mode,out,accepted:false,cases:back,measured:summary.cases.CLD10.measured,failedStep:summary.failedStep??null,failure:summary.failure??null}));
+  must(!back.CLD10.length&&!back.CLD11.length,'G_CLOUD5_NOT_TESTED');return;
  }
- if(mode==='execute')mkdirSync(join(dir,'after'),{mode:0o700});
- for(const [k,doc] of Object.entries(docs))store(k,doc);
- if(mode==='execute'){const files=new Map(Object.entries(docs).map(([k,doc])=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(doc,null,1)+'\n')]));
-  summary.cases=await scoreCloud(files,q,qBytes,native.imageId,iface);}
- else{summary.cld10=docs.report?await checkCld10(docs.report,iface):{issues:[summary.failure??'RUN_MISSING'],measured:null};
-  summary.sameAsRecord=Number.isSafeInteger(docs.report?.outcome?.tick)&&Math.abs(docs.report.outcome.tick-A0_BASE.macEndTick)<=1;
-  summary.status=!summary.failure&&!summary.cld10.issues.length&&summary.sameAsRecord?'recorded':'failed';}
- writeFileSync(join(out,'summary.json'),safeBytes(JSON.stringify(summary,null,1)+'\n'),{flag:'wx',mode:0o600});
- const files=Object.fromEntries(evidenceInventory(dirname(out),basename(out)).map(f=>[f.file.slice(basename(out).length+1),f.sha256]));
- writeFileSync(join(out,'checksums.json'),JSON.stringify({algorithm:'sha256',files},null,1)+'\n',{flag:'wx',mode:0o600});
- if(mode==='execute'){const back=await readA0Supplement(out,qBytes,sentinelsBytes,{iface});
-  console.log(JSON.stringify({mode,out,accepted:false,cases:back,measured:summary.cases.CLD10.measured,failure:summary.failure??null}));
-  must(!back.CLD10.length&&!back.CLD11.length,'G_CLOUD5_NOT_TESTED');}
- else{console.log(JSON.stringify({mode,out,accepted:false,status:summary.status,failure:summary.failure??null,cld10:summary.cld10,sameAsRecord:summary.sameAsRecord}));must(summary.status==='recorded','REFERENCE_FAILED');}
+ mkdirSync(out,{mode:0o700});for(const [k,doc] of Object.entries(docs))writeJson(join(out,k+'.json'),doc);
+ summary.cld10=docs.report?await checkCld10(docs.report,iface):{issues:[summary.failure??'RUN_MISSING'],measured:null};
+ summary.sameAsRecord=Number.isSafeInteger(docs.report?.outcome?.tick)&&Math.abs(docs.report.outcome.tick-A0_BASE.macEndTick)<=1;
+ summary.status=!summary.failure&&!summary.cld10.issues.length&&summary.sameAsRecord?'recorded':'failed';
+ sealDirectory(out,summary);
+ console.log(JSON.stringify({mode,out,accepted:false,status:summary.status,failure:summary.failure??null,cld10:summary.cld10,sameAsRecord:summary.sameAsRecord}));must(summary.status==='recorded','REFERENCE_FAILED');
 }
 if(import.meta.main)main().catch(e=>{console.error(failure(e));process.exitCode=1;});
