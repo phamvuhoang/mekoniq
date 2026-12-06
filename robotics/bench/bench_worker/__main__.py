@@ -1,10 +1,13 @@
-"""bench_worker --role bus|sensors --kit FILE --bus sim|soem --session-id ID [--read-only]
+"""bench_worker --role bus|sensors --kit FILE --kit-sha256 HEX --bus sim|soem --session-id ID [--read-only]
 
 Launch recipe (copy it as is): `-I` drops the working directory from sys.path (safe-path mode, Python >= 3.11), so `python -I -m bench_worker` cannot find the
 package; pass the package root (the directory that holds `bench_worker/`, i.e. robotics/bench) as an argument to a fixed bootstrap:
 
     <python> -I -B -c "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)" \
-        <abs path>/robotics/bench --role bus --kit <abs path to kit.json> --bus sim --session-id <id> [--read-only]
+        <abs path>/robotics/bench --role bus --kit <abs path to kit.json> --kit-sha256 <hex> --bus sim --session-id <id> [--read-only]
+
+`--kit-sha256` is the SHA-256 of the kit bytes the client validated (P5 of plan 02): the worker hashes the bytes it reads, once, and parses those same bytes;
+another hash is BENCH_KIT_CHANGED, exit 2, before any bus or port. describe reports it (kitSha256).
 
 Role `bus` answers every op but imuConfigure; role `sensors` (K06) answers describe, open, step, imuConfigure, stop and never imports bus*. A malformed line, a request of another session or
 an internal error answers once, stops the drives and exits 1; stdin closing is a stop. The last stderr line is {"event":"stopped","controlwords":[...]} (the sensors role: {"event":"stopped"});
@@ -14,6 +17,7 @@ The stop path (P2 of plan 02) is also taken without a request: a WORKER_* answer
 exit 128 + 15, and while a request is being handled it waits for that request to finish (never cut a cycle in half); an error in the free-run loop (nobody to
 answer) stops the drives inside the loop, then ends the process the SIGTERM way with exit 1."""
 import argparse
+import hashlib
 import json
 import os
 import signal
@@ -83,6 +87,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="bench_worker")
     ap.add_argument("--role", required=True, choices=["bus", "sensors"])
     ap.add_argument("--kit", required=True)
+    ap.add_argument("--kit-sha256", required=True, type=_sha256)
     ap.add_argument("--bus", required=True, choices=["sim", "soem"])
     ap.add_argument("--session-id", required=True)
     ap.add_argument("--read-only", action="store_true")
@@ -90,8 +95,13 @@ def main(argv=None):
     if args.bus == "soem":
         print("bench_worker: soem bus is added in K08", file=sys.stderr)
         return 2
-    with open(args.kit, encoding="utf-8") as f:
-        kit = json.load(f)
+    with open(args.kit, "rb") as f:
+        raw = f.read()                                      # read once: the bytes hashed are the bytes parsed
+    sha = hashlib.sha256(raw).hexdigest()
+    if sha != args.kit_sha256:
+        print(f"bench_worker: BENCH_KIT_CHANGED the kit file is {sha}, the client validated {args.kit_sha256}", file=sys.stderr)
+        return 2
+    kit = json.loads(raw.decode("utf-8"))
     if kit["bus"]["backend"] != args.bus:
         print(f"bench_worker: the kit's bus backend is {kit['bus']['backend']!r}, not {args.bus!r}", file=sys.stderr)
         return 2
@@ -101,7 +111,7 @@ def main(argv=None):
         return 2
     if args.role == "sensors":
         from .sensor_session import SensorSession
-        return serve(SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only), args.session_id)
+        return serve(SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only, kit_sha256=sha), args.session_id)
     from .bus_sim import SimBus
     from .session import BenchSession
     ctl = {"fatal": False}
@@ -109,7 +119,13 @@ def main(argv=None):
     def on_fatal():                                          # from the free-run thread, after it stopped the drives: end the process the SIGTERM way
         ctl["fatal"] = True
         os.kill(os.getpid(), signal.SIGTERM)
-    return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only, free_run=True, on_event=_event_line, on_fatal=on_fatal), args.session_id, ctl)
+    return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only, free_run=True, on_event=_event_line, on_fatal=on_fatal, kit_sha256=sha), args.session_id, ctl)
+
+
+def _sha256(v):
+    if len(v) != 64 or any(c not in "0123456789abcdef" for c in v):
+        raise argparse.ArgumentTypeError("64 lowercase hex characters")
+    return v
 
 
 def _event_line(event):

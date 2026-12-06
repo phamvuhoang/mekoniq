@@ -3,6 +3,7 @@ sys.dont_write_bytecode = True  # first: nothing imported from robotics/ may lea
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'robotics' / 'bench'))
 
+import hashlib
 import json
 import subprocess
 import threading
@@ -493,8 +494,17 @@ def test_stop_before_start_writes_nothing():
 
 
 # ---- the process: stdio lines, roles, stdin close = stop --------------------------------------------------------------------------------------------------------------
+def with_sha(args):
+    """P5: the client passes the SHA-256 of the kit bytes it validated; the helpers pass the file's own, unless a test passes one."""
+    args = list(args)
+    if "--kit" in args and "--kit-sha256" not in args:
+        args += ["--kit-sha256", hashlib.sha256(Path(args[args.index("--kit") + 1]).read_bytes()).hexdigest()]
+    return args
+
+
 def run_worker(*args, stdin=""):
     # -I drops the working directory from sys.path, so the package root comes in as an argument (the shape of python-env.ts' bootstrap)
+    args = with_sha(args)
     boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
     return subprocess.run([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *args], input=stdin, capture_output=True, text=True, cwd=BENCH, timeout=60)
 
@@ -967,7 +977,7 @@ def test_the_free_run_thread_on_the_real_clock_stops_both_axes_and_is_the_only_w
 
 def spawn_worker():
     boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
-    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), "--role", "bus", "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t"],
+    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *with_sha(["--role", "bus", "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t"])],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=BENCH, bufsize=1)
 
 
@@ -1078,7 +1088,7 @@ def kit_file(tmp_path, **sim):
 
 def spawn(kit_path):
     boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
-    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), "--role", "bus", "--kit", str(kit_path), "--bus", "sim", "--session-id", "t"],
+    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *with_sha(["--role", "bus", "--kit", str(kit_path), "--bus", "sim", "--session-id", "t"])],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=BENCH, bufsize=1)
 
 
@@ -1223,3 +1233,30 @@ def test_the_worker_process_refuses_a_kit_with_a_knob_out_of_bounds_and_exits_2_
     p.write_text(json.dumps(k))
     out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
     assert out.returncode == 2 and out.stdout == "" and "quickStopRestRadS" in out.stderr
+
+
+# ---- P5 (plan 02): the worker checks the very bytes the client validated ------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_the_worker_reports_the_sha256_of_the_kit_bytes_it_read(role):
+    out = run_worker("--role", role, "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
+    d = json.loads(out.stdout.splitlines()[0])["result"]
+    assert d["kitSha256"] == hashlib.sha256((FIX / "kit-sim-v1.json").read_bytes()).hexdigest() and d["kitDigest"] == kit()["digest"]
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_kit_bytes_other_than_the_validated_ones_are_refused_before_anything_opens_even_with_the_same_digest(tmp_path, role):
+    validated = (FIX / "kit-sim-v1.json").read_bytes()
+    p = tmp_path / "kit.json"
+    p.write_text(json.dumps(json.loads(validated), indent=4))         # the same document and digest, other bytes
+    out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", "--kit-sha256", hashlib.sha256(validated).hexdigest(),
+                     stdin=req("describe") + "\n")
+    assert out.returncode == 2 and out.stdout == "" and "BENCH_KIT_CHANGED" in out.stderr
+
+
+@pytest.mark.parametrize("sha", [None, "", "ABC", "0" * 63, "G" * 64])
+def test_a_missing_or_malformed_kit_sha256_is_a_usage_error(sha):
+    args = ["--role", "bus", "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t"]
+    boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
+    extra = [] if sha is None else ["--kit-sha256", sha]
+    out = subprocess.run([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *args, *extra], input=req("describe") + "\n", capture_output=True, text=True, cwd=BENCH, timeout=60)
+    assert out.returncode == 2 and out.stdout == ""

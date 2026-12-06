@@ -2,6 +2,7 @@
 // one request in flight, an ACK deadline per op, a lost ACK is `unknown` and never sent again, and the client is then terminal: a lost worker is never replaced
 // inside a run. Any doubt (no ACK in time, an ACK with a WORKER_* code, a protocol violation) closes stdin, which the worker treats as `stop`, and gives it the
 // stop deadline to end its own stop sequence; only then is the process group killed (P2 of plan 02: a client must not cut a braking ramp short).
+import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -42,13 +43,17 @@ const ROOT=fileURLToPath(new URL('../../../robotics/bench',import.meta.url)),MAX
 
 /** `deadlinesMs` overrides BENCH_DEADLINES_MS for this worker only and is for tests (a loaded host must not fail a test whose subject is not the deadline); there is no
  * environment variable or other ambient way to change a deadline, and production callers never pass it. */
-export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kitPath:string;bus:'sim'|'soem';readOnly:boolean;sessionId:string;deadlinesMs?:Partial<Record<BenchOp,number>>}):Promise<BenchWorker>{
+export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kitPath:string;kitSha256?:string;bus:'sim'|'soem';readOnly:boolean;sessionId:string;deadlinesMs?:Partial<Record<BenchOp,number>>}):Promise<BenchWorker>{
  const over=Object.entries(o.deadlinesMs??{});
  if(over.some(([op,ms])=>!Object.hasOwn(BENCH_DEADLINES_MS,op)||!(typeof ms==='number'&&ms>0&&Number.isFinite(ms))))throw new BenchWorkerError('WORKER_REQUEST_INVALID','not_sent',`deadlinesMs ${JSON.stringify(o.deadlinesMs)}`);
  const deadlines={...BENCH_DEADLINES_MS,...o.deadlinesMs};
- const kitPath=resolve(o.kitPath),kit=validateBenchKit(JSON.parse(readFileSync(kitPath,'utf8')));   // the worker does not check the digest: never start it on a kit TS refuses
+ // P5: the bytes read here are the bytes validated and hashed; `kitSha256` is the hash of the bytes the caller validated (bench.mjs), so a file changed since is
+ // refused before python starts, and the worker re-hashes what it reads (exit 2 on another hash). The worker does not check the digest: never start it on a kit TS refuses
+ const kitPath=resolve(o.kitPath),bytes=readFileSync(kitPath),sha=createHash('sha256').update(bytes).digest('hex');
+ if(o.kitSha256!==undefined&&o.kitSha256!==sha)throw new BenchWorkerError('BENCH_KIT_CHANGED','not_sent',`${kitPath} is ${sha}, the caller validated ${o.kitSha256}`);
+ const kit=validateBenchKit(JSON.parse(bytes.toString('utf8')));
  if(!kit.ok)throw new BenchWorkerError('BENCH_KIT_INVALID','not_sent',kit.problems.map(p=>`${p.code} ${p.path}`).join('; '));
- const args=isolatedPythonArgs([ROOT],['-m','bench_worker'],['--role',o.role,'--kit',kitPath,'--bus',o.bus,'--session-id',o.sessionId,...o.readOnly?['--read-only']:[]]);
+ const args=isolatedPythonArgs([ROOT],['-m','bench_worker'],['--role',o.role,'--kit',kitPath,'--kit-sha256',sha,'--bus',o.bus,'--session-id',o.sessionId,...o.readOnly?['--read-only']:[]]);
  const child=spawn(o.python,args,{cwd:ROOT,env:{PATH:'/usr/bin:/bin',...bytecodeEnv(),LANG:'C.UTF-8'} as unknown as NodeJS.ProcessEnv,stdio:['pipe','pipe','pipe'],detached:true});
  await new Promise<void>((ok,no)=>{child.once('spawn',ok);child.once('error',e=>no(new BenchWorkerError('WORKER_LOST','not_sent',e.message)));});
  let state:'ready'|'lost'|'closed'='ready',tick=0,n=0,buffer='',stderr='',closing:Promise<void>|undefined,stopping=false;

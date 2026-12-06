@@ -20,7 +20,8 @@ import type {BenchOp,BenchWorker} from './worker';
 
 export type Log=(line:string)=>void;
 export type Spawn=(role:'bus'|'sensors',readOnly:boolean)=>Promise<BenchWorker>;
-export interface Loaded{kit:BenchKitV1;kitPath:string;policy:BenchPolicy;session:BenchSessionV1}
+/** `kitSha256`: SHA-256 of the kit file bytes that were validated (P5); every worker must report the same in describe. */
+export interface Loaded{kit:BenchKitV1;kitPath:string;kitSha256:string;policy:BenchPolicy;session:BenchSessionV1}
 export interface FlowIo{spawn:Spawn;clock:Clock;arming:Arming;prompter?:Prompter;abort:AbortSignal;log:Log}
 export interface CaseResult{caseId:string;trace:CaseTrace;verdict:CaseVerdict}
 type Tty={isTTY:boolean;question(q:string):Promise<string>};
@@ -157,7 +158,12 @@ async function writePart(dir:string,kind:PartKind,data:Parameters<typeof writeBe
 }
 const call=async(w:BenchWorker,op:BenchOp)=>{const a=await w.request(op,{},w.tick);if(!a.ok)throw refused(a.error!.code,a.error!.detail);return a.result!;};
 /** The worker re-reads the kit file: what it loaded must be the kit the CLI validated. */
-const describeOf=async(w:BenchWorker,kit:BenchKitV1)=>{const d=await call(w,'describe');if(d.kitDigest!==kit.digest)throw refused('BENCH_KIT_CHANGED',`the worker loaded kit ${String(d.kitDigest)}, the CLI validated ${kit.digest}`);return d;};
+const describeOf=async(w:BenchWorker,l:Loaded)=>{
+ const d=await call(w,'describe');
+ if(d.kitDigest!==l.kit.digest)throw refused('BENCH_KIT_CHANGED',`the worker loaded kit ${String(d.kitDigest)}, the CLI validated ${l.kit.digest}`);
+ if(d.kitSha256!==l.kitSha256)throw refused('BENCH_KIT_CHANGED',`the worker read kit bytes ${String(d.kitSha256)}, the CLI validated ${l.kitSha256}`);   // P5: the bytes, not only the digest
+ return d;
+};
 /** Closes every worker even when one rejects; prints each worker's final `stopped` line. The close failures, as lines. */
 async function closeAll(ws:[string,BenchWorker|undefined][],log:Log):Promise<string[]>{
  const r=await Promise.allSettled(ws.map(([,w])=>w?.close()));
@@ -172,7 +178,7 @@ export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'>
  let w:BenchWorker|undefined,describe:Record<string,unknown>={},scan:{slaves:ScanSlave[]}|null=null,refusal:{code:string;detail:string}|null=null;
  const results:CaseResult[]=[];
  try{
-  w=await io.spawn('bus',true);describe=await describeOf(w,l.kit);
+  w=await io.spawn('bus',true);describe=await describeOf(w,l);
   const q=identityScan(l.kit);
   try{scan=(await startBenchSession(w,q.objects,{strings:q.strings,scanOnly:true})).scan as unknown as {slaves:ScanSlave[]};}
   catch(e){refusal={code:codeOf(e),detail:msg(e)};}
@@ -213,7 +219,8 @@ async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];s
   // off in that session and nothing should be written to a drive)
   bus=await io.spawn('bus',false);
   if(!torque)sensors=await io.spawn('sensors',true);
-  describe=await describeOf(bus,l.kit);
+  describe=await describeOf(bus,l);
+  if(sensors)await describeOf(sensors,l);   // the sensors worker read the same bytes (P5)
   const s=await startBenchSession(bus,[...new Set(o.cases.flatMap(c=>c.reads??[]))],{scanOnly:true});scan=s.scan;
   if(o.serials!==undefined&&serialsOf(s.scan.slaves as ScanSlave[])!==o.serials)throw refused('BENCH_IDENTITY_CHANGED',`serials on the bus now ${serialsOf(s.scan.slaves as ScanSlave[])}; in the identity part ${o.serials}`);
   await call(bus,'configure');await call(bus,'start');

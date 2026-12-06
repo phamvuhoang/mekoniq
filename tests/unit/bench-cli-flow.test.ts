@@ -1,5 +1,6 @@
 // K07b: the flow rules of the bench CLI (scripts/bench.mjs), through packages/bench/src/cli-flow.ts with the real bench worker (simulated slave) and a fakeClock.
 // Faults are injected by wrapping the worker client: a step that never answers (worker lost), an abort key at a given step. Temp directories live under os.tmpdir().
+import {createHash} from 'node:crypto';
 import {appendFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -35,17 +36,18 @@ afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 /** A kit file (beside a copy of fixtures/bytes), the spawn the CLI would use, and what the flow did: spawned roles, ops sent, printed lines.
  * `serials` makes the worker's scan report other drives (as on real hardware, where the serials are not in the kit: same kit digest); `kitDigest` makes its describe
  * report another kit; `closeFails` makes close() reject after the worker stopped; `lostAt` / `abortAt` act on the n-th bus step. */
-function rig(kit=KIT,o:{serials?:string[];kitDigest?:string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
+function rig(kit=KIT,o:{serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
  summary?:(s:{objects:{index:string}[]})=>void}={}){
  const d=fresh('rig');mkdirSync(d);cpSync(join(FIXTURES,'bytes'),join(d,'bytes'),{recursive:true});
- const kitPath=join(d,'kit.json'),workerPath=kitPath;
- writeFileSync(kitPath,JSON.stringify(kit));
+ const kitPath=join(d,'kit.json'),workerPath=o.workerBytes?join(d,'kit-worker.json'):kitPath;
+ writeFileSync(kitPath,JSON.stringify(kit));if(o.workerBytes)writeFileSync(workerPath,o.workerBytes(kit));
+ const kitSha256=createHash('sha256').update(readFileSync(kitPath)).digest('hex');   // what bench.mjs computes from the bytes it validated
  const summary=fixture<{objects:{index:string}[]}>('sim-esi.summary.json');o.summary?.(summary);writeFileSync(join(d,'sim-esi.summary.json'),JSON.stringify(summary));
  const calls:{role:string;readOnly:boolean}[]=[],ops:string[]=[],lines:string[]=[],ac=new AbortController();let steps=0;
  const spawn:Spawn=async(role,readOnly)=>{
   calls.push({role,readOnly});
   if(o.spawnFails)throw new BenchWorkerError('WORKER_LOST','not_sent','test: python is missing');
-  const w=await spawnBenchWorker({role,python:PY,kitPath:workerPath,bus:'sim',readOnly,sessionId:'flow',deadlinesMs:{step:5000}});workers.push(w);
+  const w=await spawnBenchWorker({role,python:PY,kitPath:workerPath,kitSha256,bus:'sim',readOnly,sessionId:'flow',deadlinesMs:{step:5000}});workers.push(w);
   return {get tick(){return w.tick;},get pid(){return w.pid;},get stderr(){return w.stderr;},close:async()=>{ops.push(`${role}:close`);await w.close();if(o.closeFails)throw new Error('test: close failed');},
    request(op,payload,t){
     ops.push(`${role}:${op}`);
@@ -56,11 +58,12 @@ function rig(kit=KIT,o:{serials?:string[];kitDigest?:string;closeFails?:boolean;
     return w.request(op,payload,t).then(a=>{
      if(a.ok&&op==='scan'&&o.serials)a.result={...a.result,slaves:(a.result!.slaves as ScanSlave[]).map((x,i)=>({...x,serial:o.serials![i]!}))};
      if(a.ok&&op==='describe'&&o.kitDigest)a.result={...a.result,kitDigest:o.kitDigest};
+     if(a.ok&&op==='describe'&&o.kitSha256?.[role])a.result={...a.result,kitSha256:o.kitSha256[role]};
      return a;
     });
    }};
  };
- const l:Loaded={kit,kitPath,policy:POLICY,session:o.session??SESSION};
+ const l:Loaded={kit,kitPath,kitSha256,policy:POLICY,session:o.session??SESSION};
  return {l,calls,ops,lines,io:{spawn,clock:fakeClock(),arming:{arm:async()=>o.arm??true},abort:ac.signal,log:(x:string)=>{lines.push(x);}}};
 }
 const statuses=async(part:string)=>Object.fromEntries(await Promise.all(readdirSync(join(part,'cases')).map(async id=>{const t=await readTrace(join(part,'cases',id));return [id,t.meta?.runner??'evaluated'];})));
@@ -175,6 +178,20 @@ describe('run',()=>{
   const i=rig(KIT,{kitDigest:'f'.repeat(64)}),io=fresh('identity');
   expect(await identify(i.l,io,i.io)).toBe(1);expect(i.ops).toEqual(['bus:describe','bus:close']);
   expect((await statuses(io)).KID02).toEqual({status:'failed',reason:'BENCH_KIT_CHANGED'});
+ },120_000);
+ // P5 (plan 02): the CLI passes the SHA-256 of the kit bytes it validated; spawnBenchWorker refuses other bytes before starting python, the worker re-hashes what
+ // it reads (tests/hardware: exit 2), and describe must report the same hash on each role: same digest is not enough, the bytes are the subject.
+ it('kit bytes other than the validated ones, with the same digest: BENCH_KIT_CHANGED before any worker starts',async()=>{
+  const identity=await identityOf(),r=rig(KIT,{workerBytes:k=>JSON.stringify(k,null,4)}),out=fresh('conformance');
+  expect(await run(r.l,{identity,suite:'conformance',out,only:'KCF02'},r.io)).toBe(1);
+  expect(r.ops).toEqual([]);expect(await statuses(out)).toEqual({KCF02:{status:'not_run',reason:'BENCH_KIT_CHANGED'}});
+ },120_000);
+ it.each(['bus','sensors'] as const)('a %s worker whose describe reports another kit SHA-256 is BENCH_KIT_CHANGED before any scan',async role=>{
+  const r=rig(SENSOR_KIT,{kitSha256:{[role]:'0'.repeat(64)}}),out=fresh('sensors');
+  expect(await sensors(r.l,{out,only:SENSOR_CASES[0]!.id},r.io)).toBe(1);
+  expect(r.ops.filter(x=>!x.endsWith(':close'))).toEqual(role==='bus'?['bus:describe']:['bus:describe','sensors:describe']);
+  expect(r.lines.join('\n')).toMatch(/BENCH_KIT_CHANGED/);
+  expect(await statuses(out)).toEqual({[SENSOR_CASES[0]!.id]:{status:'not_run',reason:'BENCH_KIT_CHANGED'}});
  },120_000);
  it('a worker whose close() rejects: the part is still written, then the close failure is reported, exit 1',async()=>{
   const identity=await identityOf(),r=rig(KIT,{closeFails:true}),out=fresh('conformance');

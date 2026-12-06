@@ -50,7 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.3.0"   # the bench record carries it (worker.version); bump on any change of behaviour
+WORKER_VERSION = "1.4.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF
@@ -80,8 +80,9 @@ def _hex(v):
 
 
 class BenchSession:
-    def __init__(self, kit: dict, bus, *, read_only: bool, clock=time.monotonic_ns, free_run: bool = False, on_event=None, on_fatal=None):
+    def __init__(self, kit: dict, bus, *, read_only: bool, clock=time.monotonic_ns, free_run: bool = False, on_event=None, on_fatal=None, kit_sha256=None):
         self.kit, self.bus, self.read_only, self.clock, self.on_event, self.on_fatal = kit, bus, read_only, clock, on_event, on_fatal
+        self.kit_sha256 = kit_sha256                         # P5: the hash __main__ checked (None in-process, where no file was read)
         self.axes = kit["axes"]
         self.n = len(self.axes)
         if problems := channel_problems(kit):
@@ -125,7 +126,7 @@ class BenchSession:
         return getattr(self, f"_{op}")(payload)
 
     def _describe(self, payload):
-        return {"protocol": "mekoniq-bench/1", "role": "bus", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"],
+        return {"protocol": "mekoniq-bench/1", "role": "bus", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"], "kitSha256": self.kit_sha256,
                 "readOnly": self.read_only, "phase": self.phase, "lockDigest": None,
                 "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None}   # ponytail: no lock file before .venv-bench exists (K08); then its sha256
 

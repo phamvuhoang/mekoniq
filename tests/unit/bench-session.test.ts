@@ -1,7 +1,9 @@
 // K04: the TS session layer against the real bench worker on its simulated slave (protocol_double). Wire discipline (KSW01), refusals (KSW05), worker and TS loss (KSW10).
+import {createHash} from 'node:crypto';
 import {chmodSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {afterAll,afterEach,describe,expect,it} from 'vitest';
 import {sealBench,type BenchKitV1,type BenchPolicy,type BenchTickRecord} from '../../packages/bench/src/contracts';
 import {fakeClock} from '../../packages/bench/src/clock';
@@ -87,6 +89,19 @@ describe('worker wire discipline (KSW01)',()=>{
   await w.close();
   expect(JSON.parse(w.stderr.trim().split('\n').at(-1)!)).toEqual({event:'stopped',controlwords:[0,0]});
   expect(readFileSync(log,'utf8').trim().split('\n').map(l=>(JSON.parse(l) as {op:string}).op)).toEqual(['open','scan','configure','start','step','step']);
+ },20_000);
+});
+
+describe('the kit bytes (P5)',()=>{
+ const file=fileURLToPath(new URL('../../robotics/bench/fixtures/kit-sim-v1.json',import.meta.url)),sha=createHash('sha256').update(readFileSync(file)).digest('hex');
+ it.each(['bus','sensors'] as const)('the %s worker hashes the bytes it read and describe reports them; another expected hash is BENCH_KIT_CHANGED, not sent',async role=>{
+  const w=await spawnBenchWorker({role,python:PY,kitPath:file,kitSha256:sha,bus:'sim',readOnly:true,sessionId:'t'});workers.push(w);
+  expect((await w.request('describe',{},0)).result).toMatchObject({kitSha256:sha,kitDigest:KIT.digest});
+  await expect(spawnBenchWorker({role,python:PY,kitPath:file,kitSha256:'0'.repeat(64),bus:'sim',readOnly:true,sessionId:'t'})).rejects.toMatchObject({code:'BENCH_KIT_CHANGED',outcome:'not_sent'});
+ },20_000);
+ it('without an expected hash the client passes the hash of the bytes it validated itself',async()=>{
+  const w=await spawnBenchWorker({role:'bus',python:PY,kitPath:file,bus:'sim',readOnly:true,sessionId:'t'});workers.push(w);
+  expect((await w.request('describe',{},0)).result).toMatchObject({kitSha256:sha});
  },20_000);
 });
 

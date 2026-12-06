@@ -11,7 +11,7 @@
 // honoured only with a kit on the simulated slave. On a terminal any key outside a question stops the run (quick stop, then enable off); while a question (the arming
 // code, an operator prompt) is open, keys go into the answer and only Ctrl-C stops. SIGINT, SIGTERM and SIGHUP stop too; a repeat while stopping is ignored.
 import {spawnSync} from 'node:child_process';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,readFileSync,realpathSync} from 'node:fs';
 import {networkInterfaces,release,version} from 'node:os';
 import {basename,dirname,isAbsolute,join,resolve} from 'node:path';
@@ -73,14 +73,16 @@ if(command==='doctor'){
  process.exit(checks.every(c=>c.ok)?0:1);
 }
 
-const kitPath=resolve(o.kit),k=validateBenchKit(readJson(kitPath)),p=validateBenchPolicy(readJson(resolve(o.policy))),s=validateBenchSession(readJson(resolve(o.session)));
+// P5: the kit bytes are read once; the validated document and the SHA-256 every worker must re-hash come from those same bytes
+const kitPath=resolve(o.kit),kitBytes=(()=>{try{return readFileSync(kitPath);}catch{return null;}})(),kitSha256=kitBytes&&createHash('sha256').update(kitBytes).digest('hex');
+const k=validateBenchKit(kitBytes?(()=>{try{return JSON.parse(kitBytes.toString('utf8'));}catch(e){return {unreadable:e.message};}})():{unreadable:`cannot read ${kitPath}`}),p=validateBenchPolicy(readJson(resolve(o.policy))),s=validateBenchSession(readJson(resolve(o.session)));
 for(const [what,v] of [['BENCH_KIT_INVALID',k],['BENCH_POLICY_INVALID',p],['BENCH_SESSION_INVALID',s]])if(!v.ok)usage(what,v.problems.map(x=>`${x.code} ${x.path} ${x.detail}`).join('; '));
 const bus=o.bus??k.kit.bus.backend;
 if(bus!==k.kit.bus.backend)usage('BENCH_BUS_MISMATCH',`--bus ${bus}, the kit's bus is ${k.kit.bus.backend}`);
 if(bus!=='sim')usage('BENCH_BUS_UNAVAILABLE','the soem bus arrives with the first hardware session');
 const flow=await ts('cli-flow.ts'),out=resolve(o.out),bad=flow.outProblem(out,command==='run'&&o.from!==undefined);
 if(bad)usage(bad,out);
-const log=(x)=>console.log(x),l={kit:k.kit,kitPath,policy:p.policy,session:s.session};
+const log=(x)=>console.log(x),l={kit:k.kit,kitPath,kitSha256,policy:p.policy,session:s.session};
 for(const line of flow.describeSession(s.session))log(line);
 
 // the terminal: one readline for the arming code and the prompts; outside a question any key aborts (the runner then stops the axes and disarms)
@@ -94,7 +96,7 @@ if(tty){rl=createInterface({input:process.stdin,output:process.stdout,terminal:t
 const question=async(q,hang)=>{asking=true;try{return await rl.question(q,{signal:ac.signal});}catch{return hang?new Promise(()=>{}):'';}finally{asking=false;}};
 let prompter;try{prompter=flow.prompterFor(k.kit,process.env,{isTTY:tty,question:(q)=>question(q,true)},log);}
 catch(e){rl?.close();usage(e.code??'BENCH_TEST_ANSWERS_INVALID',String(e.message).replace(/^[A-Z_]+: /,''));}   // the code once
-const io={spawn:(role,readOnly)=>spawnBenchWorker({role,python:PY,kitPath,bus,readOnly,sessionId:randomUUID()}),clock:(await ts('clock.ts')).systemClock,
+const io={spawn:(role,readOnly)=>spawnBenchWorker({role,python:PY,kitPath,kitSha256,bus,readOnly,sessionId:randomUUID()}),clock:(await ts('clock.ts')).systemClock,
  arming:flow.armingFor(k.kit,process.env,{isTTY:tty,question:(q)=>question(q,false)},log),prompter,abort:ac.signal,log};
 if(!tty&&command!=='identify'&&flow.testHook('BENCH_TEST_ARMING',k.kit,process.env,()=>{})!=='1')log('stdin is not a terminal: no arming, no prompts; torque cases and prompt cases will be not_run.');
 let code;

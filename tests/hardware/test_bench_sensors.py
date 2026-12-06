@@ -4,6 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'robotics' / 'bench'))
 
 import importlib.util
+import hashlib
 import json
 import math
 import random
@@ -307,7 +308,9 @@ CODE = ("import sys, json; sys.path.insert(0, sys.argv.pop(1))\n"
 
 def run_role(role):
     """Starts the role for real (stdin at end of file is a stop), then reports which bench_worker modules the process imported."""
-    p = subprocess.run([sys.executable, '-I', '-B', '-c', CODE, str(BENCH), '--role', role, '--kit', str(FIX / 'kit-sim-v1.json'), '--bus', 'sim', '--session-id', 't'],
+    kit_path = FIX / 'kit-sim-v1.json'
+    p = subprocess.run([sys.executable, '-I', '-B', '-c', CODE, str(BENCH), '--role', role, '--kit', str(kit_path), '--bus', 'sim', '--session-id', 't',
+                        '--kit-sha256', hashlib.sha256(kit_path.read_bytes()).hexdigest()],
                        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stderr
     rc, modules = json.loads(p.stdout.strip().splitlines()[-1])
