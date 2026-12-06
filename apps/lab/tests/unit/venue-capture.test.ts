@@ -2,8 +2,9 @@
 import {readFileSync} from 'node:fs';
 import {expect,test,vi} from 'vitest';
 vi.hoisted(()=>{(globalThis as Record<string,unknown>).localStorage={getItem:()=>'vi',setItem:()=>{}};(globalThis as Record<string,unknown>).document={documentElement:{lang:'vi'}};});
-import {addCoverageRect,addScanDoor,classifyCaptureFile,marksReady,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc} from '../../src/venue/capture';
-import type {P,Venue} from '../../src/venue/model';
+import {addCoverageRect,addScanDoor,checkMarksDoc,classifyCaptureFile,marksReady,stampMarks,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc} from '../../src/venue/capture';
+import {sealVenue,type P,type Venue} from '../../src/venue/model';
+import {canonicalJson,sha256Hex} from '../../src/twin/hash';
 import {captureReportHtml,isCaptureReport} from '../../src/venue/capture-view';
 import {readinessReportHtml} from '../../src/venue/report-view';
 import {setLocale} from '../../src/i18n';
@@ -48,3 +49,31 @@ test.each(['vi','ja','en'] as const)('the capture report in %s shows three surve
  expect(isCaptureReport(r)).toBe(true);expect(isCaptureReport(load('readiness.json'))).toBe(false);
 });
 test('the new clearance reason has a label in three languages',()=>{for(const [l,t] of [['vi','Lộ trình đi qua vùng chưa quan sát'],['ja','未観測の領域を通る経路'],['en','Route crosses unobserved floor']] as const){setLocale(l);expect(readinessReportHtml(load('readiness.json'))).toContain(t);}});
+
+// fix-0cf75f79: marks keep their sources. A marks file is checked by its own digest and by what it names (the source checkMarks rule); points made under one survey
+// set or design are never sealed under another.
+const reseal=<T extends {digest:string}>(v:T):T=>{const {digest:_,...b}=v;void _;return {...v,digest:sha256Hex(new TextEncoder().encode(canonicalJson(b)))} as T;};
+const rev2=()=>{const s=structuredClone(load('survey.json'));s.revision=2;s.distances[0].valueM+=1;return reseal(s);};
+const sessionFrom=(m:{pairs:{distanceId:string;a:P;b:P}[];anchors:{id:string;scan:P;venue:P}[]}):MarkSession=>({slice:load('slice-preview.json'),survey:load('survey.json'),pairs:Object.fromEntries(m.pairs.map(p=>[p.distanceId,{a:p.a,b:p.b}])),anchors:structuredClone(m.anchors)});
+test('a marks file is checked by its own digest and by the manifest, survey set, slice and design it names',()=>{
+ const marks=load('marks.json'),ctx={slice:load('slice-preview.json'),survey:load('survey.json'),design:load('design.json')};
+ expect(checkMarksDoc(marks,ctx)).toEqual([]);
+ expect(checkMarksDoc(marks,{...ctx,survey:rev2()})).toEqual(['MARKS_STALE:survey']);
+ expect(checkMarksDoc(marks,{...ctx,survey:null})).toEqual(['MARKS_STALE:survey']);
+ expect(checkMarksDoc(marks,{...ctx,slice:load('slice-final.json')})).toEqual(expect.arrayContaining(['MARKS_STALE:slice']));
+ expect(checkMarksDoc(marks,{...ctx,design:load('observed.json')})).toEqual(['MARKS_STALE:basedOn','MARKS_BASE_NOT_DESIGN']);
+ const moved=structuredClone(marks);moved.pairs[0].a[0]+=1;expect(checkMarksDoc(moved,ctx)).toEqual(['MARKS_DIGEST_MISMATCH']);
+ const other=reseal({...structuredClone(marks),manifest:{...marks.manifest,digest:'0'.repeat(64)}});expect(checkMarksDoc(other,ctx)).toEqual(['MARKS_STALE:manifest']);
+ const unknown=reseal({...structuredClone(marks),pairs:[...marks.pairs.slice(1),{distanceId:'zz',a:[0,0],b:[1,1]}]});expect(checkMarksDoc(unknown,ctx)).toEqual(['MARKS_PAIR_UNKNOWN:zz','MARKS_PAIR_MISSING:d01']);
+ expect(checkMarksDoc({documentType:'venue-capture-marks'},ctx)).toEqual(['MARKS_INVALID']);
+});
+test('points made under survey rev 1 are not sealed under rev 2, nor under another design; the same inputs seal again',async()=>{
+ const marks=load('marks.json'),design=load('design.json') as Venue,s=sessionFrom({pairs:[],anchors:[]});
+ stampMarks(s,design);s.pairs=sessionFrom(marks).pairs;s.anchors=structuredClone(marks.anchors);
+ expect(marksReady(s,design)).toEqual([]);
+ s.survey=rev2();expect(marksReady(s,design)).toEqual(['MARKS_STALE:survey']);await expect(sealMarks(s,design,marks.id)).rejects.toThrow('MARKS_STALE:survey');
+ s.survey=load('survey.json');expect(await sealMarks(s,design,marks.id)).toEqual(marks);
+ const other=sealVenue({...structuredClone(design),name:`${design.name} (edited)`});expect(marksReady(s,other)).toEqual(['MARKS_STALE:basedOn']);
+ const empty=sessionFrom({pairs:[],anchors:[]});stampMarks(empty,design);empty.survey=rev2();expect(marksReady(empty,design)).not.toContain('MARKS_STALE:survey');   // nothing marked yet: nothing stale
+ stampMarks(empty,design);expect(empty.madeOn?.survey?.revision).toBe(2);
+});

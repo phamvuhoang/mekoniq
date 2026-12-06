@@ -7,7 +7,9 @@ import {addDoor,sealVenue,type P,type Venue} from './model';
 export const JSON_LIMIT=4*1024*1024,PNG_LIMIT=16*1024*1024;
 export interface SliceDoc{pass:'preview'|'final';manifest:{id:string;digest:string};image:{path:string;sha256:string;widthPx:number;heightPx:number};grid:{unitsPerPx:number;unit:'scan'|'m';origin:P};generator:string|null;digest:string}
 export interface SurveyDoc{id:string;revision:number;digest:string;distances:{id:string;label:string;valueM:number;role:'calibration'|'check';answers?:string}[]}
-export interface MarkSession{slice:SliceDoc;survey:SurveyDoc|null;pairs:Record<string,{a:P|null;b:P|null}>;anchors:{id:string;scan:P|null;venue:P|null}[]}
+type Ref={id:string;revision:number;digest:string};
+/** madeOn: the survey set and design in use when the first point was made (stampMarks); points are never sealed under others (fix-0cf75f79). */
+export interface MarkSession{slice:SliceDoc;survey:SurveyDoc|null;pairs:Record<string,{a:P|null;b:P|null}>;anchors:{id:string;scan:P|null;venue:P|null}[];madeOn?:{survey:Ref|null;design:Ref|null}|null}
 export type CaptureFileKind='slice'|'survey'|'marks'|'capture_report'|'venue'|'readiness_report';
 const KINDS:Record<string,CaptureFileKind>={'venue-capture-slice':'slice','survey-measurement-set':'survey','venue-capture-marks':'marks','venue-capture-report':'capture_report','venue-spatial-model':'venue','venue-readiness-report':'readiness_report'};
 export function classifyCaptureFile(doc:unknown):CaptureFileKind|null{const t=(doc as {documentType?:unknown}|null)?.documentType;return typeof t==='string'?KINDS[t]??null:null;}
@@ -17,10 +19,19 @@ export const pxToScan=(s:SliceDoc,px:P):P=>{const k=s.grid.unitsPerPx,[ox,oy]=s.
 export const scanToPx=(s:SliceDoc,p:P):P=>{const k=s.grid.unitsPerPx,[ox,oy]=s.grid.origin;return [r((p[0]-ox)/k,6),r(s.image.heightPx-(p[1]-oy)/k,6)];};
 const done=(p:P|null):p is P=>!!p&&p.every(Number.isFinite);
 
+const ref=(v:Ref|null|undefined):Ref|null=>v?{id:v.id,revision:v.revision,digest:v.digest}:null;
+const same=(a:Ref|null,b:Ref|null)=>a?.id===b?.id&&a?.revision===b?.revision&&a?.digest===b?.digest;
+const hasPoints=(m:MarkSession)=>Object.values(m.pairs).some(q=>q.a||q.b)||m.anchors.some(a=>a.scan||a.venue);
+/** Call before writing a point: while nothing is marked, the session follows its inputs; once something is, it remembers them. A null input is bound on a later write. */
+export function stampMarks(m:MarkSession,design:Venue|null):void{
+ const now={survey:ref(m.survey),design:ref(design)};
+ m.madeOn=!hasPoints(m)||!m.madeOn?now:{survey:m.madeOn.survey??now.survey,design:m.madeOn.design??now.design};
+}
 /** What still stops the export, by code; empty means the marks can be sealed. */
 export function marksReady(m:MarkSession,design:Venue|null):string[]{
- if(!m.survey)return ['MARKS_SURVEY_REQUIRED',...design?.kind==='as_designed'?[]:['MARKS_DESIGN_REQUIRED']];
- const out:string[]=[];
+ const stale=hasPoints(m)&&m.madeOn?[...m.madeOn.survey&&!same(m.madeOn.survey,ref(m.survey))?['MARKS_STALE:survey']:[],...m.madeOn.design&&!same(m.madeOn.design,ref(design))?['MARKS_STALE:basedOn']:[]]:[];
+ if(!m.survey)return [...stale,'MARKS_SURVEY_REQUIRED',...design?.kind==='as_designed'?[]:['MARKS_DESIGN_REQUIRED']];
+ const out:string[]=[...stale];
  for(const d of m.survey.distances){const p=m.pairs[d.id];if(!p||!done(p.a)||!done(p.b))out.push(`MARKS_PAIR_MISSING:${d.id}`);}
  if(m.anchors.length<3)out.push('MARKS_ANCHORS_TOO_FEW');
  for(const a of m.anchors)if(!done(a.scan)||!done(a.venue))out.push(`MARKS_ANCHOR_INCOMPLETE:${a.id}`);
@@ -36,6 +47,25 @@ export async function sealMarks(m:MarkSession,design:Venue,id:string,revision=1)
  return {...body,digest:sha256Hex(new TextEncoder().encode(canonicalJson(body)))};
 }
 
+const isP=(p:unknown)=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n));
+const digestOf=(d:Record<string,unknown>)=>{const {digest:_,...b}=d;void _;return sha256Hex(new TextEncoder().encode(canonicalJson(b)));};
+/** The source checkMarks rule (lab-runtime venue/capture/intake.ts) in the browser, plus the file's own digest: [] means the marks belong to these inputs. */
+export function checkMarksDoc(doc:unknown,ctx:{slice:SliceDoc;survey:SurveyDoc|null;design:Venue|null}):string[]{
+ const m=doc as {documentType?:unknown;schemaVersion?:unknown;digest?:unknown;manifest?:{id:string;digest:string};survey?:Ref;slice?:{digest:string};basedOn?:Ref;pairs?:{distanceId:string;a:P;b:P}[];anchors?:{id:string;scan:P;venue:P}[]};
+ if(!m||m.documentType!=='venue-capture-marks'||m.schemaVersion!==1||typeof m.digest!=='string'||!m.manifest||!m.survey||!m.slice||!m.basedOn||!Array.isArray(m.pairs)||!Array.isArray(m.anchors)
+  ||!m.pairs.every(x=>typeof x?.distanceId==='string'&&isP(x.a)&&isP(x.b))||!m.anchors.every(x=>typeof x?.id==='string'&&isP(x.scan)&&isP(x.venue)))return ['MARKS_INVALID'];
+ if(digestOf(m as Record<string,unknown>)!==m.digest)return ['MARKS_DIGEST_MISMATCH'];
+ const {slice,survey,design}=ctx,out:string[]=[];
+ if(m.manifest.id!==slice.manifest.id||m.manifest.digest!==slice.manifest.digest)out.push('MARKS_STALE:manifest');
+ if(!same(ref(m.survey),ref(survey)))out.push('MARKS_STALE:survey');
+ if(m.slice.digest!==slice.digest)out.push('MARKS_STALE:slice');
+ if(!same(ref(m.basedOn),ref(design)))out.push('MARKS_STALE:basedOn');
+ if(design&&design.kind!=='as_designed')out.push('MARKS_BASE_NOT_DESIGN');
+ if(survey){const ids=new Set(survey.distances.map(d=>d.id)),paired=new Set(m.pairs.map(x=>x.distanceId));
+  for(const x of m.pairs)if(!ids.has(x.distanceId))out.push(`MARKS_PAIR_UNKNOWN:${x.distanceId}`);
+  for(const d of survey.distances)if(!paired.has(d.id))out.push(`MARKS_PAIR_MISSING:${d.id}`);}
+ return out;
+}
 export const scanBorn=(v:Venue|null):boolean=>!!v?.capture;
 const ring=(pts:readonly P[],toPx:(p:P)=>P)=>`M${pts.map(p=>toPx(p).map(n=>r(n,2)).join(' ')).join(' L')} Z`;
 /** d of a <path fill-rule="evenodd">: the outline, then each observed outer ring (cut out), then each hole (unknown again). */
