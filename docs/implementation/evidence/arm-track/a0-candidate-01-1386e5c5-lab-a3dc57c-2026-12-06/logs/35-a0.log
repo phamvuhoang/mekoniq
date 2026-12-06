@@ -1,0 +1,1 @@
+{"accepted":false,"candidateId":"a0-candidate-01","problems":[],"gates":{"G-ARM1":"tested","G-HIF1":"tested","G-JOINT1":"tested","G-WEB5":"tested","G-REG8":"tested","G-CLOUD5":"not_run"},"notRun":[{"id":"CLD10","reason":"artifact not_run: PUSH_ORDER_PENDING"},{"id":"CLD11","reason":"artifact not_run: DEPLOY_ORDER_PENDING"}]}

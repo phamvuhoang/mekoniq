@@ -19,7 +19,7 @@ Tiền điều kiện (recorder kiểm tất cả trước khi chạy suite nào
 - cây source và Lab sạch; Lab pin = source commit theo đường dẫn (`chore: pin source runtime …`) và cùng `portableToolsDigest` (`LAB_PIN_MISMATCH`);
 - `.venv-mujoco` có (`A0_PREREQUISITE_MISSING:.venv-mujoco/bin/python`); không `__pycache__`/`.pytest_cache` dưới các tool root (`BYTECODE_UNDER_TOOL_ROOTS`);
 - `--out` chưa tồn tại và nằm ngoài cả hai cây; `--r6-record` là record phát hành R6 của **đúng tuple này**, không phải record tuyến (`RECORD_KIND_TRACK`);
-- cổng 4175 và 42455/42456 trống, màn hình mở khóa, `caffeinate -dims`; Docker cho các bước cũ của chuỗi cần nó.
+- cổng 4175 và 42455/42456 trống, màn hình mở khóa **suốt chuỗi** (recorder R1 từ chối `SCREEN_LOCKED`; `caffeinate -dims` chỉ giữ máy thức, không mở khóa), `caffeinate -dims`; Docker cho các bước cũ của chuỗi cần nó.
 
 ```sh
 export PATH="$HOME/.nvm/versions/node/v24.22.2/bin:$PATH"
@@ -33,7 +33,26 @@ Recorder chạy suite theo thứ tự bảng (`joint` trước `ars-mujoco`, vì
 
 ## Thứ tự chuỗi
 
-`Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r3 → r4 → r5 → r6 → a0` ở **một tuple**, mỗi bước exit 0, không commit Lab nào ở giữa. Driver gần nhất là `robot/evidence-archive/r6-handover-75be1edb/run-r6-chain-v2.sh` (xem [r6-qualification.md](r6-qualification.md)): nó không có bước r3 riêng (r4 đọc thẳng r2b), và kết thúc ở bước 34 (`32-r6`, `33-r6-readback`, `34-r6-guard`). Bản cho A0 đặt sau bước 34 một bước gọi recorder A0 với `--r6-record` là thư mục R6 vừa ghi, rồi reader và guard A0; mọi điều kiện khác của chuỗi R6 giữ nguyên (`MEKONIQ_RETAINED_INPUTS`/`_SHA256`, bước `owned-source-ci` dừng stack Supabase `mekoniq-w00-w04` rồi bật lại, umask 022 ở các bước dựng, archive thô ngoài Git). Chuỗi R5 cần khoảng 12 GB và vài giờ; đo đĩa trước. Ghi cần lệnh của người dùng.
+`Lab regression → IR-SIM → r1 → r1.1 → r2a → r2b → r3 → r4 → r5 → r6 → a0` ở **một tuple**, mỗi bước exit 0, không commit nào vào `source/` ở giữa. Driver đã chạy trọn chuỗi là `robot/evidence-archive/a0-handover-1386e5c5/run-a0-chain-v1.sh` (ngoài Git): bản `run-r6-chain-v2.sh` (xem [r6-qualification.md](r6-qualification.md); không có bước r3 riêng, r4 đọc thẳng r2b) thêm bước 00 nạp trước `.venv-cad` và `.venv-armkin` (lần đầu một venv mới cài có thư viện native lớn có thể mất vài phút trên macOS; `cad-poc` CIN03 chỉ cho 60 s), đổi id đầu vào thành `r4-a0-chain`/`r5-a0-chain`/`r6-a0-chain`, và sau bước 34 thêm `35-a0` (recorder A0 với `--r6-record` là thư mục R6 vừa ghi), `36-a0-readback`, `37-a0-guard`. Mọi điều kiện khác của chuỗi R6 giữ nguyên (`MEKONIQ_RETAINED_INPUTS`/`_SHA256`, `MEKONIQ_COMMISSIONING_PYTHON`, bước `owned-source-ci` dừng stack Supabase `mekoniq-w00-w04` rồi bật lại, umask 022 ở các bước dựng, archive thô ngoài Git).
+
+Đo trên Mac arm64 ở chuỗi 05–06/12/2026: 12 giờ 16 phút (dài nhất: `17a` 168 phút, `perception-gap-v1` 126 phút, R4 80 phút); thư mục ra 19 GB, đĩa trống giảm từ 56 GiB còn khoảng 34 GiB. Cần ít nhất 50 GiB trống trước khi chạy. Ghi cần lệnh của người dùng.
+
+### Chạy tiếp khi một bước hỏng (TQ-09, người dùng chốt 06/12/2026)
+
+Khi một bước hỏng, giữ nguyên thư mục ra và đọc log của bước đó, rồi:
+
+1. **Được chạy tiếp** từ bước hỏng khi tuple không đổi (cùng source commit, cùng Lab commit, cây sạch, pin khớp) và nguyên nhân nằm ngoài tuple: phép so thời gian trượt lúc máy bận, tiến trình bị thu hồi, Docker hay cổng không sẵn sàng, đĩa đầy, máy khởi động lại.
+2. **Không được chạy tiếp**, phải chạy lại cả chuỗi từ đầu vào thư mục mới, khi: phải commit bất cứ gì vào `source/` (kể cả chỉ sửa test); image của bước 01 không còn đúng digest đã ghi; output của một bước đã qua bị sửa, xóa hay tạo lại.
+3. **Giới hạn:** mỗi bước tối đa hai lần chạy lại, cả chuỗi tối đa bốn. Một bước hỏng hai lần cùng một kiểu mà không tìm ra nguyên nhân bên ngoài thì dừng và báo. Không làm một bước qua bằng cách sửa kỳ vọng, nới ngưỡng hay bỏ bước.
+
+Cách làm:
+- Không sửa file driver đang chạy (bash đọc script trong lúc chạy). Chép nó thành bản mới cạnh đó (ví dụ `run-a0-chain-v2.sh`, ngoài Git) và thêm chế độ chạy tiếp vào bản mới; chỉ dựng khi cần lần đầu.
+- Bản mới nhận cùng OUT và cùng hai sha, cộng tên bước chạy tiếp và một dòng lý do. Nó từ chối khi: dòng `tuple` trong `status.ndjson` khác tham số; bước được nêu không phải bước đầu tiên chưa có `end 0`; nó không xác định được mọi đường dẫn output của bước hỏng.
+- Nó bỏ qua các bước trước (ghi sự kiện `skip`), đổi tên output và log của lần hỏng thành `.failed-<n>`, ghi một sự kiện `resume` kèm lý do, rồi chạy bước đó và mọi bước sau theo đúng thứ tự. `status.ndjson` chỉ ghi thêm.
+- Bước nạp trước venv luôn chạy lại. Nếu chạy tiếp ở 17a–17c thì stack Supabase được dừng lại như bước 16 và bật lại ở cuối.
+- Trước lần chạy tiếp thật: chạy lại các kiểm tra trước chuỗi (không tiến trình ghi record nào, cây sạch, pin khớp, không bytecode dưới tool root, đĩa, Docker, cổng), kiểm image bước 01 còn đúng digest, và chạy chế độ chỉ in kế hoạch (bước nào bỏ qua, bước nào chạy, đường dẫn nào đổi tên). Đối chiếu kế hoạch với `status.ndjson` rồi mới chạy.
+
+Báo cáo và bằng chứng: báo cáo liệt kê từng bước đã chạy lại (tên bước, số lần, nguyên nhân, thời điểm, kế hoạch đã in); index bằng chứng trong Git và tài liệu trạng thái ghi cùng danh sách đó; output `.failed-<n>` ở lại trong archive thô. Mọi luật khác giữ nguyên: `accepted:false`, không push, không deploy, không ký khi chưa có lệnh.
 
 ## Record tuyến (sau A0)
 

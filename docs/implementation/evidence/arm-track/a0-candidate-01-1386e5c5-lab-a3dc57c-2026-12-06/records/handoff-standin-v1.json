@@ -1,0 +1,4628 @@
+{
+  "campaignId": "handoff-standin-v1",
+  "interfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+  "accepted": false,
+  "cases": [
+    {
+      "id": "run-01",
+      "offsetM": [
+        0,
+        0,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "d7d9f6a9-e545-4b66-b5e3-e5f8998a51dc",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "994100e77b6f8bfe5c593b1c1805f2b955c93fb520fd2b7bd3b2d0b8169f10f1",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0,
+            0,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "d7d9f6a9-e545-4b66-b5e3-e5f8998a51dc:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "d7d9f6a9-e545-4b66-b5e3-e5f8998a51dc:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.00667230161098152,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007890283949538963
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "d7d9f6a9-e545-4b66-b5e3-e5f8998a51dc:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "d7d9f6a9-e545-4b66-b5e3-e5f8998a51dc:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.006742814600303706,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007888768121223142
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 484,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0939285645550054,
+                "limit": 0.045,
+                "tick": 482,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00667230161098152,
+                "limit": 0.01,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00789074641641465,
+                "limit": 0.04228172675626649,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 484,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1132,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0939293893865644,
+                "limit": 0.045,
+                "tick": 1123,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.006742814600303706,
+                "limit": 0.01,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007889603138841598,
+                "limit": 0.04228172675626649,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 1132,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-02",
+      "offsetM": [
+        0.012718273243733516,
+        0,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "84cd821b-5ee1-4301-b93a-497016226832",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "8f1237790e66691e62e8661a170c26f0ee40ffc87d7b6d231145f36e09430d23",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0.012718273243733516,
+            0,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "84cd821b-5ee1-4301-b93a-497016226832:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "84cd821b-5ee1-4301-b93a-497016226832:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.008398116254317406,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007891009044673788
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "84cd821b-5ee1-4301-b93a-497016226832:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "84cd821b-5ee1-4301-b93a-497016226832:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.004037845350730653,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007889854276982687
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 484,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09230006638051141,
+                "limit": 0.045,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.008398116254317406,
+                "limit": 0.01,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00789168572871737,
+                "limit": 0.04228172675626649,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 484,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1133,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09230926572312868,
+                "limit": 0.045,
+                "tick": 1109,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.004037845350730653,
+                "limit": 0.01,
+                "tick": 1109,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890035220458981,
+                "limit": 0.04228172675626649,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1133,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-03",
+      "offsetM": [
+        0.008993177255627397,
+        0.008993177255627397,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "8476dec2-ca45-4c87-8d00-61082153df62",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "fafbfc7f2f8b47a215c512c04e6067ea42e3d760d03b418eef767b1ec0be6bef",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0.008993177255627397,
+            0.008993177255627397,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "8476dec2-ca45-4c87-8d00-61082153df62:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "8476dec2-ca45-4c87-8d00-61082153df62:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.0038761469447340805,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007890192025134066
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "8476dec2-ca45-4c87-8d00-61082153df62:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "8476dec2-ca45-4c87-8d00-61082153df62:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.00906966295659507,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007889797797252882
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 485,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08493648342828469,
+                "limit": 0.045,
+                "tick": 481,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0038761469447340805,
+                "limit": 0.01,
+                "tick": 461,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007889149161963054,
+                "limit": 0.04228172675626649,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 485,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1132,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08493690945270921,
+                "limit": 0.045,
+                "tick": 1113,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00906966295659507,
+                "limit": 0.01,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890032765916455,
+                "limit": 0.04228172675626649,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1132,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-04",
+      "offsetM": [
+        0,
+        0.012718273243733516,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "82bd8602-b480-4b0d-8357-efec990d49e6",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "5208c970917b709205baa8ab8d59ae049e1cf60118d53a710c717bb4597564b8",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0,
+            0.012718273243733516,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "82bd8602-b480-4b0d-8357-efec990d49e6:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "82bd8602-b480-4b0d-8357-efec990d49e6:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.004359968163883901,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007888499262594226
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "82bd8602-b480-4b0d-8357-efec990d49e6:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "82bd8602-b480-4b0d-8357-efec990d49e6:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.0036812873198801607,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007890174172377605
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 485,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08121140929644327,
+                "limit": 0.045,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.004359968163883901,
+                "limit": 0.01,
+                "tick": 461,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890296274700838,
+                "limit": 0.04228172675626649,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 485,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1133,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08121107894061708,
+                "limit": 0.045,
+                "tick": 1125,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0036812873198801607,
+                "limit": 0.01,
+                "tick": 1109,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00789068696614349,
+                "limit": 0.04228172675626649,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1133,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-05",
+      "offsetM": [
+        -0.008993177255627397,
+        0.008993177255627397,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "cc780aa3-d36c-4771-8a55-0b6c29bed480",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "781e895b140d962476fbdf1df56b331100368768035a1046af710752ceb34197",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            -0.008993177255627397,
+            0.008993177255627397,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "cc780aa3-d36c-4771-8a55-0b6c29bed480:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "cc780aa3-d36c-4771-8a55-0b6c29bed480:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.003267702214318427,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007889848324042418
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "cc780aa3-d36c-4771-8a55-0b6c29bed480:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "cc780aa3-d36c-4771-8a55-0b6c29bed480:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.008415064840887712,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007891407337088693
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 485,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0849351302988654,
+                "limit": 0.045,
+                "tick": 482,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.003267702214318427,
+                "limit": 0.01,
+                "tick": 461,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00789090429974599,
+                "limit": 0.04228172675626649,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 485,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1132,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0849359086349582,
+                "limit": 0.045,
+                "tick": 1125,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.008415064840887712,
+                "limit": 0.01,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890067222564722,
+                "limit": 0.04228172675626649,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1132,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-06",
+      "offsetM": [
+        -0.012718273243733516,
+        0,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "5c82b1d9-2a3a-43ee-bb54-1892e6fffb1f",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "db310a2ca73932036c653845e123289352dab8bb3e099a46a0dfce62156922b6",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            -0.012718273243733516,
+            0,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "5c82b1d9-2a3a-43ee-bb54-1892e6fffb1f:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "5c82b1d9-2a3a-43ee-bb54-1892e6fffb1f:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.009585284199192945,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007889534435130031
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "5c82b1d9-2a3a-43ee-bb54-1892e6fffb1f:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "5c82b1d9-2a3a-43ee-bb54-1892e6fffb1f:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.008788170252646351,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.00788960340579062
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 484,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0822396685942408,
+                "limit": 0.045,
+                "tick": 465,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.009585284199192945,
+                "limit": 0.01,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890476412756618,
+                "limit": 0.04228172675626649,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 484,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1132,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08223862218523297,
+                "limit": 0.045,
+                "tick": 1124,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.008788170252646351,
+                "limit": 0.01,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007889379244964283,
+                "limit": 0.04228172675626649,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1132,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-07",
+      "offsetM": [
+        -0.008993177255627397,
+        -0.008993177255627397,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "e21e0718-e6b5-42fe-8055-ec321a8bf174",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "52c681c3aee9bab5fbe02aedc7c586b36fbdb8a541c167ad89a6e6e1de7ed1cb",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            -0.008993177255627397,
+            -0.008993177255627397,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "e21e0718-e6b5-42fe-8055-ec321a8bf174:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "e21e0718-e6b5-42fe-8055-ec321a8bf174:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.008405694117784168,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007891128302311881
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "e21e0718-e6b5-42fe-8055-ec321a8bf174:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "e21e0718-e6b5-42fe-8055-ec321a8bf174:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.003957922085516003,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007891028392243735
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 484,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08596439907812148,
+                "limit": 0.045,
+                "tick": 474,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.008405694117784168,
+                "limit": 0.01,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890905793518102,
+                "limit": 0.04228172675626649,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 484,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1133,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.08596439093899394,
+                "limit": 0.045,
+                "tick": 1121,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.003957922085516003,
+                "limit": 0.01,
+                "tick": 1109,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007889385022415612,
+                "limit": 0.04228172675626649,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1133,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-08",
+      "offsetM": [
+        0,
+        -0.012718273243733516,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "742c41b7-1f8f-45fa-957e-4501d42ac59e",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "4465d35c52cdf205a4cd384036c33af667bebdab44aa40a4844b583ef330519c",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0,
+            -0.012718273243733516,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "742c41b7-1f8f-45fa-957e-4501d42ac59e:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "742c41b7-1f8f-45fa-957e-4501d42ac59e:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.004368482187448029,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.00789012175510355
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "742c41b7-1f8f-45fa-957e-4501d42ac59e:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "742c41b7-1f8f-45fa-957e-4501d42ac59e:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.008951957363254976,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007890620941608308
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 485,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09332269252014101,
+                "limit": 0.045,
+                "tick": 461,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.004368482187448029,
+                "limit": 0.01,
+                "tick": 461,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007889723829898759,
+                "limit": 0.04228172675626649,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 485,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1132,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09326776460807988,
+                "limit": 0.045,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.008951957363254976,
+                "limit": 0.01,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890845171183198,
+                "limit": 0.04228172675626649,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1132,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-09",
+      "offsetM": [
+        0.008993177255627397,
+        -0.008993177255627397,
+        0
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "528651ff-a52f-4baa-95f9-3d3a714da090",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "8674d9b71c7daa9084bcc65ca1954513d04aa799ae3256785b0d45152b2f4420",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0.008993177255627397,
+            -0.008993177255627397,
+            0
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "528651ff-a52f-4baa-95f9-3d3a714da090:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "528651ff-a52f-4baa-95f9-3d3a714da090:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.008505002693871578,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007889745530728035
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "528651ff-a52f-4baa-95f9-3d3a714da090:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "528651ff-a52f-4baa-95f9-3d3a714da090:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.006012836138129843,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007890128343957609
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 484,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09602119431603917,
+                "limit": 0.045,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.008505002693871578,
+                "limit": 0.01,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007890882922135271,
+                "limit": 0.04228172675626649,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 484,
+                "reason": "center"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1132,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09602241471775985,
+                "limit": 0.045,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.006012836138129843,
+                "limit": 0.01,
+                "tick": 1108,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007889373018687472,
+                "limit": 0.04228172675626649,
+                "tick": 1132,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.012718273243733516,
+                "limit": 0.012718273243733516,
+                "tick": 1132,
+                "reason": "center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-10",
+      "offsetM": [
+        0,
+        0,
+        0.0010000000000000009
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "2801b07b-9381-400f-9dda-462ac947b255",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "a7e179466e5763b1afbaa5cdfc0ae792f7c038c4f9b9b7623c3563b53f472bba",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0,
+            0,
+            0.0010000000000000009
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "2801b07b-9381-400f-9dda-462ac947b255:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "2801b07b-9381-400f-9dda-462ac947b255:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.0016543081624660614,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007942540856523867
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "2801b07b-9381-400f-9dda-462ac947b255:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "2801b07b-9381-400f-9dda-462ac947b255:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1317,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 409,
+            "seconds": 8.18,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.00494271989809275,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.00794277639972774
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 644,
+            "seconds": 12.88
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.0050098903707362745,
+            0.0065350757413711194,
+            0.004260284170565885,
+            0.00010364072717548918,
+            0.0031619643502777306,
+            0.000043737966674886566
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 484,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09392184738172529,
+                "limit": 0.045,
+                "tick": 464,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.0016543081624660614,
+                "limit": 0.01,
+                "tick": 460,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 29,
+                "limit": 200,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007943055286243865,
+                "limit": 0.04228172675626649,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 484,
+                "reason": "topHeight"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1107,
+              "receipt": 1131,
+              "giver_withdrawn": 1302,
+              "depart_allowed": 1302
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09391524630584039,
+                "limit": 0.045,
+                "tick": 1107,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.00494271989809275,
+                "limit": 0.01,
+                "tick": 1107,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 28,
+                "limit": 200,
+                "tick": 1131,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007942202382120877,
+                "limit": 0.04228172675626649,
+                "tick": 1131,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1302,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 1131,
+                "reason": "topHeight"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-11",
+      "offsetM": [
+        0,
+        0,
+        -0.0010000000000000009
+      ],
+      "envelope": "inside",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "2a1b2eb5-186c-4e52-b97d-b8181df9c283",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "8da6ec411a4eccb9247c4a82481ae7dcfe5f2d8439f1c4079b5dfa451ba2d501",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0,
+            0,
+            -0.0010000000000000009
+          ],
+          "envelope": "inside",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "2a1b2eb5-186c-4e52-b97d-b8181df9c283:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "2a1b2eb5-186c-4e52-b97d-b8181df9c283:place-1",
+            "acceptedTick": 260,
+            "endedTick": 670,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.005224102747469991,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007836910277463973
+            }
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": "2a1b2eb5-186c-4e52-b97d-b8181df9c283:pick-2",
+            "acceptedTick": 673,
+            "endedTick": 908,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821693969338,
+              "objectPresent": true,
+              "liftM": 0.15153473952150565,
+              "maxSlipM": 0.0028089416994001217
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": "2a1b2eb5-186c-4e52-b97d-b8181df9c283:place-2",
+            "acceptedTick": 908,
+            "endedTick": 1318,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 410,
+            "seconds": 8.2,
+            "grip": null,
+            "place": {
+              "restingOn": "tray",
+              "insideMargin": true,
+              "relativeMps": 0.005052037500842257,
+              "holdTicks": 211,
+              "offsetFromStationM": 0.007836458421316323
+            }
+          }
+        ],
+        "cycles": [
+          {
+            "propId": "cup-1",
+            "pickJobId": "pick-1",
+            "placeJobId": "place-1",
+            "ticks": 645,
+            "seconds": 12.9
+          },
+          {
+            "propId": "cup-2",
+            "pickJobId": "pick-2",
+            "placeJobId": "place-2",
+            "ticks": 645,
+            "seconds": 12.9
+          }
+        ],
+        "tracking": {
+          "peakRad": [
+            0.017897245959848485,
+            0.017029199424427766,
+            0.01085373594027017,
+            0.000363925237971241,
+            0.009864987730679342,
+            0.000066932776677072
+          ],
+          "rmsRad": [
+            0.005007948176295115,
+            0.006532675004968556,
+            0.004259483474704676,
+            0.00010362745814815475,
+            0.0031608302672002314,
+            0.000043736809656506285
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 455,
+              "release_observed": 460,
+              "receipt": 485,
+              "giver_withdrawn": 655,
+              "depart_allowed": 655
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 454,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09393583629294724,
+                "limit": 0.045,
+                "tick": 484,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.005224102747469991,
+                "limit": 0.01,
+                "tick": 461,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007837097492500437,
+                "limit": 0.04228172675626649,
+                "tick": 485,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 655,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 485,
+                "reason": "topHeight"
+              }
+            ]
+          },
+          {
+            "propId": "cup-2",
+            "steps": {
+              "receiver_ready": 10,
+              "place": 1103,
+              "release_observed": 1108,
+              "receipt": 1133,
+              "giver_withdrawn": 1303,
+              "depart_allowed": 1303
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.012718273243733516,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.02,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 10,
+                "reason": null
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0,
+                "limit": 0.01,
+                "tick": 10,
+                "reason": "linearMps"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 10,
+                "limit": 1102,
+                "tick": 1103,
+                "reason": null
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.09393698017617316,
+                "limit": 0.045,
+                "tick": 1120,
+                "reason": null
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.005052037500842257,
+                "limit": 0.01,
+                "tick": 1109,
+                "reason": null
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 30,
+                "limit": 200,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": 0.007836762357065888,
+                "limit": 0.04228172675626649,
+                "tick": 1133,
+                "reason": null
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "pass",
+                "measured": null,
+                "limit": null,
+                "tick": 1303,
+                "reason": null
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "pass",
+                "measured": 0.0010000000000000009,
+                "limit": 0.0010000000000000009,
+                "tick": 1133,
+                "reason": "topHeight"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    },
+    {
+      "id": "run-12",
+      "offsetM": [
+        0,
+        0.12,
+        0
+      ],
+      "envelope": "outside_envelope",
+      "verdict": "pass",
+      "reasons": [],
+      "armTask": {
+        "schemaVersion": 1,
+        "documentType": "arm-task-report",
+        "runId": "dcb26812-1cf5-4f24-b71b-648ca9a14e31",
+        "scenario": {
+          "id": "MJ-ARM-PP01",
+          "revision": 1,
+          "hash": "7238441b9d74035aa52c02bb42fa79b309166cefcd31bf14e859cc6851919a3c"
+        },
+        "seed": 7,
+        "plant": {
+          "id": "mujoco_arm",
+          "engineVersion": "3.17.0",
+          "grip": "contact"
+        },
+        "identity": {
+          "sceneDigest": "22134c3ca2eb5dd7c4e3243342b7f3f4b1ee7e5b637d4da94ef901286df4c010",
+          "programsDigest": "275d9e7ba5ebd2fab1bf382dcc35daa7b273817cfaf176f1825db8cb14d8a295",
+          "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+          "fixture": {
+            "id": "arm-cell-v1",
+            "revision": 1
+          }
+        },
+        "receiver": {
+          "offsetM": [
+            0,
+            0.12,
+            0
+          ],
+          "envelope": "outside_envelope",
+          "presentFromTick": 0,
+          "readyTick": 10
+        },
+        "jobs": [
+          {
+            "jobId": "pick-1",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-1",
+            "commandId": "dcb26812-1cf5-4f24-b71b-648ca9a14e31:pick-1",
+            "acceptedTick": 25,
+            "endedTick": 260,
+            "status": "completed",
+            "reasonCode": null,
+            "ticks": 235,
+            "seconds": 4.7,
+            "grip": {
+              "openingM": 0.07934821635132226,
+              "objectPresent": true,
+              "liftM": 0.15148595682215327,
+              "maxSlipM": 0.002808924477885097
+            },
+            "place": null
+          },
+          {
+            "jobId": "place-1",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-1",
+            "commandId": "dcb26812-1cf5-4f24-b71b-648ca9a14e31:place-1",
+            "acceptedTick": 260,
+            "endedTick": 655,
+            "status": "failed",
+            "reasonCode": "RELEASE_NOT_ON_RECEIVER",
+            "ticks": 395,
+            "seconds": 7.9,
+            "grip": null,
+            "place": null
+          },
+          {
+            "jobId": "pick-2",
+            "program": "cup-pick",
+            "programHash": "5cfc74a650117dfbf55a5969c28e39dc461b699e372bf01578eba66fc2fa80b6",
+            "propId": "cup-2",
+            "commandId": null,
+            "acceptedTick": null,
+            "endedTick": null,
+            "status": "skipped",
+            "reasonCode": null,
+            "ticks": null,
+            "seconds": null,
+            "grip": null,
+            "place": null
+          },
+          {
+            "jobId": "place-2",
+            "program": "cup-place",
+            "programHash": "8877f4dba17c8e1c709243d6beda0dca07ed4879ca21a1f46a094dce1cfcdd9b",
+            "propId": "cup-2",
+            "commandId": null,
+            "acceptedTick": null,
+            "endedTick": null,
+            "status": "skipped",
+            "reasonCode": null,
+            "ticks": null,
+            "seconds": null,
+            "grip": null,
+            "place": null
+          }
+        ],
+        "cycles": [],
+        "tracking": {
+          "peakRad": [
+            0.017811194489757043,
+            0.017029199266372502,
+            0.01085373594027017,
+            0.0004157848743906456,
+            0.00986498773033928,
+            0.0001267048656241492
+          ],
+          "rmsRad": [
+            0.003577025424897577,
+            0.006151862727043424,
+            0.004270596781122953,
+            0.00014916928146231534,
+            0.0030622718074446824,
+            0.00006469772360722445
+          ]
+        },
+        "collisions": {
+          "disallowedContacts": 0,
+          "sweepHits": 0
+        },
+        "handoffs": [
+          {
+            "propId": "cup-1",
+            "steps": {
+              "receiver_ready": null,
+              "place": 455,
+              "release_observed": 461,
+              "receipt": null,
+              "giver_withdrawn": null,
+              "depart_allowed": null
+            },
+            "clauses": [
+              {
+                "clause": "receiver.center",
+                "promise": "P-R",
+                "status": "fail",
+                "measured": 0.12,
+                "limit": 0.012718273243733516,
+                "tick": 455,
+                "reason": null
+              },
+              {
+                "clause": "receiver.yaw",
+                "promise": "P-R",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "receiver.topHeight",
+                "promise": "P-R",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "receiver.atRest",
+                "promise": "P-R",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "giver.afterReady",
+                "promise": "P-G",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "giver.insideMargin",
+                "promise": "P-G",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "giver.relativeSpeed",
+                "promise": "P-G",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "giver.hold",
+                "promise": "P-G",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "giver.placeTolerance",
+                "promise": "P-G",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "giver.withdrawal",
+                "promise": "P-G",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              },
+              {
+                "clause": "receiver.stay",
+                "promise": "P-R",
+                "status": "not_run",
+                "measured": null,
+                "limit": null,
+                "tick": null,
+                "reason": "blocked_by:receiver.center"
+              }
+            ]
+          }
+        ],
+        "calibration": "not_calibrated",
+        "provenance": "assumed",
+        "accepted": false
+      }
+    }
+  ],
+  "maxPlaceOffsetM": 0.00794277639972774
+}

@@ -1,6 +1,40 @@
 # Trạng thái A0 + X0 — tay máy đứng riêng và hợp đồng bàn giao
 
-**Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/01-a0-x0-arm-standalone-handoff.md`. Làm trực tiếp trên `main` local theo lệnh người dùng (không worktree, không nhánh). Không push, không deploy, không record phát hành, `accepted:false`.
+**Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/01-a0-x0-arm-standalone-handoff.md`. Làm trực tiếp trên `main` local theo lệnh người dùng (không worktree, không nhánh). Record phát hành `a0-candidate-01` ghi ngày 05–06/12/2026. Không push, không deploy, chưa ký, `accepted:false`.
+
+## Record phát hành `a0-candidate-01` (05–06/12/2026)
+
+Theo lệnh ghi record của người dùng. Tuple: source `1386e5c56b790114a283349c434561799d23eef6`, Lab `a3dc57cb5373d86bbe3d2298275baba6150ebd05`, nền tảng `darwin-arm64`. Bằng chứng: [`evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/`](../evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/README.md); archive thô `robot/evidence-archive/a0-chain-1386e5c5/` (ngoài Git).
+
+| Gate | Trạng thái trong record |
+|---|---|
+| G-ARM1 (ARS01–ARS07) | `tested` |
+| G-HIF1 (HIF01–HIF04) | `tested` |
+| G-JOINT1 (JNT01–JNT04) | `tested` |
+| G-WEB5 (WEB17–WEB19) | `tested` |
+| G-REG8 (REG08, record R6 cùng tuple `r6-a0-chain`) | `tested` |
+| G-CLOUD5 (CLD10, CLD11) | `not_run`: chờ lệnh push nhánh và lệnh deploy |
+| G-ARM-HW, G-HIF-HW | `blocked_external` |
+
+- 19/21 case `tested`, 2 `not_run`, 0 `failed`. Reader không báo lỗi nào; guard `sim-extension` 13/13.
+- Giá trị canh: mock 4 việc; MuJoCo 4 việc, tick 1319, độ lệch đặt lớn nhất 0,007890283949538963 m; FD01 mock phục vụ 1, tick 1695; run ghép phục vụ 2, 2 lần bàn giao đạt, tick 10844. Trùng các lần đo trước.
+- Chuỗi 50 bước exit 0 trong một lượt, 12 giờ 16 phút (05/12 11:56Z tới 06/12 00:12Z). **Chạy lại theo TQ-09: không có.** Thời gian từng bước ở README của thư mục bằng chứng.
+- `17a` chạy cả phần mà các đợt trước chưa chạy được sau khi gộp: unit 262/262 file (3164 test), contracts 169, integration 226 file qua và 1 bỏ qua (1610 test qua, 9 bỏ qua), gồm 22 file Supabase.
+- Sau chuỗi, trước commit bằng chứng (chỉ đổi tài liệu), `test:unit` chạy lúc máy quá tải (load tới 45, `fseventsd` và `mediaanalysisd` mỗi tiến trình trên 150 % CPU) cho 3158/3164: sáu test hỏng vì thời gian (hết hạn 45–60 s, `HOST_TICK_LATE`, tiến trình con hết giờ). Chạy lại riêng: năm file xanh; `sim-extension-qualification` còn một test hết hạn ở lượt chạy lại đó, rồi cả file 48/48 trong 26 s khi chạy một mình. Không test nào bị sửa.
+- Record `accepted:false`. Chấp nhận chỉ là sidecar do người viết; chưa có.
+
+## Kết quả đợt chốt trước record (đo ngày 04/12/2026, source `1386e5c5`)
+
+Chạy sau khi gộp `arm/a1-cell-analysis` (`068828c2`) và `mfg/cad-intake` (`80173801`), không phải record:
+
+| Kiểm | Kết quả |
+|---|---|
+| `contracts:check`, `typecheck`, `lint`, `build` | exit 0 |
+| `test:unit` | 3160/3162. Ba file đỏ: `web-replay-capture` và `cell-campaign-actual-reader` thiếu `MEKONIQ_RETAINED_INPUTS`; `cad-poc` CIN03 `CAD_MEASURE_TIMEOUT` sau 60 s ở lượt đầy đủ, chạy riêng 13/13 (8,5 s). Ngày 05/12, với retained inputs: 262/262 file, 3164/3164 |
+| contracts / adapters / unit Lab | 169/169, 50/50, 826/826 |
+| Python CI / `arm-controller` / `arm-analysis` / `cad-intake` | 819 qua 1 bỏ qua / 160 qua 1 bỏ qua / 3/3 / 15/15 |
+| Integration, security của A0 và A1, CIN05 | `armtask-gateway` 7/7, world-authority 10/10, world-rig 13/13, cell-readiness 6/6, `joint-handoff` 3/3, `mujoco-arm-task` 7/7, stand-in 1/1, `arm-oracle` 32/32, CIN05 2/2 |
+| Sau pin: `check:source`, unit Lab, ba e2e A0 | đạt, 826/826, 1/1 + 10/10 + 5/5 |
 
 ## Đợt chốt trước record (04/12/2026)
 
@@ -16,7 +50,9 @@ Theo lệnh người dùng sau plan 01:
 - Node 24.22.2, pnpm 10.32.1, `.venv-mujoco` có `mujoco` 3.17.0; không chuỗi ghi record nào đang chạy.
 - Baseline: `arm-cell-scene` 10, `capabilities-mujoco-arm` 8, `world-handoff-policy` 27 test — 45/45 qua.
 
-## Trạng thái cuối plan 01 (Task 17, 04/12/2026)
+## Trạng thái cuối plan 01 (Task 17, 04/12/2026; trước record)
+
+Mục này và các mục đo của Task 17 giữ nguyên như đã ghi lúc đó; trạng thái gate hiện hành là [record `a0-candidate-01`](#record-phát-hành-a0-candidate-01-0506122026).
 
 - Task 1–16, đợt sửa sau review toàn nhánh và Task 17 đã commit trên `main` local, từ `318a5cbf`. Chưa push, chưa deploy, chưa ký. Runbook ghi record: [`docs/operations/a0-qualification.md`](../../operations/a0-qualification.md).
 - **Chưa chạy chuỗi ghi record A0 nào, nên không gate nào mang `tested` từ một record.** Mọi kết quả dưới đây là lần chạy test thật trên Mac (arm64, MuJoCo 3.17.0), không phải record. Phần lớn chạy ở source `870276ec` (Task 17, trước commit tài liệu đầu); các lần chạy lại sau bản sửa WEB17 ở source `61a28070` ghi rõ ở [WEB17](#web17-đỏ-rồi-xanh-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco). Bảng [nguồn của từng kết quả](#nguồn-của-từng-kết-quả) nói kết quả nào lấy ở SHA nào.
@@ -217,8 +253,9 @@ Không điểm nào xảy ra.
 
 ## Còn lại cho người dùng
 
-1. **Chạy chuỗi ghi record A0** (runbook [`a0-qualification.md`](../../operations/a0-qualification.md)): cần record R6 cùng tuple, tức chạy lại cả chuỗi tới R6 ở source commit của A0.
-2. **Push.** Deploy lại Cloud Run theo lệnh của người dùng **trước**, rồi mới push: push `main` deploy Lab với pin và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ (`50d8b63d` theo lần kiểm ở Task 15). G-CLOUD5 (CLD10, CLD11) chỉ chạy được sau lệnh push nhánh và lệnh deploy.
+1. **Soát record và ký** nếu chấp nhận (sidecar `acceptance.json` do người viết; chưa có).
+2. **Phát hành:** deploy Cloud Run theo lệnh của người dùng **trước**, rồi mới push `main` (push deploy Lab với pin `1386e5c5` và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ, `50d8b63d` theo lần kiểm ở Task 15). CLD10, CLD11 (G-CLOUD5) chỉ chạy được sau lệnh push nhánh và lệnh deploy. Commit bằng chứng này làm source commit theo đường dẫn đổi; pin và record vẫn ở `1386e5c5`.
+3. Sót đã biết: câu `note` mà `record-sim-extension-a0.mjs --plan` in ra vẫn nhắc suite `ars-mujoco-grip` đã xóa. Nó không đi vào record; chưa sửa vì đó là thay đổi code.
 
 ## Ghi chú cho plan 02/03
 

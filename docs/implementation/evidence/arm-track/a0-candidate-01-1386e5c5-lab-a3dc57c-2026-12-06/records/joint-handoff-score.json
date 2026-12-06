@@ -1,0 +1,236 @@
+{
+  "interfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2",
+  "seed": 7,
+  "served": "2",
+  "endTick": 10844,
+  "handoffsPassed": 2,
+  "handoffs": [
+    {
+      "propId": "cup-1",
+      "steps": {
+        "receiver_ready": 9,
+        "place": 1873,
+        "release_observed": 1878,
+        "receipt": 1903,
+        "giver_withdrawn": 2073,
+        "depart_allowed": 2073
+      },
+      "clauses": [
+        {
+          "clause": "receiver.center",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.000007247502329721377,
+          "limit": 0.012718273243733516,
+          "tick": 10,
+          "reason": null
+        },
+        {
+          "clause": "receiver.yaw",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.00000691929479157416,
+          "limit": 0.02,
+          "tick": 1877,
+          "reason": null
+        },
+        {
+          "clause": "receiver.topHeight",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.00007636954607437296,
+          "limit": 0.0010000000000000009,
+          "tick": 1876,
+          "reason": null
+        },
+        {
+          "clause": "receiver.atRest",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.00025282754724975133,
+          "limit": 0.01,
+          "tick": 1875,
+          "reason": "linearMps"
+        },
+        {
+          "clause": "giver.afterReady",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 9,
+          "limit": 1872,
+          "tick": 1873,
+          "reason": null
+        },
+        {
+          "clause": "giver.insideMargin",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 0.0939473164340017,
+          "limit": 0.045,
+          "tick": 1895,
+          "reason": null
+        },
+        {
+          "clause": "giver.relativeSpeed",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 0.004841393039309898,
+          "limit": 0.01,
+          "tick": 1879,
+          "reason": null
+        },
+        {
+          "clause": "giver.hold",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 30,
+          "limit": 200,
+          "tick": 1903,
+          "reason": null
+        },
+        {
+          "clause": "giver.placeTolerance",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 0.007800499564069334,
+          "limit": 0.04228172675626649,
+          "tick": 1903,
+          "reason": null
+        },
+        {
+          "clause": "giver.withdrawal",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": null,
+          "limit": null,
+          "tick": 2073,
+          "reason": null
+        },
+        {
+          "clause": "receiver.stay",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.00007587375752859948,
+          "limit": 0.0010000000000000009,
+          "tick": 2008,
+          "reason": "topHeight"
+        }
+      ]
+    },
+    {
+      "propId": "cup-2",
+      "steps": {
+        "receiver_ready": 6092,
+        "place": 6537,
+        "release_observed": 6542,
+        "receipt": 6567,
+        "giver_withdrawn": 6737,
+        "depart_allowed": 6737
+      },
+      "clauses": [
+        {
+          "clause": "receiver.center",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.0018147819954615941,
+          "limit": 0.012718273243733516,
+          "tick": 6092,
+          "reason": null
+        },
+        {
+          "clause": "receiver.yaw",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.014691660472692322,
+          "limit": 0.02,
+          "tick": 6092,
+          "reason": null
+        },
+        {
+          "clause": "receiver.topHeight",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.00007636697383306412,
+          "limit": 0.0010000000000000009,
+          "tick": 6540,
+          "reason": null
+        },
+        {
+          "clause": "receiver.atRest",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.009121215012691381,
+          "limit": 0.02,
+          "tick": 6092,
+          "reason": "angularRadps"
+        },
+        {
+          "clause": "giver.afterReady",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 6092,
+          "limit": 6536,
+          "tick": 6537,
+          "reason": null
+        },
+        {
+          "clause": "giver.insideMargin",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 0.09236948131095715,
+          "limit": 0.045,
+          "tick": 6560,
+          "reason": null
+        },
+        {
+          "clause": "giver.relativeSpeed",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 0.004854303254013009,
+          "limit": 0.01,
+          "tick": 6543,
+          "reason": null
+        },
+        {
+          "clause": "giver.hold",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 30,
+          "limit": 200,
+          "tick": 6567,
+          "reason": null
+        },
+        {
+          "clause": "giver.placeTolerance",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": 0.007799072580716475,
+          "limit": 0.04228172675626649,
+          "tick": 6567,
+          "reason": null
+        },
+        {
+          "clause": "giver.withdrawal",
+          "promise": "P-G",
+          "status": "pass",
+          "measured": null,
+          "limit": null,
+          "tick": 6737,
+          "reason": null
+        },
+        {
+          "clause": "receiver.stay",
+          "promise": "P-R",
+          "status": "pass",
+          "measured": 0.01379437169612685,
+          "limit": 0.02,
+          "tick": 6720,
+          "reason": "yaw"
+        }
+      ]
+    }
+  ],
+  "violations": [],
+  "complete": true,
+  "gaps": []
+}

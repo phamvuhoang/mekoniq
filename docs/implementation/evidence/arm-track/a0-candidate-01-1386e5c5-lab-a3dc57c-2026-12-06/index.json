@@ -1,0 +1,672 @@
+{
+ "schemaVersion": 1,
+ "accepted": false,
+ "release": "a0",
+ "recordKind": "release",
+ "candidateId": "a0-candidate-01",
+ "sourceCommit": "1386e5c56b790114a283349c434561799d23eef6",
+ "labCommit": "a3dc57cb5373d86bbe3d2298275baba6150ebd05",
+ "identityStable": true,
+ "guardCommit": "1386e5c56b790114a283349c434561799d23eef6",
+ "rawArchive": "robot/evidence-archive/a0-chain-1386e5c5/ (outside git; guards need the extracted archive)",
+ "cases": {
+  "total": 21,
+  "tested": 19,
+  "notRun": [
+   {
+    "id": "CLD10",
+    "reason": "artifact not_run: PUSH_ORDER_PENDING"
+   },
+   {
+    "id": "CLD11",
+    "reason": "artifact not_run: DEPLOY_ORDER_PENDING"
+   }
+  ]
+ },
+ "gates": {
+  "G-ARM1": "tested",
+  "G-HIF1": "tested",
+  "G-JOINT1": "tested",
+  "G-WEB5": "tested",
+  "G-REG8": "tested",
+  "G-CLOUD5": "not_run"
+ },
+ "externalGates": {
+  "G-ARM-HW": "blocked_external",
+  "G-HIF-HW": "blocked_external"
+ },
+ "suites": {
+  "ars-unit": {
+   "passed": 119,
+   "failed": 0,
+   "skipped": 0,
+   "total": 119,
+   "exitCode": 0
+  },
+  "ars-gateway": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "total": 7,
+   "exitCode": 0
+  },
+  "hif-unit": {
+   "passed": 87,
+   "failed": 0,
+   "skipped": 0,
+   "total": 87,
+   "exitCode": 0
+  },
+  "cell-contracts": {
+   "passed": 49,
+   "failed": 0,
+   "skipped": 0,
+   "total": 49,
+   "exitCode": 0
+  },
+  "cell-runtime": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "total": 19,
+   "exitCode": 0
+  },
+  "joint": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "total": 3,
+   "exitCode": 0
+  },
+  "ars-mujoco": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "total": 7,
+   "exitCode": 0
+  },
+  "hif-standin": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "total": 1,
+   "exitCode": 0
+  },
+  "track-unit": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "total": 15,
+   "exitCode": 0
+  },
+  "web-unit": {
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0,
+   "total": 25,
+   "exitCode": 0
+  },
+  "e2e-arm-journey": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "total": 1,
+   "exitCode": 0
+  },
+  "e2e-arm-groups": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "total": 10,
+   "exitCode": 0
+  },
+  "e2e-arm-sample": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "total": 5,
+   "exitCode": 0
+  }
+ },
+ "records": {
+  "a0-candidate-01": {
+   "file": "qualification.json",
+   "sha256": "df1121389f18348ec79bf839f1ae9b628b829f4611373d0bdc88e2c8cfa322a9",
+   "rawPath": "a0-candidate-01/qualification.json"
+  },
+  "r6-a0-chain": {
+   "file": "records/r6-qualification.json",
+   "sha256": "468bca70cca572c4b75b37bc942a2c00230b00b47a4e42b1cb2012c02a298587",
+   "rawPath": "r6-a0-chain/qualification.json"
+  },
+  "r5-a0-chain": {
+   "file": "records/r5-qualification.json",
+   "sha256": "6a179dd9708ab347e6d050a54bc90f3506c2b99f5e3d6fa0633feaa129b5c2a7",
+   "rawPath": "r5-a0-chain/qualification.json"
+  },
+  "r4-a0-chain": {
+   "file": "records/r4-qualification.json",
+   "sha256": "b39fcaf151a7b7abaab436b2ff7ea6ab88c4a664df5f566fca293e29db437fb1",
+   "rawPath": "r4-a0-chain/qualification.json"
+  },
+  "irsim": {
+   "file": "records/irsim-qualification.json",
+   "sha256": "c130b0edd78bc9874fe8069a644446e7b9b3800481ebae1574042add91edc138",
+   "rawPath": "irsim/qualification.json"
+  },
+  "r1": {
+   "file": "records/r1-qualification.json",
+   "sha256": "9aadb47d1a8196c19912217c07446cee468957192626bf5c860751947bdbb91c",
+   "rawPath": "r1/qualification.json"
+  },
+  "r1.1": {
+   "file": "records/r11-qualification.json",
+   "sha256": "7cc5215f5fd364147ae1207052998960b6bceb2186c9c070d7fa47a361f74e2f",
+   "rawPath": "r11/qualification.json"
+  },
+  "r2a": {
+   "file": "records/r2a-qualification.json",
+   "sha256": "ee8b2ff9909b3f2083aa3deec91df47f3f61d228ddc0833035ca97a16d9aa3d7",
+   "rawPath": "r2a/qualification.json"
+  },
+  "r2b": {
+   "file": "records/r2b-qualification.json",
+   "sha256": "6e8693075a32c095ce740e443b7939c2e3b75a78de1e08b6910665cbd9a06451",
+   "rawPath": "r2b/qualification.json"
+  }
+ },
+ "inputRecords": {
+  "r6-a0-chain": {
+   "tested": 19,
+   "total": 22,
+   "gatesNotTested": {
+    "G-CLOUD4": "not_run"
+   },
+   "accepted": false
+  },
+  "r5-a0-chain": {
+   "tested": 42,
+   "total": 48,
+   "gatesNotTested": {
+    "G-VIO1": "not_run",
+    "G-CLOUD3": "not_run"
+   },
+   "accepted": false
+  },
+  "r4-a0-chain": {
+   "tested": 54,
+   "total": 56,
+   "gatesNotTested": {
+    "G-CLOUD2": "not_run"
+   },
+   "accepted": false
+  },
+  "irsim": {
+   "tested": 30,
+   "total": 30,
+   "gatesNotTested": {},
+   "accepted": false
+  },
+  "r1": {
+   "tested": 18,
+   "total": 19,
+   "gatesNotTested": {},
+   "accepted": false
+  },
+  "r1.1": {
+   "tested": 11,
+   "total": 11,
+   "gatesNotTested": {},
+   "accepted": false
+  },
+  "r2a": {
+   "tested": 21,
+   "total": 22,
+   "gatesNotTested": {
+    "G-CLOUD1": "blocked_external"
+   },
+   "accepted": false
+  },
+  "r2b": {
+   "tested": 20,
+   "total": 21,
+   "gatesNotTested": {
+    "G-HOST1": "blocked_external"
+   },
+   "accepted": false
+  }
+ },
+ "campaigns": {
+  "cil-v2": {
+   "file": "records/cil-v2-campaign.json",
+   "sha256": "af237b07e3ebcd22411923671debd7307d3ce3b11d37a7796464b1398a714fe6",
+   "rawPath": "cil-v2/campaign.json"
+  },
+  "bench-v2": {
+   "file": "records/bench-v2-campaign.json",
+   "sha256": "5474104d9831a385212739279d918368146741a0bef02fa97dab3e125471f06f",
+   "rawPath": "bench-v2/campaign.json"
+  },
+  "fault-v1": {
+   "file": "records/fault-v1-campaign.json",
+   "sha256": "30027dccd169143a0086854c8fc8b7731905b0150649fd28c1db4d6050ef4e09",
+   "rawPath": "fault-v1/campaign.json"
+  },
+  "tray-v1": {
+   "file": "records/tray-v1-campaign.json",
+   "sha256": "b6826c83c76e81c0c1d133d58181a8fffabbbacc8925b9109ae2d9dc3f1e6c27",
+   "rawPath": "tray-v1/campaign.json"
+  },
+  "perception-gap-v1": {
+   "file": "records/perception-gap-v1-campaign.json",
+   "sha256": "98005272b6b52e6c7d1bfc4d63c18a41b4fc203771c5950f5377e7efc37320be",
+   "rawPath": "perception-gap-v1/campaign.json"
+  },
+  "mj-cell-recovery-v2": {
+   "file": "records/mj-cell-recovery-v2-campaign.json",
+   "sha256": "7124290e9e15f8ec288253675486cce1623c5be33a52d77057820ea928e4d17f",
+   "rawPath": "mj-cell-recovery-v2/campaign.json"
+  },
+  "stop-v1": {
+   "file": "records/stop-v1-campaign.json",
+   "sha256": "638273de1d1fda3cdddbbe029df796cf12ab9787b4aff7ad1049d2a84f677226",
+   "rawPath": "stop-v1/campaign.json"
+  },
+  "stop-v1-summary": {
+   "file": "records/stop-v1-summary.json",
+   "sha256": "c1affd678f3d302434c7ce9eba51cd660d9613416193fa0c9599c7b3645bd600",
+   "rawPath": "stop-v1/summary.json"
+  }
+ },
+ "other": {
+  "container": {
+   "file": "records/container.json",
+   "sha256": "cb1460a8540417dfbd711aeac01379ec8aa8789dbe54f4d5a725806a9fa64ba7",
+   "rawPath": "container/container.json"
+  },
+  "containerR5": {
+   "file": "records/container-r5.json",
+   "sha256": "c69caadc510e2e2f7995327ba11caab6d8cfe1aa1c7abacaf3f57038840a3688",
+   "rawPath": "container-r5/container.json"
+  },
+  "mockRegression": {
+   "file": "records/regression-manifest.json",
+   "sha256": "76540407459c7299ebb480cef09a3a9ea99cde3464081e99e1637196ebcb39c9",
+   "rawPath": "regression/manifest.json"
+  },
+  "calibrationRecord": {
+   "file": "records/calibration-record.json",
+   "sha256": "8cc01259b6eef7d239d273775bd35a9b6abcaa1d399e3a129e5fb74e4561c9ad",
+   "rawPath": "calibration/calibration-record.json"
+  }
+ },
+ "armArtifacts": {
+  "arm-task-nominal": {
+   "file": "records/arm-task-nominal.json",
+   "sha256": "028a8dd25ec21207eb3495d1c6ddf2ba370913c95f5f441b8730c1c70e9800e7",
+   "rawPath": "a0-candidate-01/suites/ars-mujoco/artifacts/arm-task-nominal.json"
+  },
+  "arm-task-mock": {
+   "file": "records/arm-task-mock.json",
+   "sha256": "028f81357356b6e7f8cabfdbc6b334c1ffce9305bbf44cac2ddf9ce02a6a8533",
+   "rawPath": "a0-candidate-01/suites/ars-gateway/artifacts/arm-task-mock.json"
+  },
+  "serve-mock": {
+   "file": "records/serve-mock.json",
+   "sha256": "2c02a89acf7a0d5428d7b5563e67543a3b5355f63f66cdc4d064c9f801140967",
+   "rawPath": "a0-candidate-01/suites/ars-gateway/artifacts/serve-mock.json"
+  },
+  "handoff-standin-v1": {
+   "file": "records/handoff-standin-v1.json",
+   "sha256": "b6e628f73b719340afef918ba8b745469f7220745ac966c28e9fb95b96ca2a86",
+   "rawPath": "a0-candidate-01/suites/hif-standin/artifacts/handoff-standin-v1.json"
+  },
+  "joint-handoff-score": {
+   "file": "records/joint-handoff-score.json",
+   "sha256": "fd74b056698a912eaa0d3790fd9813fb17845a6ac69c0c5cb6f19609858d9b0f",
+   "rawPath": "a0-candidate-01/suites/joint/artifacts/joint-handoff-score.json"
+  }
+ },
+ "rawOnly": {
+  "joint-run-report": {
+   "rawPath": "a0-candidate-01/suites/joint/artifacts/joint-run-report.json",
+   "sha256": "5190152f21a1aa19fe8764bdb2eb32b619412f2e7c72619614a94caf991245d7"
+  }
+ },
+ "sentinels": {
+  "file": "sentinels.json",
+  "sha256": "65daa7050b097811fac5d081521a2a4fdc2e11ded75e3d6ea697b63f5f4a8b50",
+  "rawPath": "a0-candidate-01/sentinels.json",
+  "platform": "darwin-arm64",
+  "values": {
+   "arm.mock.jobsCompleted": 4,
+   "arm.mujoco.jobsCompleted": 4,
+   "arm.mujoco.endTick": 1319,
+   "arm.mujoco.maxPlaceOffsetM": 0.007890283949538963,
+   "serve.mock.fd01Served": 1,
+   "serve.mock.fd01EndTick": 1695,
+   "joint.served": 2,
+   "joint.handoffsPassed": 2,
+   "joint.endTick": 10844
+  }
+ },
+ "chain": {
+  "driver": "robot/evidence-archive/a0-handover-1386e5c5/run-a0-chain-v1.sh",
+  "driverSha256": "f564ba0174c189d3e6add16530d187b12bb4987b84a27fdec4e503256feb759b",
+  "startedAt": "2026-12-05T11:56:37.738Z",
+  "finishedAt": "2026-12-06T00:12:03.488Z",
+  "timeline": {
+   "file": "status.ndjson",
+   "sha256": "50e1d6f3e209c2c06a3dae9baeb863efdb8011287bdd56ff9a4c798b450ae9fd"
+  },
+  "steps": [
+   {
+    "step": "00a-preload-cad",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "00b-preload-armkin",
+    "exit": 0,
+    "minutes": 0.0
+   },
+   {
+    "step": "00c-warm-cad",
+    "exit": 0,
+    "minutes": 0.0
+   },
+   {
+    "step": "00d-warm-armkin",
+    "exit": 0,
+    "minutes": 0.0
+   },
+   {
+    "step": "01-container",
+    "exit": 0,
+    "minutes": 5.7
+   },
+   {
+    "step": "02-regression",
+    "exit": 0,
+    "minutes": 29.6
+   },
+   {
+    "step": "03-irsim",
+    "exit": 0,
+    "minutes": 18.5
+   },
+   {
+    "step": "04-r1",
+    "exit": 0,
+    "minutes": 27.2
+   },
+   {
+    "step": "05-r11",
+    "exit": 0,
+    "minutes": 6.1
+   },
+   {
+    "step": "06-r2a",
+    "exit": 0,
+    "minutes": 15.9
+   },
+   {
+    "step": "07-build",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "08-web05",
+    "exit": 0,
+    "minutes": 3.6
+   },
+   {
+    "step": "09-web-capture",
+    "exit": 0,
+    "minutes": 3.8
+   },
+   {
+    "step": "10-web-verify",
+    "exit": 0,
+    "minutes": 0.3
+   },
+   {
+    "step": "11-physics",
+    "exit": 0,
+    "minutes": 9.7
+   },
+   {
+    "step": "12-physics-verify",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "13-cell",
+    "exit": 0,
+    "minutes": 13.0
+   },
+   {
+    "step": "14-cell-verify",
+    "exit": 0,
+    "minutes": 0.7
+   },
+   {
+    "step": "15-semantic-study",
+    "exit": 0,
+    "minutes": 1.0
+   },
+   {
+    "step": "16-supabase-stop",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "17a-full-source-ci",
+    "exit": 0,
+    "minutes": 168.4
+   },
+   {
+    "step": "17b-r2b",
+    "exit": 0,
+    "minutes": 24.8
+   },
+   {
+    "step": "17c-r2b-guard",
+    "exit": 0,
+    "minutes": 0.9
+   },
+   {
+    "step": "18-supabase-start",
+    "exit": 0,
+    "minutes": 0.4
+   },
+   {
+    "step": "campaign-cil-v2",
+    "exit": 0,
+    "minutes": 38.8
+   },
+   {
+    "step": "verify-cil-v2",
+    "exit": 0,
+    "minutes": 1.1
+   },
+   {
+    "step": "campaign-bench-v2",
+    "exit": 0,
+    "minutes": 0.4
+   },
+   {
+    "step": "verify-bench-v2",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "campaign-fault-v1",
+    "exit": 0,
+    "minutes": 24.6
+   },
+   {
+    "step": "verify-fault-v1",
+    "exit": 0,
+    "minutes": 0.4
+   },
+   {
+    "step": "campaign-tray-v1",
+    "exit": 0,
+    "minutes": 9.5
+   },
+   {
+    "step": "verify-tray-v1",
+    "exit": 0,
+    "minutes": 0.2
+   },
+   {
+    "step": "campaign-perception-gap-v1",
+    "exit": 0,
+    "minutes": 125.6
+   },
+   {
+    "step": "verify-perception-gap-v1",
+    "exit": 0,
+    "minutes": 1.7
+   },
+   {
+    "step": "campaign-mj-cell-recovery-v2",
+    "exit": 0,
+    "minutes": 22.9
+   },
+   {
+    "step": "verify-mj-cell-recovery-v2",
+    "exit": 0,
+    "minutes": 1.2
+   },
+   {
+    "step": "25-calibration",
+    "exit": 0,
+    "minutes": 1.2
+   },
+   {
+    "step": "26-r4",
+    "exit": 0,
+    "minutes": 79.5
+   },
+   {
+    "step": "27-acceptance-guard",
+    "exit": 0,
+    "minutes": 5.7
+   },
+   {
+    "step": "campaign-stop-v1",
+    "exit": 0,
+    "minutes": 4.1
+   },
+   {
+    "step": "verify-stop-v1",
+    "exit": 0,
+    "minutes": 0.2
+   },
+   {
+    "step": "29-container-r5",
+    "exit": 0,
+    "minutes": 0.5
+   },
+   {
+    "step": "30-r5",
+    "exit": 0,
+    "minutes": 16.9
+   },
+   {
+    "step": "31-r5-readback",
+    "exit": 0,
+    "minutes": 6.1
+   },
+   {
+    "step": "32-r6",
+    "exit": 0,
+    "minutes": 16.7
+   },
+   {
+    "step": "33-r6-readback",
+    "exit": 0,
+    "minutes": 6.1
+   },
+   {
+    "step": "34-r6-guard",
+    "exit": 0,
+    "minutes": 6.1
+   },
+   {
+    "step": "35-a0",
+    "exit": 0,
+    "minutes": 22.1
+   },
+   {
+    "step": "36-a0-readback",
+    "exit": 0,
+    "minutes": 6.4
+   },
+   {
+    "step": "37-a0-guard",
+    "exit": 0,
+    "minutes": 6.5
+   }
+  ],
+  "reruns": [],
+  "notes": [
+   "every step exit 0 in one run (finished ['0', '1']); no step failed, so nothing was resumed or rerun under TQ-09 and no resume driver (run-a0-chain-v2.sh) was built",
+   "driver run-a0-chain-v1 = run-r6-chain-v2 with step 00 (preload .venv-cad and .venv-armkin), chain input ids r4-a0-chain / r5-a0-chain / r6-a0-chain, steps 35-37 (A0 recorder, reader, guard), a header comment and the final status label A0_recorded; commissioning venv still r6-handover-75be1edb/commissioning-python311",
+   "17a-full-source-ci: unit 262/262 files (3164 tests), contracts 18/18 (169), integration 226 files passed and 1 skipped (1610 tests passed, 9 skipped)",
+   "r4-a0-chain, r5-a0-chain and r6-a0-chain are inputs of the A0 record, not new R4/R5/R6 releases"
+  ],
+  "logs": {
+   "17c-r2b-guard.log": {
+    "file": "logs/17c-r2b-guard.log",
+    "sha256": "1259bc789d2a0a07780e89a5ed63ae91e3a229b3c5a4346ab251fe97723be33c"
+   },
+   "26-r4.log": {
+    "file": "logs/26-r4.log",
+    "sha256": "bffd3cff47999078a978b30308fcd635944c71b4ce87436714f4a776c7860645"
+   },
+   "27-acceptance-guard.log": {
+    "file": "logs/27-acceptance-guard.log",
+    "sha256": "13fc1472405f3d2f2a8d4a7eeeccc5eb3ef85760f80d453e2503012872edb847"
+   },
+   "29-container-r5.log": {
+    "file": "logs/29-container-r5.log",
+    "sha256": "46349ccd069d201f1487d3193b48f9636f461cac6df90a60fddc352f01ab0725"
+   },
+   "30-r5.log": {
+    "file": "logs/30-r5.log",
+    "sha256": "c61c9c2f68fe5e6b5b9c5e531a0601788c9af41ea380bc6ca0ade1d088e92eac"
+   },
+   "31-r5-readback.log": {
+    "file": "logs/31-r5-readback.log",
+    "sha256": "af454c4ee37aabbab6b6d4da4ba3680c77ba22d39f8809ed96001ce599de555a"
+   },
+   "32-r6.log": {
+    "file": "logs/32-r6.log",
+    "sha256": "d64ae8fd03fbdf30a41a6edb26e9d8fe3618805561db2b6f53ae9573abbc03ed"
+   },
+   "33-r6-readback.log": {
+    "file": "logs/33-r6-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   },
+   "34-r6-guard.log": {
+    "file": "logs/34-r6-guard.log",
+    "sha256": "f8df1f89f652bca79eaf46e186d30dd212ec46fca7d7f497bb92fa350b5590c8"
+   },
+   "35-a0.log": {
+    "file": "logs/35-a0.log",
+    "sha256": "524a80dc90e4d28c4bccf6e395f8a702270f88da2da670e35c95af1ead9b17d9"
+   },
+   "36-a0-readback.log": {
+    "file": "logs/36-a0-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   },
+   "37-a0-guard.log": {
+    "file": "logs/37-a0-guard.log",
+    "sha256": "095fbf70ede92df39930a95df2c6f33c368c9d92a6e9bee712965b4ddf1dcdf0"
+   }
+  }
+ }
+}
