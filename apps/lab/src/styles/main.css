@@ -2788,6 +2788,12 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .venue-svg .vz-handoff{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
 .venue-svg .vz-restriction{fill:none;stroke:var(--danger);stroke-width:3;vector-effect:non-scaling-stroke}
 .venue-svg .vz-click{fill:var(--danger)}
+.venue-capture-marking .table-scroll{overflow-x:auto}
+.venue-page .venue-coords{display:flex;flex-wrap:wrap;gap:6px;align-items:end}
+.venue-svg .vz-mark{stroke:var(--accent);stroke-width:3;vector-effect:non-scaling-stroke}
+.venue-svg .vz-mark[data-role=check]{stroke-dasharray:6 4}
+.venue-svg .vz-anchor{fill:none;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}
+.venue-svg .vz-hatch-line{stroke:var(--line);stroke-width:2}
 .venue-page table{width:100%;border-collapse:collapse}
 .venue-page td,.venue-page th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .venue-page .venue-issues li[data-severity=blocking]{color:var(--danger)}

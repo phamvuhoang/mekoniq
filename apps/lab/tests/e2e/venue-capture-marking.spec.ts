@@ -1,0 +1,46 @@
+// WEB35 (S-SCAN plan 04 Task 18): open the preview slice, its image and the survey set beside an open design, mark every distance and three anchors by pointer and
+// by keyboard, and export sealed marks. No scale and no check error are shown while marking (P20). Offline: every request outside the page's origin is blocked.
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {test,expect,type Page} from '@playwright/test';
+const S=fileURLToPath(new URL('../../public/samples/venue-capture/',import.meta.url));
+const openVenuePage=async(page:Page,lang:'VI'|'JA'|'EN'='VI')=>{
+ await page.route(url=>!url.href.startsWith('http://127.0.0.1')&&!url.href.startsWith('http://localhost')&&!url.href.startsWith('data:')&&!url.href.startsWith('blob:'),r=>r.abort());
+ await page.goto('/#venue');await page.getByRole('button',{name:lang,exact:true}).click();await expect(page.getByTestId('venue-page')).toBeVisible();
+};
+const openMarking=async(page:Page,lang:'VI'|'JA'|'EN'='VI')=>{
+ await openVenuePage(page,lang);
+ await page.setInputFiles('#venue-import',join(S,'design.json'));await expect(page.locator('#venue-svg .vz-wall')).toHaveCount(2);   // the page re-renders after each file
+ await page.setInputFiles('#venue-capture-open',[join(S,'slice-preview.json'),join(S,'slice-preview.png'),join(S,'survey.json')]);
+ await expect(page.getByTestId('venue-capture-marking')).toBeVisible();
+ return page.getByTestId('venue-capture-pairs').locator('tbody tr');
+};
+test('WEB35 mark every distance and three anchors, by pointer and by keyboard, and export sealed marks',async({page})=>{
+ const rows=await openMarking(page);
+ await expect(page.locator('#venue-svg .vz-wall')).toHaveCount(2);                             // the design is still open
+ await expect(rows).toHaveCount(6);
+ await expect(rows.nth(0)).toContainText('Hiệu chỉnh');await expect(rows.nth(2)).toContainText('Kiểm');
+ await expect(page.locator('[data-action="venue-capture-export-marks"]')).toBeDisabled();
+ await expect(page.getByTestId('venue-capture-missing')).toContainText('MARKS_PAIR_MISSING:d01');
+ await expect(page.getByTestId('venue-capture-check')).toHaveCount(0);                         // no error table while marking
+ const marks=JSON.parse(readFileSync(join(S,'marks.json'),'utf8'));
+ await rows.nth(0).locator('[data-action="venue-capture-mark"]').click();                      // d01 by pointer: two clicks
+ const svg=page.locator('#venue-capture-svg');await svg.click({position:{x:40,y:40}});await svg.click({position:{x:200,y:40}});
+ await expect(page.locator('#venue-capture-svg .vz-mark[data-role="calibration"]')).toHaveCount(1);
+ for(const p of marks.pairs)for(const [k,v] of [['au',p.a[0]],['av',p.a[1]],['bu',p.b[0]],['bv',p.b[1]]] as const)await page.fill(`#venue-capture-${p.distanceId}-${k}`,String(v));   // every pair by keyboard (d01 overwritten)
+ for(const a of marks.anchors){await page.click('[data-action="venue-capture-anchor-add"]');const r=page.getByTestId('venue-capture-anchors').locator('tbody tr').last();
+  for(const [i,v] of [a.scan[0],a.scan[1],a.venue[0],a.venue[1]].entries())await r.locator('input').nth(i).fill(String(v));}
+ await expect(page.locator('#venue-capture-svg .vz-mark[data-role="check"]')).toHaveCount(4);
+ const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-action="venue-capture-export-marks"]')]);
+ const out=JSON.parse(readFileSync((await dl.path())!,'utf8'));
+ expect(out.documentType).toBe('venue-capture-marks');expect(out.pairs).toEqual(marks.pairs);expect(out.basedOn.digest).toBe(marks.basedOn.digest);expect(out.digest).toMatch(/^[0-9a-f]{64}$/);
+ expect(dl.suggestedFilename()).toBe(`marks-${marks.manifest.id}.json`);
+});
+for(const [lang,cal,chk] of [['JA','較正','検証'],['EN','Calibration','Check']] as const)test(`WEB35 roles are text in ${lang}`,async({page})=>{
+ const rows=await openMarking(page,lang);await expect(rows.nth(0)).toContainText(cal);await expect(rows.nth(2)).toContainText(chk);
+});
+test('WEB35 an image that is not the image of the slice is refused',async({page})=>{
+ await openVenuePage(page);await page.setInputFiles('#venue-capture-open',[join(S,'slice-preview.json'),join(S,'slice-final.png')]);
+ await expect(page.getByTestId('venue-message')).toContainText('CAPTURE_IMAGE_MISMATCH');await expect(page.getByTestId('venue-capture-marking')).toHaveCount(0);
+});

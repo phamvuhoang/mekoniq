@@ -1130,6 +1130,7 @@ ${this.deploymentLadders()}
       const input = e.target as HTMLInputElement;
       if (input.id.startsWith("twin-")) return this.twin.change(input.id, input.value);
       if (input.id.startsWith("asm-") && input.id !== "asm-import") return this.assembly.change(input.id, input.value);
+      if (input.id === "venue-capture-open" && input.files?.length) return void this.venue.files(input.files);
       if ((input.id === "venue-image" || input.id === "venue-import") && input.files?.[0]) return void this.venue.file(input.id, input.files[0]);
       if (input.id.startsWith("venue-")) return this.venue.change(input.id, input.value);
       if (input.id === "import-project" && input.files?.[0]) {
@@ -1169,6 +1170,7 @@ ${this.deploymentLadders()}
     this.host.addEventListener("input", (e) => {
       const i = e.target as HTMLInputElement;
       if (i.id.startsWith("twin-")) return this.twin.input(i.id, i.value);
+      if (i.id.startsWith("venue-capture-") && i.id !== "venue-capture-open") return this.venue.change(i.id, i.value);
       if (i.id === "explode") {
         this.exploded = Number(i.value);
         this.viewer?.explode(this.exploded);

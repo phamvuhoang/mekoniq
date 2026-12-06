@@ -5,7 +5,8 @@ import type {BundleReceipt,EngineeringProject} from '../shared/engineering';
 import type {TwinRuntime} from '../scenarios/controls';
 import {tr} from '../i18n';
 import {esc} from './icons';
-import {sha256Hex} from '../twin/hash';
+import {canonicalJson,sha256Hex} from '../twin/hash';
+import {JSON_LIMIT,PNG_LIMIT,classifyCaptureFile,marksReady,pxToScan,scanToPx,sealMarks,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
 import {addDoor,addObstacle,addStation,addWall,attachVenue,blankVenue,checkScale,nextRevision,removeElement,setOpening,traceScale,tracedVenue,type Basis,type P,type StationKind,type TraceScale,type Venue} from '../venue/model';
 import {evidenceLadder,type VenueInputs} from '../reports/ladder';
 import {ladderStripHtml} from '../reports/ladder-view';
@@ -14,6 +15,10 @@ import {isReadinessReport,readinessReportDocument,readinessReportHtml,type Readi
 type Tool='wall'|'obstacle'|'door'|'station'|'scale'|'check'|'outline';
 interface Frame{toVenue:(p:P)=>P;toPx:(p:P)=>P;widthPx:number;heightPx:number}
 interface Trace{url:string;sha256:string;bytes:number;widthPx:number;heightPx:number;mime:string;scale:TraceScale|null;check:ReturnType<typeof checkScale>|null}
+type Active={kind:'pair'|'anchor';id:string}|null;
+const digestOk=(d:{digest?:unknown})=>{const {digest,...rest}=d;return typeof digest==='string'&&sha256Hex(new TextEncoder().encode(canonicalJson(rest)))===digest;};
+const roleText=(r:string)=>r==='calibration'?tr('Hiệu chỉnh','較正','Calibration'):tr('Kiểm','検証','Check');
+const fin=(v:number|undefined)=>v!==undefined&&Number.isFinite(v)?String(v):'';
 type Admission={digest:string;ok:boolean;issues:{code:string;severity:string;elementId:string|null;detail:string}[];world:unknown};
 const STORE='mekoniq.venue.v1',PX_PER_M=50;
 const num=(v:string)=>{const n=Number(v);return Number.isFinite(n)?n:NaN;};
@@ -26,6 +31,8 @@ export class VenueWorkspace {
   private clicks:P[]=[];
   private trace:Trace|null=null;
   private admission:Admission|null=null;
+  /** S-SCAN marking session on a preview slice (in memory only, plan 04 Task 18). */
+  private capture:{session:MarkSession;url:string;active:Active}|null=null;
   /** S-LADDER (P11): the readiness report, the runtime's admission and the draft drawn on this page. */
   ladderInputs():VenueInputs{return {report:this.report,admission:this.admission?{digest:this.admission.digest,ok:this.admission.ok}:null,drawnDigest:this.draft&&this.drawn===this.draft.digest?this.drawn:null};}
   /** The digest this page last drew; a draft restored from localStorage is not drawn until the Venue page renders it. */
@@ -62,12 +69,14 @@ export class VenueWorkspace {
 <button class="button" data-action="venue-new">${tr('Dựng tay','手作業で作成','Build by hand')}</button></span>
 <label class="button quiet venue-file">${tr('Vẽ trên ảnh…','画像からトレース…','Trace over an image…')}<input id="venue-image" type="file" accept="image/png,image/jpeg"></label>
 <label class="button quiet venue-file">${tr('Mở JSON mô hình…','モデルJSONを開く…','Open a model JSON…')}<input id="venue-import" type="file" accept="application/json,.json"></label>
+<label class="button quiet venue-file">${tr('Mở kết quả quét…','スキャン結果を開く…','Open capture files…')}<input id="venue-capture-open" type="file" multiple accept=".json,.png,application/json,image/png"></label>
 <button class="button quiet" data-action="venue-sample-model">${tr('Mô hình mẫu','サンプルモデル','Sample model')}</button>
 <button class="button quiet" data-action="venue-sample-report">${tr('Báo cáo mẫu','サンプルレポート','Sample report')}</button>
 </div>
 ${this.message?`<p class="venue-message" role="status" data-testid="venue-message">${esc(this.message)}</p>`:''}
 ${d||this.trace?this.editor():`<p class="venue-empty">${tr('Chưa có mô hình. Dựng tay, vẽ trên ảnh có tỉ lệ, mở JSON từ công cụ nhập IFC, hoặc mở mẫu.','モデルがありません。手作業で作成、縮尺付き画像からトレース、IFC取込ツールのJSONを開く、またはサンプルを開いてください。','No model yet. Build one by hand, trace a scaled image, open the IFC tool\'s JSON, or open the sample.')}</p>`}
 </section>
+${this.capture?this.marking():''}
 ${d&&L?`<section class="panel venue-elements" aria-labelledby="venue-el-h"><h2 id="venue-el-h">${tr('Phần tử','要素','Elements')}</h2>${this.elements()}</section>
 <section class="panel venue-check" aria-labelledby="venue-check-h"><h2 id="venue-check-h">${tr('2. Kiểm tra và lưu revision','2. 検査と版の保存','2. Check and save a revision')}</h2>
 <p><code>${esc(d.id)}</code> · rev ${this.saved()?d.revision:`${d.revision} (${tr('bản nháp','下書き','draft')})`} · ${esc(d.kind)} · <code data-testid="venue-digest">${esc(d.digest.slice(0,12))}</code> · ${tr('nguồn','出典','source')} ${esc(d.sources.map(s=>s.kind).join(', '))}</p>
@@ -126,6 +135,41 @@ ${L.stations.map(s=>c(s.position,6,`vz-station ${s.kind}`,s.id)+(s.handoff?c(s.h
 ${marks}${this.clicks.map(p=>{const [x,y]=this.trace&&!this.trace.scale?p:f.toPx(p);return `<circle class="vz-click" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`;}).join('')}
 </svg></div>`;
   }
+  /** WEB35: the marking block. No scale, no check error here (P20): the CLI computes them from the exported marks. */
+  private marking():string{
+    const c=this.capture!,s=c.session,sl=s.slice,W=sl.image.widthPx,H=sl.image.heightPx,missing=marksReady(s,this.draft),dist=s.survey?.distances??[];
+    const px=(p:P)=>scanToPx(sl,p).map(v=>v.toFixed(1));
+    const ends=(p:P|null)=>p&&p.every(Number.isFinite)?p:null;
+    const lines=dist.map(d=>{const q=s.pairs[d.id],a=ends(q?.a??null),b=ends(q?.b??null);if(!a&&!b)return '';
+      const dot=(p:P)=>{const [x,y]=px(p);return `<circle class="vz-click" cx="${x}" cy="${y}" r="5"/>`;};
+      if(!a||!b)return dot((a??b)!);const [x1,y1]=px(a),[x2,y2]=px(b);
+      return `<line class="vz-mark" data-role="${d.role}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(d.id)} ${esc(d.label)} (${roleText(d.role)})</title></line>`;}).join('');
+    const anchors=s.anchors.map(a=>{const p=ends(a.scan);if(!p)return '';const [x,y]=px(p);return `<circle class="vz-anchor" cx="${x}" cy="${y}" r="7"><title>${esc(a.id)}</title></circle>`;}).join('');
+    const coord=(id:string,v:number|undefined,label:string)=>`<label>${label}<input id="${id}" type="number" step="any" value="${fin(v)}"></label>`;
+    const active=(k:'pair'|'anchor',id:string)=>c.active?.kind===k&&c.active.id===id;
+    return `<section class="panel venue-capture-marking" data-testid="venue-capture-marking" aria-labelledby="venue-capture-h"><h2 id="venue-capture-h">${tr('Đánh dấu khoảng cách trên lát cắt','スライス上で距離をマーク','Mark the distances on the slice')}</h2>
+<p class="venue-hint">${tr('Tỉ lệ và sai số kiểm do CLI tính sau khi bạn xuất phiếu đánh dấu.','縮尺と検証誤差は、マークを書き出した後に CLI が計算します。','The CLI computes the scale and the check errors after you export the marks.')}</p>
+<p><code>${esc(sl.manifest.id)}</code> · ${tr('lát cắt','スライス','slice')} <code>${esc(sl.digest.slice(0,12))}</code>${s.survey?` · ${tr('phiếu đo','測定票','survey set')} <code>${esc(s.survey.id)}</code> rev ${s.survey.revision}`:''}</p>
+${c.active?`<p class="venue-hint" role="status">${c.active.kind==='pair'?tr(`Bấm hai đầu của ${c.active.id} trên ảnh.`,`画像上で ${c.active.id} の両端をクリック。`,`Click both ends of ${c.active.id} on the image.`):tr(`Bấm vị trí neo ${c.active.id} trên ảnh.`,`画像上でアンカー ${c.active.id} をクリック。`,`Click anchor ${c.active.id} on the image.`)}</p>`:''}
+<svg id="venue-capture-svg" class="venue-svg venue-capture-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr('Lát cắt xem trước','プレビュースライス','Preview slice')}">
+<defs><pattern id="vz-capture-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="12" class="vz-hatch-line"/></pattern></defs>
+<rect class="vz-hatch" x="0" y="0" width="${W}" height="${H}" fill="url(#vz-capture-hatch)"/>
+<image href="${esc(c.url)}" x="0" y="0" width="${W}" height="${H}" style="image-rendering:pixelated"/>${lines}${anchors}</svg>
+<div class="table-scroll"><table data-testid="venue-capture-pairs"><thead><tr><th scope="col">Id</th><th scope="col">${tr('Nhãn','ラベル','Label')}</th><th scope="col">${tr('Vai','役割','Role')}</th><th scope="col">${tr('Số đo (m)','実測 (m)','Measured (m)')}</th><th scope="col">${tr('Trạng thái','状態','State')}</th><th scope="col">${tr('Đầu A, đầu B (bản quét)','端点A・B（スキャン）','End A, end B (scan)')}</th></tr></thead><tbody>
+${dist.map(d=>{const q=s.pairs[d.id],ok=!!(ends(q?.a??null)&&ends(q?.b??null));return `<tr data-role="${d.role}"><th scope="row"><code>${esc(d.id)}</code></th><td>${esc(d.label)}</td><td>${roleText(d.role)}</td><td>${d.valueM}</td><td id="venue-capture-state-${esc(d.id)}">${ok?tr('Đã đánh dấu','マーク済み','Marked'):tr('Chưa','未','Not yet')}</td>
+<td><span class="venue-coords"><button class="button ${active('pair',d.id)?'':'quiet'}" data-action="venue-capture-mark" data-value="${esc(d.id)}" aria-pressed="${active('pair',d.id)}">${tr('Đánh dấu','マーク','Mark')} ${esc(d.id)}</button>
+${coord(`venue-capture-${d.id}-au`,q?.a?.[0],'A u')}${coord(`venue-capture-${d.id}-av`,q?.a?.[1],'A v')}${coord(`venue-capture-${d.id}-bu`,q?.b?.[0],'B u')}${coord(`venue-capture-${d.id}-bv`,q?.b?.[1],'B v')}</span></td></tr>`;}).join('')}
+</tbody></table></div>
+<h3>${tr('Điểm neo (bản quét → mặt bằng, m)','アンカー（スキャン → 会場、m）','Anchors (scan → venue, m)')}</h3>
+<div class="table-scroll"><table data-testid="venue-capture-anchors"><thead><tr><th scope="col">Id</th><th scope="col">${tr('Bản quét','スキャン','Scan')}</th><th scope="col">${tr('Mặt bằng','会場','Venue')}</th><th scope="col"><span class="visually-hidden">${tr('Thao tác','操作','Actions')}</span></th></tr></thead><tbody>
+${s.anchors.map((a,k)=>`<tr><th scope="row"><code>${esc(a.id)}</code></th><td><span class="venue-coords">${coord(`venue-capture-anchor-${k}-su`,a.scan?.[0],'u')}${coord(`venue-capture-anchor-${k}-sv`,a.scan?.[1],'v')}</span></td><td><span class="venue-coords">${coord(`venue-capture-anchor-${k}-vx`,a.venue?.[0],'x')}${coord(`venue-capture-anchor-${k}-vy`,a.venue?.[1],'y')}</span></td>
+<td><button class="button ${active('anchor',a.id)?'':'quiet'}" data-action="venue-capture-anchor-pick" data-value="${k}" aria-pressed="${active('anchor',a.id)}">${tr('Chọn trên ảnh','画像で選ぶ','Pick on image')} ${esc(a.id)}</button> <button class="button quiet" data-action="venue-capture-anchor-remove" data-value="${k}">${tr('Xóa','削除','Remove')} ${esc(a.id)}</button></td></tr>`).join('')}
+</tbody></table></div>
+<div class="venue-toolbar"><button class="button quiet" data-action="venue-capture-anchor-add">${tr('Thêm điểm neo','アンカーを追加','Add an anchor')}</button></div>
+<div id="venue-capture-export"><div class="venue-toolbar"><button class="button" data-action="venue-capture-export-marks" ${missing.length?'disabled':''}>${tr('Xuất phiếu đánh dấu','マークを書き出す','Export the marks')}</button></div>
+${missing.length?`<ul class="venue-issues" data-testid="venue-capture-missing">${missing.map(m=>`<li><code>${esc(m)}</code></li>`).join('')}</ul>`:''}</div>
+</section>`;
+  }
   private elements():string{
     const L=this.draft!.levels[0]!,row=(id:string,kind:string,detail:string)=>`<tr><th scope="row"><code>${esc(id)}</code></th><td>${kind}</td><td>${detail}</td><td><button class="button quiet" data-action="venue-remove" data-value="${esc(id)}" aria-label="${tr('Xóa','削除','Remove')} ${esc(id)}">${tr('Xóa','削除','Remove')}</button></td></tr>`;
     const size=(pts:readonly (readonly number[])[])=>{const xs=pts.map(p=>p[0]!),ys=pts.map(p=>p[1]!);return `${(Math.max(...xs)-Math.min(...xs)).toFixed(2)} × ${(Math.max(...ys)-Math.min(...ys)).toFixed(2)} m`;};
@@ -140,6 +184,25 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   mounted():void{
     const svg=document.getElementById('venue-svg') as unknown as SVGSVGElement|null;
     svg?.addEventListener('click',e=>{const m=svg.getScreenCTM();if(!m)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());this.pick([pt.x,pt.y]);});
+    this.mountCapture();
+  }
+  private mountCapture():void{
+    const cs=document.getElementById('venue-capture-svg') as unknown as SVGSVGElement|null;
+    cs?.addEventListener('click',e=>{const m=cs.getScreenCTM();if(!m)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());this.pickCapture([pt.x,pt.y]);});
+  }
+  /** A typed coordinate redraws the marks, the states and the export block in place: the inputs stay (focus and the value being typed are kept). */
+  private refreshMarking():void{
+    const now=document.querySelector('[data-testid="venue-capture-marking"]');if(!now||!this.capture)return this.rerender();
+    const t=document.createElement('template');t.innerHTML=this.marking();const next=t.content.firstElementChild!;
+    for(const sel of ['#venue-capture-svg','#venue-capture-export',...Object.keys(this.capture.session.pairs).map(id=>`#venue-capture-state-${CSS.escape(id)}`)]){const a=now.querySelector(sel),b=next.querySelector(sel);if(a&&b&&a.outerHTML!==b.outerHTML)a.replaceWith(b);}
+    this.mountCapture();
+  }
+  private pickCapture(px:P):void{
+    const c=this.capture;if(!c?.active)return;const s=c.session,p=pxToScan(s.slice,px);
+    if(c.active.kind==='anchor'){const a=s.anchors.find(x=>x.id===c.active!.id);if(a)a.scan=p;c.active=null;return this.rerender();}
+    const q=s.pairs[c.active.id]??{a:null,b:null};
+    if(!q.a||q.b){s.pairs[c.active.id]={a:p,b:null};}else{s.pairs[c.active.id]={a:q.a,b:p};c.active=null;}
+    this.rerender();
   }
   private pick(px:P):void{
     const f=this.frame();if(!f)return;
@@ -167,10 +230,38 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     }catch(e){this.message=(e as Error).message;this.rerender();}
   }
   change(id:string,value:string):void{
+    const pc=/^venue-capture-(.+)-(au|av|bu|bv)$/.exec(id),ac=/^venue-capture-anchor-(\d+)-(su|sv|vx|vy)$/.exec(id);
+    if(ac&&this.capture){const a=this.capture.session.anchors[Number(ac[1])];if(!a)return;const k=ac[2]!,key=k[0]==='s'?'scan':'venue',i=k[1]==='u'||k[1]==='x'?0:1,cur:P=a[key]?[...a[key]] as P:[NaN,NaN];cur[i]=value.trim()===''?NaN:num(value);a[key]=cur;return this.refreshMarking();}
+    if(pc&&this.capture){const s=this.capture.session,q=s.pairs[pc[1]!]??{a:null,b:null},k=pc[2]!,end=k[0] as 'a'|'b',cur:P=q[end]?[...q[end]] as P:[NaN,NaN];cur[k[1]==='u'?0:1]=value.trim()===''?NaN:num(value);s.pairs[pc[1]!]={...q,[end]:cur};return this.refreshMarking();}
     const op=/^venue-op-(clear|basis|state)-(.+)$/.exec(id);
     if(op&&this.draft){const [,k,oid]=op;return this.set(setOpening(this.draft,oid!,k==='clear'?{clear:num(value)}:k==='basis'?{basis:value as Basis}:{state:value as 'open'|'closed'}));}
     const key=({'venue-w':'w','venue-h':'h','venue-clear':'clear','venue-basis':'basis','venue-station':'station','venue-yaw':'yaw','venue-scale-m':'scaleM','venue-check-m':'checkM','venue-kind':'kind','venue-run-single':'single','venue-run-double':'double','venue-run-repeatSingle':'repeatSingle','venue-run-repeatDouble':'repeatDouble','venue-n-x0':'x0','venue-n-y0':'y0','venue-n-x1':'x1','venue-n-y1':'y1'} as Record<string,keyof VenueWorkspace['v']>)[id];
     if(key){(this.v as Record<string,string>)[key]=value;if(['basis','station','kind'].includes(key))this.rerender();}
+  }
+  /** WEB35/36: several capture files at once. Everything is checked before anything is applied: sizes, kinds, each image against the slice that names its sha256,
+   *  the survey set's digest. A preview slice opens a marking session beside the open draft (it does not replace it). */
+  async files(list:FileList):Promise<void>{
+    try{
+      const json:{name:string;doc:unknown}[]=[],png:{name:string;sha:string;file:File}[]=[];
+      for(const f of Array.from(list)){
+        const isPng=f.type==='image/png'||/\.png$/i.test(f.name);
+        if(f.size>(isPng?PNG_LIMIT:JSON_LIMIT))throw new Error(`CAPTURE_FILE_TOO_LARGE ${f.name}`);
+        if(isPng)png.push({name:f.name,sha:sha256Hex(new Uint8Array(await f.arrayBuffer())),file:f});
+        else{let doc:unknown;try{doc=JSON.parse(await f.text());}catch{throw new Error(`CAPTURE_FILE_UNREADABLE ${f.name}`);}json.push({name:f.name,doc});}
+      }
+      const docs=json.map(j=>({...j,kind:classifyCaptureFile(j.doc)})),odd=docs.find(d=>!d.kind);if(odd)throw new Error(`CAPTURE_FILE_UNKNOWN ${odd.name}`);
+      const slices=docs.filter(d=>d.kind==='slice').map(d=>d.doc as SliceDoc);
+      for(const p of png)if(!slices.some(s=>s.image.sha256===p.sha))throw new Error(`CAPTURE_IMAGE_MISMATCH ${p.name}`);
+      for(const s of slices)if(!png.some(p=>p.sha===s.image.sha256))throw new Error(`CAPTURE_IMAGE_MISSING ${s.image.path}`);
+      const survey=docs.find(d=>d.kind==='survey')?.doc as SurveyDoc|undefined;if(survey&&!digestOk(survey as unknown as {digest:string}))throw new Error('SURVEY_DIGEST_MISMATCH');
+      const url=(s:SliceDoc)=>URL.createObjectURL(png.find(p=>p.sha===s.image.sha256)!.file);
+      const preview=slices.find(s=>s.pass==='preview');
+      if(preview){if(this.capture)URL.revokeObjectURL(this.capture.url);this.capture={session:{slice:preview,survey:survey??null,pairs:{},anchors:[]},url:url(preview),active:null};}
+      else if(survey&&this.capture)this.capture.session.survey=survey;
+      const marks=docs.find(d=>d.kind==='marks')?.doc as {slice?:{digest:string};pairs?:{distanceId:string;a:P;b:P}[];anchors?:{id:string;scan:P;venue:P}[]}|undefined;
+      if(marks&&this.capture&&marks.slice?.digest===this.capture.session.slice.digest){const s=this.capture.session;for(const q of marks.pairs??[])s.pairs[q.distanceId]={a:q.a,b:q.b};s.anchors=(marks.anchors??[]).map(a=>({...a}));}
+      this.message=tr(`Đã mở ${list.length} file bản quét.`,`スキャンのファイルを ${list.length} 件開きました。`,`Opened ${list.length} capture file(s).`);this.rerender();
+    }catch(e){this.message=(e as Error).message;this.rerender();}
   }
   async file(id:string,file:File):Promise<void>{
     if(id==='venue-import'){
@@ -189,6 +280,12 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     }
   }
   click(action:string,value?:string):void{
+    const c=this.capture;
+    if(action==='venue-capture-mark'&&c&&value){c.active={kind:'pair',id:value};return this.rerender();}
+    if(action==='venue-capture-anchor-add'&&c){const used=new Set(c.session.anchors.map(a=>a.id));let k=1;while(used.has(`a${k}`))k++;c.session.anchors.push({id:`a${k}`,scan:null,venue:null});return this.rerender();}
+    if(action==='venue-capture-anchor-pick'&&c){const a=c.session.anchors[Number(value)];if(a)c.active={kind:'anchor',id:a.id};return this.rerender();}
+    if(action==='venue-capture-anchor-remove'&&c){c.session.anchors.splice(Number(value),1);c.active=null;return this.rerender();}
+    if(action==='venue-capture-export-marks'&&c&&this.draft){const s=c.session,d=this.draft;return void sealMarks(s,d,`${s.slice.manifest.id}-marks`).then(m=>this.download(`marks-${s.slice.manifest.id}.json`,JSON.stringify(m,null,1)),e=>{this.message=(e as Error).message;this.rerender();});}
     if(action==='venue-tool'){this.tool=value as Tool;this.clicks=[];return this.rerender();}
     if(action==='venue-new'){this.trace=null;this.report=null;return this.set(blankVenue(`venue-${Date.now().toString(36)}`,tr('Mặt bằng mới','新しい会場','New venue'),num(this.v.w),num(this.v.h)));}
     if(action==='venue-remove'&&this.draft&&value)return this.set(removeElement(this.draft,value));
