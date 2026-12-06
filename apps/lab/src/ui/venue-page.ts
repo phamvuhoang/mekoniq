@@ -6,7 +6,7 @@ import type {TwinRuntime} from '../scenarios/controls';
 import {tr} from '../i18n';
 import {esc} from './icons';
 import {canonicalJson,sha256Hex} from '../twin/hash';
-import {JSON_LIMIT,PNG_LIMIT,addCoverageRect,addScanDoor,checkMarksDoc,classifyCaptureFile,marksReady,stampMarks,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
+import {JSON_LIMIT,PNG_LIMIT,addCoverageRect,addScanDoor,checkMarksDoc,classifyCaptureFile,marksReady,marksStale,stampMarks,venueSealed,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
 import {captureIssueLabel,captureReportHtml,generatedLabel,isCaptureReport,type CaptureReport} from '../venue/capture-view';
 import {addDoor,addObstacle,addStation,addWall,attachVenue,blankVenue,checkScale,nextRevision,removeElement,setOpening,traceScale,tracedVenue,type Basis,type P,type StationKind,type TraceScale,type Venue} from '../venue/model';
 import {evidenceLadder,type VenueInputs} from '../reports/ladder';
@@ -172,7 +172,7 @@ ${this.designOf()?`<label class="venue-check-design"><input id="venue-show-desig
   }
   /** WEB35: the marking block. No scale, no check error here (P20): the CLI computes them from the exported marks. */
   private marking():string{
-    const c=this.capture!,s=c.session,sl=s.slice,W=sl.image.widthPx,H=sl.image.heightPx,missing=marksReady(s,this.draft),dist=s.survey?.distances??[];
+    const c=this.capture!,s=c.session,sl=s.slice,W=sl.image.widthPx,H=sl.image.heightPx,missing=marksReady(s,this.draft),dist=s.survey?.distances??[],lock=this.captureLocked()?' disabled':'';
     const px=(p:P)=>scanToPx(sl,p).map(v=>v.toFixed(1));
     const ends=(p:P|null)=>p&&p.every(Number.isFinite)?p:null;
     const lines=dist.map(d=>{const q=s.pairs[d.id],a=ends(q?.a??null),b=ends(q?.b??null);if(!a&&!b)return '';
@@ -180,27 +180,28 @@ ${this.designOf()?`<label class="venue-check-design"><input id="venue-show-desig
       if(!a||!b)return dot((a??b)!);const [x1,y1]=px(a),[x2,y2]=px(b);
       return `<line class="vz-mark" data-role="${d.role}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(d.id)} ${esc(d.label)} (${roleText(d.role)})</title></line>`;}).join('');
     const anchors=s.anchors.map(a=>{const p=ends(a.scan);if(!p)return '';const [x,y]=px(p);return `<circle class="vz-anchor" cx="${x}" cy="${y}" r="7"><title>${esc(a.id)}</title></circle>`;}).join('');
-    const coord=(id:string,v:number|undefined,label:string)=>`<label>${label}<input id="${id}" type="number" step="any" value="${fin(v)}"></label>`;
+    const coord=(id:string,v:number|undefined,label:string)=>`<label>${label}<input id="${id}" type="number" step="any" value="${fin(v)}"${lock}></label>`;
     const active=(k:'pair'|'anchor',id:string)=>c.active?.kind===k&&c.active.id===id;
     return `<section class="panel venue-capture-marking" data-testid="venue-capture-marking" aria-labelledby="venue-capture-h"><h2 id="venue-capture-h">${tr('Đánh dấu khoảng cách trên lát cắt','スライス上で距離をマーク','Mark the distances on the slice')}</h2>
 <p class="venue-hint">${tr('Tỉ lệ và sai số kiểm do CLI tính sau khi bạn xuất phiếu đánh dấu.','縮尺と検証誤差は、マークを書き出した後に CLI が計算します。','The CLI computes the scale and the check errors after you export the marks.')}</p>
 <p><code>${esc(sl.manifest.id)}</code> · ${tr('lát cắt','スライス','slice')} <code>${esc(sl.digest.slice(0,12))}</code>${s.survey?` · ${tr('phiếu đo','測定票','survey set')} <code>${esc(s.survey.id)}</code> rev ${s.survey.revision}`:''}</p>
 ${c.active?`<p class="venue-hint" role="status">${c.active.kind==='pair'?tr(`Bấm hai đầu của ${c.active.id} trên ảnh.`,`画像上で ${c.active.id} の両端をクリック。`,`Click both ends of ${c.active.id} on the image.`):tr(`Bấm vị trí neo ${c.active.id} trên ảnh.`,`画像上でアンカー ${c.active.id} をクリック。`,`Click anchor ${c.active.id} on the image.`)}</p>`:''}
+${lock?`<p class="venue-hint" role="status" data-testid="venue-capture-locked">${tr('Các điểm cũ đang bị khóa: mở lại phiếu đo và bản thiết kế đã dùng khi đánh dấu, hoặc bỏ các điểm cũ.','古い点はロックされています。マークに使った測定票と設計を開き直すか、古い点を消してください。','The old points are locked: reopen the survey set and design they were marked on, or clear them.')}</p>`:''}
 <svg id="venue-capture-svg" class="venue-svg venue-capture-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr('Lát cắt xem trước','プレビュースライス','Preview slice')}">
 <defs><pattern id="vz-capture-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="12" class="vz-hatch-line"/></pattern></defs>
 <rect class="vz-hatch" x="0" y="0" width="${W}" height="${H}" fill="url(#vz-capture-hatch)"/>
 <image href="${esc(c.url)}" x="0" y="0" width="${W}" height="${H}" style="image-rendering:pixelated"/>${lines}${anchors}</svg>
 <div class="table-scroll"><table data-testid="venue-capture-pairs"><thead><tr><th scope="col">Id</th><th scope="col">${tr('Nhãn','ラベル','Label')}</th><th scope="col">${tr('Vai','役割','Role')}</th><th scope="col">${tr('Số đo (m)','実測 (m)','Measured (m)')}</th><th scope="col">${tr('Trạng thái','状態','State')}</th><th scope="col">${tr('Đầu A, đầu B (bản quét)','端点A・B（スキャン）','End A, end B (scan)')}</th></tr></thead><tbody>
 ${dist.map(d=>{const q=s.pairs[d.id],ok=!!(ends(q?.a??null)&&ends(q?.b??null));return `<tr data-role="${d.role}"><th scope="row"><code>${esc(d.id)}</code></th><td>${esc(d.label)}</td><td>${roleText(d.role)}</td><td>${d.valueM}</td><td id="venue-capture-state-${esc(d.id)}">${ok?tr('Đã đánh dấu','マーク済み','Marked'):tr('Chưa','未','Not yet')}</td>
-<td><span class="venue-coords"><button class="button ${active('pair',d.id)?'':'quiet'}" data-action="venue-capture-mark" data-value="${esc(d.id)}" aria-pressed="${active('pair',d.id)}">${tr('Đánh dấu','マーク','Mark')} ${esc(d.id)}</button>
+<td><span class="venue-coords"><button class="button ${active('pair',d.id)?'':'quiet'}" data-action="venue-capture-mark" data-value="${esc(d.id)}" aria-pressed="${active('pair',d.id)}"${lock}>${tr('Đánh dấu','マーク','Mark')} ${esc(d.id)}</button>
 ${coord(`venue-capture-${d.id}-au`,q?.a?.[0],'A u')}${coord(`venue-capture-${d.id}-av`,q?.a?.[1],'A v')}${coord(`venue-capture-${d.id}-bu`,q?.b?.[0],'B u')}${coord(`venue-capture-${d.id}-bv`,q?.b?.[1],'B v')}</span></td></tr>`;}).join('')}
 </tbody></table></div>
 <h3>${tr('Điểm neo (bản quét → mặt bằng, m)','アンカー（スキャン → 会場、m）','Anchors (scan → venue, m)')}</h3>
 <div class="table-scroll"><table data-testid="venue-capture-anchors"><thead><tr><th scope="col">Id</th><th scope="col">${tr('Bản quét','スキャン','Scan')}</th><th scope="col">${tr('Mặt bằng','会場','Venue')}</th><th scope="col"><span class="visually-hidden">${tr('Thao tác','操作','Actions')}</span></th></tr></thead><tbody>
 ${s.anchors.map((a,k)=>`<tr><th scope="row"><code>${esc(a.id)}</code></th><td><span class="venue-coords">${coord(`venue-capture-anchor-${k}-su`,a.scan?.[0],'u')}${coord(`venue-capture-anchor-${k}-sv`,a.scan?.[1],'v')}</span></td><td><span class="venue-coords">${coord(`venue-capture-anchor-${k}-vx`,a.venue?.[0],'x')}${coord(`venue-capture-anchor-${k}-vy`,a.venue?.[1],'y')}</span></td>
-<td><button class="button ${active('anchor',a.id)?'':'quiet'}" data-action="venue-capture-anchor-pick" data-value="${k}" aria-pressed="${active('anchor',a.id)}">${tr('Chọn trên ảnh','画像で選ぶ','Pick on image')} ${esc(a.id)}</button> <button class="button quiet" data-action="venue-capture-anchor-remove" data-value="${k}">${tr('Xóa','削除','Remove')} ${esc(a.id)}</button></td></tr>`).join('')}
+<td><button class="button ${active('anchor',a.id)?'':'quiet'}" data-action="venue-capture-anchor-pick" data-value="${k}" aria-pressed="${active('anchor',a.id)}"${lock}>${tr('Chọn trên ảnh','画像で選ぶ','Pick on image')} ${esc(a.id)}</button> <button class="button quiet" data-action="venue-capture-anchor-remove" data-value="${k}"${lock}>${tr('Xóa','削除','Remove')} ${esc(a.id)}</button></td></tr>`).join('')}
 </tbody></table></div>
-<div class="venue-toolbar"><button class="button quiet" data-action="venue-capture-anchor-add">${tr('Thêm điểm neo','アンカーを追加','Add an anchor')}</button></div>
+<div class="venue-toolbar"><button class="button quiet" data-action="venue-capture-anchor-add"${lock}>${tr('Thêm điểm neo','アンカーを追加','Add an anchor')}</button></div>
 <div id="venue-capture-export"><div class="venue-toolbar"><button class="button" data-action="venue-capture-export-marks" ${missing.length?'disabled':''}>${tr('Xuất phiếu đánh dấu','マークを書き出す','Export the marks')}</button>${missing.some(m=>m.startsWith('MARKS_STALE:'))?` <button class="button quiet" data-action="venue-capture-reset">${tr('Bỏ các điểm cũ','古い点を消す','Clear the old points')}</button>`:''}</div>
 ${missing.length?`<ul class="venue-issues" data-testid="venue-capture-missing">${missing.map(m=>`<li><code>${esc(m)}</code>${m==='MARKS_STALE:survey'?` ${tr('Các điểm được đánh dấu trên phiếu đo khác: mở lại phiếu đó hoặc đánh dấu lại.','点は別の測定票でマークされました。その測定票を開き直すか、マークし直してください。','The points were marked on another survey set: reopen it or mark again.')}`:m==='MARKS_STALE:basedOn'?` ${tr('Các điểm được đánh dấu trên bản thiết kế khác: mở lại bản đó hoặc đánh dấu lại.','点は別の設計でマークされました。その設計を開き直すか、マークし直してください。','The points were marked on another design: reopen it or mark again.')}`:''}</li>`).join('')}</ul>`:''}</div>
 </section>`;
@@ -226,6 +227,8 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     cs?.addEventListener('click',e=>{const m=cs.getScreenCTM();if(!m)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());this.pickCapture([pt.x,pt.y]);});
   }
   /** A typed coordinate redraws the marks, the states and the export block in place: the inputs stay (focus and the value being typed are kept). */
+  private captureLocked():boolean{return !!this.capture&&marksStale(this.capture.session,this.draft).length>0;}
+  private digestRefusal(name:string):Error{return new Error(`VENUE_DIGEST_MISMATCH ${name}: ${tr('nội dung không khớp digest, không mở bản thiết kế này','内容がダイジェストと一致しません。この設計は開きません','the content does not match its digest; this design is not opened')}`);}
   private refreshMarking():void{
     const now=document.querySelector('[data-testid="venue-capture-marking"]');if(!now||!this.capture)return this.rerender();
     const t=document.createElement('template');t.innerHTML=this.marking();const next=t.content.firstElementChild!;
@@ -233,7 +236,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     this.mountCapture();
   }
   private pickCapture(px:P):void{
-    const c=this.capture;if(!c?.active)return;const s=c.session,p=pxToScan(s.slice,px);stampMarks(s,this.draft);
+    const c=this.capture;if(!c?.active)return;if(this.captureLocked()){c.active=null;return this.rerender();}const s=c.session,p=pxToScan(s.slice,px);stampMarks(s,this.draft);
     if(c.active.kind==='anchor'){const a=s.anchors.find(x=>x.id===c.active!.id);if(a)a.scan=p;c.active=null;return this.rerender();}
     const q=s.pairs[c.active.id]??{a:null,b:null};
     if(!q.a||q.b){s.pairs[c.active.id]={a:p,b:null};}else{s.pairs[c.active.id]={a:q.a,b:p};c.active=null;}
@@ -268,6 +271,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   change(id:string,value:string):void{
     if(id==='venue-show-design'){this.showDesign=!this.showDesign;return this.rerender();}
     const pc=/^venue-capture-(.+)-(au|av|bu|bv)$/.exec(id),ac=/^venue-capture-anchor-(\d+)-(su|sv|vx|vy)$/.exec(id);
+    if((ac||pc)&&this.capture&&this.captureLocked())return this.rerender();
     if((ac||pc)&&this.capture)stampMarks(this.capture.session,this.draft);
     if(ac&&this.capture){const a=this.capture.session.anchors[Number(ac[1])];if(!a)return;const k=ac[2]!,key=k[0]==='s'?'scan':'venue',i=k[1]==='u'||k[1]==='x'?0:1,cur:P=a[key]?[...a[key]] as P:[NaN,NaN];cur[i]=value.trim()===''?NaN:num(value);a[key]=cur;return this.refreshMarking();}
     if(pc&&this.capture){const s=this.capture.session,q=s.pairs[pc[1]!]??{a:null,b:null},k=pc[2]!,end=k[0] as 'a'|'b',cur:P=q[end]?[...q[end]] as P:[NaN,NaN];cur[k[1]==='u'?0:1]=value.trim()===''?NaN:num(value);s.pairs[pc[1]!]={...q,[end]:cur};return this.refreshMarking();}
@@ -296,6 +300,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
       const survey=docs.find(d=>d.kind==='survey')?.doc as SurveyDoc|undefined;if(survey&&!digestOk(survey as unknown as {digest:string}))throw new Error('SURVEY_DIGEST_MISMATCH');
       const capRep=docs.find(d=>d.kind==='capture_report')?.doc;if(capRep&&!isCaptureReport(capRep))throw new Error('CAPTURE_REPORT_SCHEMA_UNKNOWN');
       const readiness=docs.find(d=>d.kind==='readiness_report')?.doc;if(readiness&&!isReadinessReport(readiness))throw new Error('VENUE_REPORT_SCHEMA_UNKNOWN');
+      for(const d of docs)if(d.kind==='venue'&&!venueSealed(d.doc as Venue))throw this.digestRefusal(d.name);
       const venues=docs.filter(d=>d.kind==='venue').map(d=>d.doc as Venue),open=venues.find(v=>v.kind==='as_observed')??venues.at(-1);
       const preview=slices.find(s=>s.pass==='preview'),final=slices.find(s=>s.pass==='final'),design=open??this.draft;
       const session:MarkSession|null=preview?{slice:preview,survey:survey??null,pairs:{},anchors:[]}:this.capture?{...this.capture.session,survey:survey??this.capture.session.survey}:null;
@@ -316,7 +321,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   }
   async file(id:string,file:File):Promise<void>{
     if(id==='venue-import'){
-      try{const v=JSON.parse(await file.text()) as Venue;if(v?.documentType!=='venue-spatial-model')throw new Error('VENUE_JSON_EXPECTED');this.trace=null;this.report=null;
+      try{const v=JSON.parse(await file.text()) as Venue;if(v?.documentType!=='venue-spatial-model')throw new Error('VENUE_JSON_EXPECTED');if(!venueSealed(v))throw this.digestRefusal(file.name);this.trace=null;this.report=null;
         if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);this.v.kind=v.kind;this.set(v,tr(`Đã mở ${v.id} rev ${v.revision}. Kiểm tra trên runtime trước khi dùng.`,`${v.id} rev ${v.revision} を開きました。使用前にランタイムで検査してください。`,`Opened ${v.id} rev ${v.revision}. Check it on the runtime before use.`));}
       catch(e){this.message=(e as Error).message;this.rerender();}
       return;
@@ -333,6 +338,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   click(action:string,value?:string):void{
     const c=this.capture;
     if(action==='venue-capture-mark'&&c&&value){c.active={kind:'pair',id:value};return this.rerender();}
+    if(c&&['venue-capture-mark','venue-capture-anchor-add','venue-capture-anchor-pick','venue-capture-anchor-remove'].includes(action)&&this.captureLocked()){c.active=null;return this.rerender();}
     if(action==='venue-capture-reset'&&c){c.session={...c.session,pairs:{},anchors:[],madeOn:null};c.active=null;return this.rerender();}
     if(action==='venue-capture-anchor-add'&&c){const used=new Set(c.session.anchors.map(a=>a.id));let k=1;while(used.has(`a${k}`))k++;c.session.anchors.push({id:`a${k}`,scan:null,venue:null});return this.rerender();}
     if(action==='venue-capture-anchor-pick'&&c){const a=c.session.anchors[Number(value)];if(a)c.active={kind:'anchor',id:a.id};return this.rerender();}
