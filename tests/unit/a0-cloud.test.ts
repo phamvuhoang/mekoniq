@@ -160,7 +160,7 @@ test('a smoke that failed midway is charged to CLD11 with its step; CLD10 is jud
  expect(await read(await supplement({summary:{failure:'RECORDER_OPERATION_FAILED'}}))).toEqual({CLD10:['PRODUCER_FAILURE:RECORDER_OPERATION_FAILED'],CLD11:['PRODUCER_FAILURE:RECORDER_OPERATION_FAILED']});
 });
 /** A loopback runtime that answers the producer's calls; `stepRun(i)` is the run id the i-th step receipt names, `stepStatus(i, tick)` its status. */
-async function fakeRuntime({stepRun=(_i:number)=>runId,fail=(_i:number)=>false}={}){
+async function fakeRuntime({stepRun=(_i:number):string=>runId,fail=(_i:number)=>false}:{stepRun?:(i:number)=>string;fail?:(i:number)=>boolean}={}){
  const local='http://127.0.0.1:4175',health={...cloudDocs().health,allowOrigin:undefined,deployment:{bind:'loopback'}};let steps=0,tick=0;
  const server=createServer((req,res)=>{let body='';req.on('data',c=>body+=c);req.on('end',()=>{
   const send=(status:number,v:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Access-Control-Allow-Origin':local});res.end(JSON.stringify(v));},path=req.url!.replace('/lab/v2','');
@@ -181,7 +181,7 @@ test('producer → artifact → reader: one action receipt naming another run, w
  try{await smoke({endpoint:rt.endpoint,origin:rt.origin,pin,cloud:false,summary,docs}).catch((e:Error)=>{summary.failure=e.message;});}finally{delete process.env.MEKONIQ_LAB_ACCESS_KEY;rt.close();}
  expect([summary.failedStep,summary.failure]).toEqual(['report','ACTION_RECEIPT_INVALID']);expect(docs.report.armTask.runId).toBe(runId);expect(docs.archive).toEqual({runId,archived:true});
  // the deployment as the producer reads it before and after (Cloud Run is not called here), the native artifact beside, then the producer's own writer
- const before=cloudDocs();for(const k of ['deployment','service','revision','promotion'])docs[k]=before[k];Object.assign(docs,after(before));
+ const before:Doc=cloudDocs();for(const k of ['deployment','service','revision','promotion'])docs[k]=before[k];Object.assign(docs,after(before));
  docs.health={...before.health};// the producer ran against a loopback fake; the cloud health it would have stored
  const work=mkdtempSync(join(tmpdir(),'a0-producer-'));dirs.push(work);const sums=nativeArtifact(join(work,'native'));
  summary.native={imageId,workflowRun:runUrl,resultSha256:sha(sums)};const out=join(work,'supplement');
