@@ -1,8 +1,12 @@
 // S-SCAN Task 17 (plan 04, P20, SC-34): capture marking in the browser and the unknown layer.
 import {readFileSync} from 'node:fs';
-import {expect,test} from 'vitest';
+import {expect,test,vi} from 'vitest';
+vi.hoisted(()=>{(globalThis as Record<string,unknown>).localStorage={getItem:()=>'vi',setItem:()=>{}};(globalThis as Record<string,unknown>).document={documentElement:{lang:'vi'}};});
 import {addCoverageRect,addScanDoor,classifyCaptureFile,marksReady,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc} from '../../src/venue/capture';
 import type {P,Venue} from '../../src/venue/model';
+import {captureReportHtml,isCaptureReport} from '../../src/venue/capture-view';
+import {readinessReportHtml} from '../../src/venue/report-view';
+import {setLocale} from '../../src/i18n';
 
 const dir=new URL('../../public/samples/venue-capture/',import.meta.url),load=(n:string)=>JSON.parse(readFileSync(new URL(n,dir),'utf8'));
 test('the browser seals marks to the same digest as the source CLI',async()=>{
@@ -33,3 +37,14 @@ test('SC-34 a door drawn on a scan takes its width from the trace and its basis 
  expect(o.clearWidthM).toEqual({value:0.8,basis:v.capture!.basis});expect(scanBorn(v)).toBe(true);expect(scanBorn(load('design.json'))).toBe(false);
  expect(()=>addCoverageRect(v,[0,0],[1,1])).toThrow('COVERAGE_NOT_OPERATOR');
 });
+
+// S-SCAN Task 19 (WEB36): the capture report and the new clearance reason
+test.each(['vi','ja','en'] as const)('the capture report in %s shows three survey states, the generated label and no number of its own',lang=>{
+ setLocale(lang);const r=load('report.json'),html=captureReportHtml(r);
+ expect(html).toContain({vi:'Dữ liệu sinh, không phải hiện trường',ja:'生成データ（現場ではありません）',en:'Generated data, not a site'}[lang]);
+ expect(html).toContain({vi:'Đã có số đo',ja:'実測あり',en:'Measured'}[lang]);
+ expect((html.match(/<tr data-role="check"/g)??[])).toHaveLength(r.check.lines.length);
+ expect(html).toContain(String(r.check.errorBandM));expect(html).not.toMatch(/<script|https?:\/\//);
+ expect(isCaptureReport(r)).toBe(true);expect(isCaptureReport(load('readiness.json'))).toBe(false);
+});
+test('the new clearance reason has a label in three languages',()=>{for(const [l,t] of [['vi','Lộ trình đi qua vùng chưa quan sát'],['ja','未観測の領域を通る経路'],['en','Route crosses unobserved floor']] as const){setLocale(l);expect(readinessReportHtml(load('readiness.json'))).toContain(t);}});

@@ -2794,6 +2794,17 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .venue-svg .vz-mark[data-role=check]{stroke-dasharray:6 4}
 .venue-svg .vz-anchor{fill:none;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}
 .venue-svg .vz-hatch-line{stroke:var(--line);stroke-width:2}
+.venue-svg .vz-unknown{stroke:none;opacity:.8}
+.venue-svg .vz-slice{opacity:.55}
+.venue-svg .vz-design{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.venue-page .venue-legend{display:flex;flex-wrap:wrap;gap:12px;list-style:none;padding:0;margin:8px 0}
+.venue-page .venue-legend li{display:inline-flex;align-items:center;gap:6px}
+.venue-page .venue-swatch{width:16px;height:16px;border:1px solid var(--line)}
+.venue-swatch .sw-occupied{fill:var(--ink)}
+.venue-swatch .sw-free{fill:var(--raised)}
+.venue-swatch .sw-unknown{fill:var(--muted);opacity:.5}
+.venue-capture-report .table-scroll{overflow-x:auto}
+.venue-capture-report section{margin-top:16px}
 .venue-page table{width:100%;border-collapse:collapse}
 .venue-page td,.venue-page th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .venue-page .venue-issues li[data-severity=blocking]{color:var(--danger)}

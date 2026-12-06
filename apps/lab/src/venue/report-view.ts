@@ -42,6 +42,7 @@ const reasonLabel=(r:string)=>({
  planner_budget:tr('bộ lập đường vượt giới hạn tính','経路計画が計算上限を超えた','the planner hit its budget'),
  disconnected:tr('không nối liền (cửa đóng hoặc bị chặn)','つながっていない（扉が閉じている等）','not connected (a closed door or a block)'),
  handoff_missing:tr('thiếu vị trí đứng phục vụ','受け渡し位置がない','no handoff position'),
+ route_through_unobserved:tr('Lộ trình đi qua vùng chưa quan sát','未観測の領域を通る経路','Route crosses unobserved floor'),
 } as Record<string,string>)[r]??r;
 const assumptionLabel=(c:string)=>({
  OPENING_NOMINAL:tr('Cửa lấy độ rộng danh nghĩa (±0,05 m)','開口は公称幅（±0.05 m）','Openings at a nominal width (±0.05 m)'),

@@ -6,13 +6,14 @@ import type {TwinRuntime} from '../scenarios/controls';
 import {tr} from '../i18n';
 import {esc} from './icons';
 import {canonicalJson,sha256Hex} from '../twin/hash';
-import {JSON_LIMIT,PNG_LIMIT,classifyCaptureFile,marksReady,pxToScan,scanToPx,sealMarks,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
+import {JSON_LIMIT,PNG_LIMIT,addCoverageRect,addScanDoor,classifyCaptureFile,marksReady,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
+import {captureIssueLabel,captureReportHtml,generatedLabel,isCaptureReport,type CaptureReport} from '../venue/capture-view';
 import {addDoor,addObstacle,addStation,addWall,attachVenue,blankVenue,checkScale,nextRevision,removeElement,setOpening,traceScale,tracedVenue,type Basis,type P,type StationKind,type TraceScale,type Venue} from '../venue/model';
 import {evidenceLadder,type VenueInputs} from '../reports/ladder';
 import {ladderStripHtml} from '../reports/ladder-view';
 import {isReadinessReport,readinessReportDocument,readinessReportHtml,type ReadinessReport} from '../venue/report-view';
 
-type Tool='wall'|'obstacle'|'door'|'station'|'scale'|'check'|'outline';
+type Tool='wall'|'obstacle'|'door'|'station'|'scale'|'check'|'outline'|'coverage';
 interface Frame{toVenue:(p:P)=>P;toPx:(p:P)=>P;widthPx:number;heightPx:number}
 interface Trace{url:string;sha256:string;bytes:number;widthPx:number;heightPx:number;mime:string;scale:TraceScale|null;check:ReturnType<typeof checkScale>|null}
 type Active={kind:'pair'|'anchor';id:string}|null;
@@ -33,12 +34,16 @@ export class VenueWorkspace {
   private admission:Admission|null=null;
   /** S-SCAN marking session on a preview slice (in memory only, plan 04 Task 18). */
   private capture:{session:MarkSession;url:string;active:Active}|null=null;
+  /** S-SCAN (Task 19): the final slice drawn under an observed draft, the capture report, and the dashed design behind an as_observed draft. */
+  private backdrop:{slice:SliceDoc;url:string}|null=null;
+  private captureReport:CaptureReport|null=null;
+  private showDesign=false;
   /** S-LADDER (P11): the readiness report, the runtime's admission and the draft drawn on this page. */
   ladderInputs():VenueInputs{return {report:this.report,admission:this.admission?{digest:this.admission.digest,ok:this.admission.ok}:null,drawnDigest:this.draft&&this.drawn===this.draft.digest?this.drawn:null};}
   /** The digest this page last drew; a draft restored from localStorage is not drawn until the Venue page renders it. */
   private drawn:string|null=null;
   private report:ReadinessReport|null=null;
-  private reportFrom:'runtime'|'sample'|null=null;
+  private reportFrom:'runtime'|'sample'|'file'|null=null;
   private receipt:BundleReceipt|null=null;
   private message='';
   private busy=false;
@@ -99,9 +104,10 @@ ${this.saved()?'':`<p class="venue-hint">${tr('Lưu revision trước khi đánh
 ${this.receipt&&this.receipt.state!=='compiled'?`<p class="venue-issues">${tr('Biên dịch bị chặn','コンパイル不可','Compile blocked')}: ${this.receipt.problems.map(p=>`<code>${esc(p.code)}</code>`).join(', ')}</p>`:''}
 </section>`:''}
 ${this.report?`<section class="panel venue-report-panel" aria-label="${tr('Báo cáo','レポート','Report')}"><div class="venue-toolbar venue-report-actions">
-<span class="pill" data-testid="venue-report-source">${this.reportFrom==='sample'?tr('Báo cáo mẫu (offline)','サンプル（オフライン）','Sample report (offline)'):tr('Từ runtime','ランタイムから','From the runtime')}</span>
+<span class="pill" data-testid="venue-report-source">${this.reportFrom==='sample'?tr('Báo cáo mẫu (offline)','サンプル（オフライン）','Sample report (offline)'):this.reportFrom==='file'?tr('Mở từ file','ファイルから','Opened from a file'):tr('Từ runtime','ランタイムから','From the runtime')}</span>
 <button class="button" data-action="venue-print">${tr('In','印刷','Print')}</button><button class="button quiet" data-action="venue-export-json">${tr('Xuất JSON','JSONを書き出す','Export JSON')}</button><button class="button quiet" data-action="venue-export-html">${tr('Xuất HTML','HTMLを書き出す','Export HTML')}</button></div>
 ${ladderStripHtml(evidenceLadder('venue',this.ladderInputs()),{testid:'venue-ladder'})}${readinessReportHtml(this.report)}</section>`:''}
+${this.captureReport?`<section class="panel venue-capture-report-panel" aria-label="${tr('Báo cáo nhận bản quét','スキャン受入レポート','Capture intake report')}">${captureReportHtml(this.captureReport)}</section>`:''}
 </div>`;
   }
   private editor():string{
@@ -110,13 +116,15 @@ ${ladderStripHtml(evidenceLadder('venue',this.ladderInputs()),{testid:'venue-lad
     const poly=(pts:readonly (readonly number[])[])=>pts.map(p=>f.toPx([p[0]!,p[1]!]).map(v=>v.toFixed(1)).join(',')).join(' ');
     const c=(p:readonly number[],r:number,cls:string,title:string)=>{const [x,y]=f.toPx([p[0]!,p[1]!]);return `<circle class="${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"><title>${esc(title)}</title></circle>`;};
     const marks=this.report&&this.reportFrom==='runtime'?this.report.restrictions.map(x=>c(x.at,9,'vz-restriction',`${x.widthM.toFixed(2)} m`)).join(''):'';
-    const tools:[Tool,string][]=[['wall',tr('Tường','壁','Wall')],['obstacle',tr('Bàn/vật cản','テーブル・障害物','Table/obstacle')],['door',tr('Cửa','扉','Door')],['station',tr('Trạm','ステーション','Station')],...(this.trace?[['scale',tr('Tỉ lệ','縮尺','Scale')],['check',tr('Kích thước kiểm','検証寸法','Check dimension')],['outline',tr('Khung mặt bằng','外形','Outline')]] as [Tool,string][]:[])];
-    const hint=({wall:tr('Bấm hai góc đối của tường.','壁の対角2点をクリック。','Click two opposite corners of the wall.'),obstacle:tr('Bấm hai góc đối của bàn hoặc vật cản.','テーブルや障害物の対角2点をクリック。','Click two opposite corners of the table or obstacle.'),door:tr('Bấm hai đầu của cửa (đoạn trên tường).','扉の両端（壁上の線分）をクリック。','Click both ends of the door (a segment on the wall).'),station:tr('Bấm vị trí trạm, rồi chỗ robot đứng phục vụ.','ステーション位置、次にロボットの受け渡し位置をクリック。','Click the station, then where the robot stands to serve it.'),scale:tr('Bấm hai điểm có khoảng cách thật đã biết.','実寸が分かる2点をクリック。','Click two points whose real distance you know.'),check:tr('Bấm hai điểm của một kích thước đo độc lập.','独立に測った寸法の2点をクリック。','Click the two ends of an independently measured dimension.'),outline:tr('Bấm hai góc đối của khung mặt bằng.','外形の対角2点をクリック。','Click two opposite corners of the outline.')} as Record<Tool,string>)[this.tool];
+    const scan=scanBorn(d),opCoverage=d?.coverage?.declaredBy==='operator';
+    const tools:[Tool,string][]=[['wall',tr('Tường','壁','Wall')],['obstacle',tr('Bàn/vật cản','テーブル・障害物','Table/obstacle')],['door',tr('Cửa','扉','Door')],['station',tr('Trạm','ステーション','Station')],...(opCoverage?[['coverage',tr('Vùng đã quan sát','観測範囲','Observed area')]] as [Tool,string][]:[]),...(this.trace?[['scale',tr('Tỉ lệ','縮尺','Scale')],['check',tr('Kích thước kiểm','検証寸法','Check dimension')],['outline',tr('Khung mặt bằng','外形','Outline')]] as [Tool,string][]:[])];
+    const hint=({wall:tr('Bấm hai góc đối của tường.','壁の対角2点をクリック。','Click two opposite corners of the wall.'),obstacle:tr('Bấm hai góc đối của bàn hoặc vật cản.','テーブルや障害物の対角2点をクリック。','Click two opposite corners of the table or obstacle.'),door:tr('Bấm hai đầu của cửa (đoạn trên tường).','扉の両端（壁上の線分）をクリック。','Click both ends of the door (a segment on the wall).'),station:tr('Bấm vị trí trạm, rồi chỗ robot đứng phục vụ.','ステーション位置、次にロボットの受け渡し位置をクリック。','Click the station, then where the robot stands to serve it.'),scale:tr('Bấm hai điểm có khoảng cách thật đã biết.','実寸が分かる2点をクリック。','Click two points whose real distance you know.'),check:tr('Bấm hai điểm của một kích thước đo độc lập.','独立に測った寸法の2点をクリック。','Click the two ends of an independently measured dimension.'),outline:tr('Bấm hai góc đối của khung mặt bằng.','外形の対角2点をクリック。','Click two opposite corners of the outline.'),coverage:tr('Bấm hai góc đối của vùng đã quan sát.','観測範囲の対角2点をクリック。','Click two opposite corners of the observed area.')} as Record<Tool,string>)[this.tool];
     const sc=this.trace?.scale,ck=this.trace?.check;
     return `<div class="venue-editor">
 <div class="venue-tools" role="radiogroup" aria-label="${tr('Công cụ vẽ','描画ツール','Drawing tool')}">${tools.map(([t,l])=>`<button class="button ${this.tool===t?'':'quiet'}" role="radio" aria-checked="${this.tool===t}" data-action="venue-tool" data-value="${t}">${l}</button>`).join('')}</div>
 <div class="venue-params">
-${this.tool==='door'?`<label>${tr('Thông thủy (m)','有効幅 (m)','Clear width (m)')}<input id="venue-clear" type="number" min="0.3" max="5" step="0.01" value="${esc(this.v.clear)}"></label>${sel('venue-basis',this.v.basis,[['measured',tr('đo','実測','measured')],['nominal',tr('danh nghĩa','公称','nominal')],['assumed',tr('giả định','仮定','assumed')],['derived',tr('suy ra','導出','derived')]],tr('Cơ sở','根拠','Basis'))}`:''}
+${this.tool==='door'&&scan?`<p class="venue-hint" data-testid="venue-scan-door">${tr('Bề rộng và basis lấy từ bản quét','幅と根拠はスキャンから取ります','Width and basis come from the scan')}</p>`:''}
+${this.tool==='door'&&!scan?`<label>${tr('Thông thủy (m)','有効幅 (m)','Clear width (m)')}<input id="venue-clear" type="number" min="0.3" max="5" step="0.01" value="${esc(this.v.clear)}"></label>${sel('venue-basis',this.v.basis,[['measured',tr('đo','実測','measured')],['nominal',tr('danh nghĩa','公称','nominal')],['assumed',tr('giả định','仮定','assumed')],['derived',tr('suy ra','導出','derived')]],tr('Cơ sở','根拠','Basis'))}`:''}
 ${this.tool==='station'?`${sel('venue-station',this.v.station,[['kitchen',tr('bếp','厨房','kitchen')],['table',tr('bàn','テーブル','table')],['parking',tr('đỗ','駐機','parking')],['coffee_pickup',tr('quầy cà phê','コーヒー受取','coffee pickup')],['charging',tr('sạc','充電','charging')]],tr('Loại','種類','Kind'))}<label>${tr('Hướng (độ)','向き (度)','Heading (°)')}<input id="venue-yaw" type="number" step="1" value="${esc(this.v.yaw)}"></label>`:''}
 ${this.tool==='scale'?`<label>${tr('Khoảng cách thật (m)','実距離 (m)','Real distance (m)')}<input id="venue-scale-m" type="number" min="0.1" step="0.01" value="${esc(this.v.scaleM)}"></label>`:''}
 ${this.tool==='check'?`<label>${tr('Kích thước đo (m)','測定寸法 (m)','Measured dimension (m)')}<input id="venue-check-m" type="number" min="0.1" step="0.01" value="${esc(this.v.checkM)}"></label>`:''}
@@ -124,16 +132,42 @@ ${this.tool==='check'?`<label>${tr('Kích thước đo (m)','測定寸法 (m)','
 ${sc?`<p data-testid="venue-scale">${tr('Tỉ lệ','縮尺','Scale')}: ${(sc.mPerPx*1000).toFixed(3)} mm/px</p>`:''}
 ${ck?`<p data-testid="venue-check" data-ok="${ck.ok}">${ck.ok?tr('Kích thước kiểm khớp','検証寸法は一致','Check dimension agrees'):`<code>${ck.code}</code> ${tr('kích thước kiểm lệch','検証寸法の不一致','check dimension off')}`}: ${ck.measuredM} m ${tr('trên ảnh','画像上','on the image')} / ${ck.realM} m ${tr('đo thật','実測','measured')} (${tr('sai','差','off by')} ${ck.errorM} m, ${tr('cho phép','許容','tolerance')} ${ck.toleranceM} m)</p>`:''}
 </div>
-${this.tool==='wall'||this.tool==='obstacle'||this.tool==='door'||this.tool==='station'?`<form class="venue-numeric" data-testid="venue-numeric" aria-label="${tr('Nhập bằng số (m)','数値入力 (m)','Enter in metres')}">${(['x0','y0','x1','y1'] as const).map(k=>`<label>${k}<input id="venue-n-${k}" type="number" step="0.01" value="${esc(this.v[k])}"></label>`).join('')}<button type="button" class="button quiet" data-action="venue-add-numeric">${tr('Thêm','追加','Add')}</button></form>`:''}
+${this.tool==='wall'||this.tool==='obstacle'||this.tool==='door'||this.tool==='station'||this.tool==='coverage'?`<form class="venue-numeric" data-testid="venue-numeric" aria-label="${tr('Nhập bằng số (m)','数値入力 (m)','Enter in metres')}">${(['x0','y0','x1','y1'] as const).map(k=>`<label>${k}<input id="venue-n-${k}" type="number" step="0.01" value="${esc(this.v[k])}"></label>`).join('')}<button type="button" class="button quiet" data-action="venue-add-numeric">${tr('Thêm','追加','Add')}</button></form>`:''}
 <svg id="venue-svg" class="venue-svg" viewBox="0 0 ${f.widthPx.toFixed(0)} ${f.heightPx.toFixed(0)}" role="img" aria-label="${tr('Mặt bằng','平面図','Floor plan')}">
 ${this.trace?`<image href="${esc(this.trace.url)}" x="0" y="0" width="${this.trace.widthPx}" height="${this.trace.heightPx}" opacity="0.6"/>`:''}
-${L?`<polygon class="vz-outline" points="${poly(L.outline)}"/>${L.spaces.map(s=>`<polygon class="vz-space" points="${poly(s.polygon)}"><title>${esc(s.name)}</title></polygon>`).join('')}
+${L?`<polygon class="vz-outline" points="${poly(L.outline)}"/>${this.layersUnder(f)}${L.spaces.map(s=>`<polygon class="vz-space" points="${poly(s.polygon)}"><title>${esc(s.name)}</title></polygon>`).join('')}
 ${L.walls.map(w=>`<polygon class="vz-wall" points="${poly(w.polygon)}"><title>${esc(w.id)}</title></polygon>`).join('')}
 ${L.obstacles.map(o=>`<polygon class="vz-obstacle" points="${poly(o.polygon)}"><title>${esc(o.id)}</title></polygon>`).join('')}
 ${L.openings.map(o=>`<polyline class="vz-door ${o.defaultState}" points="${poly(o.segment)}"><title>${esc(o.id)} ${o.clearWidthM.value} m ${esc(o.clearWidthM.basis)}</title></polyline>`).join('')}
 ${L.stations.map(s=>c(s.position,6,`vz-station ${s.kind}`,s.id)+(s.handoff?c(s.handoff.position,4,'vz-handoff',`${s.id} handoff`):'')).join('')}`:''}
-${marks}${this.clicks.map(p=>{const [x,y]=this.trace&&!this.trace.scale?p:f.toPx(p);return `<circle class="vz-click" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`;}).join('')}
-</svg></div>`;
+${this.designLayer(f)}${marks}${this.clicks.map(p=>{const [x,y]=this.trace&&!this.trace.scale?p:f.toPx(p);return `<circle class="vz-click" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`;}).join('')}
+</svg>${d?.coverage?this.legend():''}${d?.capture?this.facts():''}
+${d?.issues.length?`<ul class="venue-issues" data-testid="venue-model-issues">${d.issues.map(i=>`<li data-severity="${esc(i.severity)}"><code>${esc(i.code)}</code> ${i.severity==='blocking'?tr('chặn','ブロック','blocking'):tr('cảnh báo','警告','warning')}${captureIssueLabel(i.code)===i.code?'':` · ${captureIssueLabel(i.code)}`}: ${esc(i.detail)}</li>`).join('')}</ul>`:''}
+${this.designOf()?`<label class="venue-check-design"><input id="venue-show-design" type="checkbox" ${this.showDesign?'checked':''}> ${tr('So với bản thiết kế (nét đứt)','設計と比較（破線）','Compare with the design (dashed)')}</label>`:''}
+</div>`;
+  }
+  /** Draw order (Task 19): outline, the unknown layer, the final slice, then the existing layers. */
+  private layersUnder(f:Frame):string{
+    const d=this.draft!,L=d.levels[0]!,out:string[]=[];
+    if(d.coverage)out.push(`<defs><pattern id="vz-unknown-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" class="vz-hatch-line"/></pattern></defs><path class="vz-unknown" fill="url(#vz-unknown-hatch)" fill-rule="evenodd" d="${unknownPath(L.outline as P[],d.coverage,p=>f.toPx(p))}"><title>${tr('Chưa quan sát','未観測','Not observed')}</title></path>`);
+    const b=this.backdrop;
+    if(b&&b.slice.grid.unit==='m'&&d.capture&&!this.trace){const k=b.slice.grid.unitsPerPx,[ox,oy]=b.slice.grid.origin,[x,y]=f.toPx([ox,oy+b.slice.image.heightPx*k]),[x2,y2]=f.toPx([ox+b.slice.image.widthPx*k,oy]);
+      out.push(`<image class="vz-slice" href="${esc(b.url)}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(x2-x).toFixed(1)}" height="${(y2-y).toFixed(1)}" preserveAspectRatio="none" style="image-rendering:pixelated"/>`);}
+    return out.join('');
+  }
+  /** The as_designed revision an as_observed draft names in basedOn, when it is in this page's history. */
+  private designOf():Venue|null{const b=this.draft?.kind==='as_observed'?this.draft.basedOn:null;return b?this.history.find(h=>h.id===b.id&&h.revision===b.revision&&h.digest===b.digest)??null:null;}
+  private designLayer(f:Frame):string{
+    const g=this.showDesign?this.designOf():null;if(!g)return '';const L=g.levels[0]!,poly=(pts:readonly (readonly number[])[])=>pts.map(p=>f.toPx([p[0]!,p[1]!]).map(v=>v.toFixed(1)).join(',')).join(' ');
+    return [...L.walls,...L.obstacles].map(e=>`<polygon class="vz-design" points="${poly(e.polygon)}"><title>${esc(e.id)} (${tr('thiết kế','設計','design')})</title></polygon>`).join('');
+  }
+  private legend():string{
+    const item=(cls:string,label:string)=>`<li><svg class="venue-swatch" viewBox="0 0 16 16" aria-hidden="true"><rect class="${cls}" x="0" y="0" width="16" height="16"/></svg>${label}</li>`;
+    return `<ul class="venue-legend" data-testid="venue-legend">${item('sw-occupied',tr('Chiếm','占有','Occupied'))}${item('sw-free',tr('Trống đã quan sát','観測済みの空き','Observed free'))}${item('sw-unknown',tr('Chưa biết','未観測','Unknown'))}</ul>`;
+  }
+  private facts():string{
+    const c=this.draft!.capture!,cov=this.draft!.coverage;
+    return `<p class="venue-capture-facts" data-testid="venue-capture-facts">${tr('Ngày quét','スキャン日','Captured on')} ${esc(c.capturedOn)} · ${tr('dải sai số','誤差帯','error band')} ${c.errorBandM} m · basis ${esc(c.basis)}${c.sliceBandM?` · ${tr('dải cắt','切断帯','slice band')} ${c.sliceBandM.join('–')} m`:''}${cov?` · ${tr('vùng phủ','観測範囲','coverage')} ${cov.declaredBy==='operator'?tr('do người khai','人が申告','declared by a person'):tr('từ lát cắt','スライスから','from the slice')}`:''}${c.generator?` <span class="pill" data-testid="venue-capture-generated">${generatedLabel()}</span>`:''}</p>`;
   }
   /** WEB35: the marking block. No scale, no check error here (P20): the CLI computes them from the exported marks. */
   private marking():string{
@@ -176,7 +210,7 @@ ${missing.length?`<ul class="venue-issues" data-testid="venue-capture-missing">$
     return `<div class="table-scroll"><table data-testid="venue-elements"><thead><tr><th scope="col">Id</th><th scope="col">${tr('Loại','種類','Kind')}</th><th scope="col">${tr('Chi tiết','詳細','Detail')}</th><th scope="col"><span class="visually-hidden">${tr('Thao tác','操作','Actions')}</span></th></tr></thead><tbody>
 ${L.walls.map(w=>row(w.id,tr('tường','壁','wall'),size(w.polygon))).join('')}
 ${L.obstacles.map(o=>row(o.id,esc(o.kind),size(o.polygon))).join('')}
-${L.openings.map(o=>row(o.id,tr('cửa','扉','door'),`<label>${tr('thông thủy','有効幅','clear')} <input id="venue-op-clear-${esc(o.id)}" type="number" min="0.3" max="5" step="0.01" value="${o.clearWidthM.value}"></label> ${sel(`venue-op-basis-${o.id}`,o.clearWidthM.basis,[['measured',tr('đo','実測','measured')],['nominal',tr('danh nghĩa','公称','nominal')],['assumed',tr('giả định','仮定','assumed')],['derived',tr('suy ra','導出','derived')]],tr('cơ sở','根拠','basis'))} ${sel(`venue-op-state-${o.id}`,o.defaultState,[['open',tr('mở','開','open')],['closed',tr('đóng','閉','closed')]],tr('trạng thái','状態','state'))}`)).join('')}
+${L.openings.map(o=>row(o.id,tr('cửa','扉','door'),`<label>${tr('thông thủy','有効幅','clear')} <input id="venue-op-clear-${esc(o.id)}" type="number" min="0.3" max="5" step="0.01" value="${o.clearWidthM.value}"></label> ${sel(`venue-op-basis-${o.id}`,o.clearWidthM.basis,[['measured',tr('đo','実測','measured')],['nominal',tr('danh nghĩa','公称','nominal')],['assumed',tr('giả định','仮定','assumed')],['derived',tr('suy ra','導出','derived')]],tr('cơ sở','根拠','basis')).replace('<select ',scanBorn(this.draft)?'<select disabled ':'<select ')} ${sel(`venue-op-state-${o.id}`,o.defaultState,[['open',tr('mở','開','open')],['closed',tr('đóng','閉','closed')]],tr('trạng thái','状態','state'))}`)).join('')}
 ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, ${s.handoff.position[1]})`:tr('chưa có chỗ phục vụ','受け渡し位置なし','no handoff'))).join('')}
 </tbody></table></div>`;
   }
@@ -225,11 +259,13 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
       if(!d)return;
       if(this.tool==='wall')return this.set(addWall(d,a,b));
       if(this.tool==='obstacle')return this.set(addObstacle(d,a,b));
-      if(this.tool==='door')return this.set(addDoor(d,a,b,num(this.v.clear),this.v.basis));
+      if(this.tool==='door')return this.set(scanBorn(d)?addScanDoor(d,a,b):addDoor(d,a,b,num(this.v.clear),this.v.basis));
+      if(this.tool==='coverage')return this.set(addCoverageRect(d,a,b));
       if(this.tool==='station')return this.set(addStation(d,this.v.station,a,b,num(this.v.yaw)*Math.PI/180));
     }catch(e){this.message=(e as Error).message;this.rerender();}
   }
   change(id:string,value:string):void{
+    if(id==='venue-show-design'){this.showDesign=!this.showDesign;return this.rerender();}
     const pc=/^venue-capture-(.+)-(au|av|bu|bv)$/.exec(id),ac=/^venue-capture-anchor-(\d+)-(su|sv|vx|vy)$/.exec(id);
     if(ac&&this.capture){const a=this.capture.session.anchors[Number(ac[1])];if(!a)return;const k=ac[2]!,key=k[0]==='s'?'scan':'venue',i=k[1]==='u'||k[1]==='x'?0:1,cur:P=a[key]?[...a[key]] as P:[NaN,NaN];cur[i]=value.trim()===''?NaN:num(value);a[key]=cur;return this.refreshMarking();}
     if(pc&&this.capture){const s=this.capture.session,q=s.pairs[pc[1]!]??{a:null,b:null},k=pc[2]!,end=k[0] as 'a'|'b',cur:P=q[end]?[...q[end]] as P:[NaN,NaN];cur[k[1]==='u'?0:1]=value.trim()===''?NaN:num(value);s.pairs[pc[1]!]={...q,[end]:cur};return this.refreshMarking();}
@@ -258,6 +294,14 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
       const preview=slices.find(s=>s.pass==='preview');
       if(preview){if(this.capture)URL.revokeObjectURL(this.capture.url);this.capture={session:{slice:preview,survey:survey??null,pairs:{},anchors:[]},url:url(preview),active:null};}
       else if(survey&&this.capture)this.capture.session.survey=survey;
+      const final=slices.find(s=>s.pass==='final');
+      const capRep=docs.find(d=>d.kind==='capture_report')?.doc;if(capRep&&!isCaptureReport(capRep))throw new Error('CAPTURE_REPORT_SCHEMA_UNKNOWN');
+      const readiness=docs.find(d=>d.kind==='readiness_report')?.doc;if(readiness&&!isReadinessReport(readiness))throw new Error('VENUE_REPORT_SCHEMA_UNKNOWN');
+      if(final){if(this.backdrop)URL.revokeObjectURL(this.backdrop.url);this.backdrop={slice:final,url:url(final)};}
+      if(capRep)this.captureReport=capRep as CaptureReport;if(readiness){this.report=readiness as ReadinessReport;this.reportFrom='file';}
+      const venues=docs.filter(d=>d.kind==='venue').map(d=>d.doc as Venue);
+      for(const v of venues)if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);
+      const open=venues.find(v=>v.kind==='as_observed')??venues.at(-1);if(open){this.trace=null;this.v.kind=open.kind;this.draft=open;this.admission=null;this.clicks=[];this.persist();}
       const marks=docs.find(d=>d.kind==='marks')?.doc as {slice?:{digest:string};pairs?:{distanceId:string;a:P;b:P}[];anchors?:{id:string;scan:P;venue:P}[]}|undefined;
       if(marks&&this.capture&&marks.slice?.digest===this.capture.session.slice.digest){const s=this.capture.session;for(const q of marks.pairs??[])s.pairs[q.distanceId]={a:q.a,b:q.b};s.anchors=(marks.anchors??[]).map(a=>({...a}));}
       this.message=tr(`Đã mở ${list.length} file bản quét.`,`スキャンのファイルを ${list.length} 件開きました。`,`Opened ${list.length} capture file(s).`);this.rerender();
@@ -266,7 +310,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   async file(id:string,file:File):Promise<void>{
     if(id==='venue-import'){
       try{const v=JSON.parse(await file.text()) as Venue;if(v?.documentType!=='venue-spatial-model')throw new Error('VENUE_JSON_EXPECTED');this.trace=null;this.report=null;
-        if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);this.set(v,tr(`Đã mở ${v.id} rev ${v.revision}. Kiểm tra trên runtime trước khi dùng.`,`${v.id} rev ${v.revision} を開きました。使用前にランタイムで検査してください。`,`Opened ${v.id} rev ${v.revision}. Check it on the runtime before use.`));}
+        if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);this.v.kind=v.kind;this.set(v,tr(`Đã mở ${v.id} rev ${v.revision}. Kiểm tra trên runtime trước khi dùng.`,`${v.id} rev ${v.revision} を開きました。使用前にランタイムで検査してください。`,`Opened ${v.id} rev ${v.revision}. Check it on the runtime before use.`));}
       catch(e){this.message=(e as Error).message;this.rerender();}
       return;
     }
