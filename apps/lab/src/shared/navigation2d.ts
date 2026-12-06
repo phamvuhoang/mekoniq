@@ -1,4 +1,4 @@
-// Synced from source packages/contracts/generated/navigation2d.ts @ b6be75402d6e9161b2883bdb41887da29d679740 (sha256 7672d74744c7d9e0600778f8d4ce40aeef7d577defc38eba32db879a2c401d69). Run node scripts/sync-engineering-contracts.mjs; do not edit.
+// Synced from source packages/contracts/generated/navigation2d.ts @ a972404f10f1a267647b990c3c93db7bfee83f12 (sha256 7672d74744c7d9e0600778f8d4ce40aeef7d577defc38eba32db879a2c401d69). Run node scripts/sync-engineering-contracts.mjs; do not edit.
 /* Generated from the navigation/validation schemas. Run pnpm contracts:generate; do not edit. */
 import type { CalibrationResult, Digest, EngineeringId, Link, Joint, Pose, Scalar, SensorModel, SourceRef } from './engineering';
 /**
