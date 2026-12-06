@@ -64,6 +64,11 @@ test('MJ-ARM-PP01 from the Lab UI: the Arm group\'s "Cell tay máy" preset to co
  await expect(rep.getByTestId('arm-task-jobs').locator('li[data-status="completed"]')).toHaveCount(4);
  await expect(rep.getByTestId('arm-task-calibration')).toHaveText('not_calibrated');
  await expect(rep).toContainText('22/22');await expect(rep.getByTestId('arm-task-envelope')).toHaveCount(0);
+ // S-LADDER WEB38: the ladder strip above the report; the mesh is drawn by this page's 3D viewer, so rungs 1–5 stand and the claim is 5, named with the badge's model level
+ const ladder=page.getByTestId('arm-ladder');
+ await expect(ladder).toHaveAttribute('data-claim','5');await expect(ladder.locator('li[data-rung="2"]')).toHaveAttribute('data-status','tested');
+ const level=await page.getByTestId('report-model-maturity').getAttribute('data-level');
+ await expect(page.getByTestId('arm-ladder-summary')).toContainText(`model ${({illustrative:'minh họa',assumed:'giả định',nominal:'danh định',calibrated:'đã hiệu chuẩn'} as Record<string,string>)[level!]}`);
  await rep.scrollIntoViewIfNeeded();await shot(page,'report');
 
  // the report as the runtime gave it (same origin: the launcher's UI proxies /lab; a direct bearer session reads it through the UI above only)

@@ -164,4 +164,23 @@ test.describe.serial("paired source runtime", () => {
     }
     await page.getByRole("button", { name: "VI", exact: true }).click();
   });
+
+  test("S-LADDER WEB39: the 3D viewer says where its motion comes from, live on the mock backends, then the in-place replay of the run", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openDisplayMenu(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    const motion = page.getByTestId("motion-source");
+    await expect(motion).toHaveAttribute("data-source", "live");
+    await expect(motion).toContainText("Trực tiếp từ runtime");
+    await expect(motion.locator("code").first()).toHaveText(/^mock/);
+    await page.locator("#twin-run-speed").selectOption("64");
+    await page.locator('#twin-transport [data-action="twin-play"]').click();
+    await expect(page.getByTestId("run-status")).toContainText("Hoàn thành", { timeout: 180000 });
+    await openInspector(page, "report");
+    await page.getByRole("button", { name: "Xem lại (chỉ đọc)" }).click();
+    await expect(page.locator("#twin-replay-cursor")).toBeVisible();
+    await expect(motion).toHaveAttribute("data-source", "replay");
+    await expect(motion).toContainText("Phát lại run");
+    await expect(motion.locator("code")).toHaveText(/^[0-9a-f-]{8,}$/);
+  });
 });

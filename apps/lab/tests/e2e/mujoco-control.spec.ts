@@ -41,6 +41,9 @@ test('Control tab: a wheel bench, A/B after a gain change, export and import, bo
  await page.locator('#twin-ctl-kind').selectOption('step');
  await page.locator('#twin-ctl-axis-wheels').scrollIntoViewIfNeeded();
  await shot(page,'1440-ready');
+ // S-LADDER WEB38: the drive ladder under the badge; nothing drawn (rung 2 not applicable), no bench yet (rung 4 not run)
+ const ladder=page.getByTestId('control-ladder');
+ await expect(ladder.locator('li[data-rung="2"]')).toHaveAttribute('data-status','not_applicable');await expect(ladder.locator('li[data-rung="4"]')).toHaveAttribute('data-status','not_run');
 
  /** One bench through the UI: its create request, report and trace as the page received them; `during` runs while it steps. */
  const runBench=async(start:()=>Promise<void>,during?:()=>Promise<void>)=>{
@@ -68,7 +71,11 @@ test('Control tab: a wheel bench, A/B after a gain change, export and import, bo
  expect(a.request.bench).toMatchObject({schemaVersion:1,scenarioId:'MJ-BENCH-WHEEL',axis:'wheels',signal:{kind:'step',amplitude:2,atTick:10},driveExperimentId:'drive-nominal-v1'});
  expect(a.request.bench.controlProfile.axes.map((x:{loop:{kp:number}})=>x.loop.kp)).toEqual([2,2]);
  expect(a.tuning.status).toBe('completed');
- await expect(bench).toHaveAttribute('data-phase','idle');await expect(page.getByTestId('tuning-metrics')).toBeVisible();
+ await expect(bench).toHaveAttribute('data-phase','idle');
+ // S-LADDER: the completed bench stands on rung 4; connected downward only when rung 3 (the compiled electrical design) is tested too
+ await expect(ladder.locator('li[data-rung="4"]')).toHaveAttribute('data-status','tested');
+ const r3=await ladder.locator('li[data-rung="3"]').getAttribute('data-status');
+ await expect(ladder.locator('li[data-rung="4"]')).toHaveAttribute('data-note',r3==='tested'?'':'floating');await expect(page.getByTestId('tuning-metrics')).toBeVisible();
  await checkMetrics(a.tuning);await checkPlots(a);
  // §6.3 at 1440×900 (ruling 1): after a bench the three plots, the metric line, the gains and Run are in view side by side
  // the panel keeps the scroll offset it had in the 390 px stack (320 px of 1159); the design is "plots start under the sticky head" (scroll-padding), so align them there before measuring the fit
