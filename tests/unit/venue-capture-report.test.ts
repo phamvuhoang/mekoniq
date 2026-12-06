@@ -77,3 +77,17 @@ test('a synthetic capture and an operator-declared coverage say so in the limits
  expect([r.synthetic,r.generator]).toEqual([true,'mekoniq-venue-synth@1 seed=7']);expect(r.limits.slice(-2)).toEqual(['LIMIT_SYNTHETIC','LIMIT_COVERAGE_DECLARED']);
  expect(r.coverage).toMatchObject({declaredBy:'operator',observedPct:100,sliceBandM:null,thresholds:null});expect(validateCaptureReport(r)).toEqual([]);
 });
+test('review-4053fd85 P24: verify recomputes the digest of the marks and the revision and needs every document the report names',()=>{
+ const i=draftInputs(),d=buildDraft(i),f=finalizeObserved({draft:d,traced:traceLike(d,i.base),base:i.base,survey:i.survey,slice:i.slice});
+ const marks=marksFor(i.survey),fit=fitScale(i.survey,marks,i.manifest.declared),observed=reband(f.venue,fit);
+ const report=buildCaptureReport({manifest:i.manifest,survey:i.survey,marks,preview:null,final:i.slice,fit,frame:i.frame,base:i.base,observed,previous:null,issues:[],lockDigest:i.lockDigest});
+ const files=Object.fromEntries(i.manifest.files.map(x=>[x.path,{sha256:x.sha256,bytes:x.bytes}])),ok={report,manifest:i.manifest,survey:i.survey,marks,observed,files};
+ expect(report.identity.revision).not.toBeNull();expect(report.notRechecked).toEqual(['slice','coverage']);
+ expect(verifyCaptureReport(ok)).toEqual([]);
+ const forgedMarks={...marks,anchors:marks.anchors.map((a,k)=>k?a:{...a,scan:[a.scan[0]+1,a.scan[1]] as [number,number]})};          // content edited, old digest kept
+ expect(verifyCaptureReport({...ok,marks:forgedMarks})).toContain('MARKS_INVALID');
+ const fv=structuredClone(observed);fv.levels[0]!.walls[1]!.polygon=rectP(3.9,4.2,0.2,2.8);                                       // content edited, old digest kept
+ expect(verifyCaptureReport({...ok,observed:fv})).toContain('REVISION_INVALID');
+ expect(verifyCaptureReport({...ok,marks:null})).toContain('REPORT_INPUT_MISSING:marks');
+ expect(verifyCaptureReport({...ok,observed:null})).toContain('REPORT_INPUT_MISSING:revision');
+});

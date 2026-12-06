@@ -4,9 +4,9 @@
 import {hashJson} from '../../v2/hash';
 import {pointDistance,pointInPolygon,polygonsOverlap} from '../../v2/navigation2d/geometry';
 import type {SurveyItem} from '../clearance';
-import type {VenueSpatialModelV1} from '../contracts';
+import {admitVenue,type VenueSpatialModelV1} from '../contracts';
 import {segmentDistance,signedArea,type P} from '../geometry';
-import {sealCapture,validateCaptureReport,type CaptureManifestV1,type CaptureMarksV1,type CaptureSliceV1,type Ref,type SurveySetV1,type Vec2} from './contracts';
+import {sealCapture,validateCaptureMarks,validateCaptureReport,type CaptureManifestV1,type CaptureMarksV1,type CaptureSliceV1,type Ref,type SurveySetV1,type Vec2} from './contracts';
 import {fitScale,type CaptureFit,type FitLine,type FrameFit} from './fit';
 import {checkCaptureInputs,type CaptureIssue} from './intake';
 import {OPENING_MATCH_M,surveyKey} from './revision';
@@ -96,11 +96,18 @@ export function verifyCaptureReport(i:{report:unknown;manifest:unknown;survey:un
  const out=new Set<string>(),inputs=checkCaptureInputs({manifest:i.manifest,survey:i.survey,files:i.files});
  for(const x of inputs.issues)if(x.severity==='blocking')out.add(x.code);
  if(validateCaptureReport(i.report).length){out.add('REPORT_INVALID');return [...out];}
- const r=i.report as CaptureReportV1,m=inputs.manifest,s=inputs.survey,marks=i.marks as CaptureMarksV1|null,obs=i.observed as Venue|null,same=(a:unknown,b:unknown)=>hashJson(a)===hashJson(b);
+ const r=i.report as CaptureReportV1,m=inputs.manifest,s=inputs.survey,same=(a:unknown,b:unknown)=>hashJson(a)===hashJson(b);
+ // P24: the marks and the revision are read as documents (schema and the digest recomputed from their content), never by the digest they declare; every one the report names must be given
+ if(r.identity.marks&&i.marks==null)out.add('REPORT_INPUT_MISSING:marks');
+ if(r.identity.revision&&i.observed==null)out.add('REPORT_INPUT_MISSING:revision');
+ const marksBad=i.marks!=null&&validateCaptureMarks(i.marks).length>0,obsBad=i.observed!=null&&admitVenue(i.observed).issues.some(x=>x.code==='VENUE_SCHEMA_INVALID'||x.code==='VENUE_DIGEST_MISMATCH');
+ if(marksBad)out.add('MARKS_INVALID');if(obsBad)out.add('REVISION_INVALID');
+ const marks=marksBad?null:i.marks as CaptureMarksV1|null,obs=obsBad?null:i.observed as Venue|null;
  if(m&&!same(r.identity.manifest,{id:m.id,digest:m.digest}))out.add('REPORT_IDENTITY_MISMATCH:manifest');
  if(s&&!same(r.identity.survey,{...refOf(s),supersedes:s.supersedes}))out.add('REPORT_IDENTITY_MISMATCH:survey');
  if(marks&&(!r.identity.marks||!same(r.identity.marks,{...refOf(marks),supersedes:marks.supersedes})))out.add('REPORT_IDENTITY_MISMATCH:marks');
- if(r.identity.revision&&(!obs||!same(r.identity.revision,refOf(obs))))out.add('REPORT_IDENTITY_MISMATCH:revision');
+ if(r.identity.revision&&obs&&!same(r.identity.revision,refOf(obs)))out.add('REPORT_IDENTITY_MISMATCH:revision');
+ if(!r.identity.revision&&obs)out.add('REPORT_IDENTITY_MISMATCH:revision');
  // the reference pins of checkMarks that need no slice: the marks were made on this manifest, survey set and design (and on the preview the report names)
  if(marks&&m&&s){const stale=(k:string,ok:boolean)=>{if(!ok)out.add(`MARKS_STALE:${k}`);};
   stale('manifest',same(marks.manifest,{id:m.id,digest:m.digest}));stale('survey',same(marks.survey,refOf(s)));stale('basedOn',same(marks.basedOn,r.identity.basedOn));
