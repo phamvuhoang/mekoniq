@@ -64,7 +64,7 @@ export function partProvenance(src:{sourceCommit:string|null;sourceDirty:boolean
    lockSha256:s(d.lockDigest),kitSha256:d.kitSha256 as string}))};
 }
 const HEX64=/^[0-9a-f]{64}$/,nstr=(x:unknown)=>str(x)&&x.length>0&&x.length<=200;
-const provenanceOk=(p:unknown):p is PartProvenance=>obj(p)&&str(p.sourceCommit)&&/^[0-9a-f]{7,64}$/.test(p.sourceCommit)&&typeof p.sourceDirty==='boolean'&&str(p.machineSha256)
+export const provenanceOk=(p:unknown):p is PartProvenance=>obj(p)&&str(p.sourceCommit)&&/^[0-9a-f]{7,64}$/.test(p.sourceCommit)&&typeof p.sourceDirty==='boolean'&&str(p.machineSha256)
  &&HEX64.test(p.machineSha256)&&nstr(p.writtenAt)&&Array.isArray(p.workers)&&p.workers.length<=4&&p.workers.every(w=>obj(w)&&(w.role==='bus'||w.role==='sensors')
  &&w.protocol==='mekoniq-bench/1'&&nstr(w.version)&&(w.backend==='sim'||w.backend==='soem')&&nstr(w.python)&&(w.pysoem===null||nstr(w.pysoem))
  &&(w.lockSha256===null||str(w.lockSha256)&&HEX64.test(w.lockSha256))&&str(w.kitSha256)&&HEX64.test(w.kitSha256));

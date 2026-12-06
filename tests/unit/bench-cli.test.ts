@@ -1,7 +1,7 @@
 // K07b: scripts/bench.mjs and scripts/record-bench.mjs as child processes (stdin is a pipe, never a TTY), on the simulated slave with the real clock. Kept few and short
 // (one torque case, KCF02); every other flow rule is tested through cli-flow.ts in bench-cli-flow.test.ts. Temp directories live under os.tmpdir().
 import {spawn,spawnSync} from 'node:child_process';
-import {cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -143,6 +143,18 @@ describe('refusals of bench.mjs',()=>{
   const other=join(d,'kit.json');writeFileSync(other,JSON.stringify(reseal(fixture<BenchKitV1>('kit-sim-v1.json'),k=>{Object.assign(k.simSlave!,{serials:['SIM-0007','SIM-0008']});})));
   const r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--case','KCF02','--out',fresh('conformance')],{BENCH_TEST_ARMING:'1'});
   expect(r.status,r.out).toBe(1);expect(r.out).toMatch(/BENCH_IDENTITY_CHANGED/);
+ },120_000);
+});
+
+// review cbc3b36b resume/result.json, through the CLI: the same kit document in other bytes does not continue a stored part, and nothing of the part changes
+describe('--from on another kit file (P6, review cbc3b36b)',()=>{
+ it('exit 1 BENCH_PROVENANCE_CHANGED naming kitSha256; no worker; the stored part byte-identical',()=>{
+  const out=fresh('conformance');
+  expect(cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--case','KCF02','--out',out],{BENCH_TEST_ARMING:'1'}).status).toBe(0);
+  const snap=()=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{try{return `${f}:${readFileSync(join(out,f),'base64')}`;}catch{return f;}}).join('\n'),before=snap();
+  const other=join(dir,`kit-other-bytes-${++n}.json`);writeFileSync(other,`${readFileSync(KIT,'utf8')}\n`);cpSync(join(FIXTURES,'sim-esi.summary.json'),join(dir,'sim-esi.summary.json'));
+  const r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
+  expect(r.status).toBe(1);expect(r.out).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*kitSha256/);expect(r.out).not.toMatch(/worker stopped/);expect(snap()).toBe(before);
  },120_000);
 });
 

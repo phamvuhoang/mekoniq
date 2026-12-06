@@ -38,11 +38,11 @@ afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 /** A kit file (beside a copy of fixtures/bytes), the spawn the CLI would use, and what the flow did: spawned roles, ops sent, printed lines.
  * `serials` makes the worker's scan report other drives (as on real hardware, where the serials are not in the kit: same kit digest); `kitDigest` makes its describe
  * report another kit; `closeFails` makes close() reject after the worker stopped; `lostAt` / `abortAt` act on the n-th bus step. */
-function rig(kit=KIT,o:{lockDigest?:{bus?:string|null;sensors?:string|null};source?:{sourceCommit:string|null;sourceDirty:boolean};serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
+function rig(kit=KIT,o:{describe?:{bus?:Record<string,unknown>;sensors?:Record<string,unknown>};kitBytes?:(text:string)=>string;lockDigest?:{bus?:string|null;sensors?:string|null};source?:{sourceCommit:string|null;sourceDirty:boolean};serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
  summary?:(s:{objects:{index:string}[]})=>void}={}){
  const d=fresh('rig');mkdirSync(d);cpSync(join(FIXTURES,'bytes'),join(d,'bytes'),{recursive:true});
  const kitPath=join(d,'kit.json'),workerPath=o.workerBytes?join(d,'kit-worker.json'):kitPath;
- writeFileSync(kitPath,JSON.stringify(kit));if(o.workerBytes)writeFileSync(workerPath,o.workerBytes(kit));
+ writeFileSync(kitPath,o.kitBytes?o.kitBytes(JSON.stringify(kit)):JSON.stringify(kit));if(o.workerBytes)writeFileSync(workerPath,o.workerBytes(kit));
  const kitSha256=createHash('sha256').update(readFileSync(kitPath)).digest('hex');   // what bench.mjs computes from the bytes it validated
  const summary=fixture<{objects:{index:string}[]}>('sim-esi.summary.json');o.summary?.(summary);writeFileSync(join(d,'sim-esi.summary.json'),JSON.stringify(summary));
  const calls:{role:string;readOnly:boolean}[]=[],ops:string[]=[],lines:string[]=[],ac=new AbortController();let steps=0;
@@ -62,6 +62,7 @@ function rig(kit=KIT,o:{lockDigest?:{bus?:string|null;sensors?:string|null};sour
      if(a.ok&&op==='describe'&&o.kitDigest)a.result={...a.result,kitDigest:o.kitDigest};
      if(a.ok&&op==='describe'&&o.kitSha256?.[role])a.result={...a.result,kitSha256:o.kitSha256[role]};
      if(a.ok&&op==='describe'&&o.lockDigest&&Object.hasOwn(o.lockDigest,role))a.result={...a.result,lockDigest:o.lockDigest[role]};
+     if(a.ok&&op==='describe'&&o.describe?.[role])a.result={...a.result,...o.describe[role]};
      return a;
     });
    }};
@@ -489,4 +490,40 @@ describe('lock, electrical design and per-object reads through the CLI flow (P7)
   expect(r.lines.join('\n')).toMatch(/KID02 not_run FIRMWARE_NOT_READ amr-1\/wheel-right \(BENCH_SDO_ABORT/);
   expect(r.lines.join('\n')).toMatch(/KID03 not_run OBJECT_NOT_READ amr-1\/wheel-right 6502:00 \(BENCH_SDO_ABORT/);
  },60_000);
+});
+
+// P6 --from (review cbc3b36b resume/result.json): a stored case is kept only on the identity it ran on. Before any worker: source, tree state, machine, the kit
+// bytes and the lock file against the part's provenance; after describe, before scan, configure and start: each role's worker (protocol, version, backend, Python,
+// pysoem, lock, kit bytes). A mismatch refuses and leaves every byte of the stored part as it was.
+describe('--from keeps a stored case only on the identity it ran on (P6, review cbc3b36b)',()=>{
+ const snap=(out:string)=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{const p=join(out,f);try{return `${f}:${readFileSync(p,'base64')}`;}catch{return f;}}).join('\n');
+ const stored=async()=>{const identity=await identityOf(),out=fresh('conformance'),first=rig();expect(await run(first.l,{identity,suite:'conformance',out,only:'KCF02'},first.io)).toBe(0);return {identity,out};};
+ it('the same kit document in other bytes (the review\'s case): BENCH_PROVENANCE_CHANGED before any worker, the part byte-identical',async()=>{
+  const {identity,out}=await stored(),before=snap(out),r=rig(KIT,{kitBytes:t=>`${t}\n`});
+  expect(r.l.kitSha256).not.toBe(rig().l.kitSha256);
+  expect(await run(r.l,{identity,suite:'conformance',out,from:'KCF03'},r.io)).toBe(1);
+  expect(r.calls).toEqual([]);expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*kitSha256/);expect(snap(out)).toBe(before);
+ },120_000);
+ it('a part whose recorded lock is not the lock file now: refused before any worker',async()=>{
+  const {identity,out}=await stored();
+  const f=join(out,'conformance.json'),x=JSON.parse(readFileSync(f,'utf8')) as {provenance:{workers:{lockSha256:string}[]}};
+  x.provenance.workers[0]!.lockSha256='0'.repeat(64);writeFileSync(f,JSON.stringify(x,null,1));await writeManifest(out);
+  const before=snap(out),r=rig();expect(await run(r.l,{identity,suite:'conformance',out,from:'KCF03'},r.io)).toBe(1);
+  expect(r.calls).toEqual([]);expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*lockSha256/);expect(snap(out)).toBe(before);
+ },120_000);
+ it.each([['version','9.9.9'],['python','3.0.0'],['pysoem','1.1.14'],['protocol','mekoniq-bench/2'],['backend','soem']] as const)('a bus worker that reports another %s: refused after describe, before scan, configure and start; the part byte-identical',async(field,value)=>{
+  const {identity,out}=await stored(),before=snap(out),r=rig(KIT,{describe:{bus:{[field]:value}}});
+  expect(await run(r.l,{identity,suite:'conformance',out,from:'KCF03'},r.io)).toBe(1);
+  expect(r.ops).toContain('bus:describe');for(const op of ['bus:scan','bus:configure','bus:start','bus:step'])expect(r.ops).not.toContain(op);
+  expect(r.lines.join('\n')).toMatch(new RegExp(`BENCH_PROVENANCE_CHANGED.*${field}`));expect(snap(out)).toBe(before);
+ },120_000);
+ it('the same identity: --from continues, the stored case is kept byte for byte with its provenance; the part assembles and verifies',async()=>{
+  const {identity,out}=await stored(),kcf02=snap(join(out,'cases/KCF02')),prov=JSON.parse(readFileSync(join(out,'conformance.json'),'utf8')).provenance as {workers:unknown[];sourceCommit:string};
+  const r=rig();expect(await run(r.l,{identity,suite:'conformance',out,from:'KCF03'},r.io)).toBe(0);
+  expect(snap(join(out,'cases/KCF02'))).toBe(kcf02);
+  const now=JSON.parse(readFileSync(join(out,'conformance.json'),'utf8')).provenance as typeof prov;
+  expect(now.workers).toEqual(prov.workers);expect(now.sourceCommit).toBe(prov.sourceCommit);
+  const rec=fresh('record');await assembleBenchRecord({identity,conformance:out},rec,{candidateId:'from',sourceCommit:'abc1234'});
+  expect(await verifyBenchRecord(rec)).toEqual({ok:true,issues:[]});
+ },180_000);
 });

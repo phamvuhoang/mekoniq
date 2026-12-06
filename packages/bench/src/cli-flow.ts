@@ -16,7 +16,7 @@ import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
 import {checkManifest,readJsonFile,readManifest,readTrace,sha256,writeManifest} from './evidence';
-import {partProvenance,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
+import {partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
 import type {BenchOp,BenchWorker} from './worker';
 
@@ -160,6 +160,14 @@ async function writePart(dir:string,kind:PartKind,data:Parameters<typeof writeBe
  log(`${kind} part written: ${dir}`);
  return error;
 }
+/** --from (review cbc3b36b): the workers now, role by role, must be the ones the stored cases ran on; else BENCH_PROVENANCE_CHANGED (thrown before scan). */
+function sameWorkers(was:PartProvenance['workers'],now:PartProvenance['workers']){
+ const diff:string[]=[];
+ if(was.map(w=>w.role).join()!==now.map(w=>w.role).join())diff.push(`roles ${was.map(w=>w.role).join()} in the part, ${now.map(w=>w.role).join()} now`);
+ for(const w of was){const n=now.find(x=>x.role===w.role);if(!n)continue;
+  for(const k of ['protocol','version','backend','python','pysoem','lockSha256','kitSha256'] as const)if(w[k]!==n[k])diff.push(`${w.role} ${k} ${String(w[k])} in the part, ${String(n[k])} now`);}
+ if(diff.length)throw refused('BENCH_PROVENANCE_CHANGED',`${diff.join('; ')}. Run a new part.`);
+}
 /** The describes of the workers that answered (a worker that never described did not run a case). */
 const workersRan=(ds:Record<string,unknown>[])=>ds.filter(d=>d.role!==undefined);
 const call=async(w:BenchWorker,op:BenchOp)=>{const a=await w.request(op,{},w.tick);if(!a.ok)throw refused(a.error!.code,a.error!.detail);return a.result!;};
@@ -234,7 +242,7 @@ export async function identityNotClean(dir:string,l:{kit:BenchKitV1;policy:Bench
 }
 /** One case session (run, sensors): spawn, describe (the kit the worker loaded), scan, the serials (run: those of the identity part), configure and start, the suite,
  * close, the part. A continuation (--from) refused before its first case leaves the stored part as it was. */
-async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];stored:CaseResult[];serials?:string;replace:boolean;registry:Registry},io:FlowIo):Promise<number>{
+async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];stored:CaseResult[];serials?:string;replace:boolean;registry:Registry;storedWorkers?:PartProvenance['workers']},io:FlowIo):Promise<number>{
  const torque=kind!=='sensors',ctx:RunContext={worker:undefined as unknown as BenchWorker,kit:l.kit,policy:l.policy,clock:io.clock,arming:torque?io.arming:{arm:async()=>false},
   prompter:io.prompter,abort:io.abort,torqueCases:o.cases.filter(c=>c.needsTorque).length,passed:new Set(o.stored.filter(r=>r.verdict.status==='tested').map(r=>r.caseId))};
  let bus:BenchWorker|undefined,sensors:BenchWorker|undefined,describe:Record<string,unknown>={},sensorsDescribe:Record<string,unknown>={},scan:Record<string,unknown>={slaves:[]},refusal:{code:string;detail:string}|null=null;
@@ -247,6 +255,7 @@ async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];s
   if(!torque)sensors=await io.spawn('sensors',true);
   describe=await describeOf(bus,l);
   if(sensors)sensorsDescribe=await describeOf(sensors,l);   // the sensors worker read the same bytes (P5)
+  if(o.storedWorkers)sameWorkers(o.storedWorkers,partProvenance({sourceCommit:null,sourceDirty:false},workersRan([describe,sensorsDescribe])).workers);   // before scan, configure, start
   const s=await startBenchSession(bus,[...new Set(o.cases.flatMap(c=>c.reads??[]))],{scanOnly:true});scan=s.scan;
   if(o.serials!==undefined&&serialsOf(s.scan.slaves as ScanSlave[])!==o.serials)throw refused('BENCH_IDENTITY_CHANGED',`serials on the bus now ${serialsOf(s.scan.slaves as ScanSlave[])}; in the identity part ${o.serials}`);
   await call(bus,'configure');await call(bus,'start');
@@ -282,17 +291,25 @@ export async function run(l:Loaded,o:{identity:string;suite:string;out:string;fr
  if(o.from&&hashJson(await readJsonFile(join(o.out,'session.json')).catch(()=>null))!==hashJson(l.session)){
   io.log(`REFUSED BENCH_SESSION_CHANGED: ${o.out}/session.json is not this --session file; --from continues only the session that ran the stored cases. Run a new part.`);return 1;}
  // P6: the stored cases ran on the source, tree state and machine the part keeps; a continuation on anything else is a new part
+ let storedWorkers:PartProvenance['workers']|undefined;
  if(o.from){
   const p=(await readJsonFile(join(o.out,`${o.suite}.json`)) as {provenance?:PartProvenance}).provenance,now=partProvenance(io.source(),[]);
   if(!p){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${o.out} has no provenance (written before P6); its source cannot be compared. Run a new part.`);return 1;}
-  const diff=(['sourceCommit','sourceDirty','machineSha256'] as const).filter(k=>p[k]!==now[k]);
-  if(diff.length){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${diff.map(k=>`${k} ${String(p[k])} in the part, ${String(now[k])} now`).join('; ')}. Run a new part.`);return 1;}
+  if(!provenanceOk(p)){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${o.out} has an incomplete provenance; it cannot be compared. Run a new part.`);return 1;}
+  const diff=(['sourceCommit','sourceDirty','machineSha256'] as const).filter(k=>p[k]!==now[k]).map(k=>`${k} ${String(p[k])} in the part, ${String(now[k])} now`);
+  // review cbc3b36b: the kit bytes and the lock are known before any worker; the rest of each worker's identity is compared after its describe (caseSession)
+  for(const w of p.workers){
+   if(w.kitSha256!==l.kitSha256)diff.push(`${w.role} kitSha256 ${w.kitSha256} in the part, ${l.kitSha256} now`);
+   if(w.lockSha256!==lockSha256())diff.push(`${w.role} lockSha256 ${String(w.lockSha256)} in the part, ${String(lockSha256())} now`);
+  }
+  if(diff.length){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${diff.join('; ')}. Run a new part.`);return 1;}
+  storedWorkers=p.workers;
  }
  if(stored.serials!==id.serials){io.log(`REFUSED BENCH_IDENTITY_CHANGED: serials in the stored part ${stored.serials}; in the identity part ${id.serials}. Run a new part.`);return 1;}
  const all=suiteOf(o.suite,cases),earlier=o.from?all.slice(0,all.indexOf(list[0]!)):[];
  const missing=earlier.filter(c=>stored.results.find(r=>r.caseId===c.id)?.verdict.status!=='tested');
  if(missing.length){io.log(`REFUSED FROM_EARLIER_NOT_TESTED: ${missing.map(c=>c.id).join(', ')} not tested in ${o.out}`);return 1;}
- return caseSession(o.suite,l,{out:o.out,cases:list,stored:stored.results,serials:id.serials,replace:!!o.from,registry:cases},io);
+ return caseSession(o.suite,l,{out:o.out,cases:list,stored:stored.results,serials:id.serials,replace:!!o.from,registry:cases,storedWorkers},io);
 }
 /** `sensors`: the sensors worker read-only, an arming that always refuses (the torque gate of runCase lets no enable leave), the sensor cases. */
 export const sensors=(l:Loaded,o:{out:string;only?:string},io:FlowIo,cases:Registry=BENCH_CASES)=>caseSession('sensors',l,{out:o.out,cases:casesOf('sensors',o,cases),stored:[],replace:false,registry:cases},io);
