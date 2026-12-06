@@ -4201,7 +4201,7 @@ export interface ArmCellTcp {
   quaternionXyzw: number[];
 }
 /**
- * A pick or place station, its TCP in the map frame. A pick backs off along the tool z by approachM and lifts by liftM; a place approaches and retreats straight up by approachM.
+ * A pick or place station, its TCP in the map frame. Approach and retreat back off along the tool z by approachM; a pick then lifts straight up by liftM.
  *
  * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
  * via the `definition` "ArmCellStation".

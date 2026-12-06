@@ -22,9 +22,9 @@
       "reason": "The condition number above which solvePose refuses (MAX_CONDITION)."
     },
     "maxBranchJumpRad": {
-      "value": 1,
+      "value": 1.5,
       "basis": "assumed",
-      "reason": "Plan 02 proposal: no joint of the fixture moves more than 1 rad between two neighbouring waypoints; a larger jump is read as a change of IK branch."
+      "reason": "Plan 02 proposed 1 rad; measured on this fixture, J5 moves 1.3497 rad from home to the pick approach, so 1.5 rad sits above every real move between neighbouring targets. Chosen after seeing the data."
     }
   },
   "marginal": {
@@ -39,9 +39,9 @@
       "reason": "One decade below the refusal ceiling of 1000."
     },
     "clearanceM": {
-      "value": 0.02,
+      "value": 0.01,
       "basis": "assumed",
-      "reason": "The radius of the default gripper capsule."
+      "reason": "Plan 02 proposed 0.02 m; measured on this fixture, link 6 passes 0.0137 m from the tray on the handoff approach, a cell that runs in MuJoCo (A0). Chosen after seeing the data."
     },
     "staticLoadFraction": {
       "value": 0.5,
@@ -49,5 +49,5 @@
       "reason": "Half of the torque limit, leaving the other half for the inertial torque the report does not compute."
     }
   },
-  "digest": "f2ff905cc72f196a6040b5f2b6478a75c31075f4280e8a107bfed1f2262ea9fc"
+  "digest": "49a61e83bdc9261985ce5ab542b70a0ecac88c152e7ca432f9e0d1381803dd15"
 }

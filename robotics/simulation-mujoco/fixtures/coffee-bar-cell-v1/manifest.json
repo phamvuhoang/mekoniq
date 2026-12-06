@@ -19,8 +19,8 @@
     },
     {
       "path": "arm-feasibility-policy-v1.json",
-      "sha256": "3f43c8b32e6c2d32f9f4273d6d53a9e375ec338021f7a48645d0e5d2914f4f5e",
-      "bytes": 1694
+      "sha256": "82dab65a1cdd49579db4838aef77f90a539f4c606f6fb46518f7824e998109c2",
+      "bytes": 1881
     },
     {
       "path": "layout.json",

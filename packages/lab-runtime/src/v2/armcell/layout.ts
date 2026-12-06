@@ -100,7 +100,7 @@ const shifted=(p:Pose,d:readonly number[]):Pose=>({position:p.position.map((v,i)
 const weak=(path:string,basis:Basis)=>basis==='assumed'||basis==='nominal'?[{path,basis}]:[];
 
 /** `sequence` thành dãy đích: trạm gắp ra approach → station(grip) → lift; trạm đặt ra approach → station(release) → retreat; `held` đúng từ sau grip tới release.
- * A pick backs off along the tool z by approachM and lifts straight up by liftM; a place approaches and retreats straight up by approachM (the fixture's placeApproach, both ways). */
+ * Approach and retreat back off along the tool z by approachM (arm-cell-v1's pickApproach and placeApproach); a pick then lifts straight up by liftM. */
 export function expandSequence(layout:ArmCellLayoutV1,handoff:HandoffInterfaceV1):CellTarget[]{
  void handoff;const out:CellTarget[]=[],arm=weak('/arm',layout.arm.basis),payload=weak('/payload',layout.payload.basis);let held=false;
  const push=(t:Omit<CellTarget,'held'|'dependsOn'>,deps:CellTarget['dependsOn'])=>{out.push({...t,held,dependsOn:[...arm,...deps,...held?payload:[]]});};
@@ -110,9 +110,9 @@ export function expandSequence(layout:ArmCellLayoutV1,handoff:HandoffInterfaceV1
   if(vi>=0){const v=layout.via[vi]!;push({id:`${n}/${v.id}`,stationId:null,kind:'via',pose:toBase(layout,{position:v.tcp.position as Vec3,quaternionXyzw:v.tcp.quaternionXyzw as Quat}),homeQ:null,action:null},weak(`/via/${vi}`,v.basis));return;}
   const si=layout.stations.findIndex(s=>s.id===item),s=layout.stations[si]!,deps=[...weak(`/stations/${si}`,s.basis),...isHandoff(s)?weak(`/stations/${si}/mount`,s.mount.basis):[]];
   const at=stationInMap(s),t=(kind:CellTarget['kind'],p:Pose,action:CellTarget['action']=null)=>push({id:`${n}/${s.id}${kind==='station'?'':`/${kind}`}`,stationId:s.id,kind,pose:toBase(layout,p),homeQ:null,action},deps);
-  if(s.role==='pick'){
-   t('approach',shifted(at,qrotate(at.quaternionXyzw,[0,0,-s.approachM]))),t('station',at,'grip');held=true;t('lift',shifted(at,[0,0,(s as ArmCellStation).liftM!]));
-  }else{const up=shifted(at,[0,0,s.approachM]);t('approach',up);t('station',at,'release');held=false;t('retreat',up);}
+  const back=shifted(at,qrotate(at.quaternionXyzw,[0,0,-s.approachM]));
+  if(s.role==='pick'){t('approach',back);t('station',at,'grip');held=true;t('lift',shifted(at,[0,0,(s as ArmCellStation).liftM!]));}
+  else{t('approach',back);t('station',at,'release');held=false;t('retreat',back);}
  });
  return out;
 }

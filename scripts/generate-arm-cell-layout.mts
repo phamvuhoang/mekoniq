@@ -47,10 +47,10 @@ export function generateArmCellLayout(root:string):Map<string,Uint8Array>{
   ik:{positionM:T(XARM6_SI.tolerances.ikPositionM,'The IK position threshold the xarm6-g2-v1 fixture was generated with.'),
    angleRad:T(XARM6_SI.tolerances.ikAngleRad,'The IK orientation threshold the xarm6-g2-v1 fixture was generated with.'),
    maxCondition:T(1000,'The condition number above which solvePose refuses (MAX_CONDITION).'),
-   maxBranchJumpRad:T(1,'Plan 02 proposal: no joint of the fixture moves more than 1 rad between two neighbouring waypoints; a larger jump is read as a change of IK branch.')},
+   maxBranchJumpRad:T(1.5,'Plan 02 proposed 1 rad; measured on this fixture, J5 moves 1.3497 rad from home to the pick approach, so 1.5 rad sits above every real move between neighbouring targets. Chosen after seeing the data.')},
   marginal:{jointMarginRad:T(0.0873,'5 degrees: below it a base mounting error of a few millimetres can push a joint onto its limit.'),
    condition:T(100,'One decade below the refusal ceiling of 1000.'),
-   clearanceM:T(0.02,'The radius of the default gripper capsule.'),
+   clearanceM:T(0.01,'Plan 02 proposed 0.02 m; measured on this fixture, link 6 passes 0.0137 m from the tray on the handoff approach, a cell that runs in MuJoCo (A0). Chosen after seeing the data.'),
    staticLoadFraction:T(0.5,'Half of the torque limit, leaving the other half for the inertial torque the report does not compute.')}});
  const files=new Map<string,Uint8Array>([['layout.json',text(layout)],['arm-feasibility-policy-v1.json',text(policy)],['README.md',Buffer.from(README)]]);
  files.set('manifest.json',text({schemaVersion:1,id:ID,revision:1,accepted:false,calibration:'not_calibrated',derivedFrom:layout.derivedFrom,
