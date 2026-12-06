@@ -1,6 +1,6 @@
 # Record tuyến A1: source `8da6b3fb`, Lab `958cb321` (06/12/2026)
 
-Record tuyến `--track arm --stage a1` của fixture `coffee-bar-cell-v1` và chính sách `coffee-bar-cell-policy` (khoảng hở 20 mm, ngưỡng IK 1 rad, ngưỡng chu kỳ 0,15). Record được ghi theo lệnh của người dùng, làm **mốc trước khi đo** khay, pose bàn giao và đường bao link 6. `accepted:false`. Record tuyến không bao giờ được ký. Trạng thái và danh sách số đo cần lấy: [status-a1.md](../../arm-track/status-a1.md).
+Record tuyến `--track arm --stage a1` của fixture `coffee-bar-cell-v1` và chính sách `coffee-bar-cell-policy` (khoảng hở 20 mm, ngưỡng IK 1 rad, ngưỡng chu kỳ 0,15). Record được ghi theo lệnh của người dùng, làm **mốc trước khi đo** khay, pose bàn giao và đường bao link 6. `accepted:false`. Record tuyến không bao giờ được ký. Trạng thái và danh sách số đo cần lấy: [status-a1.md](../../../arm-track/status-a1.md).
 
 Record nằm ngoài Git. Thư mục này chỉ là chỉ mục.
 
