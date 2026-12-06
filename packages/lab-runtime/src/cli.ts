@@ -67,7 +67,8 @@ if(args.includes('--help')){
  if(irsimOn&&portable?.unavailable)console.error(`IR-SIM provider unavailable: ${portable.catalog.backends.find(b=>b.id==='irsim_2d')?.reason}`);
  const v2=portable?{...legacy,...portable.worldExperiments?{worldExperiments:true}:{},catalog:portable.catalog,enabledBackends:[...legacy.enabledBackends,...portable.enabledBackends],simulationFactory:portable.simulationFactory,...portable.readinessChecks?{portableChecks:portable.readinessChecks}:{},...portable.driveFaultContext?{driveFaultContext:portable.driveFaultContext}:{},benchInfo:portable.benchInfo,...portable.benchCatalog?{benchCatalog:portable.benchCatalog}:{},...portable.modelMaturity?{modelMaturity:portable.modelMaturity,calibrationConfigDigests:portable.calibrationConfigDigests}:{}}:legacy;
  // a mock arm task (ARM-PP01) reads arm-cell-v1 from the MuJoCo worker root, flag or not: the same --mujoco-worker the MuJoCo provider uses
- return {...v2,armTaskWorkerRoot:mujocoRoot,...engineering?{engineering}:{}};}});
+ // A1 (P13): the arm cell feasibility route reads the arm model, arm-cell-v1 and the policy fixture from the named worker root; no engine, no MEKONIQ_LAB_MUJOCO
+ return {...v2,armTaskWorkerRoot:mujocoRoot,...mujocoFlags.workerRoot?{armCell:{workerRoot:mujocoFlags.workerRoot}}:{},...engineering?{engineering}:{}};}});
  const close=()=>{void gateway.close().then(()=>process.exit(0),e=>{console.error(`Lab gateway close failed: ${e instanceof Error?e.message:String(e)}`);process.exit(1);});};
  // before the banner: whoever reads it may send a stop signal at once, and without a handler that kills the process with the gateway open
  process.once('SIGINT',close);process.once('SIGTERM',close);

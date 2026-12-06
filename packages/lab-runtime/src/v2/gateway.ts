@@ -18,6 +18,9 @@ import {offeredScenarios,requirementsByBackendSet,resolveBackends,scenarioGroups
 import {createArmTaskRun} from './armtask/runner';
 import {readArmCellFixture} from './armtask/fixture';
 import {admitArmTaskProject} from './armtask/admission';
+import type {ArmTaskReportV1} from './armtask/report';
+import {admitArmCellLayout,ARM_CELL_CAPABILITY,ARM_CELL_LIMITS,readArmCellContext,sealArmCellLayout} from './armcell/layout';
+import {buildFeasibilityReport} from './armcell/report';
 import {REPO_ROOT} from './algorithm/checker';
 import {scenarioRegistry} from './scenario-registry';
 import {createScenarioRun,type ScenarioRun,type RunManifestInput,type RunProviders} from './scenario-runner';
@@ -69,6 +72,8 @@ export interface V2Deps {
  driveFaultContext?:import('./control/fault-context').DriveFaultContextOf;
  /** The MuJoCo worker root whose fixtures hold arm-cell-v1 (the launcher's --mujoco-worker or its default): a mock arm task reads its cell there, since an exported runtime has no source tree. Absent: the source checkout's. */
  armTaskWorkerRoot?:string;
+ /** Present when the launcher named a MuJoCo worker root whose arm model, arm-cell-v1 and coffee-bar-cell-v1 policy read (P13): arm_cell_feasibility_v1 and its route need no engine. */
+ armCell?:{workerRoot:string};
 }
 const COOKIE='mekoniq_lab_session_v2';
 // Local demo pairing may only drive simulations and read-only shadow; hil/live belong to native provisioning.
@@ -88,6 +93,8 @@ export function createV2Gateway(deps:V2Deps){
  // a mock arm task reads arm-cell-v1 from this root (the runner's own default when the launcher names none); read once, so health and readiness refuse ARM-PP01 with a code wherever it is missing
  const armCell=(()=>{try{return readArmCellFixture(deps.armTaskWorkerRoot??join(REPO_ROOT,'robotics/simulation-mujoco'));}catch{return null;}})();
  const armTask={fixtureReasons:armCell?[]:['ARM_CELL_FIXTURE_UNAVAILABLE'],admit:(project:unknown)=>{try{admitArmTaskProject(project,armCell!);return [];}catch(e){return [leadingCode(e)];}}};
+ // A1: read once; a root that does not read leaves the capability off and the route answers 501
+ const armCellContext=(()=>{if(!deps.armCell)return null;try{return readArmCellContext(deps.armCell.workerRoot);}catch{return null;}})();
  const sessions=new Map<string,{publicId:string;csrf:string;expiresAt:number}>();
  // Runs are owned by the v2 pairing session that created them; another session sees 404, exactly as for an unknown id.
  const replayReads=new Set<{abort:AbortController;response:ServerResponse;done:Promise<void>}>();let replayReadBytes=0;
@@ -162,7 +169,7 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
     // the arm plant needs no engineering bundle: its scene is built from the run's project
     ...enabled.has('webots_arm')&&catalog.backends.some(b=>b.id==='webots_arm'&&b.installed&&b.reachable)?['sim3d_arm_v1']:[],
     ...deps.engineering&&enabled.has('mujoco_3d')&&catalog.backends.some(b=>b.id==='mujoco_3d'&&b.installed&&b.reachable)?['sim3d_mujoco_mobile_v1','sim3d_payload_experiments_v1']:[],
-    ...enabled.has('mujoco_arm')&&catalog.backends.some(b=>b.id==='mujoco_arm'&&b.installed&&b.reachable)?['sim3d_arm_contact_v1']:[]],
+    ...enabled.has('mujoco_arm')&&catalog.backends.some(b=>b.id==='mujoco_arm'&&b.installed&&b.reachable)?['sim3d_arm_contact_v1']:[],...armCellContext?[ARM_CELL_CAPABILITY]:[]],
   });
   if(method==='POST'&&!origin)return deny(response,403,'ORIGIN_REQUIRED',[]);
   if(method==='POST'&&sub==='/sessions'){
@@ -191,6 +198,27 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
   if(!session||deps.now()>=session.expiresAt)return deny(response,401,'SESSION_REQUIRED',[]);
   // a bearer session is never attached by the browser on its own, so it carries no CSRF risk
   const csrfValid=()=>bearer||deps.same(String(request.headers['x-csrf-token']??''),session.csrf);
+  // A1: the feasibility report of an arm cell layout (pure, no engine); the policy is the server's fixture, the simulated run one this session may read
+  if(sub==='/arm-cell/feasibility'){
+   if(method!=='POST')return deny(response,405,'METHOD_NOT_ALLOWED',[]);
+   if(!csrfValid())return deny(response,403,'CSRF_INVALID',[]);
+   if(!armCellContext)return deny(response,501,'ARM_CELL_UNAVAILABLE',[]);
+   const body=await deps.readBody(request,ARM_CELL_LIMITS.bytes),extra=Object.keys(body).filter(k=>!['layout','simulatedRunId'].includes(k));
+   if(extra.length||!body.layout||typeof body.layout!=='object'||Array.isArray(body.layout)||body.simulatedRunId!==undefined&&typeof body.simulatedRunId!=='string'){
+    const issues=extra.map(k=>({path:'',code:classifyField(k),message:`Property "${k}" is not allowed`}));return deny(response,400,'INVALID_ARM_CELL_REQUEST',codesOf(issues),issues);}
+   const raw=body.layout as Record<string,unknown>,doc='digest' in raw?raw:sealArmCellLayout(raw as never);
+   const admitted=admitArmCellLayout(doc,armCellContext);
+   if(!admitted.ok)return deps.send(response,422,{error:'ARM_CELL_REFUSED',reasonCodes:[...new Set(admitted.problems.map(p=>p.code))],problems:admitted.problems});
+   let simulated;
+   if(body.simulatedRunId!==undefined){
+    const e=runs.get(body.simulatedRunId as string);if(!e||!readable(e,sessionId))return deny(response,404,'RUN_NOT_FOUND',[]);
+    const armTask=(await e.run.report() as RunReport&{armTask?:ArmTaskReportV1}).armTask;
+    if(!armTask)return deny(response,409,'SIMULATED_RUN_MISMATCH',['SIMULATED_RUN_MISMATCH']);
+    simulated={report:armTask,sha256:createHash('sha256').update(JSON.stringify(armTask)).digest('hex')};
+   }
+   try{return send(response,200,{layout:admitted.layout,report:buildFeasibilityReport({layout:admitted.layout,...armCellContext,...simulated?{simulated}:{}})});}
+   catch(e){const code=leadingCode(e);if(code==='SIMULATED_RUN_MISMATCH')return deny(response,409,code,[code]);throw e;}
+  }
   // R6: venue admission (pure: issues and the projected world) and the readiness report of a compiled venue bundle, with the fleet comparison of two (or four) runs this session may read
   const venueRoute=/^\/venue\/(admit|report)$/.exec(sub);
   if(venueRoute){

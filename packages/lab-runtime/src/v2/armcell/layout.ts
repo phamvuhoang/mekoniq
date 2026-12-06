@@ -8,7 +8,8 @@ import {qmul,qrotate,quaternionFromYaw,type Quat,type Vec3} from '../frames';
 import type {ArmGeometry} from '../models/arm-collision';
 import {XARM6_SI,type ArmModelSI,type IkTarget} from '../models/arm-kinematics';
 import {readArmInertialModel,type ArmInertialModel} from '../models/arm-statics';
-import {documentDigest,sealDocument,validateArmCellLayoutShape} from '../navigation2d/contracts';
+import {documentDigest,sealDocument,validateArmCellLayoutShape,validateFeasibilityPolicyShape} from '../navigation2d/contracts';
+import {readArmCellFixture} from '../armtask/fixture';
 import {readXArmFixture} from '../simulation3d/arm-cell-scene';
 import type {HandoffInterfaceV1} from '../simulation3d/handoff-interface';
 import {mujocoProgramSet} from '../simulation3d/mujoco-arm-ports';
@@ -123,4 +124,18 @@ export function toleranceCorners(layout:ArmCellLayoutV1,stationId:string,handoff
  if(!isHandoff(s))return [0,1,2,3,4,5,6,7].map(k=>toBase(layout,shifted(stationInMap(s),s.toleranceM.map((t,i)=>sign(k,i)*t))));
  const c=handoff.receiver.centerToleranceM,t=handoff.receiver.topHeightToleranceM;
  return [0,1,2,3,4,5,6,7].map(k=>{const z=sign(k,0)*t,e=sign(k,1)*c;return toBase(layout,stationInMap(s,k>>2&1?[0,e,z]:[e,0,z]));});
+}
+
+export const ARM_CELL_CAPABILITY='arm_cell_feasibility_v1';
+/** The server's policy fixture, next to the layout fixture it was proposed for. */
+export const ARM_CELL_POLICY_FIXTURE='fixtures/coffee-bar-cell-v1/arm-feasibility-policy-v1.json';
+/** ARM_FEASIBILITY_POLICY_INVALID: shape (by path) or a digest that is not the hash of the document. */
+export function admitFeasibilityPolicy(doc:unknown):ArmFeasibilityPolicyV1{
+ const shape=validateFeasibilityPolicyShape(doc);if(shape.length)throw new Error(`ARM_FEASIBILITY_POLICY_INVALID: ${shape.map(i=>`${i.path} ${i.code}`).join('; ')}`);
+ const p=doc as ArmFeasibilityPolicyV1;if(documentDigest(p,'digest')!==p.digest)throw new Error('ARM_FEASIBILITY_POLICY_INVALID: /digest is not the hash of the document');
+ return p;
+}
+/** What the route and the CLI analyse against, read from one MuJoCo worker root: the arm model, the handoff interface of arm-cell-v1 and the policy fixture. Throws when any is unreadable. */
+export function readArmCellContext(workerRoot:string):{model:ArmAnalysisModel;handoff:HandoffInterfaceV1;policy:ArmFeasibilityPolicyV1}{
+ return {model:readArmAnalysisModel(workerRoot),handoff:readArmCellFixture(workerRoot).handoff,policy:admitFeasibilityPolicy(JSON.parse(readFileSync(join(workerRoot,ARM_CELL_POLICY_FIXTURE),'utf8')))};
 }

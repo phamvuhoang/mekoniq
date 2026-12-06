@@ -4,6 +4,12 @@
 //       three-sided kinematic and dynamic oracle on the compiler output: 0 pass, 1 mismatch or mutated, 2 blocked (needs .venv-armkin: node scripts/bootstrap-portable-simulation.mjs armkin)
 //   node scripts/lab-arm.mjs verify --oracle DIR
 //       is the output a pass about the bytes of this tree? 0 yes, 1 ORACLE_SCHEMA_INVALID | ORACLE_NOT_PASS | ORACLE_STALE <field>, 2 blocked (recompiling needs .venv-mujoco)
+//   node scripts/lab-arm.mjs check --layout FILE
+//       admission of an arm cell layout: 0 admitted, 2 refused (one `CODE path` line per problem)
+//   node scripts/lab-arm.mjs feasibility --layout FILE [--policy FILE] [--simulated-report FILE] --out DIR
+//       the feasibility report (report.json, inputs/): 0 every station reachable, 1 a station is not, 2 refused. A layout without a digest is sealed first, as the route does.
+//   node scripts/lab-arm.mjs verify --report DIR
+//       rebuild report.json from inputs/: 0 same bytes, 1 REGENERATION_MISMATCH
 import {spawnSync} from 'node:child_process';
 import {existsSync,readFileSync} from 'node:fs';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
@@ -13,9 +19,9 @@ import {isDeepStrictEqual} from 'node:util';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const usage=(m)=>{console.error(`${m}\nusage: lab-arm.mjs oracle --out DIR [--mutate armature|axis|payload] | verify --oracle DIR`);process.exit(2);};
+const usage=(m)=>{console.error(`${m}\nusage: lab-arm.mjs oracle --out DIR [--mutate armature|axis|payload] | verify --oracle DIR | check --layout FILE | feasibility --layout FILE [--policy FILE] [--simulated-report FILE] --out DIR | verify --report DIR`);process.exit(2);};
 const blocked=(code,detail)=>{console.log(JSON.stringify({status:'blocked',code,...detail?{detail}:{}}));process.exit(2);};
-const OPTIONS={oracle:['--out','--mutate'],verify:['--oracle']};
+const OPTIONS={oracle:['--out','--mutate'],verify:['--oracle','--report'],check:['--layout'],feasibility:['--layout','--policy','--simulated-report','--out']};
 const [command,...args]=process.argv.slice(2),o={};
 if(!Object.hasOwn(OPTIONS,command??''))usage(`UNKNOWN_COMMAND:${command??''}`);
 for(let i=0;i<args.length;i+=2){
@@ -26,6 +32,10 @@ for(let i=0;i<args.length;i+=2){
 const workerRoot=join(root,'robotics/simulation-mujoco'),tool=join(root,'robotics/arm-analysis');
 // loaded only when needed: the blocked answers need nothing installed
 const writeInput=async(dir)=>{const {tsImport}=await import('tsx/esm/api');const {writeOracleInput}=await tsImport(join(root,'packages/lab-runtime/src/v2/armcell/oracle-input.ts'),import.meta.url);return writeOracleInput(workerRoot,dir);};
+if(['check','feasibility'].includes(command)||command==='verify'&&o.report){
+ // every crash is 2, as lab-manufacturing.mjs: a broken tool never reads as a station that is not reachable
+ try{process.exit(await cell());}catch(e){console.log(JSON.stringify({status:'refused',code:/^[A-Z][A-Z0-9_]*/.exec(String(e?.message??e))?.[0]??'CRASHED',detail:String(e?.message??e)}));process.exit(2);}
+}
 if(command==='verify'){
  if(!o.oracle)usage('ORACLE_REQUIRED');
  const refuse=(...lines)=>{for(const l of lines)console.log(l);process.exit(1);};
@@ -69,3 +79,31 @@ await writeFile(input,JSON.stringify(await writeInput(out)));
 // -B: the tool imports mujoco_worker from a portable tool root, which must never get a __pycache__
 const r=spawnSync(python,['-B','-E','-s','-m','arm_analysis','oracle','--input',input,'--out',result,...o.mutate?['--mutate',o.mutate]:[]],{cwd:tool,stdio:'inherit',timeout:240_000});
 process.exit(r.status??2);
+
+async function cell(){
+ const {tsImport}=await import('tsx/esm/api'),ts=(p)=>tsImport(join(root,'packages/lab-runtime/src/v2/armcell',p),import.meta.url);
+ const L=await ts('layout.ts'),R=await ts('report.ts'),ctx=L.readArmCellContext(workerRoot),text=(v)=>JSON.stringify(v,null,2)+'\n';
+ const refuse=(problems)=>{for(const p of problems)console.log(`${p.code} ${p.path}`);return 2;};
+ const layoutOf=(file)=>{const parsed=L.parseArmCellLayout(readFileSync(resolve(file)));if(!parsed.ok)return parsed;
+  const v=parsed.value,doc=v&&typeof v==='object'&&!Array.isArray(v)&&!('digest' in v)?L.sealArmCellLayout(v):v;return L.admitArmCellLayout(doc,ctx);};
+ const build=(layout,policy,simBytes)=>R.buildFeasibilityReport({layout,policy,model:ctx.model,handoff:ctx.handoff,
+  ...simBytes?{simulated:{report:JSON.parse(simBytes.toString('utf8')),sha256:createHash('sha256').update(simBytes).digest('hex')}}:{}});
+ const exit=(report)=>report.stations.every(s=>s.verdict==='reachable')?0:1;
+ if(command==='check'){if(!o.layout)usage('LAYOUT_REQUIRED');const a=layoutOf(o.layout);if(!a.ok)return refuse(a.problems);console.log(JSON.stringify({status:'admitted',digest:a.layout.digest}));return 0;}
+ if(command==='feasibility'){
+  if(!o.layout||!o.out)usage(o.layout?'OUT_REQUIRED':'LAYOUT_REQUIRED');
+  const out=resolve(o.out);if(existsSync(out)&&(await import('node:fs')).readdirSync(out).length)throw new Error(`OUT_NOT_EMPTY: ${out}`);
+  const a=layoutOf(o.layout);if(!a.ok)return refuse(a.problems);
+  const policy=o.policy?L.admitFeasibilityPolicy(JSON.parse(readFileSync(resolve(o.policy),'utf8'))):ctx.policy,sim=o['simulated-report']?readFileSync(resolve(o['simulated-report'])):null;
+  const report=build(a.layout,policy,sim);
+  await mkdir(join(out,'inputs'),{recursive:true});
+  await writeFile(join(out,'inputs/layout.json'),text(a.layout));await writeFile(join(out,'inputs/policy.json'),text(policy));if(sim)await writeFile(join(out,'inputs/simulated-report.json'),sim);
+  await writeFile(join(out,'report.json'),text(report));
+  console.log(JSON.stringify({status:'written',out,stations:report.stations.map(s=>({stationId:s.stationId,verdict:s.verdict})),cycleTicks:report.cycle.ticks,comparison:report.comparison}));
+  return exit(report);
+ }
+ const dir=resolve(o.report),inp=(p)=>join(dir,'inputs',p),a=L.admitArmCellLayout(JSON.parse(readFileSync(inp('layout.json'),'utf8')),ctx);if(!a.ok)return refuse(a.problems);
+ const again=text(build(a.layout,L.admitFeasibilityPolicy(JSON.parse(readFileSync(inp('policy.json'),'utf8'))),existsSync(inp('simulated-report.json'))?readFileSync(inp('simulated-report.json')):null));
+ if(again!==readFileSync(join(dir,'report.json'),'utf8')){console.log('REGENERATION_MISMATCH report.json');return 1;}
+ console.log(JSON.stringify({status:'pass'}));return 0;
+}
