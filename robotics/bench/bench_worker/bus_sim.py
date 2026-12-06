@@ -75,6 +75,7 @@ class SimBus:
         self.events = sorted(cfg["events"], key=lambda e: e["atCycle"])
         self.al_state, self.al_status = "INIT", 0
         self.cycle_ms, self.cycle, self.lost, self.logic, self.power, self.silent_ms = None, 0, 0, True, cfg["motorPower"], 0.0
+        self.closed = False
 
     # ---- mailbox ----
     def _load_map(self, s, idx, objs):
@@ -230,6 +231,8 @@ class SimBus:
                 "torqueRaw": 0 if "6077:00" in tx else None, "errorCode": s.error, "wkcOk": ok}
 
     def exchange(self, outputs):
+        if self.closed:
+            raise RuntimeError("exchange after close: no cycle may follow the session's stop")
         while self.events and self.events[0]["atCycle"] <= self.cycle:
             self._event(self.events.pop(0))
         self.cycle += 1
@@ -260,5 +263,6 @@ class SimBus:
                 "slaves": [{k: v for k, v in self._inputs(s, False).items() if k in ("statusword", "errorCode", "positionRaw", "velocityRaw")} for s in self.slaves]}
 
     def close(self):
+        self.closed = True
         if self.al_state == "OP":
             self.al_state = "SAFE-OP"

@@ -73,7 +73,13 @@ def main(argv=None):
         return serve(SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only), args.session_id)
     from .bus_sim import SimBus
     from .session import BenchSession
-    return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only), args.session_id)
+    return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only, free_run=True, on_event=_event_line), args.session_id)
+
+
+def _event_line(event):
+    """A free-run event (commandTimeout, freeRunIdle, freeRunError) as one stderr line; the last line stays {"event":"stopped",...} (serve writes it after stop)."""
+    sys.stderr.write(json.dumps(event, separators=(",", ":")) + "\n")
+    sys.stderr.flush()
 
 
 if __name__ == "__main__":

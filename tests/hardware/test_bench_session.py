@@ -5,6 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'robotics' / 'bench
 
 import json
 import subprocess
+import threading
+import time
 
 import pytest
 
@@ -26,16 +28,19 @@ def kit(name="kit-sim-v1.json", **sim):
 
 
 class Rig:
-    def __init__(self, k=None, read_only=False, upto="start"):
+    def __init__(self, k=None, read_only=False, upto="start", **session):
         self.kit = k or kit()
         self.bus = SimBus(self.kit)
-        self.s = BenchSession(self.kit, self.bus, read_only=read_only)
+        self.clock = session.get("clock")
+        self.s = BenchSession(self.kit, self.bus, read_only=read_only, **session)
         self.seq = 0
         ops = ("open", "scan", "configure", "start")
         for op in ops[: ops.index(upto) + 1] if upto else ():
             self.do(op)
 
     def do(self, op, payload=None):
+        if op == "step" and isinstance(self.clock, FakeClock):
+            self.clock.t += TICK_NS                          # the sender's 20 ms grid
         return self.s.handle(op, payload or {}, self.s.tick)
 
     def cmds(self, target=0.0, enable=True, fresh=True, **over):
@@ -55,6 +60,18 @@ class Rig:
 
     def enable(self):
         return self.until(lambda r: states(r) == ["enabled"] * 2)
+
+
+TICK_NS = 20_000_000
+
+
+class FakeClock:
+    """A monotonic clock the test moves (ns)."""
+    def __init__(self, t=10**12):
+        self.t = t
+
+    def __call__(self):
+        return self.t
 
 
 def coasted(r):
@@ -784,3 +801,223 @@ def test_a_session_without_motor_power_never_enables_and_latches_at_the_timeout(
     for _ in range(20):
         res = r.step(target=0.0)
         assert "enabled" not in states(res) and not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+
+
+# ---- P1 (plan 02): the stop logic runs on the bus cycle, not on `step` ---------------------------------------------------------------------------------------------
+# A sender that goes silent (TS hung: Ctrl-Z, debugger, long GC) must not leave enable and the last target on the bus. The deadline is the spec's "no new seq in
+# watchdogTicks ticks" on the 20 ms command grid, counted on the worker's monotonic clock; the free-run cycles use the same per-cycle decision and stop sequence.
+DEADLINE_NS = 5 * TICK_NS   # kit-sim-v1: watchdogTicks 5
+
+
+def cws(row):
+    return [a["controlword"] for a in row["axes"]]
+
+
+def at_speed(r, target=2.0, ticks=10):
+    r.until(lambda x: states(x) == ["enabled"] * 2, target=target)
+    for _ in range(ticks):
+        res = r.step(target=target)
+    assert all(abs(f["velocityRadS"]) > 0.75 * target for f in res["feedback"])
+    return res
+
+
+def drain(r, clock, n=500):
+    """Free-run cycles on the controlled clock, one per cycleMs, until the loop has nothing left to stop."""
+    rows = []
+    for _ in range(n):
+        clock.t += 4_000_000
+        row = r.s.poll()
+        if row is None:
+            return rows
+        rows.append(row)
+    raise AssertionError("the free-run loop never went idle")
+
+
+def test_free_run_deadline_is_watchdog_ticks_of_20_ms_after_the_last_new_seq_on_the_monotonic_clock():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    last = c.t
+    assert r.s.deadline_ns == DEADLINE_NS and r.s.fresh_ns == [last, last]
+    c.t = last + DEADLINE_NS
+    assert r.s.poll() is None and r.s.latched == [None, None]     # at the deadline: not yet (the channel's rule is `since > deadline`, so is this one)
+    c.t += 1
+    row = r.s.poll()
+    assert row is not None and r.s.latched == ["COMMAND_TIMEOUT"] * 2 and cws(row) == [0x0002, 0x0002] and row["tMonoNs"] == c.t
+
+
+def test_a_silent_sender_ends_both_axes_quick_stopped_then_0x0000_and_nothing_re_enables():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    c.t += DEADLINE_NS
+    rows = drain(r, c)
+    seen = [cws(x) for x in rows]
+    assert seen[0] == [0x0002, 0x0002] and seen[-1] == [0x0000, 0x0000]
+    assert not any(set(w) & ADVANCING for w in seen)
+    assert not coasted(r)                                           # the ramp was held: quick stop, never a cut into a coast
+    assert [x["cycle"] for x in rows] == list(range(rows[0]["cycle"], rows[0]["cycle"] + len(rows)))
+    assert r.s.poll() is None                                       # idle: every axis disabled with 0x0000 on the bus
+    tick = r.s.tick
+    # late commands: a new seq asking for enable, the same seq again, an older seq
+    res = r.step(target=2.0)
+    assert [f["fault"] for f in res["feedback"]] == ["COMMAND_TIMEOUT"] * 2
+    assert r.s.tick == tick + 1 and not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+    res = r.step(target=2.0, fresh=False)
+    assert not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+    old = [{"axisId": a, "seq": r.seq - 1, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]
+    assert code(r.s.handle, "step", {"commands": old}, r.s.tick) == "DRIVE_COMMAND_SEQ_INVALID"
+    for _ in range(10):
+        res = r.step(target=2.0)
+        assert states(res) == ["fault"] * 2 and not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+
+
+def test_a_late_new_seq_after_the_deadline_latches_before_it_is_accepted_even_before_the_loop_ran():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    c.t += DEADLINE_NS + 1 - TICK_NS                                # the step adds its 20 ms: it arrives 1 ns past the deadline, no poll in between
+    res = r.step(target=2.0)
+    assert [f["fault"] for f in res["feedback"]] == ["COMMAND_TIMEOUT"] * 2 and controlwords(res)[0] == 0x0002
+
+
+def test_a_sender_on_the_20_ms_grid_never_gets_a_free_run_cycle_and_the_trace_is_the_step_mode_trace():
+    def script(r, poll):
+        out = []
+        for k in range(60):
+            target = 2.0 if k < 30 else 0.0
+            out.append(r.step(target=target, enable=k < 45))
+            if poll:
+                assert r.s.poll() is None
+        return out
+    a, b = Rig(), Rig(clock=FakeClock())
+    ra, rb = script(a, False), script(b, True)
+    strip = lambda res: {k: v for k, v in res.items() if k != "timing"} | {"cycles": [{k: v for k, v in c.items() if k != "tMonoNs"} for c in res["cycles"]]}
+    assert [strip(x) for x in ra] == [strip(x) for x in rb]
+    assert any(f["state"] == "enabled" for x in rb for f in x["feedback"])
+
+
+def test_a_repeated_seq_while_steps_keep_coming_trips_on_the_5th_tick_as_before_not_earlier():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r, target=1.0)
+    for k in range(1, 6):
+        res = r.step(target=1.0, fresh=False)
+        if k < 5:
+            assert states(res) == ["enabled"] * 2 and r.s.poll() is None, k
+    assert [f["fault"] for f in res["feedback"]] == ["COMMAND_TIMEOUT"] * 2
+
+
+def test_stop_while_the_free_run_quick_stop_is_under_way_holds_the_ramp_and_ends_0x0000_then_no_cycle_follows():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    c.t += DEADLINE_NS + 1
+    for _ in range(3):
+        row = r.s.poll()
+        c.t += 4_000_000
+    assert cws(row) == [0x0002, 0x0002] and all(abs(a["velocityRaw"]) > 20 for a in row["axes"])   # still moving
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and stop["velocityRadS"] == pytest.approx([0, 0], abs=0.05) and not coasted(r)
+    n = r.bus.cycle
+    c.t += 10 * DEADLINE_NS
+    assert r.s.poll() is None and r.bus.cycle == n
+    assert code(r.do, "step", {"commands": r.cmds()}) == "BENCH_ORDER_VIOLATION"
+
+
+def test_simbus_refuses_an_exchange_after_close():
+    r = Rig()
+    r.do("stop")
+    with pytest.raises(RuntimeError):
+        r.bus.exchange([{"controlword": 0, "targetRaw": 0}] * 2)
+
+
+def test_the_free_run_thread_on_the_real_clock_stops_both_axes_and_is_the_only_writer_of_each_cycle():
+    events = []
+    r = Rig(free_run=True, on_event=events.append)
+    inner, guard, overlaps = r.bus.exchange, threading.Lock(), []
+
+    def exchange(outputs):                                          # one writer per cycle: two exchanges never overlap
+        if not guard.acquire(blocking=False):
+            overlaps.append(threading.get_ident())
+            return inner(outputs)
+        try:
+            return inner(outputs)
+        finally:
+            guard.release()
+    r.bus.exchange = exchange
+    at_speed(r)
+    last = list(r.s.fresh_ns)
+    deadline = time.monotonic() + 3
+    while not any(e["event"] == "commandTimeout" for e in events) and time.monotonic() < deadline:
+        time.sleep(0.002)
+    for _ in range(3):                                              # late steps while the loop is stopping the axes
+        res = r.step(target=2.0)
+        assert not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+    while not any(e["event"] == "freeRunIdle" for e in events) and time.monotonic() < deadline:
+        time.sleep(0.005)
+    timeout = next(e for e in events if e["event"] == "commandTimeout")
+    idle = next(e for e in events if e["event"] == "freeRunIdle")
+    assert timeout["deadlineMs"] == 100 and [a["axisId"] for a in timeout["axes"]] == AXES
+    for a, t0 in zip(timeout["axes"], last):
+        assert a["lastCommandMonoNs"] == t0 and DEADLINE_NS < a["latchMonoNs"] - t0 < DEADLINE_NS + 60_000_000
+    assert idle["controlwords"] == [0, 0] and overlaps == [] and not coasted(r)
+    assert r.do("stop")["controlwords"] == [0, 0]
+
+
+def spawn_worker():
+    boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
+    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), "--role", "bus", "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t"],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=BENCH, bufsize=1)
+
+
+def drive_to_speed(p):
+    def ask(line):
+        p.stdin.write(line + "\n")
+        p.stdin.flush()
+        return json.loads(p.stdout.readline())
+    for op in ("open", "scan", "configure", "start"):
+        assert ask(req(op))["ok"]
+    for t in range(40):
+        out = ask(req("step", t, {"commands": [{"axisId": a, "seq": t + 1, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]}, f"s{t}"))
+        assert out["ok"]
+    assert [f["state"] for f in out["result"]["feedback"]] == ["enabled"] * 2
+    return out
+
+
+def stderr_events(p, until, limit_s=5):
+    """stderr lines read on a thread, so a worker that never says `until` fails the test instead of hanging it."""
+    import queue
+    q = getattr(p, "_lines", None)
+    if q is None:
+        q = p._lines = queue.Queue()
+        threading.Thread(target=lambda: [q.put(x) for x in iter(p.stderr.readline, "")] + [q.put(None)], daemon=True).start()
+    got, end = [], time.monotonic() + limit_s
+    while (left := end - time.monotonic()) > 0:
+        try:
+            line = q.get(timeout=left)
+        except queue.Empty:
+            break
+        if line is None:
+            break
+        got.append(json.loads(line))
+        if got[-1]["event"] == until:
+            return got
+    raise AssertionError(f"no {until} event within {limit_s} s: {got}")
+
+
+@pytest.mark.parametrize("close_at", ["freeRunIdle", "commandTimeout"])   # stdin closes after the axes are off / while the free-run quick stop is under way
+def test_the_worker_process_stops_a_silent_sender_with_stdin_still_open(close_at):
+    p = spawn_worker()
+    try:
+        drive_to_speed(p)                                           # then silence: stdin stays open, no step is sent
+        events = stderr_events(p, close_at)
+        timeout = next(e for e in events if e["event"] == "commandTimeout")
+        assert timeout["deadlineMs"] == 100 and all(DEADLINE_NS < a["latchMonoNs"] - a["lastCommandMonoNs"] < DEADLINE_NS + 60_000_000 for a in timeout["axes"])
+        if close_at == "freeRunIdle":
+            assert events[-1]["controlwords"] == [0, 0]
+        p.stdin.close()
+        assert p.wait(10) == 0
+        assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
