@@ -576,6 +576,54 @@ export type ArmCellBasis = 'measured' | 'derived' | 'nominal' | 'assumed';
  * via the `definition` "ArmCellVec3".
  */
 export type ArmCellVec3 = number[];
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaId".
+ */
+export type FeaId = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaTargetId".
+ */
+export type FeaTargetId = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaCode".
+ */
+export type FeaCode = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaPath".
+ */
+export type FeaPath = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaPair".
+ */
+export type FeaPair = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaJoint".
+ */
+export type FeaJoint = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaDigest".
+ */
+export type FeaDigest = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaBasis".
+ */
+export type FeaBasis = 'assumed' | 'nominal';
+/**
+ * @minItems 6
+ * @maxItems 6
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaNumbers".
+ */
+export type FeaNumbers = number[];
 
 export interface Navigation2DContracts {}
 /**
@@ -4353,4 +4401,132 @@ export interface ArmFeasibilityPolicyV1 {
     staticLoadFraction: ArmFeasibilityThreshold;
   };
   digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaReason".
+ */
+export interface FeaReason {
+  code: FeaCode;
+  targetId?: FeaTargetId;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  segment?: FeaTargetId[];
+  joint?: FeaJoint;
+  value?: number;
+  limit?: number;
+  pair?: FeaPair;
+  fraction?: number;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaDependency".
+ */
+export interface FeaDependency {
+  path: FeaPath;
+  basis: FeaBasis;
+}
+/**
+ * The arm cell feasibility report (A1 spec §4.5): computed from a layout, a policy and the arm model, with no simulation. No field is typed by hand; it concludes nothing about human safety.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellFeasibilityReportV1".
+ */
+export interface ArmCellFeasibilityReportV1 {
+  schemaVersion: 1;
+  documentType: 'arm-cell-feasibility-report';
+  accepted: false;
+  calibration: 'not_calibrated';
+  identity: {
+    layout: {
+      id: FeaId;
+      revision: number;
+      digest: FeaDigest;
+    };
+    policy: {
+      id: FeaId;
+      revision: number;
+      digest: FeaDigest;
+    };
+    armModel: {
+      id: 'xarm6-reference';
+      revision: FeaDigest;
+      componentSha256: FeaDigest;
+    };
+    handoffInterfaceDigest: FeaDigest | null;
+  };
+  stations: {
+    stationId: FeaId;
+    verdict: 'reachable' | 'marginal' | 'unreachable' | 'collision' | 'needs_measurement';
+    reasons: FeaReason[];
+    corners: {
+      tested: number;
+      reached: number;
+    };
+    minJointMarginRad: number | null;
+    maxCondition: number | null;
+    maxStaticLoadFraction: number | null;
+    dependsOn: FeaDependency[];
+  }[];
+  targets: {
+    targetId: FeaTargetId;
+    q: FeaNumbers | null;
+    ikReason: FeaCode | null;
+    residual: {
+      positionM: number;
+      orientationRad: number;
+    } | null;
+    condition: number | null;
+    maxJointDeltaRad: number | null;
+    jointMarginRad: FeaNumbers | null;
+    staticLoadFraction: FeaNumbers | null;
+  }[];
+  segments: {
+    from: FeaTargetId;
+    to: FeaTargetId;
+    ticks: number;
+    seconds: number;
+    held: boolean;
+    sweep: 'clear' | 'COLLISION' | 'SWEEP_UNCERTAIN' | 'not_run';
+    pair: FeaPair | null;
+    fraction: number | null;
+    minClearanceM: number | null;
+  }[];
+  cycle: {
+    ticks: number;
+    seconds: number;
+    perHour: number;
+    gripWaitTicks: number;
+    releaseWaitTicks: number;
+    complete: boolean;
+  };
+  needsMeasurement: {
+    path: FeaPath;
+    basis: FeaBasis;
+    /**
+     * @minItems 1
+     */
+    affects: FeaId[];
+  }[];
+  /**
+   * Predicted cycle against the mean measured cycle of an MJ-ARM-PP01 run. The threshold is a fraction of the simulated cycle, chosen after the first measurements (spec §4.5); null until chosen, and then `within` is null.
+   */
+  comparison: {
+    scenarioId: 'MJ-ARM-PP01';
+    runId: string;
+    reportSha256: FeaDigest;
+    predictedCycleTicks: number;
+    simulatedCycleTicks: number;
+    differenceTicks: number;
+    differenceFraction: number;
+    threshold: {
+      value: number | null;
+      chosenAfterData: true;
+    };
+    within: boolean | null;
+  } | null;
+  notes: ('INERTIAL_TORQUE_NOT_COMPUTED' | 'NO_HUMAN_SAFETY_CONCLUSION' | 'STATIC_BOX_INFLATED' | 'CYCLE_INCOMPLETE')[];
+  digest: FeaDigest;
 }
