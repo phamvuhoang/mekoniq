@@ -9,9 +9,9 @@ import {fakeClock} from '../../packages/bench/src/clock';
 import {spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker';
 import {runCase,startBenchSession} from '../../packages/bench/src/session';
 import {benchCase,trackingCase,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict} from '../../packages/bench/src/cases/index';
-import {readTrace,writeManifest} from '../../packages/bench/src/evidence';
+import {fileRefs,readTrace,sha256,writeManifest} from '../../packages/bench/src/evidence';
 import {READ_LIMITS} from '../../packages/lab-runtime/src/v2/navigation2d/evidence';
-import {assembleBenchRecord,BENCH_DEVIATIONS,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind} from '../../packages/bench/src/record';
+import {assembleBenchRecord,BENCH_DEVIATIONS,partProvenance,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind,type PartProvenance,type SessionExtra} from '../../packages/bench/src/record';
 import {closuresFor} from '../../packages/bench/src/closures';
 import {benchEvidence} from '../../packages/bench/src/bench-evidence';
 import {deviceEvidenceLevel} from '../../packages/lab-runtime/src/engineering/electrical/profiles';
@@ -42,9 +42,11 @@ async function part(kind:PartKind,cases:BenchCase[],kit=kitOf(SIM)){
  const ctx={worker:w,kit,policy:POLICY,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set<string>(),abort:new AbortController().signal};
  const results=[];
  for(const c of cases)results.push({caseId:c.id,...await runCase(c,ctx)});
- const d=fresh(kind);await writeBenchPart(d,kind,{session:SESSION,kit,policy:POLICY,results,extra:sessionExtra(describe,scan)});
+ const d=fresh(kind);await writeBenchPart(d,kind,{session:SESSION,kit,policy:POLICY,results,extra:{...sessionExtra(describe,scan),provenance:partProvenance(SRC,[describe])}});
  return {d,results,describe,scan};
 }
+/** P6: what bench.mjs knows when it writes a part (path-based source commit, clean tree); the assembly commit below is the same. */
+const SRC={sourceCommit:'abc1234',sourceDirty:false};
 const STEP2=trackingCase([{kind:'step',amplitude:2,atTick:0}]);
 let identity:Awaited<ReturnType<typeof part>>,conformance:Awaited<ReturnType<typeof part>>,out:string,record:BenchRecordV1;
 beforeAll(async()=>{
@@ -167,7 +169,7 @@ describe('a case in several parts (a measurement session re-runs KCF02)',()=>{
  /** A measure part holding only KCF02 with a runner verdict (an abort), on the same kit, policy and serials as the conformance part. */
  async function abortedKcf02(){
   const d=fresh('measure'),kit=kitOf(SIM),trace:CaseTrace={ticks:[],cycles:[],prompts:[],meta:{runner:{status:'failed',reason:'OPERATOR_ABORT'}}};
-  await writeBenchPart(d,'measure',{session:SESSION,kit,policy:POLICY,results:[{caseId:'KCF02',trace,verdict:verdictOf(benchCase('KCF02')!,trace,kit,POLICY)}],extra:sessionExtra(conformance.describe,conformance.scan)});
+  await writeBenchPart(d,'measure',{session:SESSION,kit,policy:POLICY,results:[{caseId:'KCF02',trace,verdict:verdictOf(benchCase('KCF02')!,trace,kit,POLICY)}],extra:{...sessionExtra(conformance.describe,conformance.scan),provenance:partProvenance(SRC,[conformance.describe])}});
   return d;
  }
  it('tested in conformance, failed in measure: the record says failed with every occurrence in artifacts; edited to tested: VERDICT_NOT_REPRODUCED',async()=>{
@@ -190,7 +192,7 @@ describe('a case in several parts (a measurement session re-runs KCF02)',()=>{
 });
 
 describe('assembly refuses parts that do not belong together',()=>{
- const extra=()=>sessionExtra(identity.describe,identity.scan);
+ const extra=()=>structuredClone({...sessionExtra(identity.describe,identity.scan),provenance:partProvenance(SRC,[identity.describe])});
  const refused=async(kind:PartKind,data:Parameters<typeof writeBenchPart>[2])=>{
   const d=fresh(kind);await writeBenchPart(d,kind,data);
   return assembleBenchRecord({identity:identity.d,[kind]:d},fresh('out'),{candidateId:'x',sourceCommit:'abc1234'});
@@ -209,6 +211,84 @@ describe('assembly refuses parts that do not belong together',()=>{
   const s={...SESSION,declarations:{...SESSION.declarations,motorsClamped:false}};
   await expect(refused('conformance',{session:s,kit:kitOf(SIM),policy:POLICY,results:[],extra:extra()})).rejects.toMatchObject({code:'SESSION_DECLARATION_MISSING'});
  });
+});
+
+// P6 (plan 02): every part keeps the source commit, the tree state, the machine and the workers that ran it, written when the part is written. One rule (derive) at
+// assembly and at readback: the parts agree with each other and with the record's source commit, no part from a dirty tree, each part has the workers of its role.
+describe('part provenance (P6)',()=>{
+ // a clone: sessionExtra keeps scan.slaves by reference, and an earlier test edits a serial of its own extra
+ const base=()=>structuredClone({...sessionExtra(identity.describe,identity.scan),provenance:partProvenance(SRC,[identity.describe])}) as SessionExtra&{provenance:PartProvenance};
+ const assemble=async(kind:PartKind,extra:unknown,sourceCommit=SRC.sourceCommit)=>{
+  const d=fresh(kind);await writeBenchPart(d,kind,{session:SESSION,kit:kitOf(SIM),policy:POLICY,results:[],extra:extra as SessionExtra});
+  return assembleBenchRecord({identity:identity.d,[kind]:d},fresh('out'),{candidateId:'x',sourceCommit});
+ };
+ const edit=(f:(x:SessionExtra&{provenance:PartProvenance})=>void)=>{const x=base();f(x);return x;};
+ it('what a part keeps: the source commit and tree state given, a digest of the machine, each worker as its describe said; the record carries it per part',()=>{
+  const p=base().provenance;
+  expect(p).toMatchObject({sourceCommit:'abc1234',sourceDirty:false});expect(p.machineSha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(p.workers).toEqual([{role:'bus',protocol:'mekoniq-bench/1',version:identity.describe.version,backend:'sim',python:identity.describe.python,pysoem:null,lockSha256:null,
+   kitSha256:identity.describe.kitSha256}]);
+  expect(record.parts.identity!.provenance).toEqual(JSON.parse(readFileSync(join(out,'identity/identity.json'),'utf8')).provenance);
+  expect(record.parts.conformance!.provenance!.sourceCommit).toBe(record.sourceCommit);
+ });
+ it.each([
+  ['another source commit','PART_SOURCE_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.sourceCommit='def5678';}],
+  ['a dirty tree','PART_SOURCE_DIRTY',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.sourceDirty=true;}],
+  ['another machine','PART_HOST_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.machineSha256='0'.repeat(64);}],
+  ['another kernel','PART_HOST_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.host.kernel='other';}],
+  ['another worker version','PART_WORKER_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers[0]!.version='0.0.1';}],
+  ['another lock','PART_WORKER_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers[0]!.lockSha256='1'.repeat(64);}],
+  ['other kit bytes','PART_WORKER_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers[0]!.kitSha256='2'.repeat(64);}],
+  ['another python','PART_WORKER_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers[0]!.python='3.0.0';}],
+  ['a sensors worker in a torque part','PART_WORKER_ROLE_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers.push({...x.provenance.workers[0]!,role:'sensors'});}],
+  ['no worker','PART_WORKER_ROLE_MISMATCH',(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers=[];}],
+  ['no source commit','PART_PROVENANCE_INCOMPLETE',(x:SessionExtra&{provenance:PartProvenance})=>{(x.provenance as {sourceCommit:unknown}).sourceCommit=null;}],
+  ['no machine','PART_PROVENANCE_INCOMPLETE',(x:SessionExtra&{provenance:PartProvenance})=>{delete (x.provenance as Partial<PartProvenance>).machineSha256;}],
+  ['a worker without its kit hash','PART_PROVENANCE_INCOMPLETE',(x:SessionExtra&{provenance:PartProvenance})=>{delete (x.provenance.workers[0] as Partial<PartProvenance['workers'][number]>).kitSha256;}],
+  ['no provenance (a part written before P6)','PART_PROVENANCE_MISSING',(x:SessionExtra&{provenance:PartProvenance})=>{delete (x as Partial<typeof x>).provenance;}],
+ ] as const)('a conformance part with %s: %s',async(_,code,f)=>{
+  await expect(assemble('conformance',edit(f))).rejects.toMatchObject({code});
+ });
+ it('the record\'s source commit must be the parts\' commit: PART_SOURCE_MISMATCH',async()=>{
+  await expect(assemble('conformance',base(),'def5678')).rejects.toMatchObject({code:'PART_SOURCE_MISMATCH'});
+ });
+ it('a sensors part keeps the bus and the sensors worker; with the bus worker alone: PART_WORKER_ROLE_MISMATCH',async()=>{
+  const sensorsWorker={...base().provenance.workers[0]!,role:'sensors' as const};
+  await expect(assemble('sensors',edit(x=>{x.provenance.workers.push(sensorsWorker);}))).resolves.toMatchObject({parts:{sensors:{provenance:{workers:[{role:'bus'},{role:'sensors'}]}}}});
+  await expect(assemble('sensors',base())).rejects.toMatchObject({code:'PART_WORKER_ROLE_MISMATCH'});
+ });
+ /** The assembled record with the conformance part's `<part>.json` rewritten by `f`, every manifest and the record's artifacts recomputed (a consistent forgery). */
+ const forged=async(f:(x:Record<string,unknown>)=>void,record_:(r:BenchRecordV1)=>void=()=>{})=>{
+  const d=copy();
+  for(const kind of ['identity','conformance']){const file=join(d,kind,`${kind}.json`),x=JSON.parse(readFileSync(file,'utf8')) as Record<string,unknown>;f(x);writeFileSync(file,JSON.stringify(x,null,1));await writeManifest(join(d,kind));}
+  const r=JSON.parse(readFileSync(join(d,'bench-record.json'),'utf8')) as BenchRecordV1;record_(r);
+  for(const kind of ['identity','conformance'] as const)r.parts[kind]!.manifestSha256=sha256(readFileSync(join(d,kind,'manifest.json')));
+  writeFileSync(join(d,'bench-record.json'),'{}');r.artifacts=(await fileRefs(d)).filter(x=>x.path!=='bench-record.json'&&x.path!=='manifest.json');
+  writeFileSync(join(d,'bench-record.json'),JSON.stringify(r,null,1));await writeManifest(d);
+  return d;
+ };
+ it('readback applies the same rule: a part made dirty with every checksum recomputed is PART_SOURCE_DIRTY, as at assembly',async()=>{
+  const d=await forged(x=>{(x.provenance as PartProvenance).sourceDirty=true;},r=>{for(const k of ['identity','conformance'] as const)r.parts[k]!.provenance!.sourceDirty=true;});
+  const v=await verifyBenchRecord(d);
+  expect(v.ok).toBe(false);expect(v.issues.map(i=>i.code)).toContain('PART_SOURCE_DIRTY');
+ });
+ it('a record of parts written before P6 reads back as such: PART_PROVENANCE_MISSING per part, and a note of what is still verified; nothing else is wrong',async()=>{
+  const d=await forged(x=>{delete x.provenance;},r=>{for(const k of ['identity','conformance'] as const)delete r.parts[k]!.provenance;});
+  const v=await verifyBenchRecord(d);
+  expect(v.issues).toEqual([{code:'PART_PROVENANCE_MISSING',path:'/parts/identity'},{code:'PART_PROVENANCE_MISSING',path:'/parts/conformance'}]);
+  expect(v.notes).toEqual(['identity','conformance'].map(k=>expect.stringMatching(new RegExp(`^${k}: written before P6.*still verified: .*manifest.*kit and policy digests.*serials.*verdicts.*host.*not verifiable: .*source commit.*tree.*machine.*worker`)) as string));
+ });
+ it('a stored verdict that contradicts the stop in its trace is VERDICT_NOT_REPRODUCED (the record says tested, the trace says the stop failed)',async()=>{
+  const t=structuredClone(conformance.results[0]!);   // KCF02 tested
+  t.trace.stop={controlwords:[0,0],velocityRadS:[0,0],error:'BENCH_SYNC_LOST: x',finalWrite:{axes:KIT.axes.map(a=>({axisId:a.axisId,controlword:0,confirmed:false})),error:null}};
+  t.verdict=verdictOf(benchCase('KCF02')!,t.trace,kitOf(SIM),POLICY);expect(t.verdict).toMatchObject({status:'failed',reason:'BENCH_STOP_UNCONFIRMED'});
+  const c=fresh('conformance');await writeBenchPart(c,'conformance',{session:SESSION,kit:kitOf(SIM),policy:POLICY,results:[t],extra:base()});
+  const o=fresh('record');const r=await assembleBenchRecord({identity:identity.d,conformance:c},o,{candidateId:'x',sourceCommit:SRC.sourceCommit});
+  expect(r.cases.KCF02).toMatchObject({status:'failed',reason:'BENCH_STOP_UNCONFIRMED'});
+  const x=JSON.parse(readFileSync(join(o,'bench-record.json'),'utf8')) as BenchRecordV1;x.cases.KCF02={...x.cases.KCF02!,status:'tested',reason:null};
+  writeFileSync(join(o,'bench-record.json'),JSON.stringify(x,null,1));await writeManifest(o);
+  expect((await verifyBenchRecord(o)).issues).toContainEqual({code:'VERDICT_NOT_REPRODUCED',path:'/cases/KCF02'});
+ },30_000);
 });
 
 describe('benchEvidence and closures',()=>{

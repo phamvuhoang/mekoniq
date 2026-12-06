@@ -11,8 +11,8 @@ import {fakeClock} from '../../packages/bench/src/clock';
 import {BenchWorkerError,spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker';
 import {runCase,startBenchSession} from '../../packages/bench/src/session';
 import {BENCH_CASES,CONFORMANCE_CASES,MEASURE_CASES,SENSOR_CASES,type BenchCase,type ScanSlave} from '../../packages/bench/src/cases/index';
-import {checkManifest,readJsonFile,readManifest,readTrace} from '../../packages/bench/src/evidence';
-import {assembleBenchRecord,sessionExtra,writeBenchPart} from '../../packages/bench/src/record';
+import {checkManifest,readJsonFile,readManifest,readTrace,writeManifest} from '../../packages/bench/src/evidence';
+import {assembleBenchRecord,sessionExtra,verifyBenchRecord,writeBenchPart} from '../../packages/bench/src/record';
 import {armingFor,calibrationKind,casesOf,describeSession,identify,identityPart,outProblem,prompterFor,run,sensors,writeCalibration,type Loaded,type Spawn}
  from '../../packages/bench/src/cli-flow';
 
@@ -27,6 +27,8 @@ const SOEM=reseal(KIT,k=>{k.bus.backend='soem';k.bus.interface='enx-bench';delet
 const SESSION:BenchSessionV1={schemaVersion:1,documentType:'bench-session',operator:'Lan',observer:'Minh',location:'bench',startedAt:'2026-11-27T09:00:00Z',
  declarations:{estopCutsMotorPower:true,estopTestedToday:true,motorsClamped:true,shaftLoad:'bare',powerWiredBy:'An',mainsQualified:null,readManualSections:['3.2']},instruments:[]};
 const SENSOR_KIT=reseal(KIT,k=>{Object.assign(k.simSlave!,{sensorBytes:{lidar:'bytes/ld19-synth.bin',imu:'bytes/wit-synth.bin'}});});
+/** P6: the source state bench.mjs reads from repo-identity (path-based commit, porcelain status); the assembly below uses the same commit. */
+const SRC={sourceCommit:'abc1234',sourceDirty:false};
 let n=0;
 const workers:BenchWorker[]=[];
 const fresh=(name:string)=>join(dir,`${name}-${++n}`);
@@ -36,7 +38,7 @@ afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 /** A kit file (beside a copy of fixtures/bytes), the spawn the CLI would use, and what the flow did: spawned roles, ops sent, printed lines.
  * `serials` makes the worker's scan report other drives (as on real hardware, where the serials are not in the kit: same kit digest); `kitDigest` makes its describe
  * report another kit; `closeFails` makes close() reject after the worker stopped; `lostAt` / `abortAt` act on the n-th bus step. */
-function rig(kit=KIT,o:{serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
+function rig(kit=KIT,o:{source?:{sourceCommit:string|null;sourceDirty:boolean};serials?:string[];kitDigest?:string;kitSha256?:{bus?:string;sensors?:string};workerBytes?:(k:BenchKitV1)=>string;closeFails?:boolean;lostAt?:number;abortAt?:number;session?:BenchSessionV1;arm?:boolean;spawnFails?:boolean;
  summary?:(s:{objects:{index:string}[]})=>void}={}){
  const d=fresh('rig');mkdirSync(d);cpSync(join(FIXTURES,'bytes'),join(d,'bytes'),{recursive:true});
  const kitPath=join(d,'kit.json'),workerPath=o.workerBytes?join(d,'kit-worker.json'):kitPath;
@@ -64,7 +66,9 @@ function rig(kit=KIT,o:{serials?:string[];kitDigest?:string;kitSha256?:{bus?:str
    }};
  };
  const l:Loaded={kit,kitPath,kitSha256,policy:POLICY,session:o.session??SESSION};
- return {l,calls,ops,lines,io:{spawn,clock:fakeClock(),arming:{arm:async()=>o.arm??true},abort:ac.signal,log:(x:string)=>{lines.push(x);}}};
+ const sourceAsked:number[]=[];   // P6: when the flow asks for the source state (at the time it writes a part)
+ return {l,calls,ops,lines,sourceAsked,io:{spawn,clock:fakeClock(),arming:{arm:async()=>o.arm??true},abort:ac.signal,log:(x:string)=>{lines.push(x);},
+  source:()=>{sourceAsked.push(ops.length);return o.source??SRC;}}};
 }
 const statuses=async(part:string)=>Object.fromEntries(await Promise.all(readdirSync(join(part,'cases')).map(async id=>{const t=await readTrace(join(part,'cases',id));return [id,t.meta?.runner??'evaluated'];})));
 const clean=async(part:string)=>checkManifest(part,await readManifest(part));
@@ -403,4 +407,41 @@ describe('sensors',()=>{
   expect(t.ticks.length).toBeGreaterThan(0);expect(t.ticks.every(x=>!x.armed&&x.driveCommands.every(c=>!c.enable))).toBe(true);
   expect(await statuses(out)).toEqual({[SENSOR_CASES[0]!.id]:'evaluated'});expect(await clean(out)).toEqual([]);
  },120_000);
+});
+
+// P6 (plan 02): each part keeps the source state, the machine and the workers that ran it, taken when the part is written; a continuation (--from) keeps the
+// part's provenance only if nothing changed; the parts the CLI wrote assemble and read back.
+describe('part provenance through the CLI flow (P6)',()=>{
+ const prov=(d:string,kind:string)=>(JSON.parse(readFileSync(join(d,`${kind}.json`),'utf8')) as {provenance?:{sourceCommit:string;sourceDirty:boolean;machineSha256:string;workers:{role:string;kitSha256:string}[]}}).provenance;
+ it('identify, run and sensors write their parts with the source state of that moment and the workers of their roles; the three assemble and read back',async()=>{
+  const i=rig(),identity=fresh('identity');expect(await identify(i.l,identity,i.io)).toBe(0);
+  expect(i.sourceAsked).toEqual([i.ops.length]);   // asked once, after the worker closed: when the part is written
+  expect(prov(identity,'identity')).toMatchObject({sourceCommit:'abc1234',sourceDirty:false,workers:[{role:'bus',kitSha256:i.l.kitSha256}]});
+  const r=rig(),conformance=fresh('conformance');expect(await run(r.l,{identity,suite:'conformance',out:conformance,only:'KCF02'},r.io)).toBe(0);
+  expect(prov(conformance,'conformance')!.workers.map(w=>w.role)).toEqual(['bus']);
+  const s=rig(SENSOR_KIT),sensorsOut=fresh('sensors');expect(await sensors(s.l,{out:sensorsOut,only:SENSOR_CASES[0]!.id},s.io)).toBe(0);
+  expect(prov(sensorsOut,'sensors')!.workers.map(w=>w.role)).toEqual(['bus','sensors']);
+  const out=fresh('record'),rec=await assembleBenchRecord({identity,conformance},out,{candidateId:'flow',sourceCommit:'abc1234'});
+  expect(rec.parts.conformance!.provenance!.machineSha256).toBe(prov(identity,'identity')!.machineSha256);
+  expect(await verifyBenchRecord(out)).toEqual({ok:true,issues:[]});
+ },180_000);
+ it('a part written from a dirty tree records it, and does not assemble (PART_SOURCE_DIRTY)',async()=>{
+  const i=rig(KIT,{source:{sourceCommit:'abc1234',sourceDirty:true}}),identity=fresh('identity');expect(await identify(i.l,identity,i.io)).toBe(0);
+  expect(prov(identity,'identity')!.sourceDirty).toBe(true);
+  await expect(assembleBenchRecord({identity},fresh('record'),{candidateId:'x',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'PART_SOURCE_DIRTY'});
+ },60_000);
+ it('--from after the source changed, or on a part without provenance, is BENCH_PROVENANCE_CHANGED: nothing spawned, the stored part byte-identical',async()=>{
+  const identity=await identityOf(),out=fresh('conformance'),first=rig();
+  expect(await run(first.l,{identity,suite:'conformance',out,only:'KCF02'},first.io)).toBe(0);
+  const snap=()=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{const p=join(out,f);try{return `${f}:${readFileSync(p,'base64')}`;}catch{return f;}}).join('\n'),before=snap();
+  for(const source of [{sourceCommit:'def5678',sourceDirty:false},{sourceCommit:'abc1234',sourceDirty:true}]){
+   const r=rig(KIT,{source});
+   expect(await run(r.l,{identity,suite:'conformance',out,from:'KCF03'},r.io)).toBe(1);
+   expect(r.calls).toEqual([]);expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED/);expect(snap()).toBe(before);
+  }
+  const legacy=fresh('conformance');cpSync(out,legacy,{recursive:true});
+  const x=JSON.parse(readFileSync(join(legacy,'conformance.json'),'utf8')) as Record<string,unknown>;delete x.provenance;writeFileSync(join(legacy,'conformance.json'),JSON.stringify(x,null,1));await writeManifest(legacy);
+  const r=rig();expect(await run(r.l,{identity,suite:'conformance',out:legacy,from:'KCF03'},r.io)).toBe(1);
+  expect(r.calls).toEqual([]);expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED.*before P6/);
+ },180_000);
 });

@@ -40,10 +40,13 @@ export interface BenchCycleRow{cycle:number;tMonoNs:number;wkc:number;axes:{axis
 export interface HostIdentity{os:string;kernel:string;cpu:string;nicDriver:string|null;nicMacSha256:string|null;python:string;pysoem:string|null;node:string;testLevel:'protocol_double'|'hardware'}
 export interface WorkerIdentity{protocol:'mekoniq-bench/1';version:string;busBackend:'sim'|'soem';lockSha256:string|null}
 export interface Measurement{id:string;value:number;unit:string;uncertaintyAbs:number;caseId:string;n:number}
+/** P6: what ran a part, written when the part is written; absent in parts written before P6 (record.ts says what is still verified then). */
+export interface PartProvenance{sourceCommit:string;sourceDirty:boolean;machineSha256:string;writtenAt:string;
+ workers:{role:'bus'|'sensors';protocol:'mekoniq-bench/1';version:string;backend:'sim'|'soem';python:string;pysoem:string|null;lockSha256:string|null;kitSha256:string}[]}
 export interface BenchRecordV1{
  schemaVersion:1;documentType:'bench-record';accepted:false;hardwareValidated:false;controlAuthority:false;
  candidateId:string;sourceCommit:string;host:HostIdentity;worker:WorkerIdentity;kit:DocRef;
- parts:Record<'identity'|'conformance'|'measure'|'sensors'|'compare',{manifestSha256:string;kitDigest:string}|null>;
+ parts:Record<'identity'|'conformance'|'measure'|'sensors'|'compare',{manifestSha256:string;kitDigest:string;provenance?:PartProvenance}|null>;
  policyDigest:string;conditions:{shaftLoad:'bare'|'marker_disc';busMode:'csv'|'pv';cycleMs:number;sync:string};
  devices:{deviceId:string;profileId:string;vendorId:string;productCode:string;revision:string;serial:string;firmware:string|null}[];
  deviations:{id:string;text:string}[];

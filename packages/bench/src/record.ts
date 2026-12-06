@@ -1,11 +1,12 @@
 // The bench record (K05; contracts §2.3, §2.5, §7): parts written at the end of each session, assembled into one record, read back fail-closed.
 // Everything the record says that can be recomputed is recomputed by one function (`derive`) at assembly and again at readback: case verdicts (verdictOf on the
 // reloaded traces), gates (gateStatus), measurements, closures, kit, policy, parts, devices, host and worker labels. Only what cannot be recomputed is taken
-// as stored: the session's host identity and scan (bound by the part manifests), candidateId, sourceCommit. The directory is read as hostile: readback ends in
+// as stored: the session's host identity and scan (bound by the part manifests), each part's provenance (P6: checked across the parts and against sourceCommit),
+// candidateId, sourceCommit. The directory is read as hostile: readback ends in
 // issues, never a throw, and opens only regular files strictly inside it (evidence.ts readers; part, kit and case directories are lstat-checked, never followed).
 import {existsSync} from 'node:fs';
 import {cp,lstat,mkdir,readdir,readFile,rm} from 'node:fs/promises';
-import {cpus,platform,release,version} from 'node:os';
+import {arch,cpus,hostname,platform,release,version} from 'node:os';
 import {join} from 'node:path';
 import {READ_LIMITS,writeDurable} from '../../lab-runtime/src/v2/navigation2d/evidence';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
@@ -13,7 +14,8 @@ import {GATES_BENCH,HARDWARE_GATES_BENCH,gateStatus} from '../../../scripts/benc
 import {BENCH_CASES,benchCase,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict} from './cases/index';
 import {closuresFor} from './closures';
 import {sessionAllowsTorque,validateBenchKit,validateBenchPolicy,validateBenchRecord,validateBenchSession,type BenchKitV1,type BenchPolicy,type BenchRecordV1,type BenchSessionV1,
- type HostIdentity,type WorkerIdentity} from './contracts';
+ type HostIdentity,type PartProvenance,type WorkerIdentity} from './contracts';
+export type {PartProvenance} from './contracts';
 import {checkManifest,fileRefs,listFiles,readJsonFile,readManifest,readRegular,readTrace,sha256,writeManifest,writeTrace,type FileRef,type Issue} from './evidence';
 export type {Issue} from './evidence';
 
@@ -49,6 +51,24 @@ export function sessionExtra(describe:Record<string,unknown>,scan:Record<string,
   python:String(describe.python),pysoem:s(describe.pysoem),node:process.version},worker:{protocol:'mekoniq-bench/1',version:String(describe.version),lockSha256:s(describe.lockDigest)},
   checks,slaves:scan.slaves as SessionExtra['slaves']};
 }
+/** P6: the provenance a part keeps, taken when it is written: the source state the caller read (path-based commit, porcelain status), a digest of this machine
+ * (hostname, platform, arch, cpu; the hostname itself is not stored) and every worker that ran, as its own describe said. */
+export function partProvenance(src:{sourceCommit:string|null;sourceDirty:boolean},describes:Record<string,unknown>[]):PartProvenance{
+ const s=(x:unknown)=>typeof x==='string'&&x?x:null;
+ return {sourceCommit:src.sourceCommit as string,sourceDirty:src.sourceDirty,machineSha256:sha256(json([hostname(),platform(),arch(),cpus()[0]?.model??''])),writtenAt:new Date().toISOString(),
+  workers:describes.map(d=>({role:d.role as 'bus',protocol:d.protocol as 'mekoniq-bench/1',version:String(d.version),backend:d.backend as 'sim',python:String(d.python),pysoem:s(d.pysoem),
+   lockSha256:s(d.lockDigest),kitSha256:d.kitSha256 as string}))};
+}
+const HEX64=/^[0-9a-f]{64}$/,nstr=(x:unknown)=>str(x)&&x.length>0&&x.length<=200;
+const provenanceOk=(p:unknown):p is PartProvenance=>obj(p)&&str(p.sourceCommit)&&/^[0-9a-f]{7,64}$/.test(p.sourceCommit)&&typeof p.sourceDirty==='boolean'&&str(p.machineSha256)
+ &&HEX64.test(p.machineSha256)&&nstr(p.writtenAt)&&Array.isArray(p.workers)&&p.workers.length<=4&&p.workers.every(w=>obj(w)&&(w.role==='bus'||w.role==='sensors')
+ &&w.protocol==='mekoniq-bench/1'&&nstr(w.version)&&(w.backend==='sim'||w.backend==='soem')&&nstr(w.python)&&(w.pysoem===null||nstr(w.pysoem))
+ &&(w.lockSha256===null||str(w.lockSha256)&&HEX64.test(w.lockSha256))&&str(w.kitSha256)&&HEX64.test(w.kitSha256));
+/** The roles each part ran with (cli-flow): one bus worker, plus the sensors worker in a sensors part. */
+const ROLES:Record<PartKind,string>={identity:'bus',conformance:'bus',measure:'bus',sensors:'bus,sensors'};
+/** What a part written before P6 still proves, for readback notes. */
+const LEGACY_NOTE=(kind:string)=>`${kind}: written before P6, no provenance; still verified: its manifest, the kit and policy digests, the serials, its verdicts recomputed from its traces, `
+ +`the host and worker it stored; not verifiable: the source commit and tree state it ran on, the machine, the worker that ran (version, lock, kit bytes, role)`;
 
 /** One session's directory: session.json, bench-kit.json, policy.json, `<kind>.json` (extra), cases/<id>/{case.json, ticks-*, cycles-*}, then its own manifest.json.
  * Each stored trace is read back and must give the verdict the session saw (an impure evaluate is caught here). Case ids resolve against `cases`, the production
@@ -71,17 +91,18 @@ export async function writeBenchPart(dir:string,kind:PartKind,data:{session:Benc
 
 type Derived=Pick<BenchRecordV1,'host'|'worker'|'kit'|'parts'|'policyDigest'|'conditions'|'devices'|'deviations'|'cases'|'gates'|'closures'|'measurements'|'externalGates'>;
 /** The recomputable part of a record directory (kit/ plus the part directories present), and every way the parts disagree. */
-async function derive(root:string):Promise<{fields:Derived|null;issues:Issue[]}>{
- const issues:Issue[]=[],add=(code:string,path:string)=>issues.push({code,path});
+async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|null;issues:Issue[];notes:string[]}>{
+ const issues:Issue[]=[],notes:string[]=[],add=(code:string,path:string)=>issues.push({code,path});
  /** Missing: null (the manifest reports it); unreadable, too large or not JSON: an issue and null. */
  const load=async(rel:string):Promise<unknown>=>{try{return await readJsonFile(join(root,rel));}catch(e){const c=codeOf(e);if(c!=='FILE_MISSING')add(c==='SIZE_MISMATCH'?c:'RECORD_SCHEMA_INVALID',rel);return null;}};
  const kitDir=await isDir(join(root,'kit'));
  const k=validateBenchKit(kitDir?await load('kit/bench-kit.json'):null),p=validateBenchPolicy(kitDir?await load('kit/policy.json'):null);
  if(!k.ok)add('KIT_DIGEST_MISMATCH','kit/bench-kit.json');
  if(!p.ok)add('POLICY_DIGEST_MISMATCH','kit/policy.json');
- if(!k.ok||!p.ok)return {fields:null,issues};
+ if(!k.ok||!p.ok)return {fields:null,issues,notes};
  const {kit}=k,{policy}=p,parts={} as BenchRecordV1['parts'],cases:BenchRecordV1['cases']={},verdicts=new Map<string,CaseVerdict>(),measurements:BenchRecordV1['measurements']=[];
- const loads:Partial<Record<string,BenchSessionV1['declarations']['shaftLoad']>>={};let identity:SessionExtra|null=null;
+ const loads:Partial<Record<string,BenchSessionV1['declarations']['shaftLoad']>>={};let identity:SessionExtra|null=null,first:{kind:string;p:PartProvenance;host:SessionExtra['host']}|null=null;
+ const roleRef=new Map<string,PartProvenance['workers'][number]>();   // per role: the worker of the first part that ran one (each role has its own version)
  for(const kind of PARTS){
   const d=join(root,kind);parts[kind]=null;
   if(!await isDir(d))continue;   // absent, or a link the walk reports as FILE_UNEXPECTED: never followed
@@ -99,8 +120,23 @@ async function derive(root:string):Promise<{fields:Derived|null;issues:Issue[]}>
   const raw=await load(`${kind}/${kind}.json`),extra=extraOk(raw)?raw:null,serials=(x:SessionExtra|null)=>x?x.slaves.map(v=>v.serial).sort().join('\n'):null;
   if(raw!==null&&!extra)add('RECORD_SCHEMA_INVALID',`${kind}/${kind}.json`);
   if(kind==='identity')identity=extra;
+  // P6: the same rule at assembly and readback; the first part with provenance is the reference for the others
+  const prov=extra?(raw as {provenance?:unknown}).provenance:undefined;let provenance:PartProvenance|undefined;
+  if(extra&&prov===undefined){add('PART_PROVENANCE_MISSING',`/parts/${kind}`);notes.push(LEGACY_NOTE(kind));}
+  else if(extra&&!provenanceOk(prov))add('PART_PROVENANCE_INCOMPLETE',`${kind}/${kind}.json`);
+  else if(extra&&provenanceOk(prov)){
+   provenance=prov;const bus=prov.workers.find(w=>w.role==='bus');
+   if(prov.sourceDirty)add('PART_SOURCE_DIRTY',`/parts/${kind}`);
+   if(prov.sourceCommit!==sourceCommit||first&&first.p.sourceCommit!==prov.sourceCommit)add('PART_SOURCE_MISMATCH',`/parts/${kind}`);
+   if(first&&(first.p.machineSha256!==prov.machineSha256||!same(first.host,extra.host)))add('PART_HOST_MISMATCH',`/parts/${kind}`);
+   if(prov.workers.map(w=>w.role).join(',')!==ROLES[kind as PartKind])add('PART_WORKER_ROLE_MISMATCH',`/parts/${kind}`);
+   else if(bus!.version!==extra.worker.version||bus!.lockSha256!==extra.worker.lockSha256||bus!.python!==extra.host.python||bus!.backend!==kit.bus.backend
+    ||prov.workers.some(w=>w.kitSha256!==bus!.kitSha256||w.backend!==bus!.backend||roleRef.has(w.role)&&!same(roleRef.get(w.role),w)))add('PART_WORKER_MISMATCH',`/parts/${kind}`);
+   for(const w of prov.workers)if(!roleRef.has(w.role))roleRef.set(w.role,w);
+   first??={kind,p:prov,host:extra.host};
+  }
   if(serials(extra)===null||serials(extra)!==serials(identity))add('SERIAL_SET_MISMATCH',`/parts/${kind}`);
-  parts[kind]={manifestSha256:manifestSha,kitDigest:kit.digest};   // a part on another kit is KIT_DIGEST_MISMATCH above
+  parts[kind]={manifestSha256:manifestSha,kitDigest:kit.digest,...provenance?{provenance}:{}};   // a part on another kit is KIT_DIGEST_MISMATCH above
   const ids=await isDir(join(d,'cases'))?(await readdir(join(d,'cases'))).sort():[];
   for(const id of ids){
    const cd=join(d,'cases',id);
@@ -118,10 +154,10 @@ async function derive(root:string):Promise<{fields:Derived|null;issues:Issue[]}>
    verdicts.set(id,v);cases[id]={status:v.status,reason:v.reason,session:kind,artifacts:[...had?.artifacts??[],...artifacts]};
   }
  }
- if(!identity){add('SERIAL_SET_MISMATCH','identity/identity.json');return {fields:null,issues};}
+ if(!identity){add('SERIAL_SET_MISMATCH','identity/identity.json');return {fields:null,issues,notes};}
  for(const g of HARDWARE_GATES_BENCH)for(const id of GATES_BENCH[g]!)cases[id]??={status:'not_run',reason:'NOT_RECORDED',session:null,artifacts:[]};
  const testLevel=kit.bus.backend==='sim'?'protocol_double' as const:'hardware' as const;   // derived from the sealed kit, never declared
- return {issues,fields:{host:{...identity.host,testLevel},worker:{...identity.worker,busBackend:kit.bus.backend},kit:{id:kit.id,revision:kit.revision,digest:kit.digest},parts,
+ return {issues,notes,fields:{host:{...identity.host,testLevel},worker:{...identity.worker,busBackend:kit.bus.backend},kit:{id:kit.id,revision:kit.revision,digest:kit.digest},parts,
   policyDigest:policy.digest,conditions:{shaftLoad:loads.conformance??loads.measure??loads.identity??'bare',busMode:kit.bus.mode,cycleMs:kit.bus.cycleMs,sync:kit.bus.sync},
   devices:identity.slaves.map(s=>({deviceId:s.axisId,profileId:kit.axes.find(a=>a.axisId===s.axisId)?.profile.id??'',vendorId:s.vendorId,productCode:s.productCode,revision:String(s.revision),serial:s.serial,firmware:null})),
   deviations:BENCH_DEVIATIONS,cases,gates:Object.fromEntries(HARDWARE_GATES_BENCH.map(g=>[g,{status:gateStatus(g,cases,{testLevel}),accepted:false as const}])),
@@ -138,7 +174,7 @@ export async function assembleBenchRecord(parts:Partial<Record<PartKind|'compare
   for(const kind of PARTS)if(parts[kind])await cp(parts[kind],join(out,kind),{recursive:true,errorOnExist:true,force:false});
   await mkdir(join(out,'kit'));
   for(const f of ['bench-kit.json','policy.json'])await writeDurable(join(out,'kit'),f,await readFile(join(out,'identity',f)));
-  const {fields,issues}=await derive(out);
+  const {fields,issues}=await derive(out,o.sourceCommit);
   if(!fields||issues.length)throw refused(issues[0]?.code??'RECORD_SCHEMA_INVALID',issues[0]?.path??out);
   const record:BenchRecordV1={schemaVersion:1,documentType:'bench-record',accepted:false,hardwareValidated:false,controlAuthority:false,candidateId:o.candidateId,sourceCommit:o.sourceCommit,
    ...fields,artifacts:await fileRefs(out)};
@@ -154,21 +190,21 @@ const FIELD_CODES:[keyof Derived,string][]=[['kit','KIT_DIGEST_MISMATCH'],['poli
  ['host','RECORD_SCHEMA_INVALID'],['worker','RECORD_SCHEMA_INVALID'],['conditions','RECORD_SCHEMA_INVALID']];
 /** Readback: the manifest against the files, the record against its schema, then every recomputable field against `derive`. Nothing is trusted because it is stored.
  * It never throws about the directory's contents: anything unforeseen is RECORD_SCHEMA_INVALID at '/'. */
-export async function verifyBenchRecord(dir:string):Promise<{ok:boolean;issues:Issue[]}>{
+export async function verifyBenchRecord(dir:string):Promise<{ok:boolean;issues:Issue[];notes?:string[]}>{
  try{return await verify(dir);}catch{return {ok:false,issues:[{code:'RECORD_SCHEMA_INVALID',path:'/'}]};}
 }
-async function verify(dir:string):Promise<{ok:boolean;issues:Issue[]}>{
+async function verify(dir:string):Promise<{ok:boolean;issues:Issue[];notes?:string[]}>{
  let files:FileRef[];
  try{files=await readManifest(dir);}
  catch(e){const c=codeOf(e);return {ok:false,issues:[{code:c==='FILE_MISSING'||c==='SIZE_MISMATCH'?c:'RECORD_SCHEMA_INVALID',path:'manifest.json'}]};}
  const issues=await checkManifest(dir,files),v=validateBenchRecord(await readJsonFile(join(dir,'bench-record.json')).catch(()=>null));
  if(!v.ok)return {ok:false,issues:[...issues,...v.problems.map(p=>({code:p.path.startsWith('/externalGates')?'EXTERNAL_GATES_MISMATCH':'RECORD_SCHEMA_INVALID',path:p.path}))]};
- const r=v.record,{fields,issues:more}=await derive(dir);
+ const r=v.record,{fields,issues:more,notes}=await derive(dir,r.sourceCommit);
  issues.push(...more);
  if(fields){
   for(const id of new Set([...Object.keys(r.cases),...Object.keys(fields.cases)]))if(!same(r.cases[id],fields.cases[id]))issues.push({code:'VERDICT_NOT_REPRODUCED',path:`/cases/${id}`});
   for(const [k,code] of FIELD_CODES)if(!same(r[k],fields[k]))issues.push({code,path:`/${k}`});
  }
  if(!same(r.artifacts,files.filter(f=>f.path!=='bench-record.json')))issues.push({code:'CHECKSUM_MISMATCH',path:'/artifacts'});
- return {ok:!issues.length,issues};
+ return {ok:!issues.length,issues,...notes.length?{notes}:{}};
 }

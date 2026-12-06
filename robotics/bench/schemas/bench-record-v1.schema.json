@@ -186,6 +186,9 @@
                 },
                 "kitDigest": {
                   "$ref": "#/definitions/Digest"
+                },
+                "provenance": {
+                  "$ref": "#/definitions/PartProvenance"
                 }
               },
               "required": [
@@ -209,6 +212,9 @@
                 },
                 "kitDigest": {
                   "$ref": "#/definitions/Digest"
+                },
+                "provenance": {
+                  "$ref": "#/definitions/PartProvenance"
                 }
               },
               "required": [
@@ -232,6 +238,9 @@
                 },
                 "kitDigest": {
                   "$ref": "#/definitions/Digest"
+                },
+                "provenance": {
+                  "$ref": "#/definitions/PartProvenance"
                 }
               },
               "required": [
@@ -255,6 +264,9 @@
                 },
                 "kitDigest": {
                   "$ref": "#/definitions/Digest"
+                },
+                "provenance": {
+                  "$ref": "#/definitions/PartProvenance"
                 }
               },
               "required": [
@@ -278,6 +290,9 @@
                 },
                 "kitDigest": {
                   "$ref": "#/definitions/Digest"
+                },
+                "provenance": {
+                  "$ref": "#/definitions/PartProvenance"
                 }
               },
               "required": [
@@ -683,6 +698,105 @@
     "Digest": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "PartProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "P6 of bench plan 02: what ran a part, written when the part is written (cli-flow); the assembly and readback compare it across parts and with sourceCommit.",
+      "properties": {
+        "sourceCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,64}$"
+        },
+        "sourceDirty": {
+          "type": "boolean"
+        },
+        "machineSha256": {
+          "$ref": "#/definitions/Digest"
+        },
+        "writtenAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "workers": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "enum": [
+                  "bus",
+                  "sensors"
+                ]
+              },
+              "protocol": {
+                "const": "mekoniq-bench/1"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "backend": {
+                "enum": [
+                  "sim",
+                  "soem"
+                ]
+              },
+              "python": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "pysoem": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lockSha256": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/Digest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kitSha256": {
+                "$ref": "#/definitions/Digest"
+              }
+            },
+            "required": [
+              "role",
+              "protocol",
+              "version",
+              "backend",
+              "python",
+              "pysoem",
+              "lockSha256",
+              "kitSha256"
+            ]
+          }
+        }
+      },
+      "required": [
+        "sourceCommit",
+        "sourceDirty",
+        "machineSha256",
+        "writtenAt",
+        "workers"
+      ]
     }
   }
 }

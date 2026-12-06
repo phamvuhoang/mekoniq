@@ -14,7 +14,7 @@ import {spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker
 import {runCase,startBenchSession,type RunContext} from '../../packages/bench/src/session';
 import {benchCase,SENSOR_CASES,toLidarScan,type BenchCase,type CaseTrace} from '../../packages/bench/src/cases/index';
 import {readTrace} from '../../packages/bench/src/evidence';
-import {assembleBenchRecord,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind} from '../../packages/bench/src/record';
+import {assembleBenchRecord,partProvenance,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind} from '../../packages/bench/src/record';
 
 const PY=process.env.BENCH_PYTHON??'python3';
 const dir=mkdtempSync(join(tmpdir(),'bench-sensors-'));
@@ -35,9 +35,10 @@ async function rig(extra:Record<string,unknown>={},o:{sensors?:boolean;sensorsPy
  const spawn=async(role:'bus'|'sensors')=>{const w=await spawnBenchWorker({role,python:role==='sensors'?o.sensorsPython??PY:PY,kitPath,bus:'sim',readOnly:false,sessionId:`s${n}`,deadlinesMs:{step:5000}});workers.push(w);return w;};
  const bus=await spawn('bus'),sensors=o.sensors===false?undefined:await spawn('sensors');
  const describe=(await bus.request('describe',{},0)).result!,{scan}=await startBenchSession(bus);
+ const sensorsDescribe=sensors?(await sensors.request('describe',{},0)).result!:undefined;
  if(sensors){const a=await sensors.request('open',{},0);if(!a.ok)throw new Error(a.error!.code);}
  const ctx:RunContext={worker:bus,sensors,kit,policy:POLICY,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set(),abort:new AbortController().signal};
- return {bus,sensors,kit,ctx,describe,scan};
+ return {bus,sensors,kit,ctx,describe,sensorsDescribe,scan};
 }
 const byId=(id:string)=>SENSOR_CASES.find(c=>c.id===id)!;
 const ajv=new Ajv({strict:true});ajv.addSchema(component,'engineering-component.schema.json');ajv.addSchema(irsim);
@@ -194,7 +195,8 @@ describe('the record round trip (KSW06 with the sensors streams)',()=>{
  const SESSION:BenchSessionV1={schemaVersion:1,documentType:'bench-session',operator:'op',observer:null,location:'bench',startedAt:'2026-11-26T09:00:00Z',
   declarations:{estopCutsMotorPower:true,estopTestedToday:true,motorsClamped:true,shaftLoad:'bare',powerWiredBy:'An',mainsQualified:null,readManualSections:['3.2']},instruments:[]};
  const write=async(kind:PartKind,r:Awaited<ReturnType<typeof rig>>,results:{caseId:string;trace:CaseTrace;verdict:RunVerdict}[])=>{
-  const d=join(dir,`part-${kind}-${++n}`);await writeBenchPart(d,kind,{session:SESSION,kit:r.kit,policy:POLICY,results,extra:sessionExtra(r.describe,r.scan)});return d;
+  const d=join(dir,`part-${kind}-${++n}`);await writeBenchPart(d,kind,{session:SESSION,kit:r.kit,policy:POLICY,results,extra:{...sessionExtra(r.describe,r.scan),   // P6: the workers of the part's role
+   provenance:partProvenance({sourceCommit:'abc1234',sourceDirty:false},kind==='sensors'?[r.describe,r.sensorsDescribe!]:[r.describe])}});return d;
  };
  type RunVerdict=Awaited<ReturnType<typeof runCase>>['verdict'];
  it('writes lidar and imu chunks through the one reader, assembles, reads back, and a flipped chunk byte is caught',async()=>{

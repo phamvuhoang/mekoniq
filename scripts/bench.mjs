@@ -18,6 +18,7 @@ import {basename,dirname,isAbsolute,join,resolve} from 'node:path';
 import {createInterface} from 'node:readline/promises';
 import {fileURLToPath} from 'node:url';
 import {tsImport} from 'tsx/esm/api';
+import {sourceCommit,sourceDirty} from './repo-identity.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),PY=process.env.BENCH_PYTHON??'python3',SIM_KIT=join(root,'robotics/bench/fixtures/kit-sim-v1.json');
 const OPTIONS={doctor:{kit:0},identify:{kit:1,policy:1,session:1,out:1,bus:0},run:{kit:1,policy:1,session:1,identity:1,suite:1,out:1,from:0,case:0,bus:0},
  sensors:{kit:1,policy:1,session:1,out:1,case:0,bus:0},verify:{record:1}};
@@ -40,6 +41,7 @@ const readJson=(f)=>{try{return JSON.parse(readFileSync(f,'utf8'));}catch(e){ret
 if(command==='verify'){
  const {verifyBenchRecord}=await ts('record.ts'),v=await verifyBenchRecord(resolve(o.record));
  for(const i of v.issues)console.log(`${i.code} ${i.path}`);
+ for(const n of v.notes??[])console.log(`NOTE ${n}`);   // P6: a part written before provenance, and what is still verified
  console.log(v.ok?'the record reads back without an issue':`${v.issues.length} issue(s)`);
  process.exit(v.ok?0:1);
 }
@@ -97,7 +99,9 @@ const question=async(q,hang)=>{asking=true;try{return await rl.question(q,{signa
 let prompter;try{prompter=flow.prompterFor(k.kit,process.env,{isTTY:tty,question:(q)=>question(q,true)},log);}
 catch(e){rl?.close();usage(e.code??'BENCH_TEST_ANSWERS_INVALID',String(e.message).replace(/^[A-Z_]+: /,''));}   // the code once
 const io={spawn:(role,readOnly)=>spawnBenchWorker({role,python:PY,kitPath,kitSha256,bus,readOnly,sessionId:randomUUID()}),clock:(await ts('clock.ts')).systemClock,
- arming:flow.armingFor(k.kit,process.env,{isTTY:tty,question:(q)=>question(q,false)},log),prompter,abort:ac.signal,log};
+ arming:flow.armingFor(k.kit,process.env,{isTTY:tty,question:(q)=>question(q,false)},log),prompter,abort:ac.signal,log,
+ // P6: read when each part is written; outside a git checkout the commit is null and the part does not assemble (PART_PROVENANCE_INCOMPLETE)
+ source:()=>{try{return {sourceCommit:sourceCommit(root)||null,sourceDirty:sourceDirty(root)!==''};}catch{return {sourceCommit:null,sourceDirty:true};}}};
 if(!tty&&command!=='identify'&&flow.testHook('BENCH_TEST_ARMING',k.kit,process.env,()=>{})!=='1')log('stdin is not a terminal: no arming, no prompts; torque cases and prompt cases will be not_run.');
 let code;
 try{

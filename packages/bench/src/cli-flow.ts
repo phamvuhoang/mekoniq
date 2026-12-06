@@ -14,7 +14,7 @@ import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
 import {checkManifest,readJsonFile,readManifest,readTrace,writeManifest} from './evidence';
-import {sessionExtra,writeBenchPart,type PartKind} from './record';
+import {partProvenance,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
 import type {BenchOp,BenchWorker} from './worker';
 
@@ -22,7 +22,9 @@ export type Log=(line:string)=>void;
 export type Spawn=(role:'bus'|'sensors',readOnly:boolean)=>Promise<BenchWorker>;
 /** `kitSha256`: SHA-256 of the kit file bytes that were validated (P5); every worker must report the same in describe. */
 export interface Loaded{kit:BenchKitV1;kitPath:string;kitSha256:string;policy:BenchPolicy;session:BenchSessionV1}
-export interface FlowIo{spawn:Spawn;clock:Clock;arming:Arming;prompter?:Prompter;abort:AbortSignal;log:Log}
+/** P6: the source state at this moment (bench.mjs: repo-identity's path-based commit and porcelain status); read when a part is written. */
+export type SourceState={sourceCommit:string|null;sourceDirty:boolean};
+export interface FlowIo{spawn:Spawn;clock:Clock;arming:Arming;prompter?:Prompter;abort:AbortSignal;log:Log;source:()=>SourceState}
 export interface CaseResult{caseId:string;trace:CaseTrace;verdict:CaseVerdict}
 type Tty={isTTY:boolean;question(q:string):Promise<string>};
 /** spec B1 §6: the first-motion cases pass in the SAME session before any other torque case, so a measurement session re-runs every one that is registered
@@ -156,6 +158,8 @@ async function writePart(dir:string,kind:PartKind,data:Parameters<typeof writeBe
  log(`${kind} part written: ${dir}`);
  return error;
 }
+/** The describes of the workers that answered (a worker that never described did not run a case). */
+const workersRan=(ds:Record<string,unknown>[])=>ds.filter(d=>d.role!==undefined);
 const call=async(w:BenchWorker,op:BenchOp)=>{const a=await w.request(op,{},w.tick);if(!a.ok)throw refused(a.error!.code,a.error!.detail);return a.result!;};
 /** The worker re-reads the kit file: what it loaded must be the kit the CLI validated. */
 const describeOf=async(w:BenchWorker,l:Loaded)=>{
@@ -174,7 +178,7 @@ const protocolDouble=(l:Loaded,log:Log)=>{if(l.kit.bus.backend==='sim')log('This
 
 /** `identify` (BK-D09; spec B1 §6 "read-only first"): a read-only bus worker; describe, open, scan, then KID02-KID05 judged on what scan read. Never configure,
  * start or a step. A refused scan is recorded (identity.json `refusal`) and KID02 is failed with its code. */
-export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'>):Promise<number>{
+export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'|'source'>):Promise<number>{
  let w:BenchWorker|undefined,describe:Record<string,unknown>={},scan:{slaves:ScanSlave[]}|null=null,refusal:{code:string;detail:string}|null=null;
  const results:CaseResult[]=[];
  try{
@@ -192,7 +196,7 @@ export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'>
  if(refusal)io.log(`REFUSED ${refusal.detail}`);
  for(const c of IDENTITY_CASES)if(!results.some(r=>r.caseId===c.id))results.push(decided(c,l,'failed',refusal!.code,refusal!.detail));
  for(const r of results)io.log(show(r));
- await writePart(out,'identity',{...l,results,extra:{...sessionExtra(describe,scan??{slaves:[]}),describe,...refusal?{refusal}:{}}},false,io.log);
+ await writePart(out,'identity',{...l,results,extra:{...sessionExtra(describe,scan??{slaves:[]}),describe,...refusal?{refusal}:{},provenance:partProvenance(io.source(),workersRan([describe]))}},false,io.log);
  for(const c of closing)io.log(c);
  protocolDouble(l,io.log);
  return results.every(r=>r.verdict.status==='tested')&&!closing.length?0:1;
@@ -211,7 +215,7 @@ export async function identityNotClean(dir:string,l:{kit:BenchKitV1;policy:Bench
 async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];stored:CaseResult[];serials?:string;replace:boolean;registry:Registry},io:FlowIo):Promise<number>{
  const torque=kind!=='sensors',ctx:RunContext={worker:undefined as unknown as BenchWorker,kit:l.kit,policy:l.policy,clock:io.clock,arming:torque?io.arming:{arm:async()=>false},
   prompter:io.prompter,abort:io.abort,torqueCases:o.cases.filter(c=>c.needsTorque).length,passed:new Set(o.stored.filter(r=>r.verdict.status==='tested').map(r=>r.caseId))};
- let bus:BenchWorker|undefined,sensors:BenchWorker|undefined,describe:Record<string,unknown>={},scan:Record<string,unknown>={slaves:[]},refusal:{code:string;detail:string}|null=null;
+ let bus:BenchWorker|undefined,sensors:BenchWorker|undefined,describe:Record<string,unknown>={},sensorsDescribe:Record<string,unknown>={},scan:Record<string,unknown>={slaves:[]},refusal:{code:string;detail:string}|null=null;
  let results:CaseResult[]=[],stoppedAfter:CaseResult|null=null;
  try{
   // the bus worker is writable for sensors too: a read-only worker refuses `start`, and `step` needs it (session.py ORDER); no torque because arming always refuses.
@@ -220,7 +224,7 @@ async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];s
   bus=await io.spawn('bus',false);
   if(!torque)sensors=await io.spawn('sensors',true);
   describe=await describeOf(bus,l);
-  if(sensors)await describeOf(sensors,l);   // the sensors worker read the same bytes (P5)
+  if(sensors)sensorsDescribe=await describeOf(sensors,l);   // the sensors worker read the same bytes (P5)
   const s=await startBenchSession(bus,[...new Set(o.cases.flatMap(c=>c.reads??[]))],{scanOnly:true});scan=s.scan;
   if(o.serials!==undefined&&serialsOf(s.scan.slaves as ScanSlave[])!==o.serials)throw refused('BENCH_IDENTITY_CHANGED',`serials on the bus now ${serialsOf(s.scan.slaves as ScanSlave[])}; in the identity part ${o.serials}`);
   await call(bus,'configure');await call(bus,'start');
@@ -232,7 +236,7 @@ async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];s
  if(o.replace&&refusal&&!results.length){for(const c of closing)io.log(c);io.log(`Nothing ran; the stored part ${o.out} is left as it was.`);return 1;}
  for(const c of o.cases)if(!results.some(r=>r.caseId===c.id))results.push(decided(c,l,'not_run',refusal?.code??'NOT_STARTED',refusal?.detail));
  const all=[...o.stored.filter(r=>!o.cases.some(c=>c.id===r.caseId)),...results];
- const calibration=await writePart(o.out,kind,{...l,results:all,extra:{...sessionExtra(describe,scan),describe}},o.replace,io.log,o.registry);
+ const calibration=await writePart(o.out,kind,{...l,results:all,extra:{...sessionExtra(describe,scan),describe,provenance:partProvenance(io.source(),workersRan([describe,sensorsDescribe]))}},o.replace,io.log,o.registry);
  for(const c of closing)io.log(c);
  io.log(`${all.filter(r=>r.verdict.status==='tested').length} of ${all.length} cases tested: ${all.map(show).join('; ')}`);
  if(stoppedAfter)io.log(`The suite stopped after ${stoppedAfter.caseId} (${stoppedAfter.verdict.reason}). Nothing was re-armed. Find the cause first; then continue in the same part with `
@@ -255,6 +259,13 @@ export async function run(l:Loaded,o:{identity:string;suite:string;out:string;fr
  // a new session (another day, operator or shaft load) is a new part: the stored cases ran under the session the part holds, and the part is rewritten with this one
  if(o.from&&hashJson(await readJsonFile(join(o.out,'session.json')).catch(()=>null))!==hashJson(l.session)){
   io.log(`REFUSED BENCH_SESSION_CHANGED: ${o.out}/session.json is not this --session file; --from continues only the session that ran the stored cases. Run a new part.`);return 1;}
+ // P6: the stored cases ran on the source, tree state and machine the part keeps; a continuation on anything else is a new part
+ if(o.from){
+  const p=(await readJsonFile(join(o.out,`${o.suite}.json`)) as {provenance?:PartProvenance}).provenance,now=partProvenance(io.source(),[]);
+  if(!p){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${o.out} has no provenance (written before P6); its source cannot be compared. Run a new part.`);return 1;}
+  const diff=(['sourceCommit','sourceDirty','machineSha256'] as const).filter(k=>p[k]!==now[k]);
+  if(diff.length){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${diff.map(k=>`${k} ${String(p[k])} in the part, ${String(now[k])} now`).join('; ')}. Run a new part.`);return 1;}
+ }
  if(stored.serials!==id.serials){io.log(`REFUSED BENCH_IDENTITY_CHANGED: serials in the stored part ${stored.serials}; in the identity part ${id.serials}. Run a new part.`);return 1;}
  const all=suiteOf(o.suite,cases),earlier=o.from?all.slice(0,all.indexOf(list[0]!)):[];
  const missing=earlier.filter(c=>stored.results.find(r=>r.caseId===c.id)?.verdict.status!=='tested');
