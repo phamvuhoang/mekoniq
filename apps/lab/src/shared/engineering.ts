@@ -1,4 +1,4 @@
-// Synced from source packages/contracts/generated/engineering.ts @ 1386e5c56b790114a283349c434561799d23eef6 (sha256 899fcc380ecba108bb668f2661a61b4b13ef170e608abfd69e523b4d4e46767c). Run node scripts/sync-engineering-contracts.mjs; do not edit.
+// Synced from source packages/contracts/generated/engineering.ts @ a4f65579c1924e7321a0e3e63920f75433d83121 (sha256 c73e9b91dae9540e3b93c9c493c95f1b5dd8e132356b9d3dea4da0d2f4678210). Run node scripts/sync-engineering-contracts.mjs; do not edit.
 /* Generated from the engineering schemas. Run pnpm contracts:generate; do not edit. */
 import type {LabProjectV2,AssetRevision} from './types';
 export type CoffeeRecipe=Record<string,unknown>;
@@ -117,6 +117,14 @@ export type VenuePolygon = VenuePoint[];
  * via the `definition` "VenueHeightBand".
  */
 export type VenueHeightBand = number[];
+/**
+ * @minItems 3
+ * @maxItems 2000
+ *
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "CoverageRing".
+ */
+export type CoverageRing = VenuePoint[];
 /**
  * This interface was referenced by `EngineeringContracts`'s JSON-Schema
  * via the `definition` "BundleReceipt".
@@ -554,7 +562,7 @@ export interface VenueSpatialModelV1 {
    */
   sources: {
     id: string;
-    kind: 'manual' | 'image_trace' | 'ifc' | 'dxf' | 'roomplan' | 'survey';
+    kind: 'manual' | 'image_trace' | 'ifc' | 'dxf' | 'roomplan' | 'survey' | 'capture';
     fileSha256: Digest | null;
     bytes: number | null;
     schema: string | null;
@@ -675,6 +683,27 @@ export interface VenueSpatialModelV1 {
     elementId: string | null;
     detail: string;
   }[];
+  capture?: {
+    capturedOn: string;
+    errorBandM: number;
+    basis: 'derived' | 'assumed';
+    sliceBandM: VenueHeightBand | null;
+    generator: string | null;
+  };
+  coverage?: {
+    declaredBy: 'scan_slice' | 'operator';
+    cellM: number | null;
+    /**
+     * @maxItems 64
+     */
+    regions: {
+      outer: CoverageRing;
+      /**
+       * @maxItems 256
+       */
+      holes: CoverageRing[];
+    }[];
+  };
 }
 /**
  * This interface was referenced by `EngineeringContracts`'s JSON-Schema

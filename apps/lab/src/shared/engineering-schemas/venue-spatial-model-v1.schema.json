@@ -128,7 +128,8 @@
               "ifc",
               "dxf",
               "roomplan",
-              "survey"
+              "survey",
+              "capture"
             ]
           },
           "fileSha256": {
@@ -683,6 +684,109 @@
           "detail"
         ]
       }
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capturedOn",
+        "errorBandM",
+        "basis",
+        "sliceBandM",
+        "generator"
+      ],
+      "properties": {
+        "capturedOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "errorBandM": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "basis": {
+          "enum": [
+            "derived",
+            "assumed"
+          ]
+        },
+        "sliceBandM": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/VenueHeightBand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "generator": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "declaredBy",
+        "cellM",
+        "regions"
+      ],
+      "properties": {
+        "declaredBy": {
+          "enum": [
+            "scan_slice",
+            "operator"
+          ]
+        },
+        "cellM": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "regions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outer",
+              "holes"
+            ],
+            "properties": {
+              "outer": {
+                "$ref": "#/definitions/CoverageRing"
+              },
+              "holes": {
+                "type": "array",
+                "maxItems": 256,
+                "items": {
+                  "$ref": "#/definitions/CoverageRing"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "required": [
@@ -782,6 +886,15 @@
         "elementClass",
         "name"
       ]
+    },
+    "CoverageRing": {
+      "title": "CoverageRing",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 2000,
+      "items": {
+        "$ref": "#/definitions/VenuePoint"
+      }
     }
   }
 }
