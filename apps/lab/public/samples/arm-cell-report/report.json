@@ -31,7 +31,7 @@
         "reached": 8
       },
       "minJointMarginRad": 0.14320321195155336,
-      "maxCondition": 24.657555318314976,
+      "maxCondition": 32.895895993010676,
       "maxStaticLoadFraction": 0.17925311717965492,
       "dependsOn": [
         {
@@ -56,7 +56,7 @@
         "tested": 8,
         "reached": 8
       },
-      "minJointMarginRad": 1.119994582950089,
+      "minJointMarginRad": 0.516440234973,
       "maxCondition": 66.56833880210083,
       "maxStaticLoadFraction": 0.18657014162371952,
       "dependsOn": [
@@ -74,6 +74,10 @@
         },
         {
           "path": "/stations/1/mount",
+          "basis": "assumed"
+        },
+        {
+          "path": "/via/0",
           "basis": "assumed"
         }
       ]
@@ -536,5 +540,5 @@
     "INERTIAL_TORQUE_NOT_COMPUTED",
     "NO_HUMAN_SAFETY_CONCLUSION"
   ],
-  "digest": "506e3e5cb4f6ba741206d198179ea56c4aafede7a414bb4b0f58f5593b5d76bf"
+  "digest": "b5a52a398b9b3d2e99697d4292affc30ab307f99aeeb5c9534621f6d7cc8db71"
 }

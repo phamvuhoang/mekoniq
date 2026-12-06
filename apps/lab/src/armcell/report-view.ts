@@ -15,10 +15,10 @@ const sweepLabel=(s:string)=>({clear:tr('thông','干渉なし','clear'),COLLISI
 export function feasibilityReportHtml(r:Report):string{
  const c=r.comparison;
  return `<article class="arm-cell-report venue-report" data-testid="arm-cell-report" lang="${locale}">
-<header><h2>${tr('Báo cáo khả thi cell tay máy','アームセル実現性レポート','Arm cell feasibility report')}: <code>${esc(r.identity.layout.id)}</code> rev ${r.identity.layout.revision}</h2>
+<header><h2>${tr('Báo cáo khả thi cell tay máy','アームセル実現性レポート','Arm cell feasibility report')}: <code>${esc(r.identity.layout.id)}</code> rev ${esc(String(r.identity.layout.revision))}</h2>
 <p class="pill-row"><span class="pill" data-testid="ac-calibration">${tr('Chưa hiệu chuẩn','未校正','Not calibrated')}</span> <span class="pill" data-testid="ac-accepted">${tr('Chưa nghiệm thu','未受入','Not accepted')}</span></p>
 <dl class="vr-ident"><div><dt>${tr('Bố trí','レイアウト','Layout')}</dt><dd><code title="${esc(r.identity.layout.digest)}">${esc(r.identity.layout.digest.slice(0,12))}</code></dd></div>
-<div><dt>${tr('Chính sách','ポリシー','Policy')}</dt><dd><code>${esc(r.identity.policy.id)}</code> rev ${r.identity.policy.revision} · <code>${esc(r.identity.policy.digest.slice(0,12))}</code></dd></div>
+<div><dt>${tr('Chính sách','ポリシー','Policy')}</dt><dd><code>${esc(r.identity.policy.id)}</code> rev ${esc(String(r.identity.policy.revision))} · <code>${esc(r.identity.policy.digest.slice(0,12))}</code></dd></div>
 <div><dt>${tr('Tay máy','アーム','Arm')}</dt><dd><code>${esc(r.identity.armModel.id)}</code> · <code>${esc(r.identity.armModel.componentSha256.slice(0,12))}</code></dd></div>
 <div><dt>${tr('Báo cáo','レポート','Report')}</dt><dd><code data-testid="ac-digest">${esc(r.digest.slice(0,12))}</code></dd></div></dl></header>
 <section data-testid="ac-stations"><h3>${tr('Trạm','ステーション','Stations')}</h3><div class="table-scroll"><table><thead><tr><th scope="col">${tr('Trạm','ステーション','Station')}</th><th scope="col">${tr('Kết luận','結論','Result')}</th><th scope="col">${tr('Lý do','理由','Reasons')}</th><th scope="col">${tr('Góc dung sai','許容範囲の角','Envelope corners')}</th><th scope="col">${tr('Biên khớp nhỏ nhất','最小関節余裕','Least joint margin')}</th><th scope="col">${tr('Số điều kiện','条件数','Condition')}</th><th scope="col">${tr('Tải tĩnh','静的負荷','Static load')}</th></tr></thead><tbody>

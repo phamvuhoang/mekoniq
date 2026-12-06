@@ -2,7 +2,7 @@
 import {beforeEach,expect,test,vi} from 'vitest';
 vi.hoisted(()=>{(globalThis as Record<string,unknown>).localStorage={getItem:()=>'en',setItem:()=>{}};(globalThis as Record<string,unknown>).document={documentElement:{lang:'en'}};});
 import {setLocale} from '../../src/i18n';
-import {editLayout,isArmCellLayout,reasonLabel,verdictLabel} from '../../src/armcell/model';
+import {editLayout,isArmCellLayout,noteLabel,reasonLabel,verdictLabel} from '../../src/armcell/model';
 import {ArmCellWorkspace} from '../../src/ui/arm-cell-page';
 import type {TwinRuntime} from '../../src/scenarios/controls';
 import {layout} from './arm-cell-fixtures';
@@ -21,4 +21,13 @@ test('review focus 5: without the capability the run button is disabled with a r
  const w=new ArmCellWorkspace(()=>{},{} as TwinRuntime,()=>{},()=>[]);
  expect(w.html()).toMatch(/data-action="arm-cell-run"[^>]*disabled/);expect(w.html()).toContain('This runtime has no arm data');expect(w.html()).toContain('data-action="arm-cell-sample"');
  const on=new ArmCellWorkspace(()=>{},{} as TwinRuntime,()=>{},()=>['arm_cell_feasibility_v1']);expect(on.html()).not.toContain('This runtime has no arm data');
+});
+test('review: markup inside an imported layout or an unknown code is shown as text',async()=>{
+ const w=new ArmCellWorkspace(()=>{},{} as TwinRuntime,()=>{},()=>[]),evil='<img src=x onerror=alert(1)>',l={...layout(),revision:evil as unknown as number};
+ await w.file('arm-cell-import',new File([JSON.stringify(l)],'l.json'));expect(w.html()).not.toContain('<img');
+ expect(reasonLabel(evil)).not.toContain('<img');expect(reasonLabel('IK_'+evil)).not.toContain('<img');expect(verdictLabel(evil)).not.toContain('<img');expect(noteLabel(evil)).not.toContain('<img');
+});
+test('review: a layout without an arm base is refused at import, the page still renders',async()=>{
+ const w=new ArmCellWorkspace(()=>{},{} as TwinRuntime,()=>{},()=>[]),l={...layout(),arm:{}};
+ await w.file('arm-cell-import',new File([JSON.stringify(l)],'l.json'));expect(()=>w.html()).not.toThrow();expect(w.html()).toContain('ARM_CELL_LAYOUT_EXPECTED');
 });

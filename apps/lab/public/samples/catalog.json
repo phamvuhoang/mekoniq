@@ -27,7 +27,7 @@
     "id": "arm-cell-report",
     "kind": "arm_cell_report",
     "manifest": "samples/arm-cell-report/manifest.json",
-    "sha256": "ff4ab28d65688b31543bb46de4285f11f77d0f9ee1f3132ea4d3f9696843ef7b",
+    "sha256": "30f758ea3a6e4a99a3a02151323c03bcfb52e760fec0f930bd93f14916398023",
     "calibration": "not_calibrated",
     "accepted": false
   }

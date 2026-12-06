@@ -48,7 +48,7 @@ ${l.via.map((w,i)=>row(w.id,tr('điểm đi qua','経由点','via'),xyz(`/via/${
 ${l?`<button class="button quiet" data-action="arm-cell-export-json" ${this.sealed()?'':'disabled'}>${tr('Xuất JSON','JSONを書き出す','Export JSON')}</button>`:''}
 </div>
 ${this.message?`<p class="venue-message" role="status" data-testid="arm-cell-message">${esc(this.message)}</p>`:''}
-${l?`<p><code>${esc(l.id)}</code> · rev ${l.revision} · ${l.digest?`<code data-testid="arm-cell-digest">${esc(l.digest.slice(0,12))}</code>`:`<span data-testid="arm-cell-digest">${tr('đã sửa, chưa tính','編集済み・未計算','edited, not computed')}</span>`}</p>${this.fields()}${l.digest?'':`<p class="venue-hint">${tr('Bấm Tính để runtime niêm phong bố trí đã sửa; xuất JSON sau đó.','計算でランタイムが編集済みレイアウトを封印します。その後で書き出せます。','Compute to have the runtime seal the edited layout; export it after.')}</p>`}`
+${l?`<p><code>${esc(l.id)}</code> · rev ${esc(String(l.revision))} · ${l.digest?`<code data-testid="arm-cell-digest">${esc(l.digest.slice(0,12))}</code>`:`<span data-testid="arm-cell-digest">${tr('đã sửa, chưa tính','編集済み・未計算','edited, not computed')}</span>`}</p>${this.fields()}${l.digest?'':`<p class="venue-hint">${tr('Bấm Tính để runtime niêm phong bố trí đã sửa; xuất JSON sau đó.','計算でランタイムが編集済みレイアウトを封印します。その後で書き出せます。','Compute to have the runtime seal the edited layout; export it after.')}</p>`}`
  :`<p class="venue-empty">${tr('Chưa có bố trí. Mở JSON hoặc mở mẫu.','レイアウトがありません。JSONかサンプルを開いてください。','No layout yet. Open a JSON or the sample.')}</p>`}
 </section>
 <section class="panel" aria-labelledby="arm-cell-run-h"><h2 id="arm-cell-run-h">${tr('2. Tính khả thi','2. 実現性を計算','2. Compute feasibility')}</h2>
