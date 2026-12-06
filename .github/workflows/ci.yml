@@ -179,3 +179,17 @@ jobs:
           python-version: '3.11'
       - run: python -m venv .venv-cad && .venv-cad/bin/pip install --no-deps --require-hashes -r robotics/cad-intake/requirements.lock
       - run: cd robotics/cad-intake && ../../.venv-cad/bin/python -B -E -s -m pytest -p no:cacheprovider tests -q
+
+  # S-SCAN (plan 04 Task 14, P26): the venue importer and the capture tool (robotics/venue-import) in .venv-spatial from its hash lock. Until now its pytest ran on one Mac only.
+  venue-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m venv .venv-spatial && .venv-spatial/bin/pip install --no-deps --require-hashes -r robotics/venue-import/requirements.lock
+      - run: cd robotics/venue-import && ../../.venv-spatial/bin/python -B -E -s -m pytest -p no:cacheprovider tests -q
