@@ -24,6 +24,22 @@ export function admitVenue(input:unknown):VenueCheck{
  if(m.basedOn&&m.basedOn.id===m.id&&m.basedOn.revision>=m.revision)add('VENUE_REVISION_ORDER','/basedOn','basedOn must be an earlier revision');
  const sources=new Set(m.sources.map(s=>s.id));
  m.issues.forEach((i,n)=>{if(i.severity==='blocking')add(i.code,`/issues/${n}`,i.detail,i.elementId);});
+ // S-SCAN (plan 04 Task 10, D1-D3, RoomPlan decision of 2026-12-06): a capture source always takes the scan rules; a roomplan source takes them once the
+ // revision declares capture or coverage, and without both fields it keeps the R6 path (R6 admitted roomplan before S-SCAN). Presence is judged after the schema.
+ const kinds=new Set(m.sources.map(s=>s.kind)),cap=m.capture,cov=m.coverage,declared=!!(cap||cov),survey=new Set(m.sources.filter(s=>s.kind==='survey').map(s=>s.id));
+ const scanBorn=kinds.has('capture')||(kinds.has('roomplan')&&declared);
+ const capWhy=scanBorn&&!(cap&&cov)?'a revision born from a scan records both capture and coverage':declared&&!scanBorn?'capture and coverage belong to a revision born from a scan (a capture or roomplan source)'
+  :declared&&m.kind!=='as_observed'?'capture and coverage belong to an as_observed revision':null;
+ if(capWhy)add('VENUE_CAPTURE_REQUIRED','/capture',capWhy);
+ cov?.regions.forEach((r,i)=>{
+  const p=`/coverage/regions/${i}`,d=polygonDefect(r.outer as P[]);if(d)add('VENUE_COVERAGE_INVALID',`${p}/outer`,d);
+  r.holes.forEach((h,j)=>{const hd=polygonDefect(h as P[]);if(hd||(!d&&h.some(q=>!pointInPolygon(q as P,r.outer as P[]))))add('VENUE_COVERAGE_INVALID',`${p}/holes/${j}`,hd??'a hole has a vertex outside the outer ring of its region');});
+ });
+ m.levels.forEach((l,li)=>l.openings.forEach((o,i)=>{
+  const p=`/levels/${li}/openings/${i}/clearWidthM`;
+  if(scanBorn&&o.clearWidthM.basis==='measured'&&(!survey.has(o.sourceRef.sourceId)||o.sourceRef.elementId===null))add('VENUE_MEASURED_WITHOUT_SURVEY',p,`opening ${o.id} is measured only when a survey line of a survey source says so`,o.id);
+  if(cap?.basis==='assumed'&&o.clearWidthM.basis==='derived')add('VENUE_BASIS_ABOVE_SCAN',p,`opening ${o.id} is derived from a scan whose error band is above the derived limit`,o.id);
+ }));
  m.levels.forEach((l,li)=>{
   const base=`/levels/${li}`,ids=new Set<string>(),spaces=new Set(l.spaces.map(s=>s.id)),walls=new Set(l.walls.map(w=>w.id));
   const geom=(poly:P[],path:string,id:string|null)=>{const d=polygonDefect(poly);if(d)add('VENUE_GEOMETRY_INVALID',path,d,id);return !d;};

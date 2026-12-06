@@ -57,3 +57,14 @@ export function readinessVenue(o:{clear?:number;basis?:Level['openings'][number]
   stations:[station('bay-1','parking',[1,1],[1,1],0),station('bay-2','parking',[1,6],[1,6],0),station('pass','kitchen',[0.4,3.6],[1.4,3.6],0),
    station('t-01','table',[5.5,1.5],[5.5,2.75],-Math.PI/2),station('t-02','table',[8,1.5],[8,2.75],-Math.PI/2),station('t-03','table',[5.5,5.5],[5.5,4.25],Math.PI/2),station('t-04','table',[8,5.5],[8,4.25],Math.PI/2)]},{id:'venue-r6-sample'});
 }
+
+/** A scan-born as_observed revision of `v`: sources [capture-1, survey-1, …of v], coverage of the whole outline unless given. Measured openings of `v` drop to the scan's basis. */
+export function asObserved(v:VenueSpatialModelV1,o:{errorBandM?:number;basis?:'derived'|'assumed';sliceBandM?:[number,number]|null;regions?:{outer:P[];holes:P[][]}[];declaredBy?:'scan_slice'|'operator';generator?:string|null;level?:Partial<Level>}={}):VenueSpatialModelV1{
+ const {digest:_,...d}=structuredClone(v);void _;const basis=o.basis??'derived',l=d.levels[0]!;
+ const src=(id:string,kind:'capture'|'survey')=>({id,kind,fileSha256:null,bytes:null,schema:null,sourceUnit:'m',importer:null});
+ l.openings.forEach(op=>{if(op.clearWidthM.basis==='measured')op.clearWidthM.basis=basis;});
+ d.levels[0]={...l,...o.level};
+ return sealVenue({...d,revision:v.revision+1,kind:'as_observed',basedOn:{id:v.id,revision:v.revision,digest:v.digest},sources:[src('capture-1','capture'),src('survey-1','survey'),...d.sources],
+  capture:{capturedOn:'2026-12-10',errorBandM:o.errorBandM??0.01,basis,sliceBandM:o.sliceBandM===undefined?[0.03,1.3]:o.sliceBandM,generator:o.generator??null},
+  coverage:{declaredBy:o.declaredBy??'scan_slice',cellM:0.05,regions:o.regions??[{outer:d.levels[0].outline as P[],holes:[]}]}});
+}

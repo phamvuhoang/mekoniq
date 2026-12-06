@@ -1,8 +1,9 @@
 // R6-01 / VEN01: schema and admission of VenueSpatialModelV1, digest and revision rules (plan P-02, P-03).
+import {readFileSync} from 'node:fs';
 import {describe,expect,test} from 'vitest';
 import {validateEngineeringProject} from '../../packages/lab-runtime/src/engineering/contracts';
 import {admitVenue,reviseVenue,sealVenue,type VenueSpatialModelV1} from '../../packages/lab-runtime/src/venue/contracts';
-import {door,obstacle,rectP,station,twoRoomVenue,venue,venueCompileInput,wall} from '../support/venue';
+import {asObserved,door,obstacle,readinessVenue,rectP,station,twoRoomVenue,venue,venueCompileInput,wall} from '../support/venue';
 
 const codes=(v:unknown)=>{const r=admitVenue(v);return r.issues.filter(i=>i.severity==='blocking').map(i=>i.code);};
 const reseal=(v:VenueSpatialModelV1,edit:(v:VenueSpatialModelV1)=>void)=>{const c=structuredClone(v);edit(c);return sealVenue(c);};
@@ -73,4 +74,71 @@ describe('VEN01 revisions (R6-D02)',()=>{
   expect(()=>reviseVenue([d1],{...draft(d1),kind:'as_observed',basedOn:{id:d1.id,revision:1,digest:'0'.repeat(64)}})).toThrow('VENUE_BASED_ON_UNKNOWN');
  });
  test('door and wall builders are exercised by the fixture',()=>{expect(door('D9',[0,0],[1,0],0.8).clearWidthM.basis).toBe('measured');expect(venue({outline:rectP(0,0,2,2)}).levels[0]!.stations).toEqual([]);});
+});
+
+describe('S-SCAN Task 10: a revision born from a scan (D1-D3)',()=>{
+ test('SCN07 the committed R6 sample is admitted with the digest it already has, and has neither new field',()=>{
+  const v=JSON.parse(readFileSync(new URL('../../apps/lab/public/samples/venue-report/venue.json',import.meta.url),'utf8')) as VenueSpatialModelV1;
+  const {digest,...rest}=v;expect(sealVenue(rest).digest).toBe(digest);expect(admitVenue(v).ok).toBe(true);expect('coverage' in v||'capture' in v).toBe(false);
+ });
+ test('a scan-born as_observed revision with capture and coverage is admitted',()=>{expect(codes(asObserved(readinessVenue()))).toEqual([]);});
+ test('capture and coverage come together, with a scan source, on an as_observed revision only',()=>{
+  const o=asObserved(readinessVenue());
+  expect(codes(reseal(o,d=>{delete d.coverage;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+  expect(codes(reseal(o,d=>{delete d.capture;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+  expect(codes(reseal(o,d=>{d.sources=d.sources.filter(s=>s.kind!=='capture');}))).toContain('VENUE_CAPTURE_REQUIRED');
+  expect(codes(reseal(readinessVenue(),d=>{d.coverage=o.coverage;d.capture=o.capture;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+ });
+ test('coverage rings are checked like every other polygon',()=>{
+  expect(codes(asObserved(readinessVenue(),{regions:[{outer:[[0,0],[10,7],[10,0],[0,7]],holes:[]}]}))).toEqual(['VENUE_COVERAGE_INVALID']);  // bow tie
+  expect(codes(asObserved(readinessVenue(),{regions:[{outer:rectP(0,0,5,7),holes:[rectP(6,1,1,1)]}]}))).toEqual(['VENUE_COVERAGE_INVALID']);  // hole outside its region
+  expect(codes(asObserved(readinessVenue(),{regions:[]}))).toEqual([]);                                                                  // nothing observed is still valid
+ });
+ test('RF5 SC-34 nothing born from a scan is measured unless a survey line says so',()=>{
+  const o=asObserved(readinessVenue());
+  expect(codes(reseal(o,d=>{d.levels[0]!.openings[0]!.clearWidthM.basis='measured';}))).toEqual(['VENUE_MEASURED_WITHOUT_SURVEY']);
+  expect(codes(reseal(o,d=>{const op=d.levels[0]!.openings[0]!;op.clearWidthM={value:0.905,basis:'measured'};op.sourceRef={sourceId:'survey-1',elementId:'c02',elementClass:'survey_distance',name:'cửa chính'};}))).toEqual([]);
+  expect(codes(reseal(o,d=>{const op=d.levels[0]!.openings[0]!;op.clearWidthM.basis='measured';op.sourceRef={sourceId:'capture-1',elementId:'c02',elementClass:'door',name:null};}))).toEqual(['VENUE_MEASURED_WITHOUT_SURVEY']);
+ });
+ test('RF5 a scan above the band cannot carry a derived opening',()=>{
+  const o=asObserved(readinessVenue(),{errorBandM:0.2,basis:'assumed'});expect(codes(o)).toEqual([]);
+  expect(codes(reseal(o,d=>{d.levels[0]!.openings[0]!.clearWidthM.basis='derived';}))).toEqual(['VENUE_BASIS_ABOVE_SCAN']);
+ });
+});
+
+describe('S-SCAN Task 10: RoomPlan compatibility (plan 04 decision of 2026-12-06)',()=>{
+ const strip=(v:VenueSpatialModelV1)=>{const {digest:_,...r}=structuredClone(v);void _;return r;};
+ const rp={id:'roomplan-1',kind:'roomplan' as const,fileSha256:'a'.repeat(64),bytes:1234,schema:null,sourceUnit:'m',importer:null};
+ /** The three schema-valid v1 documents with a roomplan source admitted by R6 at d0a96022 (evidence-archive/s-scan-phase-c/compat): digest, ok and issues must not change. */
+ const legacy=():[string,VenueSpatialModelV1,string][]=>{const d1=readinessVenue();return [
+  ['designed-roomplan-extra-source',sealVenue({...strip(d1),sources:[...d1.sources,rp]}),'8a78dc22ca930ed6ec97e3f06fe9e969feeb5918b9cb94a3bcd167d3ec84c2b5'],
+  ['designed-roomplan-only-source',sealVenue({...strip(d1),sources:[{...rp,id:'manual-1'}]}),'3736277addcff3a9f318f8f4ab785344483127c99e86c79bee658ab4a899dc7d'],
+  ['observed-roomplan-measured-door',sealVenue({...strip(d1),revision:2,kind:'as_observed',basedOn:{id:d1.id,revision:1,digest:d1.digest},sources:[...d1.sources,rp]}),'a4042b296cbde5bc6b271f7fc86f332f1cc542a8fec80cb996024695587af7f4'],
+ ];};
+ test.each(legacy())('R6 document %s keeps its digest and is admitted without any issue',(_,v,digest)=>{
+  expect(v.digest).toBe(digest);const r=admitVenue(JSON.parse(JSON.stringify(v)));expect(r.ok).toBe(true);expect(r.issues).toEqual([]);
+ });
+ /** asObserved with its capture source relabelled roomplan: a parametric RoomPlan revision made by S-SCAN. */
+ const roomplan=(o:Parameters<typeof asObserved>[1]={})=>reseal(asObserved(readinessVenue(),o),d=>{d.sources[0]={...d.sources[0]!,id:'roomplan-1',kind:'roomplan'};});
+ test('a RoomPlan revision that declares capture and coverage gets every T10 rule',()=>{
+  const o=roomplan();
+  expect(codes(o)).toEqual([]);
+  expect(codes(reseal(o,d=>{delete d.coverage;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+  expect(codes(reseal(o,d=>{delete d.capture;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+  expect(codes(reseal(o,d=>{d.kind='as_designed';}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+  expect(codes(roomplan({regions:[{outer:rectP(0,0,5,7),holes:[rectP(6,1,1,1)]}]}))).toEqual(['VENUE_COVERAGE_INVALID']);
+  expect(codes(reseal(o,d=>{d.levels[0]!.openings[0]!.clearWidthM.basis='measured';}))).toEqual(['VENUE_MEASURED_WITHOUT_SURVEY']);
+  expect(codes(reseal(roomplan({errorBandM:0.2,basis:'assumed'}),d=>{d.levels[0]!.openings[0]!.clearWidthM.basis='derived';}))).toEqual(['VENUE_BASIS_ABOVE_SCAN']);
+ });
+ test('a roomplan source next to a capture source does not switch the capture rules off',()=>{
+  const o=reseal(asObserved(readinessVenue()),d=>{d.sources.push(rp);});
+  expect(codes(o)).toEqual([]);
+  expect(codes(reseal(o,d=>{delete d.coverage;delete d.capture;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);                                  // R6 path is for roomplan alone
+  expect(codes(reseal(o,d=>{d.levels[0]!.openings[0]!.clearWidthM.basis='measured';}))).toEqual(['VENUE_MEASURED_WITHOUT_SURVEY']);
+ });
+ test('capture or coverage without a capture or roomplan source is refused',()=>{
+  const o=asObserved(readinessVenue());
+  expect(codes(reseal(o,d=>{d.sources=d.sources.filter(s=>s.kind!=='capture');}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+  expect(codes(reseal(o,d=>{d.sources=d.sources.filter(s=>s.kind!=='capture');delete d.capture;}))).toEqual(['VENUE_CAPTURE_REQUIRED']);
+ });
 });

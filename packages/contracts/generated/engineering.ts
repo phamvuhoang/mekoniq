@@ -116,6 +116,14 @@ export type VenuePolygon = VenuePoint[];
  */
 export type VenueHeightBand = number[];
 /**
+ * @minItems 3
+ * @maxItems 2000
+ *
+ * This interface was referenced by `EngineeringContracts`'s JSON-Schema
+ * via the `definition` "CoverageRing".
+ */
+export type CoverageRing = VenuePoint[];
+/**
  * This interface was referenced by `EngineeringContracts`'s JSON-Schema
  * via the `definition` "BundleReceipt".
  */
@@ -552,7 +560,7 @@ export interface VenueSpatialModelV1 {
    */
   sources: {
     id: string;
-    kind: 'manual' | 'image_trace' | 'ifc' | 'dxf' | 'roomplan' | 'survey';
+    kind: 'manual' | 'image_trace' | 'ifc' | 'dxf' | 'roomplan' | 'survey' | 'capture';
     fileSha256: Digest | null;
     bytes: number | null;
     schema: string | null;
@@ -673,6 +681,27 @@ export interface VenueSpatialModelV1 {
     elementId: string | null;
     detail: string;
   }[];
+  capture?: {
+    capturedOn: string;
+    errorBandM: number;
+    basis: 'derived' | 'assumed';
+    sliceBandM: VenueHeightBand | null;
+    generator: string | null;
+  };
+  coverage?: {
+    declaredBy: 'scan_slice' | 'operator';
+    cellM: number | null;
+    /**
+     * @maxItems 64
+     */
+    regions: {
+      outer: CoverageRing;
+      /**
+       * @maxItems 256
+       */
+      holes: CoverageRing[];
+    }[];
+  };
 }
 /**
  * This interface was referenced by `EngineeringContracts`'s JSON-Schema
