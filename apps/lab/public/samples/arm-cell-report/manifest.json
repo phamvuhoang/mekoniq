@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-cell-report-sample",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "provenance": "assumed",
+  "sourceCommit": "611f43f8de5c8817f4345ec6c8979a53ada5a1f1",
+  "files": [
+    {
+      "path": "layout.json",
+      "sha256": "a5af75f6c06633be90cbc84b71a60359a30e84ee8bb80f234ff81ae4df9e3ce4"
+    },
+    {
+      "path": "report.json",
+      "sha256": "78eeb477eb6ecef4933aa305da6e7f193094935b24df3a9a7f2248d03c793eda"
+    }
+  ]
+}

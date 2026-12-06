@@ -22,5 +22,13 @@
     "sha256": "fa45b74257fccd40bd510fb4a7ef100f523ebfaad78429a498bcf7223aa32602",
     "calibration": "not_calibrated",
     "accepted": false
+  },
+  {
+    "id": "arm-cell-report",
+    "kind": "arm_cell_report",
+    "manifest": "samples/arm-cell-report/manifest.json",
+    "sha256": "ff4ab28d65688b31543bb46de4285f11f77d0f9ee1f3132ea4d3f9696843ef7b",
+    "calibration": "not_calibrated",
+    "accepted": false
   }
 ]
