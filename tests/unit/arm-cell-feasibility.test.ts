@@ -10,7 +10,7 @@ import {gravityTorque} from '../../packages/lab-runtime/src/v2/models/arm-static
 const root=resolve('robotics/simulation-mujoco'),dir=join(root,'fixtures/coffee-bar-cell-v1');
 const cell=readArmCellFixture(root),model=readArmAnalysisModel(root),ctx={model,handoff:cell.handoff};
 const fx:ArmCellLayoutV1=JSON.parse(readFileSync(join(dir,'layout.json'),'utf8')),policy:ArmFeasibilityPolicyV1=JSON.parse(readFileSync(join(dir,'arm-feasibility-policy-v1.json'),'utf8'));
-const strip=<T extends {digest:string}>(d:T):Omit<T,'digest'>=>{const {digest:_d,...rest}=d;return rest;};
+const strip=<T extends {digest:string}>(d:T):Omit<T,'digest'>=>{const rest:Partial<T>={...d};delete rest.digest;return rest as Omit<T,'digest'>;};
 const seal=(d:ArmCellLayoutV1)=>sealArmCellLayout(strip(d));
 const withStation=(l:ArmCellLayoutV1,id:string,tcp:{position:number[]}):ArmCellLayoutV1=>{const d=structuredClone(l);const s=d.stations.find(x=>x.id===id)!;s.tcp.position=tcp.position;return seal(d);};
 const withStatic=(l:ArmCellLayoutV1,b:{id:string;min:number[];max:number[]}):ArmCellLayoutV1=>{const d=structuredClone(l);d.statics.push({...b,basis:'assumed'});return seal(d);};

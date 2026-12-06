@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- tests edit documents into shapes the types forbid */
 // A1 Task 7 (FEA03, FEA04, part of FEA05): the arm cell feasibility report and its comparison with a simulated MJ-ARM-PP01 run.
 import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
@@ -14,7 +15,7 @@ const fx:ArmCellLayoutV1=JSON.parse(readFileSync(join(dir,'layout.json'),'utf8')
 const sample:ArmTaskReportV1=JSON.parse(readFileSync(resolve('apps/lab/public/samples/arm-task/arm-task-report.json'),'utf8'));
 const armTaskReport=(o:{cycles?:{ticks:number}[];scenarioId?:string;fixtureId?:string}={}):ArmTaskReportV1=>{const r=structuredClone(sample);
  if(o.cycles)r.cycles=o.cycles.map((c,i)=>({...r.cycles[i%r.cycles.length]!,ticks:c.ticks,seconds:c.ticks*0.02}));if(o.scenarioId)r.scenario.id=o.scenarioId;if(o.fixtureId)r.identity.fixture.id=o.fixtureId;return r;};
-const seal=(d:ArmCellLayoutV1)=>{const {digest:_d,...rest}=d;return sealArmCellLayout(rest);};
+const seal=(d:ArmCellLayoutV1)=>{const rest:Partial<ArmCellLayoutV1>={...d};delete rest.digest;return sealArmCellLayout(rest as Omit<ArmCellLayoutV1,'digest'>);};
 const withMount=(l:ArmCellLayoutV1,m:{originM:number[]}):ArmCellLayoutV1=>{const d=structuredClone(l);const s=d.stations.find(x=>x.id==='handoff')! as {mount:{originM:number[]}};s.mount.originM=m.originM;return seal(d);};
 const build=(o:Partial<Parameters<typeof buildFeasibilityReport>[0]>={})=>buildFeasibilityReport({layout:fx,policy,model,handoff:cell.handoff,...o});
 

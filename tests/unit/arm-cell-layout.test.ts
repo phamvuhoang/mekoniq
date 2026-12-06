@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- tests edit documents into shapes the types forbid */
 // A1 Task 5 (FEA01): the arm cell layout, its admission, its digest and the coffee-bar-cell-v1 fixture generated from arm-cell-v1.
 import {expect,test} from 'vitest';
 import {spawnSync} from 'node:child_process';
@@ -11,7 +12,7 @@ import {toStation} from '../../packages/lab-runtime/src/v2/simulation3d/handoff-
 const repo=resolve('.'),root=join(repo,'robotics/simulation-mujoco'),dir=join(root,'fixtures/coffee-bar-cell-v1');
 const cell=readArmCellFixture(root),model=readArmAnalysisModel(root),ctx={model,handoff:cell.handoff};
 const fx=JSON.parse(readFileSync(join(dir,'layout.json'),'utf8')),policy=JSON.parse(readFileSync(join(dir,'arm-feasibility-policy-v1.json'),'utf8'));
-const reseal=(d:any)=>{const {digest:_d,...rest}=d;return sealArmCellLayout(rest);};
+const reseal=(d:any)=>{const rest={...d};delete rest.digest;return sealArmCellLayout(rest);};
 
 test('FEA01: the fixture is admitted and its digest is the hash of the document',()=>{
  const r=admitArmCellLayout(fx,ctx);expect(r).toMatchObject({ok:true});const {digest,...rest}=fx;expect(sealArmCellLayout(rest).digest).toBe(digest);

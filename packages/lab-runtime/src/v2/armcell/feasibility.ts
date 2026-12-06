@@ -26,7 +26,7 @@ export const FEASIBILITY_RNG_SEED=20261204;
 /** ponytail: the margin along a segment is sampled at this many equal steps of its joint-space line; the sweep, not the sample, proves there is no collision. Finer if a margin sits near a threshold. */
 const CLEARANCE_SAMPLES=64;
 const pairText=(p:readonly string[]|null|undefined)=>p?`${p[0]}:${p[1]}`:null;
-const minOf=(xs:number[])=>xs.length?Math.min(...xs):null,maxOf=(xs:number[])=>xs.length?Math.max(...xs):null;
+const maxOf=(xs:number[])=>xs.length?Math.max(...xs):null;
 
 export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1,ctx:{model:ArmAnalysisModel;handoff:HandoffInterfaceV1}):CellAnalysis{
  const {model,handoff}=ctx,si={...model.si,tolerances:{...model.si.tolerances,ikPositionM:policy.ik.positionM.value,ikAngleRad:policy.ik.angleRad.value}};
