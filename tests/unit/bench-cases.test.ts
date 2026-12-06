@@ -1,5 +1,5 @@
 // K04: the conformance cases (contracts §6.2) on the real bench worker's simulated slave (protocol_double). Every verdict is re-evaluated from its stored trace.
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterAll,afterEach,describe,expect,it} from 'vitest';
@@ -9,6 +9,8 @@ import {spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker
 import {runCase,startBenchSession,type RunContext} from '../../packages/bench/src/session';
 import {CONFORMANCE_CASES,trackingCase} from '../../packages/bench/src/cases/conformance';
 import type {BenchCase,CaseTrace} from '../../packages/bench/src/cases/types';
+import {stopFault,verdictOf} from '../../packages/bench/src/cases/index';
+import {readTrace,writeTrace} from '../../packages/bench/src/evidence';
 
 const PY=process.env.BENCH_PYTHON??'python3';
 const dir=mkdtempSync(join(tmpdir(),'bench-cases-'));
@@ -97,6 +99,39 @@ describe('conformance cases on the simulated slave',()=>{
   await r.ctx.worker.close();   // waits for the exit the stop already caused
   expect(JSON.parse(r.ctx.worker.stderr.trim().split('\n').at(-1)!)).toEqual({event:'stopped',controlwords:[0,0]});
  },30_000);
+ // review 19c40382 (check-stop.mts, verdict.jsonl): a bus error during the wire stop of KCF07b. The case's own evaluate passes (the slave tripped), so the stop is
+ // what decides: an error in the stop sequence, or a last word some axis did not confirm, is failed with its own reason, at run time and when a stored trace is read
+ // back (also one stored before the runner said so: no trace.meta.runner); the per-axis evidence stays in trace.stop as the worker sent it, and nothing is passed.
+ it.each([[0,'tested',null,null],[1,'failed','BENCH_STOP_UNCONFIRMED',[false,false]],[2,'failed','BENCH_STOP_FINAL_WRITE_FAILED',[false,false]]] as const)(
+  'KCF07b with a bus error on %i exchange(s) of the wire stop: %s %s',async(exchanges,status,reason,confirmed)=>{
+  const c=byId('KCF07b'),atCycle=c.script(KIT,POLICY).ticks*20/KIT.bus.cycleMs;   // the first exchange after the scripted ticks: the stop (verdict.jsonl)
+  const ctx=await ctxOf([c],exchanges?{events:[{atCycle,do:'bus_error',exchanges}]}:{}),r=await runCase(c,ctx);
+  expect(r.verdict).toEqual(status==='tested'?c.evaluate(r.trace,ctx.kit,POLICY):{status,reason,measurements:[]});
+  expect(r.verdict.status).toBe(status);
+  const stored=JSON.parse(JSON.stringify(r.trace)) as CaseTrace,{runner:_,...meta}=stored.meta??{};void _;
+  expect(verdictOf(c,stored,ctx.kit,POLICY)).toEqual(r.verdict);                       // read back as stored
+  expect(verdictOf(c,{...stored,meta},ctx.kit,POLICY)).toEqual(r.verdict);             // a trace stored without the runner's decision
+  const td=join(dir,`trace-${exchanges}`);mkdirSync(td);await writeTrace(td,{...stored,meta});
+  expect(verdictOf(c,await readTrace(td),ctx.kit,POLICY)).toEqual(r.verdict);           // ... and read from disk as the record reader does
+  expect(ctx.passed.has('KCF07b')).toBe(status==='tested');expect(ctx.disarmed).toBe(true);
+  const stop=r.trace.stop as {controlwords:number[];error?:string;finalWrite?:{axes:{axisId:string;controlword:number;confirmed:boolean}[];error:string|null}};
+  if(!confirmed){expect(stop).not.toHaveProperty('error');expect(stop.controlwords).toEqual([0,0]);return;}
+  expect(stop.error).toMatch(/^BENCH_SYNC_LOST/);                                        // untouched: what the worker reported, axis by axis
+  expect(stop.finalWrite!.axes).toEqual(KIT.axes.map((a,i)=>({axisId:a.axisId,controlword:0,confirmed:confirmed[i]})));
+  expect(stop.finalWrite!.error===null).toBe(exchanges===1);
+ },30_000);
+ it('stopFault: the worst part of what the worker reported decides the reason; a stop without a failure, or a refused one, says nothing here',()=>{
+  const ax=(...c:boolean[])=>({axes:c.map((x,i)=>({axisId:KIT.axes[i]!.axisId,controlword:0,confirmed:x})),error:null});
+  expect(stopFault({controlwords:[0,0],velocityRadS:[0,0]})).toBeNull();
+  expect(stopFault({refused:{code:'WORKER_LOST'}})).toBeNull();   // the runner's own reason (stopOp returns the code)
+  expect(stopFault(undefined)).toBeNull();
+  expect(stopFault({controlwords:[0,0],error:'close: x',finalWrite:null})).toBe('BENCH_STOP_FAILED');
+  expect(stopFault({controlwords:[0,0],error:'e',finalWrite:ax(true,true)})).toBe('BENCH_STOP_FAILED');
+  expect(stopFault({controlwords:[0,0],error:'e',finalWrite:ax(true,false)})).toBe('BENCH_STOP_UNCONFIRMED');
+  expect(stopFault({controlwords:[15,15],error:'e',finalWrite:{...ax(false,false),error:'e'}})).toBe('BENCH_STOP_FINAL_WRITE_FAILED');
+  expect(stopFault({controlwords:[0,0],error:'e',finalWrite:{axes:[],error:null}})).toBe('BENCH_STOP_FINAL_WRITE_FAILED');
+  expect(stopFault({controlwords:[0,0],finalWrite:ax(true,true)})).toBe('BENCH_STOP_FAILED');   // a finalWrite exists only after a failure
+ });
  it('after silence the worker takes only stop (and describe)',async()=>{
   const {worker:w}=await ctxOf([]);
   for(let k=0;k<5;k++)await w.request('step',{commands:KIT.axes.map(a=>({axisId:a.axisId,seq:k+1,mode:'csv',target:0.5,enable:true,quickStop:false,faultReset:false}))},k);

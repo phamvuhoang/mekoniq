@@ -5,7 +5,7 @@
 import {validateDriveCommandShape,type DriveCommandV1,type DriveFeedbackV1} from '../../lab-runtime/src/v2/control/drive-io';
 import type {Arming} from './arming';
 import type {DescriptionSummary} from '../../lab-runtime/src/engineering/catalog';
-import {scanRows,verdictOf,type CaseTrace,type CaseVerdict,type BenchCase,type ImuRow,type LidarFrameRow} from './cases/index';
+import {scanRows,stopFault,verdictOf,type CaseTrace,type CaseVerdict,type BenchCase,type ImuRow,type LidarFrameRow} from './cases/index';
 import type {Clock} from './clock';
 import type {BenchKitV1,BenchPolicy,BenchTickRecord,BenchCycleRow} from './contracts';
 import type {BenchOp,BenchWorker} from './worker';
@@ -162,7 +162,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  };
  /** After a `silence` was sent (accepted or refused) the worker's session may be over, so steps are no longer the way: the wire `stop` holds the ramp itself. */
  let silenceSent=false;
- const stopOp=async()=>{const st=await worker.request('stop',{},worker.tick);if(st.ok){trace.stop=st.result;return null;}trace.stop={refused:st.error};return st.error!.code;};
+ const stopOp=async()=>{const st=await worker.request('stop',{},worker.tick);if(st.ok){trace.stop=st.result;return stopFault(st.result);}trace.stop={refused:st.error};return st.error!.code;};   // an accepted stop that reports a failure ends the case failed
  const stop=async(quick:boolean)=>{
   if(silenceSent)return stopOp();
   const err=await stopAxes(quick);
