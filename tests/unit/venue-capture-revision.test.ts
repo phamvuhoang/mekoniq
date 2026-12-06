@@ -4,7 +4,8 @@ import {describe,expect,test} from 'vitest';
 import {buildDraft,finalizeObserved,sourceKindOf} from '../../packages/lab-runtime/src/venue/capture/revision';
 import {toVenue} from '../../packages/lab-runtime/src/venue/capture/fit';
 import {admitVenue,sealVenue,type VenueSpatialModelV1} from '../../packages/lab-runtime/src/venue/contracts';
-import {draftInputs,manifest,traceLike} from '../support/venue-capture';
+import {sealCapture,type CaptureSliceV1} from '../../packages/lab-runtime/src/venue/capture/contracts';
+import {draftInputs,manifest,survey,traceLike} from '../support/venue-capture';
 import {rectP} from '../support/venue';
 
 const blockingOf=(v:VenueSpatialModelV1)=>admitVenue(v).issues.filter(i=>i.severity==='blocking').map(i=>i.code);
@@ -154,5 +155,35 @@ describe('Task 12 order of 2026-12-06: both input forms, RoomPlan, the source di
   expect(()=>buildDraft({...p,parametric:{...p.parametric!,objects:[...p.parametric!.objects,{...p.parametric!.objects[0]!,id:'w1'}]}})).toThrow('CAPTURE_PARAMETRIC_ID:w1');
   expect(()=>buildDraft({...p,parametric:{...p.parametric!,walls:[{...p.parametric!.walls[0]!,id:'pass'}]}})).toThrow('CAPTURE_PARAMETRIC_ID:pass');   // a station of the design
   expect(()=>buildDraft({...p,parametric:{...p.parametric!,walls:[{...p.parametric!.walls[0]!,id:'bad id'}]}})).toThrow('CAPTURE_PARAMETRIC_ID:bad id');
+ });
+});
+
+describe('review-13c491ad: the final stage takes the survey set and the slice the draft was built from',()=>{
+ const fin=(i:ReturnType<typeof draftInputs>,o:Partial<Parameters<typeof finalizeObserved>[0]>={})=>{const d=buildDraft(i);return finalizeObserved({draft:d,traced:traceLike(d,i.base),base:i.base,survey:i.survey,slice:i.slice,...o});};
+ test('other_survey: a survey set other than the sealed survey-1 is refused, also when its content changed under the old digest',()=>{
+  const i=draftInputs(),other=survey(i.survey.distances.map(x=>x.id==='c02'?{...x,valueM:1.1}:x));
+  expect(other.digest).not.toBe(i.survey.digest);
+  expect(()=>fin(i,{survey:other})).toThrow('CAPTURE_SURVEY_MISMATCH');
+  const forged={...other,digest:i.survey.digest};                                     // content changed, old digest kept
+  expect(()=>fin(i,{survey:forged})).toThrow('CAPTURE_SURVEY_MISMATCH');
+  expect(fin(i).venue.levels[0]!.openings[0]!.clearWidthM).toEqual({value:1.2,basis:'measured'});   // control
+ });
+ test('table_omitted_no_slice: a point-cloud draft needs the final slice of its own manifest, with occupied runs',()=>{
+  const i=draftInputs(),d=buildDraft(i),t=structuredClone(traceLike(d,i.base));t.levels[0]!.obstacles=t.levels[0]!.obstacles.filter(o=>o.id!=='T1');
+  const run=(slice:Parameters<typeof finalizeObserved>[0]['slice'])=>finalizeObserved({draft:d,traced:sealVenue(t),base:i.base,survey:i.survey,slice});
+  const f=run(i.slice);expect(f.untraced).toEqual({cells:256,first:[5.125,1.125]});expect(blockingOf(f.venue)).toEqual(['SCAN_OCCUPIED_UNTRACED']);
+  expect(()=>run(null)).toThrow('CAPTURE_SLICE_REQUIRED');
+  const {digest:_,...s}=i.slice!;void _;
+  expect(()=>run(sealCapture<CaptureSliceV1>({...s,occupiedRuns:null}))).toThrow('CAPTURE_SLICE_RUNS_MISSING');            // missing data is not an empty list
+  expect(()=>run(sealCapture<CaptureSliceV1>({...s,pass:'preview'}))).toThrow(/^CAPTURE_SLICE_INVALID/);
+  expect(()=>run({...i.slice!,occupiedRuns:[]})).toThrow(/^CAPTURE_SLICE_INVALID/);                                       // edited under the old digest
+  expect(()=>run(sealCapture<CaptureSliceV1>({...s,manifest:{id:'room-b',digest:'c'.repeat(64)}}))).toThrow('CAPTURE_SLICE_MISMATCH:manifest');
+  const holes=structuredClone(s);holes.coverage!.regions[0]!.holes=[];expect(()=>run(sealCapture<CaptureSliceV1>(holes))).toThrow('CAPTURE_SLICE_MISMATCH:coverage');
+  const empty=finalizeObserved({draft:d,traced:traceLike(d,i.base),base:i.base,survey:i.survey,slice:sealCapture<CaptureSliceV1>({...s,occupiedRuns:[]})});   // an empty list is valid: nothing occupied
+  expect(empty.untraced).toEqual({cells:0,first:null});expect(admitVenue(empty.venue).ok).toBe(true);
+ });
+ test('parametric data, RoomPlan included, may still finish without a slice',()=>{
+  for(const tool of [undefined,ROOMPLAN]){const i=draftInputs({form:'parametric',...tool?{tool}:{}}),d=buildDraft(i),t=structuredClone(traceLike(d,i.base));t.coverage!.regions=[{outer:rectP(0,0,10,7),holes:[]}];
+   const f=finalizeObserved({draft:d,traced:sealVenue(t),base:i.base,survey:i.survey,slice:null});expect(admitVenue(f.venue).ok).toBe(true);expect(f.untraced).toEqual({cells:0,first:null});}
  });
 });

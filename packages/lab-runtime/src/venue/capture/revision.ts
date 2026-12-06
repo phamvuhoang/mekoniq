@@ -5,7 +5,7 @@ import {hashJson} from '../../v2/hash';
 import {pointDistance,pointInPolygon} from '../../v2/navigation2d/geometry';
 import {reviseVenue,sealVenue,type VenueSpatialModelV1} from '../contracts';
 import {segmentDistance,type P} from '../geometry';
-import type {CaptureManifestV1,CaptureParametricV1,CaptureSliceV1,SurveySetV1,Vec2} from './contracts';
+import {validateCaptureSlice,validateSurveySet,type CaptureManifestV1,type CaptureParametricV1,type CaptureSliceV1,type SurveySetV1,type Vec2} from './contracts';
 import {toVenue,type CaptureFit,type FrameFit} from './fit';
 import type {CaptureIssue} from './intake';
 
@@ -72,7 +72,9 @@ export function buildDraft(i:{base:Venue;manifest:CaptureManifestV1;survey:Surve
   verticals:base.verticals,issues,capture,coverage});
 }
 
-/** Throws CAPTURE_DRAFT_TAMPERED:<field> (RF5) or CAPTURE_TRACED_BASIS:<opening id>. */
+/** Throws CAPTURE_DRAFT_TAMPERED:<field> (RF5), CAPTURE_TRACED_BASIS:<opening id>, CAPTURE_SURVEY_MISMATCH (not the survey set sealed in survey-1, or its content no longer
+ * hashes to its digest), and for a point-cloud draft CAPTURE_SLICE_REQUIRED, CAPTURE_SLICE_INVALID:<path> (schema, seal or not the final pass), CAPTURE_SLICE_MISMATCH:<field>
+ * (another manifest, coverage or band than the draft's) or CAPTURE_SLICE_RUNS_MISSING (occupiedRuns null; an empty list means nothing occupied). Parametric drafts may omit the slice. */
 export function finalizeObserved(i:{draft:Venue;traced:Venue;base:Venue;survey:SurveySetV1;slice:CaptureSliceV1|null}):
  {venue:Venue;answered:{distanceId:string;key:string;elementId:string|null}[];untraced:{cells:number;first:Vec2|null};issues:CaptureIssue[]}{
  const {draft:d,traced:t,base,survey,slice}=i,same=(a:unknown,b:unknown)=>hashJson(a??null)===hashJson(b??null),tampered=(f:string)=>new Error(`CAPTURE_DRAFT_TAMPERED:${f}`);
@@ -82,6 +84,17 @@ export function finalizeObserved(i:{draft:Venue;traced:Venue;base:Venue;survey:S
  for(const f of ['id','name','elevationM','outline','spaces','zones','stations'] as const)if(d.levels.some((l,k)=>!same(l[f],t.levels[k]![f])))throw tampered(f);
  const op=d.coverage?.declaredBy==='operator';
  if(!(op?!!t.coverage&&same({...d.coverage,regions:null},{...t.coverage,regions:null}):same(d.coverage,t.coverage)))throw tampered('coverage');
+ // 1b. the survey set and the slice are the ones the draft was built from (review-13c491ad)
+ const src=d.sources.find(x=>x.id==='capture-1'),sur=d.sources.find(x=>x.id==='survey-1');
+ if(validateSurveySet(survey).length||survey.digest!==sur?.fileSha256)throw new Error('CAPTURE_SURVEY_MISMATCH');
+ if(src?.schema==='venue-capture-manifest-v1 point_cloud'&&!slice)throw new Error('CAPTURE_SLICE_REQUIRED');
+ if(slice){
+  const bad=validateCaptureSlice(slice)[0]??(slice.pass!=='final'?{path:'/pass'}:null);if(bad)throw new Error(`CAPTURE_SLICE_INVALID:${bad.path}`);
+  if(slice.manifest.digest!==src?.fileSha256)throw new Error('CAPTURE_SLICE_MISMATCH:manifest');
+  if(d.coverage?.declaredBy==='scan_slice'&&!same({cellM:d.coverage.cellM,regions:d.coverage.regions},slice.coverage&&{cellM:slice.coverage.cellM,regions:slice.coverage.regions}))throw new Error('CAPTURE_SLICE_MISMATCH:coverage');
+  if(!same(d.capture?.sliceBandM,[slice.band.low,slice.band.high]))throw new Error('CAPTURE_SLICE_MISMATCH:band');
+  if(slice.occupiedRuns===null)throw new Error('CAPTURE_SLICE_RUNS_MISSING');
+ }
  // 2. only a survey line makes an opening measured, and an assumed scan cannot trace a derived width
  for(const o of t.levels.flatMap(l=>l.openings))if(o.clearWidthM.basis==='measured'||(o.clearWidthM.basis==='derived'&&d.capture?.basis==='assumed'))throw new Error(`CAPTURE_TRACED_BASIS:${o.id}`);
  const levels:Level[]=d.levels.map((l,k)=>({...l,walls:t.levels[k]!.walls,openings:structuredClone(t.levels[k]!.openings),obstacles:t.levels[k]!.obstacles}));
@@ -100,7 +113,7 @@ export function finalizeObserved(i:{draft:Venue;traced:Venue;base:Venue;survey:S
  }
  // 4. occupied cells of the slice that no traced wall or obstacle explains (P19)
  let cells=0,first:Vec2|null=null;
- if(slice?.occupiedRuns){
+ if(slice?.occupiedRuns){                                                    // checked above: present for a point cloud
   const cell=slice.coverage?.cellM??slice.grid.unitsPerPx,[ox,oy]=slice.grid.origin,l=levels[0]!,out=l.outline as P[],solid=[...l.walls,...l.obstacles].map(x=>x.polygon as P[]);
   for(const [row,c0,n] of slice.occupiedRuns)for(let c=c0;c<c0+n;c++){
    const q:P=[ox+(c+0.5)*cell,oy+(row+0.5)*cell];
