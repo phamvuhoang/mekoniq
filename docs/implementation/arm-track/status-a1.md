@@ -2,7 +2,7 @@
 
 **Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/02-a1-arm-cell-analysis.md`. **Spec:** `04-arm-analysis-and-teach-spec.md`. Task 1–4 (oracle động học, G-KIN1) đã có trên `main` trước đợt này. Task 5–12 làm trên nhánh local `arm/a1-feasibility` (worktree `worktrees/arm-a1-feasibility`), bắt đầu từ `main` local `beeb4e43`.
 
-**Nhánh chưa được gộp, chưa push và chưa deploy. Chưa có record tuyến, chưa có ai ký.** Mọi giá trị chính sách và bố trí đều là `assumed`, trừ ngưỡng so chu kỳ 0,15 (`derived`, người dùng chốt sau khi thấy dữ liệu). Record phát hành `a0-candidate-01` giữ nguyên, không sửa.
+**Nhánh chưa được gộp, chưa push và chưa deploy. Chưa có ai ký.** Record tuyến A1 đã ghi theo lệnh ở source `8da6b3fb` / Lab `958cb321`, làm mốc trước khi đo: [chỉ mục](../evidence/arm-track/a1-track-8da6b3fb-lab-958cb321-2026-12-06/README.md). Mọi giá trị chính sách và bố trí đều là `assumed`, trừ ngưỡng so chu kỳ 0,15 (`derived`, người dùng chốt sau khi thấy dữ liệu). Record phát hành `a0-candidate-01` giữ nguyên, không sửa.
 
 **FEA03 chưa đạt.** Với chính sách của plan (1 rad, 0,02 m) mà người dùng giữ, trạm `handoff` của `coffee-bar-cell-v1` là `needs_measurement`: link 6 đi cách khay 13,7 mm trên đoạn tiếp cận chỗ giao, ngưỡng là 20 mm. Vì vậy G-FEA1 tính ra `failed`. Hình học fixture giữ nguyên.
 
@@ -446,13 +446,25 @@ P1–P15 giữ như bảng lựa chọn của plan. Chỗ thực hiện khác ho
   - Trang tự hỏi `health` khi đã ghép phiên. Trên cổng thay thế, dùng bearer, Lắp ráp không tự dò runtime. Trang venue có cùng lỗ hổng này, đợt này chưa sửa.
 - **Spec journey:** đổi tên thành `mujoco-arm-cell-journey.spec.ts`, vì config Playwright chỉ chạy runtime spec có tên `mujoco-*`.
 
+## Record tuyến A1 (06/12/2026, mốc trước khi đo)
+
+Ghi theo lệnh của người dùng, với fixture và chính sách như trên.
+- Tuple: source `8da6b3fb`, Lab `958cb321`, darwin-arm64.
+- Archive 4,0 GB ngoài Git: `robot/evidence-archive/arm-a1-track-8da6b3fb/`.
+- `qualification.json` SHA-256: `e6e93e266975549066367311edd956774fdf95d49642f33c50265f38957ca3ab`.
+- Recorder và reader đều exit 0, không có vấn đề.
+- 14 suite xanh: chín suite A1, bốn suite G-JOINT1, và `ars-gateway`. `ars-gateway` chỉ sinh artifact cho hai canh tuyến serve.
+- Năm canh khớp baseline `a0-candidate-01`.
+- Gate: G-KIN1 `tested`, **G-FEA1 `failed`** (FEA03 vì `CLEARANCE_LOW` trên trạm giao; FEA04 `tested`), G-WEB6 `tested`, G-JOINT1 `tested`, G-CLOUD6 `not_run`. `accepted:false`.
+
+Chi tiết nằm trong [chỉ mục bằng chứng](../evidence/arm-track/a1-track-8da6b3fb-lab-958cb321-2026-12-06/README.md).
+
+Commit tài liệu này đổi source commit theo đường dẫn, nên không còn trùng pin `8da6b3fb`. Tuple của record vẫn là `8da6b3fb` / `958cb321`. Pin không đổi trong commit này. Trước khi gộp hoặc phát hành cần pin lại theo quy trình.
+
 ## Còn mở
 
 1. **FEA03 / G-FEA1:** trạm giao của fixture cách khay 13,7 mm, dưới ngưỡng 20 mm. Các số đo cần lấy nằm ở [Số đo cần lấy cho trạm giao](#số-đo-cần-lấy-cho-trạm-giao). Đo hay đổi bố trí là quyết định của người dùng.
-2. **Record tuyến A1 chính thức:** chưa ghi.
-   - Lệnh: `node scripts/track-record.mjs record --track arm --stage a1 --release-record <a0-candidate-01> --out <ngoài repo> --suites kin-unit,kin-oracle,kin-py,fea-unit,fea-gateway,web-unit-a1,e2e-arm-cell-journey,e2e-arm-cell-i18n,e2e-arm-cell-sample`.
-   - Lệnh cần nhánh sạch, pin khớp source commit, baseline cùng nền tảng và slot MuJoCo.
-   - Với FEA03 như hiện nay, record sẽ ghi G-FEA1 `failed`.
+2. **Việc tiếp theo: đo** khay, pose bàn giao và đường bao link 6, theo [Số đo cần lấy cho trạm giao](#số-đo-cần-lấy-cho-trạm-giao). Kết quả đo quyết định có cần đổi bố trí không. Record `8da6b3fb` / `958cb321` là mốc để so.
 3. **Gộp vào `main`, push, deploy:**
    - Schema hash đổi (`30e144b0…` thành `7a8e6f9b…`), portable tools digest đổi (`f3f06f73…` thành `842b2f4b…`).
    - Vì vậy bản phát hành cần pin lại và, theo lệnh, deploy lại Cloud Run. Cloud Run hiện báo `50d8b63d`.
