@@ -99,3 +99,16 @@ test('drive rung 5: a violated invariant fails; an empty list is not a pass',()=
 test('LAD05 through the drive subject: a protocol_double measurement leaves rung 6 not_run',()=>{
  expect(evidenceLadder('drive',{bench:null,maturity:null,electrical:null,stop:null,measurement:{origin:'measured',link:'protocol_double',ref:'session-1'}}).rungs[5]).toMatchObject({status:'not_run',reason:'NOT_HARDWARE_LINK'});
 });
+test('final review: a partial identity never throws and leaves rung 1 not run; missing scenario, fixture or grip never print undefined',()=>{
+ for(const identity of [{},{...arm.identity,programsDigest:undefined},{...arm.identity,fixture:undefined}]){
+  const r={...arm,identity} as unknown as ArmTaskReportV1;
+  expect(()=>evidenceLadder('arm_task',{report:r,maturity:null,view:null})).not.toThrow();
+ }
+ expect(evidenceLadder('arm_task',{report:{...arm,identity:{}} as unknown as ArmTaskReportV1,maturity:null,view:null}).rungs[0]).toMatchObject({status:'not_run',reason:'LAB_NOT_LOADED'});
+ const bare={...arm} as Record<string,unknown>;delete bare.scenario;delete bare.plant;
+ expect(JSON.stringify(evidenceLadder('arm_task',{report:{...bare,plant:{id:'mujoco_arm',engineVersion:'3.17.0'}} as unknown as ArmTaskReportV1,maturity:null,view:null}))).not.toContain('undefined');
+});
+test('final review: an arm report without a receiver does not reach rung 5',()=>{
+ const r={...arm} as Record<string,unknown>;delete r.receiver;
+ expect(evidenceLadder('arm_task',{report:r as unknown as ArmTaskReportV1,maturity:null,view:null}).rungs[4]).toMatchObject({status:'not_run',reason:'NO_EVIDENCE'});
+});

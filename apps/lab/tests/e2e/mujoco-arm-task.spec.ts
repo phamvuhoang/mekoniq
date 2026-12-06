@@ -69,6 +69,12 @@ test('MJ-ARM-PP01 from the Lab UI: the Arm group\'s "Cell tay máy" preset to co
  await expect(ladder).toHaveAttribute('data-claim','5');await expect(ladder.locator('li[data-rung="2"]')).toHaveAttribute('data-status','tested');
  const level=await page.getByTestId('report-model-maturity').getAttribute('data-level');
  await expect(page.getByTestId('arm-ladder-summary')).toContainText(`model ${({illustrative:'minh họa',assumed:'giả định',nominal:'danh định',calibrated:'đã hiệu chuẩn'} as Record<string,string>)[level!]}`);
+ // final review: after a 3D remount the cached mesh is dressed at once; rung 2 follows it (2D: not drawn here; 3D again: tested, claim 5)
+ await openDisplayMenu(page);await page.getByRole('button',{name:'2D',exact:true}).click();
+ await expect(ladder.locator('li[data-rung="2"]')).toHaveAttribute('data-status','not_run');await expect(ladder).toHaveAttribute('data-claim','1');
+ await page.getByRole('button',{name:'3D',exact:true}).click();await page.locator('[data-action="twin-display-toggle"]').click();
+ await expect(page.locator('#twin-stage canvas')).toHaveAttribute('data-arm-model','mesh',{timeout:60000});
+ await expect(ladder.locator('li[data-rung="2"]')).toHaveAttribute('data-status','tested',{timeout:10000});await expect(ladder).toHaveAttribute('data-claim','5');
  await rep.scrollIntoViewIfNeeded();await shot(page,'report');
 
  // the report as the runtime gave it (same origin: the launcher's UI proxies /lab; a direct bearer session reads it through the UI above only)

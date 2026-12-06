@@ -24,6 +24,8 @@ export interface LadderOptions {current?:Record<string,string>;measurement?:Meas
 export const NOT_APPLICABLE:readonly {subject:LadderSubject;rung:Rung;reason:ReasonCode}[]=Object.freeze([{subject:'drive',rung:2,reason:'NOTHING_TO_DRAW'}]);
 const RUNGS:readonly Rung[]=[1,2,3,4,5,6,7];
 const SHA=/^[0-9a-f]{64}$/,INSTANT=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+/** The shape of an ISO instant and a real one: no month 99, no 31 February. */
+const instant=(x:string)=>{if(!INSTANT.test(x))return false;const d=new Date(x);return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,19)===x.slice(0,19);};
 const rung=(rung:Rung,status:RungStatus,reason:ReasonCode|null,x:Partial<Pick<LadderRung,'labels'|'digests'|'facts'>>={}):LadderRung=>({rung,status,reason,labels:x.labels??[],digests:x.digests??{},facts:x.facts??[],note:null});
 
 function measured(m:MeasurementInput):LadderRung{
@@ -37,7 +39,7 @@ function sidecarRung(a:AcceptanceInput|null|undefined):LadderRung{
  if(s===null||s===undefined)return rung(7,'not_run','NO_SIDECAR');
  if(typeof s!=='object'||Array.isArray(s))return rung(7,'failed','SIDECAR_INVALID');
  const o=s as Record<string,unknown>;
- if(o.schemaVersion!==1||o.documentType!=='review-acceptance'||typeof o.acceptedBy!=='string'||!o.acceptedBy.trim()||typeof o.acceptedAt!=='string'||!INSTANT.test(o.acceptedAt)||typeof o.recordSha256!=='string'||!SHA.test(o.recordSha256))return rung(7,'failed','SIDECAR_INVALID');
+ if(o.schemaVersion!==1||o.documentType!=='review-acceptance'||typeof o.acceptedBy!=='string'||!o.acceptedBy.trim()||typeof o.acceptedAt!=='string'||!instant(o.acceptedAt)||typeof o.recordSha256!=='string'||!SHA.test(o.recordSha256))return rung(7,'failed','SIDECAR_INVALID');
  if(o.recordSha256!==a!.recordSha256)return rung(7,'failed','SIDECAR_SHA_MISMATCH');
  const gates=Array.isArray(o.gates)?o.gates.filter((g):g is string=>typeof g==='string'):[];
  return rung(7,'tested',null,{facts:[{k:'recordSha256',v:o.recordSha256.slice(0,12)},{k:'acceptedBy',v:o.acceptedBy},{k:'acceptedAt',v:o.acceptedAt},...gates.length?[{k:'gates' as const,v:gates.join(', ')}]:[]]});
@@ -78,10 +80,11 @@ const kN=(k:number,n:number)=>`${k}/${n}`;
 const no=(r:Rung,status:RungStatus,reason:ReasonCode,x:Omit<RungInput,'rung'|'status'|'reason'>={}):RungInput=>({rung:r,status,reason,...x});
 
 function armTaskRungs(i:ArmTaskInputs):RungInput[]{
- const r=i.report,id=r?.identity,out:RungInput[]=[];
- const handoffInterface=id?.handoffInterfaceDigest;
- out.push(r&&id?{rung:1,status:'tested',digests:{scene:id.sceneDigest,programs:id.programsDigest,handoffInterface:id.handoffInterfaceDigest},
-  facts:[{k:'run',v:r.runId},{k:'scenario',v:`${r.scenario?.id} r${r.scenario?.revision}`},{k:'seed',v:String(r.seed)},{k:'fixture',v:`${id.fixture?.id} r${id.fixture?.revision}`},
+ const r=i.report,id=r?.identity,out:RungInput[]=[],str=(x:unknown):x is string=>typeof x==='string'&&x.length>0,idRev=(x:{id?:unknown;revision?:unknown}|undefined)=>x?.id!==undefined?`${x.id} r${x.revision??'—'}`:'—';
+ const handoffInterface=str(id?.handoffInterfaceDigest)?id.handoffInterfaceDigest:undefined;
+ // rung 1 needs all three digests: a partial identity is not a declared one
+ out.push(r&&id&&str(id.sceneDigest)&&str(id.programsDigest)&&str(id.handoffInterfaceDigest)?{rung:1,status:'tested',digests:{scene:id.sceneDigest,programs:id.programsDigest,handoffInterface:id.handoffInterfaceDigest},
+  facts:[{k:'run',v:String(r.runId??'—')},{k:'scenario',v:idRev(r.scenario)},{k:'seed',v:String(r.seed??'—')},{k:'fixture',v:idRev(id.fixture)},
    {k:'scene',v:short(id.sceneDigest)},{k:'programs',v:short(id.programsDigest)},{k:'handoffInterface',v:short(id.handoffInterfaceDigest)}]}:no(1,'not_run','LAB_NOT_LOADED'));
  // P7: only the mesh drawn by this page's viewer counts; the fallback chain is an illustration (VL-22).
  out.push(!i.view?no(2,'not_run','NOT_DRAWN_HERE'):i.view.armModel==='mesh'&&i.view.issues===0?{rung:2,status:'tested',facts:[{k:'armModel',v:'mesh'}]}:no(2,'not_run','ILLUSTRATIVE_VIEW',{facts:[{k:'armModel',v:i.view.armModel??'—'}]}));
@@ -92,7 +95,7 @@ function armTaskRungs(i:ArmTaskInputs):RungInput[]{
  if(!p)out.push(no(4,'not_run','LAB_NOT_LOADED'));
  else{
   const labels:RungLabel[]=[{kind:'model',value:i.maturity?overallLevel(i.maturity):r!.provenance},...i.platform?[{kind:'platform' as const,value:i.platform}]:[]];
-  const facts:Fact[]=[{k:'engine',v:p.id==='mujoco_arm'?`mujoco ${p.engineVersion??'—'}`:p.id},{k:'grip',v:p.grip}];
+  const facts:Fact[]=[{k:'engine',v:p.id==='mujoco_arm'?`mujoco ${p.engineVersion??'—'}`:p.id},{k:'grip',v:p.grip??'—'}];
   out.push(p.id==='mujoco_arm'?{rung:4,status:'tested',labels,facts}:no(4,'not_run','MOCK_PLANT',{labels,facts}));
  }
  if(!r)out.push(no(5,'not_run','LAB_NOT_LOADED'));
@@ -100,7 +103,7 @@ function armTaskRungs(i:ArmTaskInputs):RungInput[]{
   const jobs=r.jobs??[],clauses=(r.handoffs??[]).flatMap(h=>h.clauses??[]),contacts=r.collisions?.disallowedContacts??0;
   const facts:Fact[]=[{k:'jobs',v:kN(jobs.filter(j=>j.status==='completed').length,jobs.length)},{k:'clauses',v:kN(clauses.filter(c=>c.status==='pass').length,clauses.length)},{k:'disallowedContacts',v:String(contacts)}];
   out.push(r.receiver?.envelope==='outside_envelope'?no(5,'not_run','OUTSIDE_ENVELOPE',{facts})
-   :!jobs.length||!clauses.length?no(5,'not_run','NO_EVIDENCE',{facts})
+   :r.receiver?.envelope!=='inside'||!jobs.length||!clauses.length?no(5,'not_run','NO_EVIDENCE',{facts})
    :jobs.some(j=>j.status!=='completed')?no(5,'failed','JOBS_FAILED',{facts})
    :clauses.some(c=>c.status==='fail')?no(5,'failed','CLAUSES_FAILED',{facts})
    :clauses.some(c=>c.status!=='pass')?no(5,'not_run','NO_EVIDENCE',{facts})

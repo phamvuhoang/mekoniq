@@ -46,7 +46,7 @@ test('LAD04 rung 7: no sidecar is not_run, a sidecar bound to another sha256 is 
  expect(ok.status).toBe('tested');expect(ok.facts).toContainEqual({k:'acceptedBy',v:'reviewer'});expect(ok.facts).toContainEqual({k:'gates',v:'G-X1'});
 });
 test.each([['uppercase sha256',{...sidecar,recordSha256:SHA.toUpperCase()}],['acceptedAt is not an instant',{...sidecar,acceptedAt:'yesterday'}],['empty acceptedBy',{...sidecar,acceptedBy:''}],
- ['wrong documentType',{...sidecar,documentType:'qualification'}],['an array',[sidecar]],['a string','accepted']])('Review Focus 4: a near-miss sidecar (%s) is failed, never tested',(_n,bad)=>{
+ ['acceptedAt is not a real instant',{...sidecar,acceptedAt:'2026-99-99T99:99:99Z'}],['acceptedAt on 31 February',{...sidecar,acceptedAt:'2026-02-31T10:00:00Z'}],['wrong documentType',{...sidecar,documentType:'qualification'}],['an array',[sidecar]],['a string','accepted']])('Review Focus 4: a near-miss sidecar (%s) is failed, never tested',(_n,bad)=>{
  expect(ladderOf('arm_task',[],{acceptance:{recordSha256:SHA,sidecar:bad}}).rungs[6]).toMatchObject({status:'failed'});
 });
 test('LAD05 rung 6 is never tested from protocol_double or from synthetic or simulated numbers',()=>{

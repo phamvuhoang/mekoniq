@@ -27,15 +27,32 @@ Plan: `robot/docs/2026-12-04-fidelity-and-workcells/plans/01-s-ladder-verificati
 
 | Lệnh | Kết quả |
 |---|---|
-| `pnpm -C apps/lab test:unit` | 103 file, 883/883 đạt |
+| `pnpm -C apps/lab test:unit` (sau lượt sửa của review cuối) | 103 file, 887/887 đạt |
 | `pnpm -C apps/lab typecheck`, `pnpm -C apps/lab build` | exit 0 |
 | `playwright test ladder-offline replay-offline arm-sample-offline venue-a11y samples-offline brand-accessibility` | 74/74 đạt |
 | `playwright test tests/e2e/ladder-offline.spec.ts` (sau khi thêm tiêu đề ba dải ở trang Triển khai) | 33/33 đạt |
+| Bộ offline ở trên cộng `ladder-mock.spec.ts` (bỏ qua khi không có runtime), sau lượt sửa của review cuối | 74/74 đạt, 1 bỏ qua (`ladder-mock` chạy riêng ở dòng mock) |
 | `pnpm test:mock-e2e twin-workspace.spec.ts` | 6/6 đạt |
-| `pnpm test:mujoco-e2e -- mujoco-arm-task.spec.ts` | 1/1 đạt (claim 5, bậc 2 đạt từ mesh) |
+| `pnpm test:mock-e2e ladder-mock.spec.ts twin-workspace.spec.ts` (sau lượt sửa của review cuối) | 7/7 đạt |
+| `pnpm test:mujoco-e2e -- mujoco-arm-task.spec.ts` | 1/1 đạt (claim 5, bậc 2 đạt từ mesh; chạy lại sau lượt sửa, thêm bước 3D → 2D → 3D) |
 | `pnpm test:mujoco-e2e -- --mujoco-mobile --production-ui --irsim-python <source>/.venv-irsim/bin/python --linkforge-python <source>/.venv-linkforge/bin/python mujoco-control.spec.ts` | 1/1 đạt |
 
 Ghi chú về lệnh control: `--mujoco-mobile` cần thêm hai venv kỹ thuật, nên lệnh dùng `.venv-irsim` và `.venv-linkforge` có sẵn của bản checkout chính, chỉ đọc (launcher kiểm cả hai với lock). Bước quét WEB07 cuối spec cần `--production-ui`; chạy không có cờ này thì spec dừng ở `WEB07_PRODUCTION_EVIDENCE_REQUIRED`, sau khi các khẳng định của dải đã qua. Sau mọi lượt chạy, không có `__pycache__` hay `.pytest_cache` dưới `robotics/`.
+
+## Review cuối (một reviewer đọc toàn nhánh)
+
+Đã sửa, mỗi lỗi có test đỏ trước:
+- Gắn lại trình xem 3D (3D → 2D → 3D, mesh đã có trong cache) không vẽ lại trang, nên bậc 2 kẹt ở "Trang này không vẽ model". Đã sửa: trang vẽ lại một lần khi hình tay máy đổi. Test: `ladder-mock.spec.ts`, `mujoco-arm-task.spec.ts`.
+- Nhãn nguồn chuyển động bị các ghi chú overlay của khung nhìn che. Đã chuyển vào cột overlay. Test: `ladder-mock.spec.ts`.
+- `acceptedAt` đúng hình nhưng không phải thời điểm có thật (`2026-99-99…`, `2026-02-31…`) đã từng làm bậc 7 đạt. Test: `ladder.test.ts`.
+- Báo cáo có `identity` thiếu một phần làm trang ném lỗi. Test: `ladder-subjects.test.ts`.
+- Báo cáo thiếu `receiver` vẫn đạt bậc 5. Test: `ladder-subjects.test.ts`.
+
+Để lại (minor):
+- Dải mặt bằng trên trang Triển khai tính bậc 2 từ bản nháp khôi phục trong localStorage, kể cả khi phiên chưa mở trang Mặt bằng.
+- Bậc 1 của truyền động ghi control profile gốc của bench (`base`), không phải bản gain đã sửa.
+- Báo cáo dừng ở bậc 5 của truyền động không được đối chiếu với drive của bench.
+- Trang Mặt bằng chỉ hiện dải khi có báo cáo.
 
 ## v1 không làm
 
@@ -43,5 +60,6 @@ Ghi chú về lệnh control: `--mujoco-mobile` cần thêm hai venv kỹ thuậ
 - Bậc 4 và 5 của mặt bằng là `not_run` (`LAB_NOT_LOADED`) vì trang Mặt bằng chưa giữ run IR-SIM nào (P10).
 - Trạng thái `kinematic` của nhãn nguồn chuyển động chưa có trang nào dùng.
 - Bản in của báo cáo mặt bằng không có dải.
+- Dải mặt bằng ở trang Triển khai lấy bản nháp đang giữ trong phiên (kể cả bản khôi phục từ localStorage) làm bản "đã vẽ".
 - Lab không so revision của mesh với run: bậc 2 của việc tay máy chỉ nói trình xem của trang đã vẽ mesh mà không lỗi (P7).
 - Không thay bảng sẵn sàng của trang Triển khai; ba dải đứng bên dưới nó, mỗi dải có tên.
