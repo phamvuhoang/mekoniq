@@ -118,3 +118,49 @@ def read_parametric(path):
     if not isinstance(doc, dict) or doc.get("documentType") != "venue-capture-parametric":
         raise CaptureError("CAPTURE_PARAMETRIC_INVALID", "documentType is not venue-capture-parametric")
     return doc
+
+
+# ---- floor (Task 6, P10) -------------------------------------------------------------------------------------------------------------------------
+FLOOR_PERCENTILE, FLOOR_TILT_MAX_DEG, FLOOR_RESIDUAL_MAX_RATIO, FLOOR_SPREAD_MIN_RATIO = 5.0, 3.0, 0.01, 0.05
+AXES = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1), "-x": (-1, 0, 0), "-y": (0, -1, 0), "-z": (0, 0, -1)}
+
+
+def q9(v):
+    r = round(float(v), 9)
+    return 0.0 if r == 0 else r
+
+
+def fit_floor(points, up_axis):
+    """Plane through the points below the 5th height percentile (SVD), one MAD outlier pass, refit. Refuses a floor that is not a plane
+    (CAPTURE_FLOOR_NOT_FOUND) or that tilts more than FLOOR_TILT_MAX_DEG from the declared up axis (CAPTURE_UP_AXIS_MISMATCH)."""
+    up = np.array(AXES[up_axis], dtype=np.float64)
+    h = points @ up
+    cand = points[h <= np.percentile(h, FLOOR_PERCENTILE)]
+    for _ in range(2):  # fit, drop outliers, fit again once
+        if len(cand) < 3:
+            raise CaptureError("CAPTURE_FLOOR_NOT_FOUND", "fewer than 3 floor candidate points")
+        c = cand.mean(axis=0)
+        _, s, vt = np.linalg.svd(cand - c, full_matrices=False)
+        n = vt[2] if vt[2] @ up > 0 else -vt[2]
+        r = (cand - c) @ n
+        mad = np.median(np.abs(r - np.median(r)))
+        cand = cand[np.abs(r) <= max(3 * 1.4826 * mad, 1e-12)]
+    diag = float(np.linalg.norm(points.max(axis=0) - points.min(axis=0)))
+    rms = float(np.sqrt(np.mean(r * r)))
+    if s[0] <= 0 or s[1] / s[0] < FLOOR_SPREAD_MIN_RATIO or rms > FLOOR_RESIDUAL_MAX_RATIO * diag:
+        raise CaptureError("CAPTURE_FLOOR_NOT_FOUND", f"the lowest points are not a plane (spread {s[1] / max(s[0], 1e-300):.4f}, rms {rms:.6g}, diagonal {diag:.6g})")
+    tilt = float(np.degrees(np.arccos(np.clip(n @ up, -1, 1))))
+    if tilt > FLOOR_TILT_MAX_DEG:
+        raise CaptureError("CAPTURE_UP_AXIS_MISMATCH", f"{tilt:.2f} deg between the floor normal and the declared up axis {up_axis} (limit {FLOOR_TILT_MAX_DEG} deg, assumed)")
+    axis = next(a for a in np.eye(3) if abs(a @ n) < np.cos(np.radians(45)))
+    e1 = axis - (axis @ n) * n
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(n, e1)
+    return {"point": [q9(v) for v in c], "normal": [q9(v) for v in n], "e1": [q9(v) for v in e1], "e2": [q9(v) for v in e2], "tiltDeg": q9(tilt),
+            "residualRms": q9(rms), "floorTol": q9(max(3 * 1.4826 * mad, 0.002 * diag))}
+
+
+def to_floor_frame(points, floor):
+    """(N, 3): u, v along e1, e2 and h along the normal, in scan units, origin at floor["point"]."""
+    E = np.array([floor["e1"], floor["e2"], floor["normal"]], dtype=np.float64)
+    return (np.asarray(points, dtype=np.float64) - np.array(floor["point"], dtype=np.float64)) @ E.T

@@ -1,4 +1,4 @@
-"""PLY writer shared by the S-SCAN capture tests (plan 04 Task 5): every variant the reader must accept or refuse, from numpy only."""
+"""Helpers shared by the S-SCAN capture tests (plan 04 Tasks 5-7): a PLY writer for every variant the reader must accept or refuse, and a small room. numpy only."""
 import struct
 
 import numpy as np
@@ -30,3 +30,22 @@ def write_ply(path, pts, fmt="binary_little_endian", coord="float", extra=False,
         if face:
             out += struct.pack(e + "Biii", 3, 0, 1, 2)
     open(path, "wb").write(bytes(out))
+
+
+AXES = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1), "-x": (-1, 0, 0), "-y": (0, -1, 0), "-z": (0, 0, -1)}
+
+
+def room(up="y", tilt_deg=0.0, floor=True, seed=1):
+    """Floor 6 x 4 (0.05 grid) and one 2.5 m wall along the x edge; the up axis is `up`; the whole cloud is tilted `tilt_deg` about its own x axis.
+    Gaussian noise 0.002 from default_rng(seed). Built Z-up, then turned by a proper rotation so that Z lands on `up`."""
+    g = np.arange(0, 6.0001, 0.05)
+    pts = [np.array([[x, 0.0, z] for x in g for z in np.arange(0.05, 2.5001, 0.05)])]
+    if floor:
+        pts.append(np.array([[x, y, 0.0] for x in g for y in np.arange(0, 4.0001, 0.05)]))
+    p = np.vstack(pts) + np.random.default_rng(seed).normal(0, 0.002, (sum(len(a) for a in pts), 3))
+    u = np.array(AXES[up], dtype=float)
+    a = np.array([0.0, 1.0, 0.0]) if abs(u[0]) > 0.5 else np.array([1.0, 0.0, 0.0])
+    R = np.column_stack([a, np.cross(u, a), u])  # canonical X, Y, Z -> world
+    t = np.radians(tilt_deg)
+    T = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)], [0, np.sin(t), np.cos(t)]])
+    return p @ R.T @ T.T
