@@ -4400,6 +4400,14 @@ export interface ArmFeasibilityPolicyV1 {
     clearanceM: ArmFeasibilityThreshold;
     staticLoadFraction: ArmFeasibilityThreshold;
   };
+  /**
+   * The allowed difference between the predicted cycle and the mean cycle of a simulated run of scenarioId, as a fraction of the simulated cycle. Absent: the comparison is reported without a verdict.
+   */
+  comparison?: {
+    scenarioId: 'MJ-ARM-PP01';
+    chosenAfterData: true;
+    cycleFraction: ArmFeasibilityThreshold;
+  };
   digest: string;
 }
 /**
@@ -4516,7 +4524,10 @@ export interface ArmCellFeasibilityReportV1 {
   comparison: {
     scenarioId: 'MJ-ARM-PP01';
     runId: string;
-    reportSha256: FeaDigest;
+    /**
+     * sha256 of the RFC 8785 canonical JSON of the run's arm task report: the same for the route and the CLI, whatever the file's formatting
+     */
+    reportSha256: string;
     predictedCycleTicks: number;
     simulatedCycleTicks: number;
     differenceTicks: number;

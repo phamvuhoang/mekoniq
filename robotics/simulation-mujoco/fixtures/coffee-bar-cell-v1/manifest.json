@@ -14,13 +14,13 @@
   "files": [
     {
       "path": "README.md",
-      "sha256": "fafeaa3178fe482c5b3a94d6d694b9e498ac87b1b6b99f4ec57ca2cb7bf6f86e",
-      "bytes": 1261
+      "sha256": "5f56106f0115ebd0b320f91c14ea87d2705fe7c4f520eabd7caa1fd857eac909",
+      "bytes": 1424
     },
     {
       "path": "arm-feasibility-policy-v1.json",
-      "sha256": "82dab65a1cdd49579db4838aef77f90a539f4c606f6fb46518f7824e998109c2",
-      "bytes": 1881
+      "sha256": "0816f8229ae446a62b4f443d9ef8ddf1bf73998d735d572a43ced6fb294205fb",
+      "bytes": 2180
     },
     {
       "path": "layout.json",

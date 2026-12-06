@@ -139,7 +139,7 @@
           "properties": {
             "scenarioId": { "const": "MJ-ARM-PP01" },
             "runId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
-            "reportSha256": { "$ref": "#/definitions/FeaDigest" },
+            "reportSha256": { "$ref": "#/definitions/FeaDigest", "description": "sha256 of the RFC 8785 canonical JSON of the run's arm task report: the same for the route and the CLI, whatever the file's formatting" },
             "predictedCycleTicks": { "type": "integer", "minimum": 0 },
             "simulatedCycleTicks": { "type": "number", "exclusiveMinimum": 0 },
             "differenceTicks": { "type": "number" },

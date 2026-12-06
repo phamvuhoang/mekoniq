@@ -23,8 +23,11 @@ const verdicts=(l:ArmCellLayoutV1,p=policy)=>Object.fromEntries(analyseCell(l,p,
 const sideBox=(gapM:number)=>({id:'shelf',min:[0.42,model.geometry.gripperRadiusM+gapM,0.12],max:[0.52,0.17,0.18]});
 const boxNearPath=sideBox(0.005);
 
-test('FEA02 reachable: the fixture, every corner reached',()=>{
- const a=analyseCell(fx,policy,ctx);expect(verdicts(fx)).toEqual({'nozzle-stand':'reachable',handoff:'reachable'});
+// Under the plan's policy (clearance 0.02 m) the fixture's handoff is not reachable: link 6 passes 13.7 mm from the tray on the handoff approach. FEA03 (every station
+// reachable) is therefore not met by coffee-bar-cell-v1; the geometry stays as derived from arm-cell-v1.
+test('FEA02/FEA03: the fixture, every corner reached; the handoff needs measuring for its 13.7 mm clearance to the tray',()=>{
+ const a=analyseCell(fx,policy,ctx);expect(verdicts(fx)).toEqual({'nozzle-stand':'reachable',handoff:'needs_measurement'});
+ const h=a.stations.find(s=>s.stationId==='handoff')!;expect(h.reasons.map(({detail:_d,...r})=>r)).toEqual([{code:'CLEARANCE_LOW',segment:['3/handoff/approach','3/handoff'],pair:'link-6:tray',value:expect.closeTo(0.0137,4),limit:0.02}]);
  for(const s of a.stations)expect(s.corners).toEqual({tested:8,reached:8});expect(a.cycle.complete).toBe(true);
  expect(a.cycle.ticks).toBe(a.segments.reduce((n,s)=>n+s.ticks,0)+fx.motion.gripWaitTicks+fx.motion.releaseWaitTicks);
  expect(a.cycle.seconds).toBeCloseTo(a.cycle.ticks*0.02,12);expect(a.cycle.perHour).toBeCloseTo(3600/a.cycle.seconds,9);
@@ -49,10 +52,23 @@ test('FEA02 needs_measurement: the same layout with assumed inputs',()=>{
  const s=analyseCell(withStatic(fx,boxNearPath),policy,ctx).stations.find(x=>x.stationId==='nozzle-stand')!;
  expect(s.verdict).toBe('needs_measurement');expect(s.dependsOn.length).toBeGreaterThan(0);expect(s.dependsOn).toContainEqual({path:`/statics/${fx.statics.length}`,basis:'assumed'});
 });
-test('review focus 3: a solution on another branch is flagged, not reported reachable',()=>{
- const tight=sealFeasibilityPolicy(strip({...policy,ik:{...policy.ik,maxBranchJumpRad:{...policy.ik.maxBranchJumpRad,value:0.05}}}));
- const s=analyseCell(fx,tight,ctx).stations[0]!;expect(s.verdict).not.toBe('reachable');
- expect(s.reasons.find(r=>r.code==='IK_BRANCH_JUMP')).toMatchObject({joint:expect.any(String),value:expect.any(Number),limit:0.05});
+// Branch continuity is judged along each straight move at a station (approach, station, lift or retreat), never on the joint step between targets: the joint-space moves
+// between stations are large by design (home → pick approach moves J5 1.35 rad on the fixture).
+const jumps=(l:ArmCellLayoutV1,p=policy)=>analyseCell(l,p,ctx).stations.flatMap(s=>s.reasons.filter(r=>r.code==='IK_BRANCH_JUMP').map(r=>({station:s.stationId,...r})));
+const withPick=(k:'approachM'|'liftM',v:number)=>{const d=structuredClone(fx);(d.stations[0] as {approachM:number;liftM:number})[k]=v;return seal(d);};
+test('review focus 3: a large joint move between targets is no branch jump',()=>{
+ const a=analyseCell(fx,policy,ctx);expect(policy.ik.maxBranchJumpRad.value).toBe(1);
+ expect(Math.max(...a.targets.map(t=>t.maxJointDeltaRad??0))).toBeGreaterThan(1.3);expect(jumps(fx)).toEqual([]);
+});
+test('review focus 3: a long straight lift that stays on one branch is no branch jump',()=>{
+ const l=withPick('liftM',0.4),lift=analyseCell(l,policy,ctx).targets.find(t=>t.targetId.endsWith('nozzle-stand/lift'))!;
+ expect(lift.maxJointDeltaRad).toBeGreaterThan(1);expect(jumps(l)).toEqual([]);
+});
+test('review focus 3: an approach solved on another branch than its station is flagged with the joint and the jump',()=>{
+ const l=withPick('approachM',0.3),a=analyseCell(l,policy,ctx),s=a.stations.find(x=>x.stationId==='nozzle-stand')!;
+ expect(s.verdict).not.toBe('reachable');
+ expect(s.reasons.find(r=>r.code==='IK_BRANCH_JUMP')).toMatchObject({segment:['1/nozzle-stand/approach','1/nozzle-stand'],joint:expect.any(String),limit:1});
+ expect(s.reasons.find(r=>r.code==='IK_BRANCH_JUMP')!.value).toBeGreaterThan(3);
 });
 test('the static load is the gravity torque over the drive limit, with the payload only while held',()=>{
  const a=analyseCell(fx,policy,ctx),lift=a.targets.find(t=>t.targetId.endsWith('nozzle-stand/lift'))!,first=a.targets.find(t=>t.targetId.endsWith('nozzle-stand/approach'))!;

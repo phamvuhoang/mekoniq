@@ -87,7 +87,7 @@ async function cell(){
  const layoutOf=(file)=>{const parsed=L.parseArmCellLayout(readFileSync(resolve(file)));if(!parsed.ok)return parsed;
   const v=parsed.value,doc=v&&typeof v==='object'&&!Array.isArray(v)&&!('digest' in v)?L.sealArmCellLayout(v):v;return L.admitArmCellLayout(doc,ctx);};
  const build=(layout,policy,simBytes)=>R.buildFeasibilityReport({layout,policy,model:ctx.model,handoff:ctx.handoff,
-  ...simBytes?{simulated:{report:JSON.parse(simBytes.toString('utf8')),sha256:createHash('sha256').update(simBytes).digest('hex')}}:{}});
+  ...simBytes?{simulated:{report:JSON.parse(simBytes.toString('utf8'))}}:{}});
  const exit=(report)=>report.cycle.complete&&report.stations.every(s=>s.verdict==='reachable')?0:1;
  if(command==='check'){if(!o.layout)usage('LAYOUT_REQUIRED');const a=layoutOf(o.layout);if(!a.ok)return refuse(a.problems);console.log(JSON.stringify({status:'admitted',digest:a.layout.digest}));return 0;}
  if(command==='feasibility'){

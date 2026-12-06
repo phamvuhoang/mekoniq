@@ -5,6 +5,7 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
+import {armTaskReportSha256} from '../../packages/lab-runtime/src/v2/armcell/report';
 
 const fixture=resolve('robotics/simulation-mujoco/fixtures/coffee-bar-cell-v1/layout.json'),sample=resolve('apps/lab/public/samples/arm-task/arm-task-report.json');
 const dirs:string[]=[],tmp=async()=>{const d=await mkdtemp(join(tmpdir(),'arm-cli-'));dirs.push(d);return d;};
@@ -13,19 +14,20 @@ const cli=(...args:string[])=>spawnSync(process.execPath,[resolve('scripts/lab-a
 const write=async(name:string,v:unknown)=>{const d=await tmp(),p=join(d,name);writeFileSync(p,typeof v==='string'?v:JSON.stringify(v));return p;};
 const fx=()=>JSON.parse(readFileSync(fixture,'utf8'));
 
+// the fixture under the plan policy: the handoff needs measuring (13.7 mm to the tray), so feasibility exits 1 and still writes a report verify regenerates
 test('feasibility writes a report that verify regenerates byte for byte',async()=>{
- const out=join(await tmp(),'r'),r=cli('feasibility','--layout',fixture,'--out',out);expect(r.status,r.stderr).toBe(0);
+ const out=join(await tmp(),'r'),r=cli('feasibility','--layout',fixture,'--out',out);expect(r.status,r.stderr).toBe(1);
  for(const f of ['report.json','inputs/layout.json','inputs/policy.json'])expect(existsSync(join(out,f)),f).toBe(true);
- const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));expect(report.stations.map((s:{verdict:string})=>s.verdict)).toEqual(['reachable','reachable']);expect(report.comparison).toBeNull();
+ const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));expect(report.stations.map((s:{verdict:string})=>s.verdict)).toEqual(['reachable','needs_measurement']);expect(report.comparison).toBeNull();
  const v=cli('verify','--report',out);expect(v.status,v.stdout+v.stderr).toBe(0);
 });
-test('a simulated MJ-ARM-PP01 report is compared and kept beside the inputs',async()=>{
- const out=join(await tmp(),'r'),r=cli('feasibility','--layout',fixture,'--simulated-report',sample,'--out',out);expect(r.status,r.stderr).toBe(0);
- const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));expect(report.comparison).toMatchObject({scenarioId:'MJ-ARM-PP01',simulatedCycleTicks:645,threshold:{value:null,chosenAfterData:true},within:null});
+test('a simulated MJ-ARM-PP01 report is compared against the policy threshold and kept beside the inputs',async()=>{
+ const out=join(await tmp(),'r'),r=cli('feasibility','--layout',fixture,'--simulated-report',sample,'--out',out);expect(r.status,r.stderr).toBe(1);
+ const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));expect(report.comparison).toMatchObject({scenarioId:'MJ-ARM-PP01',simulatedCycleTicks:645,reportSha256:armTaskReportSha256(JSON.parse(readFileSync(sample,'utf8'))),threshold:{value:0.15,chosenAfterData:true},within:true});
  expect(readFileSync(join(out,'inputs/simulated-report.json'))).toEqual(readFileSync(sample));expect(cli('verify','--report',out).status).toBe(0);
 });
 test('verify catches an edited report',async()=>{
- const out=join(await tmp(),'r');expect(cli('feasibility','--layout',fixture,'--out',out).status).toBe(0);
+ const out=join(await tmp(),'r');expect(cli('feasibility','--layout',fixture,'--out',out).status).toBe(1);
  const p=join(out,'report.json'),d=JSON.parse(readFileSync(p,'utf8'));d.cycle.ticks+=1;writeFileSync(p,JSON.stringify(d,null,2)+'\n');
  const v=cli('verify','--report',out);expect(v.status).toBe(1);expect(v.stdout).toContain('REGENERATION_MISMATCH');
 });
@@ -52,4 +54,9 @@ test('review: a via no IK reaches exits 1, not 0',async()=>{
  const d=fx();delete d.digest;d.via[0].tcp.position=[2,0,0.3];
  const out=join(await tmp(),'r'),r=cli('feasibility','--layout',await write('via.json',d),'--out',out);expect(r.status).toBe(1);
  expect(JSON.parse(readFileSync(join(out,'report.json'),'utf8')).cycle.complete).toBe(false);
+});
+test('the same run report gives the same reportSha256 however its file is formatted',async()=>{
+ const run=JSON.parse(readFileSync(sample,'utf8')),pretty=await write('pretty.json',JSON.stringify(run,null,3)+'\n'),a=join(await tmp(),'a'),b=join(await tmp(),'b');
+ cli('feasibility','--layout',fixture,'--simulated-report',sample,'--out',a);cli('feasibility','--layout',fixture,'--simulated-report',pretty,'--out',b);
+ const digest=(d:string)=>JSON.parse(readFileSync(join(d,'report.json'),'utf8')).comparison.reportSha256;expect(digest(a)).toBe(digest(b));expect(digest(a)).toBe(armTaskReportSha256(run));
 });

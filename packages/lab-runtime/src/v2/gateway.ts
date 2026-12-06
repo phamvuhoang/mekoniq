@@ -214,7 +214,7 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
     const e=runs.get(body.simulatedRunId as string);if(!e||!readable(e,sessionId))return deny(response,404,'RUN_NOT_FOUND',[]);
     const armTask=(await e.run.report() as RunReport&{armTask?:ArmTaskReportV1}).armTask;
     if(!armTask)return deny(response,409,'SIMULATED_RUN_MISMATCH',['SIMULATED_RUN_MISMATCH']);
-    simulated={report:armTask,sha256:createHash('sha256').update(JSON.stringify(armTask)).digest('hex')};
+    simulated={report:armTask};
    }
    try{return send(response,200,{layout:admitted.layout,report:buildFeasibilityReport({layout:admitted.layout,...armCellContext,...simulated?{simulated}:{}})});}
    catch(e){const code=leadingCode(e);if(code==='SIMULATED_RUN_MISMATCH')return deny(response,409,code,[code]);throw e;}

@@ -22,9 +22,9 @@
       "reason": "The condition number above which solvePose refuses (MAX_CONDITION)."
     },
     "maxBranchJumpRad": {
-      "value": 1.5,
+      "value": 1,
       "basis": "assumed",
-      "reason": "Plan 02 proposed 1 rad; measured on this fixture, J5 moves 1.3497 rad from home to the pick approach, so 1.5 rad sits above every real move between neighbouring targets. Chosen after seeing the data."
+      "reason": "Plan 02 proposal: along a straight move at a station (approach, station, lift, retreat) no joint steps more than 1 rad between neighbouring IK solutions; a larger step is a change of IK branch. Joint moves between targets are not judged by it."
     }
   },
   "marginal": {
@@ -39,9 +39,9 @@
       "reason": "One decade below the refusal ceiling of 1000."
     },
     "clearanceM": {
-      "value": 0.01,
+      "value": 0.02,
       "basis": "assumed",
-      "reason": "Plan 02 proposed 0.02 m; measured on this fixture, link 6 passes 0.0137 m from the tray on the handoff approach, a cell that runs in MuJoCo (A0). Chosen after seeing the data."
+      "reason": "The radius of the default gripper capsule (plan 02 proposal)."
     },
     "staticLoadFraction": {
       "value": 0.5,
@@ -49,5 +49,14 @@
       "reason": "Half of the torque limit, leaving the other half for the inertial torque the report does not compute."
     }
   },
-  "digest": "49a61e83bdc9261985ce5ab542b70a0ecac88c152e7ca432f9e0d1381803dd15"
+  "comparison": {
+    "scenarioId": "MJ-ARM-PP01",
+    "chosenAfterData": true,
+    "cycleFraction": {
+      "value": 0.15,
+      "basis": "derived",
+      "reason": "Five MJ-ARM-PP01 seed-7 runs measured 645 ticks each against 553 predicted (-14.26 %, grip and release settling the prediction counts as 25/25 ticks). Fixed by the user after seeing the data."
+    }
+  },
+  "digest": "e74907214db3f356b9eba388971a1736e498744783c35090ab8fa5f5d2cae3fd"
 }

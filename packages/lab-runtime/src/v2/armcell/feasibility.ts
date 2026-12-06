@@ -25,6 +25,8 @@ export interface CellAnalysis {targets:TargetResult[];segments:SegmentResult[];s
 export const FEASIBILITY_RNG_SEED=20261204;
 /** ponytail: the margin along a segment is sampled at this many equal steps of its joint-space line; the sweep, not the sample, proves there is no collision. Finer if a margin sits near a threshold. */
 const CLEARANCE_SAMPLES=64;
+/** ponytail: IK continuity along a straight move at a station is followed in this many equal steps; a branch flip shows as one step or as an end that is not the target's solution. */
+const CONTINUITY_STEPS=16;
 const pairText=(p:readonly string[]|null|undefined)=>p?`${p[0]}:${p[1]}`:null;
 const maxOf=(xs:number[])=>xs.length?Math.max(...xs):null;
 
@@ -42,7 +44,7 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
   const r=solvePose(si,pose,{q:seed,rngSeed:FEASIBILITY_RNG_SEED});
   return r.ok&&r.condition>policy.ik.maxCondition.value?{...r,ok:false as const,reason:'NEAR_SINGULARITY'}:r;};
  // ---- targets: IK chained from home. A station's own pose is solved first from the previous solution, then its approach, lift or retreat from the station's solution, so the
- // straight moves at a station stay on one branch (P12). maxJointDeltaRad is the move from the previous target in the sequence. ----
+ // straight moves at a station stay on one branch (P12). maxJointDeltaRad is the move from the previous target in the sequence (reported, not a branch test). ----
  const expanded=expandSequence(layout,handoff),targets:TargetResult[]=new Array(expanded.length);let seed=[...layout.arm.homeJointsRad];
  const result=(t:CellTarget,s:ReturnType<typeof solve>|null):TargetResult=>{
   if(!s)return {targetId:t.id,q:[...t.homeQ!],ikReason:null,residual:{positionM:0,orientationRad:0},condition:null,maxJointDeltaRad:null,jointMarginRad:null,staticLoadFraction:null};
@@ -63,6 +65,23 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
   if(prev)r.maxJointDeltaRad=Math.max(...q.map((v,i)=>Math.abs(v-prev![i]!)));if(expanded[k]!.kind==='home')r.maxJointDeltaRad=null;prev=q;
   r.condition??=jacobianCondition(si,q).condition;r.jointMarginRad=q.map((v,i)=>Math.min(v-si.limits[i]!.min,si.limits[i]!.max-v));
   r.staticLoadFraction=gravityTorque(model.inertial,q,held?payload:undefined).map((v,i)=>Math.abs(v)/model.torqueLimitNm[i]!);});
+ // ---- IK continuity (P12): along each straight move between two targets of one station (approach, station, lift, retreat) the IK is followed from the first solution in
+ // CONTINUITY_STEPS steps of the Cartesian line; the largest joint step, or the gap left to the second target's own solution, is the branch jump. Joint moves between targets of
+ // different stations or vias are joint-space moves, large by design, and are not judged here. ----
+ const jumps=new Map<string,Reason[]>();
+ for(let k=1;k<expanded.length;k++){
+  const a=expanded[k-1]!,z=expanded[k]!,qa=targets[k-1]!.q,qz=targets[k]!.q;if(!a.stationId||a.stationId!==z.stationId||!qa||!qz||!a.pose||!z.pose)continue;
+  const step=(p:readonly number[],q:readonly number[])=>q.reduce((w,v,i)=>Math.abs(v-p[i]!)>w.value?{value:Math.abs(v-p[i]!),i}:w,{value:0,i:0});
+  const qa0=a.pose.quaternionXyzw,qz0=z.pose.quaternionXyzw,sign=qa0.reduce((n,v,i)=>n+v*qz0[i]!,0)<0?-1:1;
+  let q:readonly number[]=qa,worst={value:0,i:0};
+  for(let n=1;n<=CONTINUITY_STEPS;n++){const f=n/CONTINUITY_STEPS,quat=qa0.map((v,i)=>v+(sign*qz0[i]!-v)*f),norm=Math.hypot(...quat);
+   const r=solve({position:a.pose.position.map((v,i)=>v+(z.pose!.position[i]!-v)*f) as Vec3,quaternionXyzw:quat.map(v=>v/norm) as [number,number,number,number]},q);
+   if(!r.ok){q=qz;worst=step(qa,qz);break;} // the line leaves the IK: the jump is the whole move
+   const s0=step(q,r.q);if(s0.value>worst.value)worst=s0;q=r.q;}
+  const end=step(q,qz);if(end.value>worst.value)worst=end;
+  if(worst.value>policy.ik.maxBranchJumpRad.value)jumps.set(a.stationId,[...jumps.get(a.stationId)??[],{code:'IK_BRANCH_JUMP',detail:`${a.id} → ${z.id}: the IK leaves its branch, ${si.jointNames[worst.i]} steps ${worst.value.toFixed(4)} rad`,
+   segment:[a.id,z.id],targetId:z.id,joint:si.jointNames[worst.i]!,value:worst.value,limit:policy.ik.maxBranchJumpRad.value}]);
+ }
  // ---- segments: time and sweep between neighbouring targets that both have a solution ----
  const segments:SegmentResult[]=[];
  for(let k=1;k<expanded.length;k++){
@@ -93,9 +112,8 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
   const unreachable=reasons.some(r=>r.code.startsWith('IK_')||r.code==='CORNER_UNREACHABLE'),collision=reasons.some(r=>r.code==='SEGMENT_COLLISION');
   const solved=T.filter(t=>t.q),margins=solved.flatMap(t=>t.jointMarginRad!.map((m,i)=>({t,m,i}))),worst=margins.reduce<typeof margins[number]|null>((w,x)=>!w||x.m<w.m?x:w,null);
   const condition=maxOf(solved.map(t=>t.condition!)),loads=solved.flatMap(t=>t.staticLoadFraction!.map((f,i)=>({t,f,i}))),heavy=loads.reduce<typeof loads[number]|null>((w,x)=>!w||x.f>w.f?x:w,null);
+  reasons.push(...jumps.get(stationId)??[]); // after the two flags: a branch jump is never read as unreachable, and is shown even beside a collision
   if(!unreachable&&!collision){
-   for(const t of solved)if(t.maxJointDeltaRad!==null&&t.maxJointDeltaRad>policy.ik.maxBranchJumpRad.value){const p=prevQ(targets,t)!,i=t.q!.findIndex((v,j)=>Math.abs(v-p[j]!)===t.maxJointDeltaRad);
-    reasons.push({code:'IK_BRANCH_JUMP',detail:`${t.targetId}: a joint moves ${t.maxJointDeltaRad!.toFixed(4)} rad from the previous target`,targetId:t.targetId,joint:si.jointNames[Math.max(i,0)]!,value:t.maxJointDeltaRad!,limit:policy.ik.maxBranchJumpRad.value});}
    if(worst&&worst.m<lim.jointMarginRad.value)reasons.push({code:'JOINT_MARGIN_LOW',detail:`${si.jointNames[worst.i]} is ${worst.m.toFixed(4)} rad from its limit at ${worst.t.targetId}`,targetId:worst.t.targetId,joint:si.jointNames[worst.i]!,value:worst.m,limit:lim.jointMarginRad.value});
    const hot=solved.find(t=>t.condition===condition);
    if(condition!==null&&condition>lim.condition.value)reasons.push({code:'CONDITION_HIGH',detail:`condition ${condition.toFixed(1)} at ${hot!.targetId}`,targetId:hot!.targetId,value:condition,limit:lim.condition.value});
@@ -115,4 +133,3 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
  if(!complete)notes.push('CYCLE_INCOMPLETE');
  return {targets,segments,stations,cycle:{ticks,seconds,perHour:seconds>0?3600/seconds:0,gripWaitTicks:layout.motion.gripWaitTicks,releaseWaitTicks:layout.motion.releaseWaitTicks,complete},notes};
 }
-const prevQ=(targets:TargetResult[],t:TargetResult)=>{for(let i=targets.indexOf(t)-1;i>=0;i--)if(targets[i]!.q)return targets[i]!.q;return null;};

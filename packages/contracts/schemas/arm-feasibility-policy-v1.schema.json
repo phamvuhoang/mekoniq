@@ -46,6 +46,17 @@
       },
       "required": ["jointMarginRad", "condition", "clearanceM", "staticLoadFraction"]
     },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The allowed difference between the predicted cycle and the mean cycle of a simulated run of scenarioId, as a fraction of the simulated cycle. Absent: the comparison is reported without a verdict.",
+      "properties": {
+        "scenarioId": { "const": "MJ-ARM-PP01" },
+        "chosenAfterData": { "const": true },
+        "cycleFraction": { "$ref": "#/definitions/ArmFeasibilityThreshold" }
+      },
+      "required": ["scenarioId", "chosenAfterData", "cycleFraction"]
+    },
     "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
   },
   "required": ["schemaVersion", "documentType", "id", "revision", "accepted", "calibration", "ik", "marginal", "digest"]

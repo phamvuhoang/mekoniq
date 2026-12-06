@@ -47,11 +47,13 @@ export function generateArmCellLayout(root:string):Map<string,Uint8Array>{
   ik:{positionM:T(XARM6_SI.tolerances.ikPositionM,'The IK position threshold the xarm6-g2-v1 fixture was generated with.'),
    angleRad:T(XARM6_SI.tolerances.ikAngleRad,'The IK orientation threshold the xarm6-g2-v1 fixture was generated with.'),
    maxCondition:T(1000,'The condition number above which solvePose refuses (MAX_CONDITION).'),
-   maxBranchJumpRad:T(1.5,'Plan 02 proposed 1 rad; measured on this fixture, J5 moves 1.3497 rad from home to the pick approach, so 1.5 rad sits above every real move between neighbouring targets. Chosen after seeing the data.')},
+   maxBranchJumpRad:T(1,'Plan 02 proposal: along a straight move at a station (approach, station, lift, retreat) no joint steps more than 1 rad between neighbouring IK solutions; a larger step is a change of IK branch. Joint moves between targets are not judged by it.')},
   marginal:{jointMarginRad:T(0.0873,'5 degrees: below it a base mounting error of a few millimetres can push a joint onto its limit.'),
    condition:T(100,'One decade below the refusal ceiling of 1000.'),
-   clearanceM:T(0.01,'Plan 02 proposed 0.02 m; measured on this fixture, link 6 passes 0.0137 m from the tray on the handoff approach, a cell that runs in MuJoCo (A0). Chosen after seeing the data.'),
-   staticLoadFraction:T(0.5,'Half of the torque limit, leaving the other half for the inertial torque the report does not compute.')}});
+   clearanceM:T(0.02,'The radius of the default gripper capsule (plan 02 proposal).'),
+   staticLoadFraction:T(0.5,'Half of the torque limit, leaving the other half for the inertial torque the report does not compute.')},
+  // fixed by the user on 2026-12-06 after five MJ-ARM-PP01 seed-7 runs (645 ticks each against 553 predicted, -14.26 %): chosen after seeing the data
+  comparison:{scenarioId:'MJ-ARM-PP01',chosenAfterData:true,cycleFraction:{value:0.15,basis:'derived',reason:'Five MJ-ARM-PP01 seed-7 runs measured 645 ticks each against 553 predicted (-14.26 %, grip and release settling the prediction counts as 25/25 ticks). Fixed by the user after seeing the data.'}}});
  const files=new Map<string,Uint8Array>([['layout.json',text(layout)],['arm-feasibility-policy-v1.json',text(policy)],['README.md',Buffer.from(README)]]);
  files.set('manifest.json',text({schemaVersion:1,id:ID,revision:1,accepted:false,calibration:'not_calibrated',derivedFrom:layout.derivedFrom,
   files:[...files].sort(([a],[b])=>a<b?-1:1).map(([path,b])=>({path,sha256:sha(b),bytes:b.byteLength}))}));
@@ -59,7 +61,7 @@ export function generateArmCellLayout(root:string):Map<string,Uint8Array>{
 }
 const README=`# coffee-bar-cell-v1
 
-Bố trí cell tay máy cho báo cáo khả thi A1 (spec MKQ-ENG-A1-01 §4.2). Sinh bằng \`pnpm exec tsx scripts/generate-arm-cell-layout.mts\`; \`--check\` so byte. \`accepted:false\`, \`calibration:not_calibrated\`; mọi \`basis\` là \`assumed\`.
+Bố trí cell tay máy cho báo cáo khả thi A1 (spec MKQ-ENG-A1-01 §4.2). Sinh bằng \`pnpm exec tsx scripts/generate-arm-cell-layout.mts\`; \`--check\` so byte. \`accepted:false\`, \`calibration:not_calibrated\`; mọi \`basis\` là \`assumed\`, trừ ngưỡng so chu kỳ (\`derived\`, người dùng chốt 0,15 ngày 06/12/2026 sau năm run \`MJ-ARM-PP01\`, \`chosenAfterData:true\`).
 
 | Phần | Lấy từ |
 |---|---|
@@ -70,7 +72,7 @@ Bố trí cell tay máy cho báo cáo khả thi A1 (spec MKQ-ENG-A1-01 §4.2). S
 | \`statics\` | \`cellSupports\` (bệ vòi, khay) cộng các hộp thân của bên nhận giả |
 | \`motion\` | \`programs.motion\`; chờ kẹp và chờ nhả là \`gripSettleTicks\` và \`releaseSettleTicks\` của bộ chương trình MuJoCo |
 | \`payload\` | khối lượng cốc rỗng cộng đồ uống, kích thước cốc |
-| \`arm-feasibility-policy-v1.json\` | bảng giá trị đề xuất của plan 02, mỗi ngưỡng có lý do; chờ người dùng chốt |
+| \`arm-feasibility-policy-v1.json\` | bảng giá trị của plan 02 (người dùng giữ 1 rad và 0,02 m), mỗi ngưỡng có lý do; ngưỡng so chu kỳ 0,15 |
 `;
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const dir=join(WORKER,'fixtures',ID),out=generateArmCellLayout(WORKER);

@@ -4,8 +4,8 @@ import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {readArmCellFixture} from '../../packages/lab-runtime/src/v2/armtask/fixture';
-import {readArmAnalysisModel,sealArmCellLayout,type ArmCellLayoutV1,type ArmFeasibilityPolicyV1} from '../../packages/lab-runtime/src/v2/armcell/layout';
-import {buildFeasibilityReport,validateFeasibilityReport} from '../../packages/lab-runtime/src/v2/armcell/report';
+import {readArmAnalysisModel,sealArmCellLayout,sealFeasibilityPolicy,type ArmCellLayoutV1,type ArmFeasibilityPolicyV1} from '../../packages/lab-runtime/src/v2/armcell/layout';
+import {armTaskReportSha256,buildFeasibilityReport,validateFeasibilityReport} from '../../packages/lab-runtime/src/v2/armcell/report';
 import type {ArmTaskReportV1} from '../../packages/lab-runtime/src/v2/armtask/report';
 import schema from '../../packages/contracts/schemas/arm-cell-feasibility-report-v1.schema.json';
 
@@ -19,29 +19,36 @@ const seal=(d:ArmCellLayoutV1)=>{const rest:Partial<ArmCellLayoutV1>={...d};dele
 const withMount=(l:ArmCellLayoutV1,m:{originM:number[]}):ArmCellLayoutV1=>{const d=structuredClone(l);const s=d.stations.find(x=>x.id==='handoff')! as {mount:{originM:number[]}};s.mount.originM=m.originM;return seal(d);};
 const build=(o:Partial<Parameters<typeof buildFeasibilityReport>[0]>={})=>buildFeasibilityReport({layout:fx,policy,model,handoff:cell.handoff,...o});
 
-test('FEA03: every station of the fixture is reachable and the report carries its inputs\' digests',()=>{
- const r=build();expect(r.stations.map(s=>s.verdict)).toEqual(['reachable','reachable']);
+test('FEA03: the report carries its inputs\' digests; under the plan policy the fixture\'s handoff is not reachable',()=>{
+ const r=build();expect(r.stations.map(s=>s.verdict)).toEqual(['reachable','needs_measurement']);
  expect(r.identity.layout).toEqual({id:fx.id,revision:fx.revision,digest:fx.digest});expect(r.identity.policy).toEqual({id:policy.id,revision:policy.revision,digest:policy.digest});
  expect(r.identity.armModel).toEqual({id:'xarm6-reference',revision:model.modelRevision,componentSha256:model.inertial.componentSha256});
  expect(r.identity.handoffInterfaceDigest).toBe(cell.handoff.digest);expect(r.accepted).toBe(false);expect(r.calibration).toBe('not_calibrated');
  expect(r.comparison).toBeNull();expect(validateFeasibilityReport(r)).toEqual([]);
 });
-test('FEA03: the predicted cycle is set beside the measured one, with no verdict before a threshold exists',()=>{
- const r=build({simulated:{report:armTaskReport({cycles:[{ticks:1500},{ticks:1520}]}),sha256:'a'.repeat(64)}});
- expect(r.comparison).toMatchObject({scenarioId:'MJ-ARM-PP01',runId:sample.runId,reportSha256:'a'.repeat(64),simulatedCycleTicks:1510,predictedCycleTicks:r.cycle.ticks,threshold:{value:null,chosenAfterData:true},within:null});
+const withComparison=(c:ArmFeasibilityPolicyV1['comparison']|undefined)=>{const p:any=structuredClone(policy);delete p.digest;if(c)p.comparison=c;else delete p.comparison;return sealFeasibilityPolicy(p);};
+test('FEA03: the predicted cycle is set beside the measured one, with no verdict when the policy has no threshold',()=>{
+ const sim=armTaskReport({cycles:[{ticks:1500},{ticks:1520}]}),r=build({policy:withComparison(undefined),simulated:{report:sim}});
+ expect(r.comparison).toMatchObject({scenarioId:'MJ-ARM-PP01',runId:sample.runId,reportSha256:armTaskReportSha256(sim),simulatedCycleTicks:1510,predictedCycleTicks:r.cycle.ticks,threshold:{value:null,chosenAfterData:true},within:null});
  expect(r.comparison!.differenceTicks).toBe(r.cycle.ticks-1510);expect(r.comparison!.differenceFraction).toBeCloseTo((r.cycle.ticks-1510)/1510,12);expect(validateFeasibilityReport(r)).toEqual([]);
 });
-test('FEA03: a threshold, once given, judges the difference as a fraction of the simulated cycle',()=>{
- const sim=armTaskReport({cycles:[{ticks:600}]}),r=build({simulated:{report:sim,sha256:'a'.repeat(64)},comparisonThreshold:0.5});
- expect(r.comparison!.threshold).toEqual({value:0.5,chosenAfterData:true});expect(r.comparison!.within).toBe(Math.abs(r.comparison!.differenceFraction)<=0.5);
- expect(build({simulated:{report:sim,sha256:'a'.repeat(64)},comparisonThreshold:1e-6}).comparison!.within).toBe(false);
+test('FEA03: the policy of coffee-bar-cell-v1 fixes 0.15 after seeing the data, and judges a 645-tick run within it',()=>{
+ expect(policy.comparison).toMatchObject({scenarioId:'MJ-ARM-PP01',chosenAfterData:true,cycleFraction:{value:0.15}});
+ const r=build({simulated:{report:armTaskReport({cycles:[{ticks:645},{ticks:645}]})}});
+ expect(r.comparison).toMatchObject({predictedCycleTicks:553,simulatedCycleTicks:645,differenceTicks:-92,threshold:{value:0.15,chosenAfterData:true},within:true});
+ expect(build({policy:withComparison({...policy.comparison!,cycleFraction:{...policy.comparison!.cycleFraction,value:0.1}}),simulated:{report:armTaskReport({cycles:[{ticks:645}]})}}).comparison!.within).toBe(false);
+});
+test('the run report digest is the hash of its canonical JSON, whatever the key order',()=>{
+ const sim=armTaskReport(),reordered=JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(sim).reverse())));
+ expect(armTaskReportSha256(reordered)).toBe(armTaskReportSha256(sim));expect(armTaskReportSha256(sim)).toMatch(/^[0-9a-f]{64}$/);
+ expect(build({simulated:{report:reordered}}).comparison!.reportSha256).toBe(build({simulated:{report:sim}}).comparison!.reportSha256);
 });
 test.each([
  ['another scenario',armTaskReport({scenarioId:'ARM-PP01'})],
  ['another fixture',armTaskReport({fixtureId:'other-cell'})],
  ['a job not completed',(()=>{const r=armTaskReport();r.jobs[1]!.status='failed';return r;})()],
  ['no cycle',armTaskReport({cycles:[]})],
-])('a simulated report with %s is refused',(_,report)=>{expect(()=>build({simulated:{report,sha256:'a'.repeat(64)}})).toThrow('SIMULATED_RUN_MISMATCH');});
+])('a simulated report with %s is refused',(_,report)=>{expect(()=>build({simulated:{report}})).toThrow('SIMULATED_RUN_MISMATCH');});
 test('FEA04: the eight corners of the handoff envelope are reached',()=>{expect(build().stations.find(s=>s.stationId==='handoff')!.corners).toEqual({tested:8,reached:8});});
 test('FEA04: moving the handoff mount out of reach changes the verdict and the reason',()=>{
  const s=build({layout:withMount(fx,{originM:[1.1,0.35,0]})}).stations.find(x=>x.stationId==='handoff')!;
@@ -62,5 +69,5 @@ test('needsMeasurement lists the assumed inputs behind every station that is not
  const r=build({layout:seal(d)});expect(r.stations.find(s=>s.stationId==='nozzle-stand')!.verdict).toBe('needs_measurement');
  expect(r.needsMeasurement).toContainEqual({path:`/statics/${fx.statics.length}`,basis:'assumed',affects:['nozzle-stand']});
  expect(r.needsMeasurement.map(n=>n.path)).toEqual([...r.needsMeasurement.map(n=>n.path)].sort());
- expect(build().needsMeasurement).toEqual([]);
+ expect(build().needsMeasurement.every(n=>n.affects.join()==='handoff')).toBe(true); // the fixture: only the handoff, for its 13.7 mm clearance to the tray
 });
