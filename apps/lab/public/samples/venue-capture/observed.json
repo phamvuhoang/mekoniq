@@ -1,0 +1,681 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-spatial-model",
+ "id": "venue-r6-sample",
+ "name": "Venue fixture",
+ "kind": "as_observed",
+ "basedOn": {
+  "id": "venue-r6-sample",
+  "revision": 1,
+  "digest": "37eca808a4607c75627656d4e0c9c773f3eb458bec953db6fd394030488febb7"
+ },
+ "frame": {
+  "unit": "m",
+  "up": "z",
+  "originNote": "scan venue-r6-sample-synth-7 registered to venue-r6-sample rev 1 by 4 anchors",
+  "fromSource": [
+   2.0524802159443274,
+   -0.000006808748528177331,
+   -1.1849999844544843,
+   -5.651700319522223,
+   -1.1849999844544843,
+   0.000029923641954223135,
+   -2.0524802159443274,
+   4.905039019436085,
+   0.000020858369999999998,
+   2.37,
+   0.00002251026,
+   4.035398114496822,
+   0,
+   0,
+   0,
+   1
+  ]
+ },
+ "sources": [
+  {
+   "id": "capture-1",
+   "kind": "capture",
+   "fileSha256": "a18635501e2d3ab3446cd906145610cd1611181a1a28eb6b30922ecd299dfc27",
+   "bytes": 6502898,
+   "schema": "venue-capture-manifest-v1 point_cloud",
+   "sourceUnit": "unitless",
+   "importer": {
+    "name": "mekoniq-venue-capture",
+    "version": "1",
+    "lockDigest": "d884e9efb13a2f6193ea4a5e5fe7397966fa552cb0baeddd43ac8bda3ab089d1"
+   }
+  },
+  {
+   "id": "survey-1",
+   "kind": "survey",
+   "fileSha256": "9161a2d34c19d9ecc5e61a634ad415822eeb81e043f209817abc1d70f9b76eec",
+   "bytes": 1028,
+   "schema": "survey-measurement-set-v1",
+   "sourceUnit": "m",
+   "importer": null
+  },
+  {
+   "id": "manual-1",
+   "kind": "manual",
+   "fileSha256": null,
+   "bytes": null,
+   "schema": null,
+   "sourceUnit": "m",
+   "importer": null
+  }
+ ],
+ "levels": [
+  {
+   "id": "L0",
+   "name": "Ground",
+   "elevationM": 0,
+   "spaces": [
+    {
+     "id": "kitchen",
+     "name": "Kitchen",
+     "usage": "kitchen",
+     "polygon": [
+      [
+       0,
+       0
+      ],
+      [
+       3.5,
+       0
+      ],
+      [
+       3.5,
+       7
+      ],
+      [
+       0,
+       7
+      ]
+     ],
+     "sourceRef": {
+      "sourceId": "manual-1",
+      "elementId": null,
+      "elementClass": "space",
+      "name": "Kitchen"
+     }
+    },
+    {
+     "id": "dining",
+     "name": "Dining",
+     "usage": "dining",
+     "polygon": [
+      [
+       3.7,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       7
+      ],
+      [
+       3.7,
+       7
+      ]
+     ],
+     "sourceRef": {
+      "sourceId": "manual-1",
+      "elementId": null,
+      "elementClass": "space",
+      "name": "Dining"
+     }
+    }
+   ],
+   "walls": [
+    {
+     "id": "W-mid-s",
+     "polygon": [
+      [
+       3.5,
+       0
+      ],
+      [
+       3.7,
+       0
+      ],
+      [
+       3.7,
+       3
+      ],
+      [
+       3.5,
+       3
+      ]
+     ],
+     "heightBandM": [
+      0,
+      2.7
+     ],
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "wall",
+      "name": "W-mid-s"
+     }
+    },
+    {
+     "id": "W-mid-n",
+     "polygon": [
+      [
+       3.7,
+       4.2
+      ],
+      [
+       3.9000000000000004,
+       4.2
+      ],
+      [
+       3.9000000000000004,
+       7
+      ],
+      [
+       3.7,
+       7
+      ]
+     ],
+     "heightBandM": [
+      0,
+      2.7
+     ],
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "wall",
+      "name": "W-mid-n"
+     }
+    }
+   ],
+   "openings": [
+    {
+     "id": "D1",
+     "kind": "door",
+     "segment": [
+      [
+       3.6,
+       3
+      ],
+      [
+       3.6,
+       4.2
+      ]
+     ],
+     "clearWidthM": {
+      "value": 1.2,
+      "basis": "measured"
+     },
+     "clearHeightM": 2.1,
+     "defaultState": "open",
+     "connects": [
+      "kitchen",
+      "dining"
+     ],
+     "hostWallId": "W-mid-s",
+     "sourceRef": {
+      "sourceId": "survey-1",
+      "elementId": "c02",
+      "elementClass": "survey_distance",
+      "name": "opening D1"
+     }
+    }
+   ],
+   "obstacles": [
+    {
+     "id": "T1",
+     "kind": "table",
+     "polygon": [
+      [
+       5.1,
+       1.1
+      ],
+      [
+       5.8999999999999995,
+       1.1
+      ],
+      [
+       5.8999999999999995,
+       1.9000000000000001
+      ],
+      [
+       5.1,
+       1.9000000000000001
+      ]
+     ],
+     "heightBandM": [
+      0,
+      0.75
+     ],
+     "movable": false,
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "table",
+      "name": "T1"
+     }
+    },
+    {
+     "id": "T2",
+     "kind": "table",
+     "polygon": [
+      [
+       7.6,
+       1.1
+      ],
+      [
+       8.4,
+       1.1
+      ],
+      [
+       8.4,
+       1.9000000000000001
+      ],
+      [
+       7.6,
+       1.9000000000000001
+      ]
+     ],
+     "heightBandM": [
+      0,
+      0.75
+     ],
+     "movable": false,
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "table",
+      "name": "T2"
+     }
+    },
+    {
+     "id": "T3",
+     "kind": "table",
+     "polygon": [
+      [
+       5.1,
+       5.1
+      ],
+      [
+       5.8999999999999995,
+       5.1
+      ],
+      [
+       5.8999999999999995,
+       5.8999999999999995
+      ],
+      [
+       5.1,
+       5.8999999999999995
+      ]
+     ],
+     "heightBandM": [
+      0,
+      0.75
+     ],
+     "movable": false,
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "table",
+      "name": "T3"
+     }
+    },
+    {
+     "id": "T4",
+     "kind": "table",
+     "polygon": [
+      [
+       7.6,
+       5.1
+      ],
+      [
+       8.4,
+       5.1
+      ],
+      [
+       8.4,
+       5.8999999999999995
+      ],
+      [
+       7.6,
+       5.8999999999999995
+      ]
+     ],
+     "heightBandM": [
+      0,
+      0.75
+     ],
+     "movable": false,
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "table",
+      "name": "T4"
+     }
+    },
+    {
+     "id": "X1",
+     "kind": "other",
+     "polygon": [
+      [
+       1.6,
+       5.8
+      ],
+      [
+       2,
+       5.8
+      ],
+      [
+       2,
+       6.2
+      ],
+      [
+       1.6,
+       6.2
+      ]
+     ],
+     "heightBandM": [
+      0,
+      0.75
+     ],
+     "movable": false,
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "other",
+      "name": "X1"
+     }
+    }
+   ],
+   "zones": [],
+   "stations": [
+    {
+     "id": "bay-1",
+     "name": "bay-1",
+     "kind": "parking",
+     "position": [
+      1,
+      1
+     ],
+     "handoff": {
+      "position": [
+       1,
+       1
+      ],
+      "yawRad": 0
+     }
+    },
+    {
+     "id": "bay-2",
+     "name": "bay-2",
+     "kind": "parking",
+     "position": [
+      1,
+      6
+     ],
+     "handoff": {
+      "position": [
+       1,
+       6
+      ],
+      "yawRad": 0
+     }
+    },
+    {
+     "id": "pass",
+     "name": "pass",
+     "kind": "kitchen",
+     "position": [
+      0.4,
+      3.6
+     ],
+     "handoff": {
+      "position": [
+       1.4,
+       3.6
+      ],
+      "yawRad": 0
+     }
+    },
+    {
+     "id": "t-01",
+     "name": "t-01",
+     "kind": "table",
+     "position": [
+      5.5,
+      1.5
+     ],
+     "handoff": {
+      "position": [
+       5.5,
+       2.75
+      ],
+      "yawRad": -1.5707963267948966
+     }
+    },
+    {
+     "id": "t-02",
+     "name": "t-02",
+     "kind": "table",
+     "position": [
+      8,
+      1.5
+     ],
+     "handoff": {
+      "position": [
+       8,
+       2.75
+      ],
+      "yawRad": -1.5707963267948966
+     }
+    },
+    {
+     "id": "t-03",
+     "name": "t-03",
+     "kind": "table",
+     "position": [
+      5.5,
+      5.5
+     ],
+     "handoff": {
+      "position": [
+       5.5,
+       4.25
+      ],
+      "yawRad": 1.5707963267948966
+     }
+    },
+    {
+     "id": "t-04",
+     "name": "t-04",
+     "kind": "table",
+     "position": [
+      8,
+      5.5
+     ],
+     "handoff": {
+      "position": [
+       8,
+       4.25
+      ],
+      "yawRad": 1.5707963267948966
+     }
+    }
+   ],
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     10,
+     7
+    ],
+    [
+     0,
+     7
+    ]
+   ]
+  }
+ ],
+ "verticals": [],
+ "issues": [
+  {
+   "code": "CAPTURE_SYNTHETIC",
+   "severity": "warning",
+   "elementId": null,
+   "detail": "generated data, not a site: mekoniq-venue-synth@1 seed=7"
+  }
+ ],
+ "capture": {
+  "capturedOn": "2026-12-10",
+  "errorBandM": 0.002001,
+  "basis": "derived",
+  "sliceBandM": [
+   0.03,
+   1.205323455
+  ],
+  "generator": "mekoniq-venue-synth@1 seed=7"
+ },
+ "coverage": {
+  "declaredBy": "scan_slice",
+  "cellM": 0.05,
+  "regions": [
+   {
+    "outer": [
+     [
+      0.05,
+      6.95
+     ],
+     [
+      0.05,
+      0.05
+     ],
+     [
+      9.95,
+      0.05
+     ],
+     [
+      9.95,
+      6.95
+     ]
+    ],
+    "holes": [
+     [
+      [
+       7.5,
+       4.7
+      ],
+      [
+       7.5,
+       4.75
+      ],
+      [
+       7.75,
+       4.75
+      ],
+      [
+       7.75,
+       4.7
+      ],
+      [
+       7.95,
+       4.7
+      ],
+      [
+       7.95,
+       4.75
+      ],
+      [
+       8.1,
+       4.75
+      ],
+      [
+       8.1,
+       4.7
+      ],
+      [
+       8.3,
+       4.7
+      ],
+      [
+       8.3,
+       4.75
+      ],
+      [
+       9.15,
+       4.75
+      ],
+      [
+       9.15,
+       4.7
+      ],
+      [
+       9.25,
+       4.7
+      ],
+      [
+       9.25,
+       4.75
+      ],
+      [
+       9.4,
+       4.75
+      ],
+      [
+       9.4,
+       4.7
+      ],
+      [
+       9.45,
+       4.7
+      ],
+      [
+       9.45,
+       2.25
+      ],
+      [
+       7.35,
+       2.25
+      ],
+      [
+       7.35,
+       4.7
+      ]
+     ],
+     [
+      [
+       2.35,
+       5.35
+      ],
+      [
+       2.35,
+       5.6
+      ],
+      [
+       2.6,
+       5.6
+      ],
+      [
+       2.6,
+       5.35
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "revision": 2,
+ "digest": "e81713ffe1776944c28a70b321bba264fb321b91606b4ca662848522e309e6f7"
+}

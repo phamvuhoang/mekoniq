@@ -1,0 +1,251 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-capture-report",
+ "accepted": false,
+ "synthetic": true,
+ "generator": "mekoniq-venue-synth@1 seed=7",
+ "identity": {
+  "manifest": {
+   "id": "venue-r6-sample-synth-7",
+   "digest": "a18635501e2d3ab3446cd906145610cd1611181a1a28eb6b30922ecd299dfc27"
+  },
+  "survey": {
+   "id": "venue-r6-sample-synth-tape",
+   "revision": 1,
+   "digest": "9161a2d34c19d9ecc5e61a634ad415822eeb81e043f209817abc1d70f9b76eec",
+   "supersedes": null
+  },
+  "marks": {
+   "id": "venue-r6-sample-synth-7-marks",
+   "revision": 1,
+   "digest": "7abf7343d4a83acaefb3f875695c0faec21807e51ba13536595caca146d9ad22",
+   "supersedes": null
+  },
+  "previewSlice": "feed8aaa34dcfb6f0907f2ec975afff587343f2c3488f407b29964b96032fd65",
+  "finalSlice": "fc7b307824080f8cead1343a845cc51f60586f20c8a8385d79f5d5cf6f8306cc",
+  "basedOn": {
+   "id": "venue-r6-sample",
+   "revision": 1,
+   "digest": "37eca808a4607c75627656d4e0c9c773f3eb458bec953db6fd394030488febb7"
+  },
+  "revision": {
+   "id": "venue-r6-sample",
+   "revision": 2,
+   "digest": "e81713ffe1776944c28a70b321bba264fb321b91606b4ca662848522e309e6f7"
+  },
+  "tool": {
+   "name": "mekoniq-venue-capture",
+   "version": "1",
+   "lockDigest": "d884e9efb13a2f6193ea4a5e5fe7397966fa552cb0baeddd43ac8bda3ab089d1"
+  }
+ },
+ "claims": {
+  "form": "point_cloud",
+  "tool": {
+   "name": "mekoniq-venue-synth@1",
+   "version": "1",
+   "licence": "MEKONIQ internal",
+   "weightsLicence": "none (no model weights)"
+  },
+  "capture": {
+   "device": "synthetic",
+   "date": "2026-12-10",
+   "operator": "mekoniq-venue-synth@1"
+  },
+  "declared": {
+   "scale": "arbitrary",
+   "upAxis": "y",
+   "unit": "unitless"
+  },
+  "instrument": {
+   "kind": "synthetic",
+   "model": "mekoniq-venue-synth@1",
+   "statedAccuracyMm": 2
+  }
+ },
+ "scale": {
+  "factor": 2.37,
+  "calibration": [
+   {
+    "distanceId": "d01",
+    "label": "south edge of the outline",
+    "role": "calibration",
+    "measuredM": 10,
+    "scanUnits": 4.21941,
+    "scaledM": 10,
+    "errorM": 0,
+    "relative": 0
+   },
+   {
+    "distanceId": "d02",
+    "label": "west edge of the outline",
+    "role": "calibration",
+    "measuredM": 7,
+    "scanUnits": 2.953586,
+    "scaledM": 6.999999,
+    "errorM": -0.000001,
+    "relative": 0
+   }
+  ],
+  "declared": {
+   "scale": "arbitrary",
+   "unitFactor": null,
+   "offBy": null
+  }
+ },
+ "check": {
+  "lines": [
+   {
+    "distanceId": "c01",
+    "label": "east edge of the outline",
+    "role": "check",
+    "measuredM": 7,
+    "scanUnits": 2.953586,
+    "scaledM": 6.999999,
+    "errorM": -0.000001,
+    "relative": 0
+   },
+   {
+    "distanceId": "c02",
+    "label": "opening D1",
+    "role": "check",
+    "measuredM": 1.2,
+    "scanUnits": 0.506329,
+    "scaledM": 1.200001,
+    "errorM": 0.000001,
+    "relative": 0.000001
+   },
+   {
+    "distanceId": "c03",
+    "label": "T1 to T2",
+    "role": "check",
+    "measuredM": 1.7,
+    "scanUnits": 0.7173,
+    "scaledM": 1.700001,
+    "errorM": 0.000001,
+    "relative": 0.000001
+   },
+   {
+    "distanceId": "c04",
+    "label": "north edge of the outline",
+    "role": "check",
+    "measuredM": 10,
+    "scanUnits": 4.21941,
+    "scaledM": 10,
+    "errorM": 0,
+    "relative": 0
+   }
+  ],
+  "maxCheckErrorM": 0.000001,
+  "instrumentM": 0.002,
+  "errorBandM": 0.002001,
+  "limitM": 0.05,
+  "basis": "derived"
+ },
+ "frame": {
+  "scale": 2.37,
+  "rotationRad": -0.523598768024284,
+  "translationM": [
+   4.774679,
+   3.521414
+  ],
+  "anchors": [
+   {
+    "id": "SW",
+    "residualM": 0.000001
+   },
+   {
+    "id": "SE",
+    "residualM": 0
+   },
+   {
+    "id": "NE",
+    "residualM": 0
+   },
+   {
+    "id": "NW",
+    "residualM": 0.000001
+   }
+  ],
+  "maxResidualM": 0.000001,
+  "toleranceM": 0.1
+ },
+ "coverage": {
+  "declaredBy": "scan_slice",
+  "cellM": 0.05,
+  "observedPct": 90,
+  "sliceBandM": [
+   0.03,
+   1.205323455
+  ],
+  "thresholds": {
+   "occupiedMinPoints": 3,
+   "floorMinPoints": 1
+  }
+ },
+ "differences": [
+  {
+   "kind": "obstacle_added",
+   "designId": null,
+   "observedId": "X1",
+   "valueM": null,
+   "at": [
+    1.8,
+    6
+   ]
+  },
+  {
+   "kind": "opening_width_changed",
+   "designId": "D1",
+   "observedId": "D1",
+   "valueM": 0.3,
+   "at": [
+    3.6,
+    3.6
+   ]
+  },
+  {
+   "kind": "wall_shifted",
+   "designId": "W-mid-n",
+   "observedId": "W-mid-n",
+   "valueM": 0.2,
+   "at": [
+    3.5,
+    4.2
+   ]
+  }
+ ],
+ "survey": {
+  "previousDigest": "e75f1c13754db040cb9d68eb49607698fd7ff51aa17a64c3c95abe4cb2f38f10",
+  "lines": [
+   {
+    "key": "opening:D1",
+    "at": [
+     3.5,
+     3.6
+    ],
+    "measure": "clear width of opening D1 (now 0.9 m, nominal)",
+    "state": "measured",
+    "distanceId": "c02",
+    "basis": "measured"
+   }
+  ]
+ },
+ "issues": [],
+ "limits": [
+  "LIMIT_HORIZONTAL_ONLY",
+  "LIMIT_ONE_LEVEL",
+  "LIMIT_ONE_MOMENT",
+  "LIMIT_HEIGHT_NOT_CHECKED",
+  "LIMIT_TOOL_NOT_CHECKED",
+  "LIMIT_THIN_OBJECTS",
+  "LIMIT_ROLES_SELF_DECLARED",
+  "LIMIT_NOT_SITE_SURVEY",
+  "LIMIT_SYNTHETIC"
+ ],
+ "notRechecked": [
+  "slice",
+  "coverage"
+ ],
+ "digest": "c05a70abf58dada84d1ba9f665167cdcc6baa23c05e4ba7be52d2bd0d5dd2edc"
+}

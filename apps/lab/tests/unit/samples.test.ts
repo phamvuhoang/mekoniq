@@ -54,3 +54,15 @@ describe('shipped samples',()=>{
   expect(validEntry({...arm,kind:'stop_report'})).toBe(false);
  });
 });
+
+describe('S-SCAN venue capture sample (plan 04 Task 16)',()=>{
+ const ELEVEN=['design.json','capture-manifest.json','survey.json','marks.json','slice-preview.json','slice-preview.png','slice-final.json','slice-final.png','observed.json','report.json','readiness.json'];
+ test('the manifest says generated, not calibrated, not accepted, and lists the eleven files with their sha256',async()=>{
+  const m=JSON.parse(await readFile(join(root,'samples/venue-capture/manifest.json'),'utf8'));
+  expect(m).toMatchObject({schemaVersion:1,documentType:'venue-capture-sample',accepted:false,calibration:'not_calibrated'});expect(m.generator).toMatch(/^mekoniq-venue-synth@1/);
+  expect(m.files.map((f:{path:string})=>f.path)).toEqual(ELEVEN);
+  const {createHash}=await import('node:crypto');
+  for(const f of m.files as {path:string;sha256:string}[])expect([f.path,createHash('sha256').update(await bytes(`samples/venue-capture/${f.path}`)).digest('hex')]).toEqual([f.path,f.sha256]);
+ });
+ test('the catalog still has its three entries',async()=>{expect((await catalog()).map(e=>e.id)).toEqual(['hardware-candidate','stop-report','arm-task']);});
+});

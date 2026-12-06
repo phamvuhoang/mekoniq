@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "documentType": "venue-capture-sample",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "generator": "mekoniq-venue-synth@1 seed=7",
+  "files": [
+    {
+      "path": "design.json",
+      "sha256": "3e493d84ea5a710430e75d6c0a12559a1f393fe97023cb4177d53ccbb592e963"
+    },
+    {
+      "path": "capture-manifest.json",
+      "sha256": "58c0b28e44bb811d51271c52012e9243ce705146d788a5b5b7f10f256a989e19"
+    },
+    {
+      "path": "survey.json",
+      "sha256": "ea849364bae78892d83b7b8cca0a8a7c02bd61d8801569e8a505790932ff4273"
+    },
+    {
+      "path": "marks.json",
+      "sha256": "c4e1fc900b69d0c9aeef9658e112b5403de6d670fa8250a036c28d7112e02a4a"
+    },
+    {
+      "path": "slice-preview.json",
+      "sha256": "e3cf512e1cbeae2e751cadceacbb56b397becd0b8a15a7a80708e8ea5f59b4d6"
+    },
+    {
+      "path": "slice-preview.png",
+      "sha256": "78486770bf7a0c08619bbd1f0e028c464401bff0863a64c15d8b54a301cf18f9"
+    },
+    {
+      "path": "slice-final.json",
+      "sha256": "821dd84f9809f0173af7a069060dd5aa69d6f478f909a8aeabf138f1fd41a9da"
+    },
+    {
+      "path": "slice-final.png",
+      "sha256": "db1fd9e41e95adb5226c4050e144dd0d483dcfccf6be5db141486eaef8ae102d"
+    },
+    {
+      "path": "observed.json",
+      "sha256": "fe70e525152039de6f987bf2521a1fc44f8594dcdcc05fd0975555dddb0232f1"
+    },
+    {
+      "path": "report.json",
+      "sha256": "a049358c5822373a8588c3cf105a493c5910c062c35809bc667d52519fca5e2c"
+    },
+    {
+      "path": "readiness.json",
+      "sha256": "1e8c35475161ce3d77e4bdfc30cd040ad3727000c504f1b2e887ff239d7f44c2"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+ "schemaVersion": 1,
+ "documentType": "survey-measurement-set",
+ "id": "venue-r6-sample-synth-tape",
+ "revision": 1,
+ "supersedes": null,
+ "instrument": {
+  "kind": "synthetic",
+  "model": "mekoniq-venue-synth@1",
+  "statedAccuracyMm": 2
+ },
+ "operator": "mekoniq-venue-synth@1",
+ "measuredAt": "2026-12-10",
+ "distances": [
+  {
+   "id": "d01",
+   "label": "south edge of the outline",
+   "valueM": 10,
+   "role": "calibration"
+  },
+  {
+   "id": "d02",
+   "label": "west edge of the outline",
+   "valueM": 7,
+   "role": "calibration"
+  },
+  {
+   "id": "c01",
+   "label": "east edge of the outline",
+   "valueM": 7,
+   "role": "check"
+  },
+  {
+   "id": "c02",
+   "label": "opening D1",
+   "valueM": 1.2,
+   "role": "check",
+   "answers": "opening:D1"
+  },
+  {
+   "id": "c03",
+   "label": "T1 to T2",
+   "valueM": 1.7,
+   "role": "check"
+  },
+  {
+   "id": "c04",
+   "label": "north edge of the outline",
+   "valueM": 10,
+   "role": "check"
+  }
+ ],
+ "digest": "9161a2d34c19d9ecc5e61a634ad415822eeb81e043f209817abc1d70f9b76eec"
+}

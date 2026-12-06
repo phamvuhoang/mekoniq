@@ -1,0 +1,31 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-capture-manifest",
+ "id": "venue-r6-sample-synth-7",
+ "form": "point_cloud",
+ "files": [
+  {
+   "path": "scan.ply",
+   "sha256": "aed7649dbe08cbfdbd441fa3905083f915bdf51d6e47b8763840f12d55b95b66",
+   "bytes": 6502898
+  }
+ ],
+ "tool": {
+  "name": "mekoniq-venue-synth@1",
+  "version": "1",
+  "licence": "MEKONIQ internal",
+  "weightsLicence": "none (no model weights)"
+ },
+ "capture": {
+  "device": "synthetic",
+  "date": "2026-12-10",
+  "operator": "mekoniq-venue-synth@1"
+ },
+ "declared": {
+  "scale": "arbitrary",
+  "upAxis": "y",
+  "unit": "unitless"
+ },
+ "generator": "mekoniq-venue-synth@1 seed=7",
+ "digest": "a18635501e2d3ab3446cd906145610cd1611181a1a28eb6b30922ecd299dfc27"
+}

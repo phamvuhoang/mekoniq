@@ -1,0 +1,82 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-capture-slice",
+ "pass": "preview",
+ "manifest": {
+  "id": "venue-r6-sample-synth-7",
+  "digest": "a18635501e2d3ab3446cd906145610cd1611181a1a28eb6b30922ecd299dfc27"
+ },
+ "form": "point_cloud",
+ "thresholds": {
+  "occupiedMinPoints": 3,
+  "floorMinPoints": 1
+ },
+ "transform": null,
+ "coverage": null,
+ "occupiedRuns": null,
+ "generator": "mekoniq-venue-synth@1 seed=7",
+ "tool": {
+  "name": "mekoniq-venue-capture",
+  "version": "1",
+  "lockDigest": "d884e9efb13a2f6193ea4a5e5fe7397966fa552cb0baeddd43ac8bda3ab089d1"
+ },
+ "grid": {
+  "unitsPerPx": 0.005020107699786925,
+  "unit": "scan",
+  "origin": [
+   -2.481722932668479,
+   -2.296475402203491
+  ]
+ },
+ "floor": {
+  "point": [
+   4.101808601,
+   -1.702719636,
+   -1.694081645
+  ],
+  "normal": [
+   8.801e-06,
+   1.0,
+   9.498e-06
+  ],
+  "e1": [
+   1.0,
+   -8.801e-06,
+   0.0
+  ],
+  "e2": [
+   0.0,
+   9.498e-06,
+   -1.0
+  ],
+  "tiltDeg": 0.00074192,
+  "residualRms": 0.000640984,
+  "floorTol": 0.014080203
+ },
+ "band": {
+  "low": 0.014080203,
+  "high": 0.572868038,
+  "unit": "scan",
+  "rule": "relative_half_height"
+ },
+ "counts": {
+  "points": 270947,
+  "droppedNonFinite": 0,
+  "floor": 107295,
+  "inBand": 32805,
+  "outsideGrid": 0
+ },
+ "image": {
+  "path": "slice-preview.png",
+  "sha256": "78486770bf7a0c08619bbd1f0e028c464401bff0863a64c15d8b54a301cf18f9",
+  "bytes": 74035,
+  "widthPx": 1024,
+  "heightPx": 931
+ },
+ "cells": {
+  "occupied": 4280,
+  "free": 103426,
+  "unknown": 845638
+ },
+ "digest": "feed8aaa34dcfb6f0907f2ec975afff587343f2c3488f407b29964b96032fd65"
+}

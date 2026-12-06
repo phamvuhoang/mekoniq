@@ -1,0 +1,139 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-capture-marks",
+ "id": "venue-r6-sample-synth-7-marks",
+ "revision": 1,
+ "supersedes": null,
+ "manifest": {
+  "id": "venue-r6-sample-synth-7",
+  "digest": "a18635501e2d3ab3446cd906145610cd1611181a1a28eb6b30922ecd299dfc27"
+ },
+ "survey": {
+  "id": "venue-r6-sample-synth-tape",
+  "revision": 1,
+  "digest": "9161a2d34c19d9ecc5e61a634ad415822eeb81e043f209817abc1d70f9b76eec"
+ },
+ "slice": {
+  "digest": "feed8aaa34dcfb6f0907f2ec975afff587343f2c3488f407b29964b96032fd65"
+ },
+ "basedOn": {
+  "id": "venue-r6-sample",
+  "revision": 1,
+  "digest": "37eca808a4607c75627656d4e0c9c773f3eb458bec953db6fd394030488febb7"
+ },
+ "pairs": [
+  {
+   "distanceId": "d01",
+   "a": [
+    -1.001809,
+    -2.294082
+   ],
+   "b": [
+    2.652307,
+    -0.184377
+   ]
+  },
+  {
+   "distanceId": "d02",
+   "a": [
+    -2.478602,
+    0.263799
+   ],
+   "b": [
+    -1.001809,
+    -2.294082
+   ]
+  },
+  {
+   "distanceId": "c01",
+   "a": [
+    2.652307,
+    -0.184377
+   ],
+   "b": [
+    1.175514,
+    2.373504
+   ]
+  },
+  {
+   "distanceId": "c02",
+   "a": [
+    -0.319238,
+    -0.438353
+   ],
+   "b": [
+    -0.572403,
+    0.000141
+   ]
+  },
+  {
+   "distanceId": "c03",
+   "a": [
+    0.922052,
+    -0.647403
+   ],
+   "b": [
+    1.543252,
+    -0.288753
+   ]
+  },
+  {
+   "distanceId": "c04",
+   "a": [
+    1.175514,
+    2.373504
+   ],
+   "b": [
+    -2.478602,
+    0.263799
+   ]
+  }
+ ],
+ "anchors": [
+  {
+   "id": "SW",
+   "scan": [
+    -1.001809,
+    -2.294082
+   ],
+   "venue": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "SE",
+   "scan": [
+    2.652307,
+    -0.184377
+   ],
+   "venue": [
+    10,
+    0
+   ]
+  },
+  {
+   "id": "NE",
+   "scan": [
+    1.175514,
+    2.373504
+   ],
+   "venue": [
+    10,
+    7
+   ]
+  },
+  {
+   "id": "NW",
+   "scan": [
+    -2.478602,
+    0.263799
+   ],
+   "venue": [
+    0,
+    7
+   ]
+  }
+ ],
+ "digest": "7abf7343d4a83acaefb3f875695c0faec21807e51ba13536595caca146d9ad22"
+}

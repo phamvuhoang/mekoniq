@@ -1,0 +1,184 @@
+{
+ "schemaVersion": 1,
+ "documentType": "venue-readiness-report",
+ "digest": "f5db65bb3a57559469f1aeed495fa98b801855210df1bc27b682e042e39bab41",
+ "venue": {
+  "id": "venue-r6-sample",
+  "revision": 2,
+  "digest": "e81713ffe1776944c28a70b321bba264fb321b91606b4ca662848522e309e6f7",
+  "kind": "as_observed",
+  "name": "Venue fixture",
+  "basedOn": {
+   "id": "venue-r6-sample",
+   "revision": 1,
+   "digest": "37eca808a4607c75627656d4e0c9c773f3eb458bec953db6fd394030488febb7"
+  },
+  "sources": [
+   {
+    "id": "capture-1",
+    "kind": "capture",
+    "fileSha256": "a18635501e2d3ab3446cd906145610cd1611181a1a28eb6b30922ecd299dfc27"
+   },
+   {
+    "id": "survey-1",
+    "kind": "survey",
+    "fileSha256": "9161a2d34c19d9ecc5e61a634ad415822eeb81e043f209817abc1d70f9b76eec"
+   },
+   {
+    "id": "manual-1",
+    "kind": "manual",
+    "fileSha256": null
+   }
+  ]
+ },
+ "bundleDigest": null,
+ "robot": {
+  "robotId": "amr-1",
+  "navigationModelDigest": "4c42fd899a1e4c41e848853cff4dc9d93b5793873f97257734f3b99731aaac58",
+  "heightBandM": [
+   0,
+   1.105323455
+  ],
+  "footprintMinWidthM": 0.54,
+  "circumscribedRadiusM": 0.4661
+ },
+ "policy": {
+  "id": "irsim-2d-default-v1",
+  "revision": 1,
+  "hash": "e27ac0cb974b24838ad4c88d2739c8d3e1e56b4b6ddb31d7e0feab5af9a4f1f8",
+  "gridResolutionM": 0.05,
+  "safetyMarginM": 0.02
+ },
+ "thresholds": {
+  "straightM": 0.58,
+  "rotateM": 0.9721,
+  "gridErrorM": 0.0707
+ },
+ "clearance": {
+  "method": "widest-path-grid-v1",
+  "digest": "6e9cc239bf9ad91c13c2785920c15aedf4bcf5b6ca139ce6e2db12b68340ae78"
+ },
+ "reachability": [
+  {
+   "stationId": "t-01",
+   "name": "t-01",
+   "kind": "table",
+   "fromStationId": "pass",
+   "outcome": "free_rotation",
+   "reason": "rotation_clear",
+   "reachable": "yes",
+   "routeLengthM": 4.452
+  },
+  {
+   "stationId": "t-02",
+   "name": "t-02",
+   "kind": "table",
+   "fromStationId": "pass",
+   "outcome": "needs_survey",
+   "reason": "route_through_unobserved",
+   "reachable": "survey",
+   "routeLengthM": 6.952
+  },
+  {
+   "stationId": "t-03",
+   "name": "t-03",
+   "kind": "table",
+   "fromStationId": "pass",
+   "outcome": "free_rotation",
+   "reason": "rotation_clear",
+   "reachable": "yes",
+   "routeLengthM": 4.369
+  },
+  {
+   "stationId": "t-04",
+   "name": "t-04",
+   "kind": "table",
+   "fromStationId": "pass",
+   "outcome": "needs_survey",
+   "reason": "route_through_unobserved",
+   "reachable": "survey",
+   "routeLengthM": 6.869
+  }
+ ],
+ "restrictions": [
+  {
+   "at": [
+    3.7,
+    3.6
+   ],
+   "widthM": 1.1721,
+   "widthCapped": true,
+   "requiredStraightM": 0.58,
+   "requiredRotateM": 0.9721,
+   "worstOutcome": "needs_survey",
+   "limitingElements": [
+    {
+     "id": "W-mid-n",
+     "kind": "wall",
+     "name": "W-mid-n",
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "wall",
+      "name": "W-mid-n"
+     }
+    },
+    {
+     "id": "W-mid-s",
+     "kind": "wall",
+     "name": "W-mid-s",
+     "sourceRef": {
+      "sourceId": "capture-1",
+      "elementId": null,
+      "elementClass": "wall",
+      "name": "W-mid-s"
+     }
+    }
+   ],
+   "portal": {
+    "openingId": "D1",
+    "name": "opening D1",
+    "clearWidthM": 1.2,
+    "basis": "measured",
+    "bandM": 0,
+    "state": "open"
+   },
+   "pairs": [
+    {
+     "fromStationId": "pass",
+     "toStationId": "t-02",
+     "outcome": "needs_survey"
+    },
+    {
+     "fromStationId": "pass",
+     "toStationId": "t-04",
+     "outcome": "needs_survey"
+    }
+   ]
+  }
+ ],
+ "survey": [
+  {
+   "at": [
+    7.35,
+    3.6
+   ],
+   "openingId": null,
+   "elements": [],
+   "measure": "what stands on the route from pass to t-02 here: this area was not observed",
+   "decisive": true,
+   "thresholdsM": [],
+   "reason": "route_through_unobserved"
+  }
+ ],
+ "fleet": null,
+ "assumptions": [],
+ "issues": [],
+ "limitations": [
+  "REPORT_MODEL_OBSERVATION",
+  "REPORT_REVISION_KIND",
+  "REPORT_FOOTPRINT_HULL",
+  "REPORT_GRID",
+  "REPORT_NO_PEOPLE"
+ ]
+}
