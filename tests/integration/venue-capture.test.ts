@@ -1,7 +1,7 @@
 // S-SCAN Task 14 (plan 04, SCN01/03/04/06/08/10, RF2): the venue capture CLI end to end on a synthetic scan. The tests that need .venv-spatial are skipped, with the
 // reason, without it (a skipped test is not_run, never a pass). The test plays the person who marks (synth marks) and the person who traces (traceLike).
 import {execFileSync,spawnSync} from 'node:child_process';
-import {existsSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -88,4 +88,15 @@ test.skipIf(!available)('RF2 a mirrored scan fits its distances and is refused w
 test.skipIf(!available)('SCN01 a scan whose declared up axis is eight degrees off is refused at the slice',async()=>{
  const w=await workdir();await prepare(w,{synth:['--tilt-deg','8'],slice:false});
  const s=cli('slice','--manifest',join(w,'manifest.json'),'--dir',join(w,'in'),'--out',join(w,'pre'));expect(s.status).toBe(2);expect(s.stderr).toContain('REFUSED CAPTURE_UP_AXIS_MISMATCH');
+});
+
+test.skipIf(!available)('SC-63 the sample is built by the product tools and says it is generated',async()=>{
+ const out=join(await workdir(),'sample');execFileSync(process.execPath,['node_modules/tsx/dist/cli.mjs','scripts/build-venue-capture-sample.mts','--out',out],{env});
+ const report=read(out,'report.json'),observed=read(out,'observed.json'),readiness=read(out,'readiness.json');
+ expect(readdirSync(out).sort()).toEqual(['capture-manifest.json','design.json','marks.json','observed.json','readiness.json','report.json','slice-final.json','slice-final.png','slice-preview.json','slice-preview.png','survey.json']);
+ expect([report.synthetic,report.accepted]).toEqual([true,false]);expect(report.limits).toContain('LIMIT_SYNTHETIC');expect(observed.capture.generator).toMatch(/^mekoniq-venue-synth@1/);
+ const shift=report.differences.find((d:{kind:string})=>d.kind==='wall_shifted');expect(shift.designId).toBe('W-mid-n');expect(Math.abs(shift.valueM-0.2)).toBeLessThan(0.03);
+ expect(report.differences.some((d:{kind:string;observedId:string})=>d.kind==='obstacle_added'&&d.observedId==='X1')).toBe(true);
+ expect(report.survey.lines.some((l:{state:string})=>l.state==='measured')).toBe(true);
+ expect(readiness.reachability.some((r:{reason:string})=>r.reason==='route_through_unobserved')).toBe(true);
 });
