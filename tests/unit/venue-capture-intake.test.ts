@@ -1,6 +1,6 @@
 // S-SCAN Task 2: every input is checked before anything reads the scan; nothing throws, everything wrong is an issue.
 import {expect,test} from 'vitest';
-import {sealCapture,type CaptureManifestV1,type CaptureMarksV1,type CaptureSliceV1,type Vec2} from '../../packages/lab-runtime/src/venue/capture/contracts';
+import {sealCapture,type CaptureManifestV1,type CaptureMarksV1,type CaptureSliceV1,type Ref,type Vec2} from '../../packages/lab-runtime/src/venue/capture/contracts';
 import {CAPTURE_LIMITS,NONCOMMERCIAL,checkCaptureInputs,checkMarks,type CaptureIssue} from '../../packages/lab-runtime/src/venue/capture/intake';
 import {five,manifest,survey} from '../support/venue-capture';
 
@@ -34,7 +34,7 @@ test('duplicate distance ids and duplicate answers keys are refused; an invalid 
 });
 test('marks made on another slice, survey set or design revision are stale; every distance needs a pair',()=>{
  const m=manifest(),s=survey(five),X='d'.repeat(64),slice={digest:'e'.repeat(64)} as CaptureSliceV1,base={id:'venue-r6-sample',revision:1,digest:'f'.repeat(64),kind:'as_designed'},ctx={manifest:m,survey:s,slice,base};
- const body={schemaVersion:1 as const,documentType:'venue-capture-marks' as const,id:'mk',revision:1,supersedes:null,manifest:{id:m.id,digest:m.digest},survey:{id:s.id,revision:1,digest:s.digest},slice:{digest:slice.digest},
+ const body={schemaVersion:1 as const,documentType:'venue-capture-marks' as const,id:'mk',revision:1,supersedes:null as Ref|null,manifest:{id:m.id,digest:m.digest},survey:{id:s.id,revision:1,digest:s.digest},slice:{digest:slice.digest},
   basedOn:{id:base.id,revision:1,digest:base.digest},pairs:five.map((d,i)=>({distanceId:d.id,a:[0,i] as Vec2,b:[1,i] as Vec2})),anchors:[]};
  const mk=(o:Partial<typeof body>)=>sealCapture<CaptureMarksV1>({...body,...o});
  expect(checkMarks(mk({}),ctx).issues).toEqual([]);
