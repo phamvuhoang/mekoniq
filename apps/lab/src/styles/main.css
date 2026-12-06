@@ -2822,3 +2822,6 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .ladder-facts code { word-break: break-all; }
 .ladder-split { margin: 0; overflow-wrap: anywhere; }
 .deployment-grid > .deployment-ladders { grid-column: 1 / -1; }
+/* VL-43: where the 3D motion comes from, bottom left of the viewer, outside the stage (the viewer owns the stage). */
+.replay-stage-wrap { position: relative; min-width: 0; }
+.motion-source { position: absolute; left: 8px; bottom: 8px; z-index: 2; max-width: calc(100% - 16px); margin: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: 12px; overflow-wrap: anywhere; pointer-events: none; }
