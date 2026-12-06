@@ -1,5 +1,5 @@
 // WEB20 (A1): the arm cell page against the real pinned runtime (scripts/test-irsim-e2e.mjs --provider mujoco tests/e2e/mujoco-arm-cell-journey.spec.ts; the feasibility route
-// needs no engine, only the launcher's --mujoco-worker). Pair, open #arm-cell, import coffee-bar-cell-v1, compute: both stations reachable; set the nozzle stand's x to
+// needs no engine, only the launcher's --mujoco-worker). Pair, open #arm-cell, import coffee-bar-cell-v1, compute: the nozzle stand reachable, the handoff needs measuring (CLEARANCE_LOW, link 6 13.7 mm from the tray); set the nozzle stand's x to
 // 1,2, compute: not reachable with its reason; export the sealed layout and import it back: the same numbers. Without the pairing code it FAILS (never skipped).
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
@@ -21,7 +21,8 @@ test('the arm cell page: import, compute, edit out of reach, export and import b
  const digest=JSON.parse(readFileSync(fixture,'utf8')).digest as string;await expect(page.getByTestId('arm-cell-digest')).toHaveText(digest.slice(0,12));
  const run=page.locator('[data-action="arm-cell-run"]');await expect(run).toBeEnabled();await run.click();
  const rows=page.locator('[data-testid="arm-cell-report"] tr[data-station]');
- await expect(rows).toHaveCount(2,{timeout:60000});await expect(rows.nth(0)).toHaveAttribute('data-verdict','reachable');await expect(rows.nth(1)).toHaveAttribute('data-verdict','reachable');
+ await expect(rows).toHaveCount(2,{timeout:60000});await expect(rows.nth(0)).toHaveAttribute('data-verdict','reachable');await expect(rows.nth(1)).toHaveAttribute('data-verdict','needs_measurement');
+ await expect(rows.nth(1).locator('li[data-code]')).toHaveAttribute('data-code','CLEARANCE_LOW');
  await expect(page.getByTestId('arm-cell-report-source')).toHaveText('Từ runtime');await shot(page,'reachable');
 
  await page.locator(X).fill('1,2');await page.locator(X).press('Tab');

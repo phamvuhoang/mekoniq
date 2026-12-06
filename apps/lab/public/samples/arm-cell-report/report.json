@@ -12,7 +12,7 @@
     "policy": {
       "id": "coffee-bar-cell-policy",
       "revision": 1,
-      "digest": "49a61e83bdc9261985ce5ab542b70a0ecac88c152e7ca432f9e0d1381803dd15"
+      "digest": "e74907214db3f356b9eba388971a1736e498744783c35090ab8fa5f5d2cae3fd"
     },
     "armModel": {
       "id": "xarm6-reference",
@@ -50,8 +50,19 @@
     },
     {
       "stationId": "handoff",
-      "verdict": "reachable",
-      "reasons": [],
+      "verdict": "needs_measurement",
+      "reasons": [
+        {
+          "code": "CLEARANCE_LOW",
+          "segment": [
+            "3/handoff/approach",
+            "3/handoff"
+          ],
+          "pair": "link-6:tray",
+          "value": 0.013702875906487742,
+          "limit": 0.02
+        }
+      ],
       "corners": {
         "tested": 8,
         "reached": 8
@@ -66,6 +77,10 @@
         },
         {
           "path": "/payload",
+          "basis": "assumed"
+        },
+        {
+          "path": "/statics/1",
           "basis": "assumed"
         },
         {
@@ -534,11 +549,54 @@
     "releaseWaitTicks": 25,
     "complete": true
   },
-  "needsMeasurement": [],
+  "needsMeasurement": [
+    {
+      "path": "/arm",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/payload",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/statics/1",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/stations/1",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/stations/1/mount",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/via/0",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    }
+  ],
   "comparison": null,
   "notes": [
     "INERTIAL_TORQUE_NOT_COMPUTED",
     "NO_HUMAN_SAFETY_CONCLUSION"
   ],
-  "digest": "b5a52a398b9b3d2e99697d4292affc30ab307f99aeeb5c9534621f6d7cc8db71"
+  "digest": "22c21e74add4839079eea9e4236110341a6cefa4f6fd291bce8edd0a81d63478"
 }

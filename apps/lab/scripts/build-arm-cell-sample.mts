@@ -15,7 +15,8 @@ const sha=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex'),check=pro
 const tmp=await mkdtemp(join(tmpdir(),'arm-cell-sample-'));
 try{
  const r=spawnSync(process.execPath,[join(source,'scripts/lab-arm.mjs'),'feasibility','--layout',join(source,'robotics/simulation-mujoco/fixtures/coffee-bar-cell-v1/layout.json'),'--out',join(tmp,'r')],{cwd:source,encoding:'utf8'});
- if(r.status!==0){console.error(`ARM_CELL_SAMPLE_BUILD_FAILED: ${r.stdout}${r.stderr}`);process.exit(1);}
+ // 1: written, a station not reachable (the fixture's handoff under the plan policy); anything else wrote no report
+ if(r.status!==0&&r.status!==1){console.error(`ARM_CELL_SAMPLE_BUILD_FAILED: ${r.stdout}${r.stderr}`);process.exit(1);}
  const built:Record<string,Buffer>={'layout.json':await readFile(join(tmp,'r/inputs/layout.json')),'report.json':await readFile(join(tmp,'r/report.json'))};
  if(check){
   const stale=[];for(const f of FILES){const have=await readFile(join(out,f)).catch(()=>null);if(!have||!have.equals(built[f]!))stale.push(f);}
