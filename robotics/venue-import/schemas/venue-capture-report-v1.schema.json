@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.venue-capture-report.v1",
+  "title": "VenueCaptureReportV1",
+  "description": "S-SCAN document (plan 04). Lives outside packages/contracts/schemas so the runtime schema hash does not move; the gateway never imports it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "accepted",
+    "synthetic",
+    "generator",
+    "identity",
+    "claims",
+    "scale",
+    "check",
+    "frame",
+    "coverage",
+    "differences",
+    "survey",
+    "issues",
+    "limits",
+    "notRechecked",
+    "digest"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "venue-capture-report"
+    },
+    "accepted": {
+      "const": false
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "generator": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "identity": {
+      "type": "object"
+    },
+    "claims": {
+      "type": "object"
+    },
+    "scale": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "check": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "frame": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "coverage": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "differences": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "survey": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "severity",
+          "subject",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]+$",
+            "maxLength": 100
+          },
+          "severity": {
+            "enum": [
+              "blocking",
+              "warning"
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^LIMIT_[A-Z_]+$"
+      }
+    },
+    "notRechecked": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "slice",
+          "coverage"
+        ]
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
