@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "coffee-bar-cell-v1",
+  "revision": 1,
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "derivedFrom": {
+    "fixture": {
+      "id": "arm-cell-v1",
+      "revision": 1,
+      "manifestSha256": "0749602607e9f9048623f218721c4ccb0c2d08438d4688f22f551e8a98cd67a8"
+    }
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "fafeaa3178fe482c5b3a94d6d694b9e498ac87b1b6b99f4ec57ca2cb7bf6f86e",
+      "bytes": 1261
+    },
+    {
+      "path": "arm-feasibility-policy-v1.json",
+      "sha256": "3f43c8b32e6c2d32f9f4273d6d53a9e375ec338021f7a48645d0e5d2914f4f5e",
+      "bytes": 1694
+    },
+    {
+      "path": "layout.json",
+      "sha256": "a5af75f6c06633be90cbc84b71a60359a30e84ee8bb80f234ff81ae4df9e3ce4",
+      "bytes": 4603
+    }
+  ]
+}

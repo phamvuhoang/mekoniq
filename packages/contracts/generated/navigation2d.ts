@@ -558,6 +558,24 @@ export type HandoffSourceV1 =
       kind: 'derived';
       locator: string;
     };
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellId".
+ */
+export type ArmCellId = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellBasis".
+ */
+export type ArmCellBasis = 'measured' | 'derived' | 'nominal' | 'assumed';
+/**
+ * @minItems 3
+ * @maxItems 3
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellVec3".
+ */
+export type ArmCellVec3 = number[];
 
 export interface Navigation2DContracts {}
 /**
@@ -4169,4 +4187,170 @@ export interface ArmTaskReportV1 {
   calibration: 'not_calibrated';
   provenance: 'assumed';
   accepted: false;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellTcp".
+ */
+export interface ArmCellTcp {
+  position: ArmCellVec3;
+  /**
+   * @minItems 4
+   * @maxItems 4
+   */
+  quaternionXyzw: number[];
+}
+/**
+ * A pick or place station, its TCP in the map frame. A pick backs off along the tool z by approachM and lifts by liftM; a place approaches and retreats straight up by approachM.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellStation".
+ */
+export interface ArmCellStation {
+  id: ArmCellId;
+  role: 'pick' | 'place';
+  tcp: ArmCellTcp;
+  approachM: number;
+  liftM?: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  toleranceM: number[];
+  supportId: ArmCellId;
+  basis: ArmCellBasis;
+}
+/**
+ * A place station on a handoff interface: the station frame (mount) in the map frame, the nominal TCP in the station frame; the tolerance is the interface's envelope.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellHandoffStation".
+ */
+export interface ArmCellHandoffStation {
+  id: ArmCellId;
+  role: 'place';
+  interfaceRef: {
+    id: string;
+    digest: string;
+  };
+  mount: {
+    originM: ArmCellVec3;
+    yawRad: number;
+    basis: ArmCellBasis;
+  };
+  tcp: ArmCellTcp;
+  approachM: number;
+  supportId: ArmCellId;
+  basis: ArmCellBasis;
+}
+/**
+ * An arm cell for analysis (A1 spec §4.2, plan P8/P9): the arm base in the map frame, the stations, via points, static boxes, motion limits and the sequence. Not a scene a worker runs.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellLayoutV1".
+ */
+export interface ArmCellLayoutV1 {
+  schemaVersion: 1;
+  documentType: 'arm-cell-layout';
+  id: ArmCellId;
+  revision: number;
+  accepted: false;
+  calibration: 'not_calibrated';
+  arm: {
+    modelId: string;
+    modelRevision: string;
+    baseInMap: {
+      positionM: ArmCellVec3;
+      yawRad: number;
+    };
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    homeJointsRad: number[];
+    basis: ArmCellBasis;
+  };
+  payload: {
+    massKg: number;
+    comInToolM: ArmCellVec3;
+    heldCup: {
+      radiusM: number;
+      heightM: number;
+    };
+    basis: ArmCellBasis;
+  };
+  /**
+   * @minItems 1
+   */
+  stations: (ArmCellStation | ArmCellHandoffStation)[];
+  via: {
+    id: ArmCellId;
+    tcp: ArmCellTcp;
+    basis: ArmCellBasis;
+  }[];
+  statics: {
+    id: ArmCellId;
+    min: ArmCellVec3;
+    max: ArmCellVec3;
+    basis: ArmCellBasis;
+  }[];
+  motion: {
+    speedFraction: number;
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    maxAccelerationRadS2: number[];
+    gripWaitTicks: number;
+    releaseWaitTicks: number;
+    basis: ArmCellBasis;
+  };
+  /**
+   * @minItems 1
+   */
+  sequence: string[];
+  derivedFrom?: {
+    fixture: {
+      id: string;
+      revision: number;
+      manifestSha256: string;
+    };
+  };
+  digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmFeasibilityThreshold".
+ */
+export interface ArmFeasibilityThreshold {
+  value: number;
+  basis: 'measured' | 'derived' | 'nominal' | 'assumed';
+  reason: string;
+}
+/**
+ * Thresholds of the arm cell feasibility report (A1 spec §4.4, T-D15). Every value carries its basis and the reason it was chosen.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmFeasibilityPolicyV1".
+ */
+export interface ArmFeasibilityPolicyV1 {
+  schemaVersion: 1;
+  documentType: 'arm-feasibility-policy';
+  id: string;
+  revision: number;
+  accepted: false;
+  calibration: 'not_calibrated';
+  ik: {
+    positionM: ArmFeasibilityThreshold;
+    angleRad: ArmFeasibilityThreshold;
+    maxCondition: ArmFeasibilityThreshold;
+    maxBranchJumpRad: ArmFeasibilityThreshold;
+  };
+  marginal: {
+    jointMarginRad: ArmFeasibilityThreshold;
+    condition: ArmFeasibilityThreshold;
+    clearanceM: ArmFeasibilityThreshold;
+    staticLoadFraction: ArmFeasibilityThreshold;
+  };
+  digest: string;
 }

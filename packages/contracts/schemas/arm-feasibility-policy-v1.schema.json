@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.arm-feasibility-policy.v1",
+  "title": "ArmFeasibilityPolicyV1",
+  "description": "Thresholds of the arm cell feasibility report (A1 spec §4.4, T-D15). Every value carries its basis and the reason it was chosen.",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "ArmFeasibilityThreshold": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number", "exclusiveMinimum": 0 },
+        "basis": { "enum": ["measured", "derived", "nominal", "assumed"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 400 }
+      },
+      "required": ["value", "basis", "reason"]
+    }
+  },
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "documentType": { "const": "arm-feasibility-policy" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "accepted": { "const": false },
+    "calibration": { "const": "not_calibrated" },
+    "ik": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "positionM": { "$ref": "#/definitions/ArmFeasibilityThreshold" },
+        "angleRad": { "$ref": "#/definitions/ArmFeasibilityThreshold" },
+        "maxCondition": { "$ref": "#/definitions/ArmFeasibilityThreshold" },
+        "maxBranchJumpRad": { "$ref": "#/definitions/ArmFeasibilityThreshold" }
+      },
+      "required": ["positionM", "angleRad", "maxCondition", "maxBranchJumpRad"]
+    },
+    "marginal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jointMarginRad": { "$ref": "#/definitions/ArmFeasibilityThreshold" },
+        "condition": { "$ref": "#/definitions/ArmFeasibilityThreshold" },
+        "clearanceM": { "$ref": "#/definitions/ArmFeasibilityThreshold" },
+        "staticLoadFraction": { "$ref": "#/definitions/ArmFeasibilityThreshold" }
+      },
+      "required": ["jointMarginRad", "condition", "clearanceM", "staticLoadFraction"]
+    },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  },
+  "required": ["schemaVersion", "documentType", "id", "revision", "accepted", "calibration", "ik", "marginal", "digest"]
+}

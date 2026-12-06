@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-feasibility-policy",
+  "id": "coffee-bar-cell-policy",
+  "revision": 1,
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "ik": {
+    "positionM": {
+      "value": 0.001,
+      "basis": "assumed",
+      "reason": "The IK position threshold the xarm6-g2-v1 fixture was generated with."
+    },
+    "angleRad": {
+      "value": 0.0087266463,
+      "basis": "assumed",
+      "reason": "The IK orientation threshold the xarm6-g2-v1 fixture was generated with."
+    },
+    "maxCondition": {
+      "value": 1000,
+      "basis": "assumed",
+      "reason": "The condition number above which solvePose refuses (MAX_CONDITION)."
+    },
+    "maxBranchJumpRad": {
+      "value": 1,
+      "basis": "assumed",
+      "reason": "Plan 02 proposal: no joint of the fixture moves more than 1 rad between two neighbouring waypoints; a larger jump is read as a change of IK branch."
+    }
+  },
+  "marginal": {
+    "jointMarginRad": {
+      "value": 0.0873,
+      "basis": "assumed",
+      "reason": "5 degrees: below it a base mounting error of a few millimetres can push a joint onto its limit."
+    },
+    "condition": {
+      "value": 100,
+      "basis": "assumed",
+      "reason": "One decade below the refusal ceiling of 1000."
+    },
+    "clearanceM": {
+      "value": 0.02,
+      "basis": "assumed",
+      "reason": "The radius of the default gripper capsule."
+    },
+    "staticLoadFraction": {
+      "value": 0.5,
+      "basis": "assumed",
+      "reason": "Half of the torque limit, leaving the other half for the inertial torque the report does not compute."
+    }
+  },
+  "digest": "f2ff905cc72f196a6040b5f2b6478a75c31075f4280e8a107bfed1f2262ea9fc"
+}
