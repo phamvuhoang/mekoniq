@@ -6,11 +6,10 @@
 //   execute   --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint … --origin … --release-approved --out FRESH_DIR
 //             after ONE Cloud Run deploy of that CI image (the artifact of .github/workflows/r6-cld-native.yml pushed at the record's source commit) the user ordered and traffic moved to it:
 //             gcloud/docker readback of the deployment before and after, health, readiness, the run, its report; both verdicts recomputed from disk by the reader. A failing CLD10 is recorded too.
-// A0_DIR is the extracted record (robot/evidence-archive/a0-chain-1386e5c5/a0-candidate-01): verifyA0Directory must read it back clean. The producer's own tree must be clean; its HEAD is the
-// toolCommit the reader checks. MEKONIQ_LAB_ACCESS_KEY comes from the environment and never reaches the evidence. It never deploys, never moves traffic, never edits the record, never accepts.
+// A0_DIR is the extracted record (robot/evidence-archive/a0-chain-1386e5c5/a0-candidate-01): verifyA0Directory must read it back clean. The producer's own tree must be clean; its path-based source
+// commit is the toolCommit the reader checks. MEKONIQ_LAB_ACCESS_KEY comes from the environment and never reaches the evidence. It never deploys, never moves traffic, never edits the record, never accepts.
 // Guard: LAB_SIMEXT_EVIDENCE_DIR=<A0 dir> LAB_CLOUD_EVIDENCE_DIR=<supplement> pnpm test:acceptance -- cloud-run
 import {parseArgs} from 'node:util';
-import {execFileSync} from 'node:child_process';
 import {cpSync,existsSync,mkdirSync,realpathSync,writeFileSync} from 'node:fs';
 import {basename,dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -22,6 +21,7 @@ import {A0_BASE,CLD10,SUMMARY_SCHEMA,checkA0Candidate,checkMacBaseline,toolCommi
 import {readNativeProvenance} from './r6-cloud.mjs';
 import {sha,must,project,region,service} from './r4-cloud-evidence.mjs';
 import {secrets,safeBytes,endpointCheck,deploymentReadback} from './record-r4-cloud.mjs';
+import {sourceCommit,sourceDirty,labDirty} from './repo-identity.mjs';
 
 const source=fileURLToPath(new URL('../',import.meta.url));
 /** 250-tick steps as stop-v1 and CLD06; MJ-ARM-PP01 ends near tick 1319, the cap only stops a run that never leaves `running`. */
@@ -34,10 +34,10 @@ async function readCandidate(dir){
  const problems=await verifyA0Directory(dir);must(!problems.length,'CANDIDATE_INVALID:'+String(problems[0]).replace(/[^A-Za-z0-9_./:-]/g,'_').slice(0,120));
  return {q,qBytes,sentinelsBytes};
 }
+/** toolCommit is the path-based source commit of this clean tree (repo-identity), the commit whose scripts produce the evidence. */
 function toolIdentity(pin){
- const git=(...a)=>execFileSync('git',['-C',source,...a],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
- must(git('status','--porcelain','--untracked-files=all')==='','CLEAN_TOOL_TREE_REQUIRED');
- const toolCommit=git('rev-parse','HEAD'),issues=toolCommitIssues(source,toolCommit,pin);must(!issues.length,issues[0]);
+ must(!sourceDirty(source)&&!labDirty(source),'CLEAN_TOOL_TREE_REQUIRED');
+ const toolCommit=sourceCommit(source),issues=toolCommitIssues(source,toolCommit,pin);must(!issues.length,issues[0]);
  return toolCommit;
 }
 /** health → pairing → readiness → create → start → steps → report → archive. Returns the documents; the archive runs in `finally`, so a failure never leaves the run holding the MuJoCo slot. */
