@@ -6,10 +6,15 @@ Every threshold is assumed and is printed into the slice document. No dependency
 Run as `python -B -E -s -m venue_import.capture …` with the cwd at robotics/venue-import. Refusals are CaptureError(code, detail); main prints
 `REFUSED <code> <detail>` on stderr and returns 2.
 """
+import hashlib
 import json
 import os
+import struct
+import sys
+import zlib
 
 import numpy as np
+import rfc8785
 
 TOOL = {"name": "mekoniq-venue-capture", "version": "1"}
 MAX_BYTES, MAX_POINTS_BINARY, MAX_POINTS_ASCII, MAX_HEADER_BYTES = 1 << 30, 20_000_000, 2_000_000, 65536
@@ -164,3 +169,188 @@ def to_floor_frame(points, floor):
     """(N, 3): u, v along e1, e2 and h along the normal, in scan units, origin at floor["point"]."""
     E = np.array([floor["e1"], floor["e2"], floor["normal"]], dtype=np.float64)
     return (np.asarray(points, dtype=np.float64) - np.array(floor["point"], dtype=np.float64)) @ E.T
+
+
+# ---- grid, PNG, preview slice (Task 7, P8/P9/P15) ------------------------------------------------------------------------------------------------
+UNKNOWN, FREE, OCCUPIED = 0, 1, 2
+OCCUPIED_MIN_POINTS, FLOOR_MIN_POINTS, PREVIEW_LONG_PX, PREVIEW_BAND_RATIO = 3, 1, 1024, 0.5
+_PIXEL = np.array([[205, 0], [254, 255], [0, 255]], dtype=np.uint8)  # grey, alpha by state: unknown is transparent so the Lab's hatch shows through
+LOCK_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.lock")
+
+
+def grid_states(uvh, origin, cell, nx, ny, band, floor_tol):
+    """(ny, nx) uint8 states, row 0 at the smallest v, and counts {floor, inBand, outsideGrid} over the points inside the grid.
+    Occupied: >= OCCUPIED_MIN_POINTS points with band[0] < h <= band[1]. Free: not occupied and >= FLOOR_MIN_POINTS points with |h| <= floor_tol.
+    Everything else is unknown, and no later step changes an unknown cell."""
+    i = np.floor((uvh[:, 0] - origin[0]) / cell)
+    j = np.floor((uvh[:, 1] - origin[1]) / cell)
+    inside = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+    k = (j[inside] * nx + i[inside]).astype(np.int64)
+    h = uvh[inside, 2]
+    is_floor, in_band = np.abs(h) <= floor_tol, (h > band[0]) & (h <= band[1])
+    occ = np.bincount(k[in_band], minlength=nx * ny) >= OCCUPIED_MIN_POINTS
+    flo = np.bincount(k[is_floor], minlength=nx * ny) >= FLOOR_MIN_POINTS
+    s = np.full(nx * ny, UNKNOWN, dtype=np.uint8)
+    s[flo] = FREE
+    s[occ] = OCCUPIED
+    return s.reshape(ny, nx), {"floor": int(is_floor.sum()), "inBand": int(in_band.sum()), "outsideGrid": int((~inside).sum())}
+
+
+def _chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+
+def write_png(path, states):
+    """8-bit grey + alpha; the first line of the file is the row with the largest v. Occupied (0, 255), free (254, 255), unknown (205, 0)."""
+    ny, nx = states.shape
+    px = _PIXEL[states[::-1]].reshape(ny, nx * 2)
+    raw = np.hstack([np.zeros((ny, 1), dtype=np.uint8), px]).tobytes()
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", nx, ny, 8, 4, 0, 0, 0)) + _chunk(b"IDAT", zlib.compress(raw, 9)) + _chunk(b"IEND", b""))
+
+
+def seal(doc):
+    body = {k: v for k, v in doc.items() if k != "digest"}
+    return {**body, "digest": hashlib.sha256(rfc8785.dumps(body)).hexdigest()}
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def load_capture(manifest_path, files_dir):
+    """The manifest (its digest rechecked) and the path of its data file (re-hashed): the TypeScript intake checks the same, this keeps the tool honest alone."""
+    try:
+        m = json.loads(open(manifest_path, "rb").read())
+    except (OSError, ValueError) as e:
+        raise CaptureError("CAPTURE_MANIFEST_INVALID", f"manifest: {e}") from None
+    if not isinstance(m, dict) or m.get("documentType") != "venue-capture-manifest" or m.get("digest") != seal(m)["digest"]:
+        raise CaptureError("CAPTURE_MANIFEST_INVALID", "not a sealed venue-capture-manifest")
+    want = ".ply" if m.get("form") == "point_cloud" else ".json"
+    f = next((f for f in m.get("files", []) if str(f.get("path", "")).lower().endswith(want)), None)
+    if f is None:
+        raise CaptureError("CAPTURE_MANIFEST_INVALID", f"no {want} file in a {m.get('form')} manifest")
+    base = os.path.realpath(files_dir)
+    path = os.path.realpath(os.path.join(base, f["path"]))
+    if not path.startswith(base + os.sep):
+        raise CaptureError("CAPTURE_MANIFEST_INVALID", f"file path {f['path']!r} leaves the capture folder")
+    if not os.path.isfile(path):
+        raise CaptureError("CAPTURE_FILE_MISSING", f["path"])
+    size = os.path.getsize(path)
+    if size > MAX_BYTES:
+        raise CaptureError("CAPTURE_FILE_TOO_LARGE", f"{size} bytes is above the {MAX_BYTES} byte ceiling; {DOWNSAMPLE}")
+    if size != f["bytes"] or _sha256_file(path) != f["sha256"]:
+        raise CaptureError("CAPTURE_FILE_HASH_MISMATCH", f["path"])
+    return m, path
+
+
+def _write_slice(out_dir, stem, doc, states):
+    png, js = os.path.join(out_dir, stem + ".png"), os.path.join(out_dir, stem + ".json")
+    for p in (png, js):
+        if os.path.exists(p):
+            raise CaptureError("OUT_EXISTS", p)
+    os.makedirs(out_dir, exist_ok=True)
+    write_png(png, states)
+    raw = open(png, "rb").read()
+    doc["image"] = {"path": stem + ".png", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "widthPx": int(states.shape[1]), "heightPx": int(states.shape[0])}
+    doc["cells"] = {"occupied": int((states == OCCUPIED).sum()), "free": int((states == FREE).sum()), "unknown": int((states == UNKNOWN).sum())}
+    doc = seal(doc)
+    with open(js, "x", encoding="utf-8") as f:
+        f.write(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
+    return doc
+
+
+def _preview_grid(lo, hi):
+    """Origin rounded down to 1e-9 and cell = long side / (PX - 0.5), so the long side is PREVIEW_LONG_PX cells and every point, the extremes included,
+    lands inside: n = floor((hi - origin) / cell) + 1."""
+    origin = [q9(np.floor(lo[0] * 1e9) / 1e9), q9(np.floor(lo[1] * 1e9) / 1e9)]
+    cell = q9(max(hi[0] - lo[0], hi[1] - lo[1], 1e-9) / (PREVIEW_LONG_PX - 0.5))
+    return origin, cell, int(np.floor((hi[0] - origin[0]) / cell)) + 1, int(np.floor((hi[1] - origin[1]) / cell)) + 1
+
+
+def _parametric_states(doc, origin, cell, nx, ny):
+    from shapely import contains_xy
+    from shapely.affinity import rotate
+    from shapely.geometry import LineString, box
+    from shapely.ops import unary_union
+    xs, ys = np.meshgrid(origin[0] + (np.arange(nx) + 0.5) * cell, origin[1] + (np.arange(ny) + 0.5) * cell)
+    s = np.full((ny, nx), UNKNOWN, dtype=np.uint8)
+    walls = [LineString([w["a"], w["b"]]).buffer(w["thickness"] / 2, cap_style="flat") for w in doc.get("walls", [])]
+    objs = [rotate(box(o["center"][0] - o["size"][0] / 2, o["center"][1] - o["size"][1] / 2, o["center"][0] + o["size"][0] / 2, o["center"][1] + o["size"][1] / 2), o["yawRad"], use_radians=True).exterior.buffer(cell / 2)
+            for o in doc.get("objects", [])]
+    gaps = [LineString([o["a"], o["b"]]).buffer(cell / 2, cap_style="flat") for o in doc.get("openings", [])]
+    for geoms, state in ((walls, OCCUPIED), (gaps, FREE), (objs, OCCUPIED)):
+        if geoms:
+            s[contains_xy(unary_union(geoms), xs, ys)] = state
+    return s
+
+
+def _parametric_extent(doc):
+    pts = [p for w in doc.get("walls", []) for p in (w["a"], w["b"])] + [p for o in doc.get("openings", []) for p in (o["a"], o["b"])]
+    for o in doc.get("objects", []):
+        r = float(np.hypot(*o["size"])) / 2
+        pts += [[o["center"][0] - r, o["center"][1] - r], [o["center"][0] + r, o["center"][1] + r]]
+    if not pts:
+        raise CaptureError("CAPTURE_PARAMETRIC_INVALID", "no wall, opening or object")
+    a = np.array(pts, dtype=np.float64)
+    pad = max((w["thickness"] for w in doc.get("walls", [])), default=0.0)
+    return a.min(axis=0) - pad, a.max(axis=0) + pad
+
+
+def _base_doc(m, pass_, lock_digest, generator):
+    return {"schemaVersion": 1, "documentType": "venue-capture-slice", "pass": pass_, "manifest": {"id": m["id"], "digest": m["digest"]}, "form": m["form"],
+            "thresholds": {"occupiedMinPoints": OCCUPIED_MIN_POINTS, "floorMinPoints": FLOOR_MIN_POINTS}, "transform": None, "coverage": None, "occupiedRuns": None,
+            "generator": generator, "tool": {**TOOL, "lockDigest": lock_digest}}
+
+
+def run_preview(manifest_path, files_dir, out_dir, lock_digest):
+    """Preview pass (P8): scan units, long side 1024 cells, band from the floor tolerance to half the 99.5th height percentile. Writes slice-preview.{json,png}."""
+    m, path = load_capture(manifest_path, files_dir)
+    if m["form"] == "parametric":
+        p = read_parametric(path)
+        lo, hi = _parametric_extent(p)
+        origin, cell, nx, ny = _preview_grid(lo, hi)
+        bands = [b for k in ("walls", "objects") for e in p.get(k, []) for b in e["heightBand"]]
+        doc = _base_doc(m, "preview", lock_digest, p.get("generator") or m.get("generator"))
+        doc.update(grid={"unitsPerPx": cell, "unit": "scan", "origin": origin}, floor=None,
+                   band={"low": q9(min(bands, default=0.0)), "high": q9(max(bands, default=0.0)), "unit": "scan", "rule": "parametric"},
+                   counts={"points": 0, "floor": 0, "inBand": 0, "droppedNonFinite": 0, "outsideGrid": 0})
+        return _write_slice(out_dir, "slice-preview", doc, _parametric_states(p, origin, cell, nx, ny))
+    pts, info = read_ply(path)
+    floor = fit_floor(pts, m["declared"]["upAxis"])
+    uvh = to_floor_frame(pts, floor)
+    lo, hi = uvh[:, :2].min(axis=0), uvh[:, :2].max(axis=0)
+    origin, cell, nx, ny = _preview_grid(lo, hi)
+    band = (floor["floorTol"], q9(PREVIEW_BAND_RATIO * np.percentile(uvh[:, 2], 99.5)))
+    states, counts = grid_states(uvh, origin, cell, nx, ny, band, floor["floorTol"])
+    doc = _base_doc(m, "preview", lock_digest, info["generator"] or m.get("generator"))
+    doc.update(grid={"unitsPerPx": cell, "unit": "scan", "origin": origin}, floor=floor, band={"low": band[0], "high": band[1], "unit": "scan", "rule": "relative_half_height"},
+               counts={"points": info["points"], "droppedNonFinite": info["droppedNonFinite"], **counts})
+    return _write_slice(out_dir, "slice-preview", doc, states)
+
+
+def main(argv=None):
+    """python -B -E -s -m venue_import.capture preview --manifest M --dir D --out DIR [--lock-digest HEX]"""
+    import argparse
+    ap = argparse.ArgumentParser(prog="venue_import.capture")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    pv = sub.add_parser("preview")
+    for a in ("--manifest", "--dir", "--out"):
+        pv.add_argument(a, required=True)
+    pv.add_argument("--lock-digest")
+    a = ap.parse_args(argv)
+    lock = a.lock_digest or _sha256_file(LOCK_PATH)
+    try:
+        doc = run_preview(a.manifest, a.dir, a.out, lock)
+    except CaptureError as e:
+        print(f"REFUSED {e.code} {e.detail}", file=sys.stderr)
+        return 2
+    print(json.dumps({"out": a.out, "pass": doc["pass"], "digest": doc["digest"], "cells": doc["cells"]}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

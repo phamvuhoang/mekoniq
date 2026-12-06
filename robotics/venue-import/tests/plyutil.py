@@ -49,3 +49,15 @@ def room(up="y", tilt_deg=0.0, floor=True, seed=1):
     t = np.radians(tilt_deg)
     T = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)], [0, np.sin(t), np.cos(t)]])
     return p @ R.T @ T.T
+
+
+def write_manifest(folder, name, up="y", form="point_cloud", generator=None):
+    """A sealed manifest (RFC 8785, without digest) for one file of `folder`; returns its path."""
+    import hashlib, json, rfc8785
+    raw = (folder / name).read_bytes()
+    doc = {"schemaVersion": 1, "documentType": "venue-capture-manifest", "id": "room-a", "form": form, "files": [{"path": name, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}],
+           "tool": {"name": "AnyRecon", "version": "1.0", "licence": "Apache-2.0", "weightsLicence": "Apache-2.0"}, "capture": {"device": "phone", "date": "2026-12-10", "operator": "kỹ sư A"},
+           "declared": {"scale": "arbitrary", "upAxis": up, "unit": "unitless"}, **({"generator": generator} if generator else {})}
+    doc["digest"] = hashlib.sha256(rfc8785.dumps(doc)).hexdigest()
+    (folder / "manifest.json").write_text(json.dumps(doc))
+    return folder / "manifest.json"
