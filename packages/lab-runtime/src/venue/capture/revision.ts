@@ -3,7 +3,7 @@
 // only through one survey line, and blocks occupied cells nobody traced. A scan is never a measurement. Not imported by any gateway module.
 import {hashJson} from '../../v2/hash';
 import {pointDistance,pointInPolygon} from '../../v2/navigation2d/geometry';
-import {reviseVenue,sealVenue,type VenueSpatialModelV1} from '../contracts';
+import {admitVenue,reviseVenue,sealVenue,type VenueSpatialModelV1} from '../contracts';
 import {segmentDistance,type P} from '../geometry';
 import {validateCaptureSlice,validateSurveySet,type CaptureManifestV1,type CaptureParametricV1,type CaptureSliceV1,type SurveySetV1,type Vec2} from './contracts';
 import {toVenue,type CaptureFit,type FrameFit} from './fit';
@@ -95,6 +95,11 @@ export function finalizeObserved(i:{draft:Venue;traced:Venue;base:Venue;survey:S
   if(!same(d.capture?.sliceBandM,[slice.band.low,slice.band.high]))throw new Error('CAPTURE_SLICE_MISMATCH:band');
   if(slice.occupiedRuns===null)throw new Error('CAPTURE_SLICE_RUNS_MISSING');
  }
+ // 1c. the design is the one the draft was built from (review-0c2458d7): a valid sealed as_designed document (schema, digest recomputed from its content) with the
+ //     id, revision and digest of draft.basedOn, checked before any survey answer is matched to its openings
+ const badBase=admitVenue(base).issues.find(x=>x.code==='VENUE_SCHEMA_INVALID'||x.code==='VENUE_DIGEST_MISMATCH');if(badBase)throw new Error(`CAPTURE_BASE_INVALID:${badBase.path}`);
+ if(base.kind!=='as_designed')throw new Error('CAPTURE_BASE_REQUIRED');
+ if(!same({id:base.id,revision:base.revision,digest:base.digest},d.basedOn))throw new Error('CAPTURE_BASE_MISMATCH');
  // 2. only a survey line makes an opening measured, and an assumed scan cannot trace a derived width
  for(const o of t.levels.flatMap(l=>l.openings))if(o.clearWidthM.basis==='measured'||(o.clearWidthM.basis==='derived'&&d.capture?.basis==='assumed'))throw new Error(`CAPTURE_TRACED_BASIS:${o.id}`);
  const levels:Level[]=d.levels.map((l,k)=>({...l,walls:t.levels[k]!.walls,openings:structuredClone(t.levels[k]!.openings),obstacles:t.levels[k]!.obstacles}));

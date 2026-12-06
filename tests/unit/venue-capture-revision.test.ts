@@ -187,3 +187,18 @@ describe('review-13c491ad: the final stage takes the survey set and the slice th
    const f=finalizeObserved({draft:d,traced:sealVenue(t),base:i.base,survey:i.survey,slice:null});expect(admitVenue(f.venue).ok).toBe(true);expect(f.untraced).toEqual({cells:0,first:null});}
  });
 });
+describe('review-0c2458d7: the final stage takes the design the draft was built from',()=>{
+ const i=draftInputs(),d=buildDraft(i),t=traceLike(d,i.base),fin=(base:VenueSpatialModelV1)=>finalizeObserved({draft:d,traced:t,base,survey:i.survey,slice:i.slice});
+ test('the same design (revision 1) keeps D1 measured',()=>{
+  const f=fin(i.base);expect(f.venue.levels[0]!.openings.find(o=>o.id==='D1')!.clearWidthM).toEqual({value:1.2,basis:'measured'});
+ });
+ test('a later valid design (revision 2) is refused before any answer is applied',()=>{
+  const {digest:_,...b}=structuredClone(i.base);void _;b.revision=i.base.revision+1;b.levels[0]!.openings[0]!.id='D2';const later=sealVenue(b);
+  expect(admitVenue(later).ok).toBe(true);expect(()=>fin(later)).toThrow('CAPTURE_BASE_MISMATCH');
+ });
+ test('a design whose content no longer matches its digest is refused',()=>{
+  const forged=structuredClone(i.base);forged.levels[0]!.openings[0]!.clearWidthM.value=1.5;                           // content edited, old digest kept
+  expect(()=>fin(forged)).toThrow('CAPTURE_BASE_INVALID');
+  expect(()=>fin({...i.base,kind:'as_observed'} as VenueSpatialModelV1)).toThrow(/CAPTURE_BASE_(INVALID|REQUIRED)/);
+ });
+});

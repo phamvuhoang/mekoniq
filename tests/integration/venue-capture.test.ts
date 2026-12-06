@@ -123,7 +123,7 @@ async function parametricChain(tool?:{name:string;version:string;licence:string;
  const draft=r('build','--stage','draft','--dir',w,'--manifest',join(w,'manifest.json'),'--survey',join(w,'survey.json'),'--based-on',join(w,'design.json'),'--marks',join(w,'marks.json'),'--slice',join(w,'pre/slice-preview.json'),'--out',join(w,'draft'));
  const d=read(w,'draft/observed-draft.json') as VenueSpatialModelV1,t=traceLike(d,i.base);t.coverage!.regions=[{outer:rectP(0,0,10,7),holes:[]}];write(w,'traced.json',sealVenue(t));
  const final=r('build','--stage','final','--draft-dir',join(w,'draft'),'--traced',join(w,'traced.json'),'--survey',join(w,'survey.json'),'--based-on',join(w,'design.json'),'--out',join(w,'final.json'));
- return {draft,d,final,f:read(w,'final.json') as VenueSpatialModelV1};
+ return {w,i,r,draft,d,final,f:read(w,'final.json') as VenueSpatialModelV1};
 }
 for(const [name,tool] of [['plain parametric JSON',undefined],['RoomPlan',{name:'RoomPlan',version:'1',licence:'Apple',weightsLicence:'n/a'}]] as const)
  test.skipIf(!available)(`review-4053fd85 a ${name} capture ends in a revision admitVenue accepts, with the real lock digest`,async()=>{
@@ -133,3 +133,13 @@ for(const [name,tool] of [['plain parametric JSON',undefined],['RoomPlan',{name:
   if(final.status!==0)throw new Error(`final exit ${final.status}\n${final.stdout}\n${final.stderr}`);
   expect(f.sources[0]!.importer!.lockDigest).toBe(LOCK_SHA);expect(admitVenue(f)).toMatchObject({ok:true});
  });
+test.skipIf(!available)('review-0c2458d7 the final stage refuses a design other than the one the draft was built from, before writing',async()=>{
+ const {w,i,r,final,f}=await parametricChain({name:'RoomPlan',version:'1',licence:'Apple',weightsLicence:'n/a'});
+ expect(final.status).toBe(0);expect(f.levels[0]!.openings[0]!.clearWidthM).toEqual({value:1.2,basis:'measured'});           // revision 1: D1 measured
+ const {digest:_,...b}=structuredClone(i.base);void _;b.revision=i.base.revision+1;b.levels[0]!.openings[0]!.id='D2';write(w,'later-design.json',sealVenue(b));
+ const forged=structuredClone(i.base);forged.levels[0]!.openings[0]!.clearWidthM.value=1.5;write(w,'forged-design.json',forged);
+ for(const [design,code] of [['later-design.json','CAPTURE_BASE_MISMATCH'],['forged-design.json','CAPTURE_BASE_INVALID']] as const){
+  const out=`final-${design}`,x=r('build','--stage','final','--draft-dir',join(w,'draft'),'--traced',join(w,'traced.json'),'--survey',join(w,'survey.json'),'--based-on',join(w,design),'--out',join(w,out));
+  expect(x.status).toBe(2);expect(x.stderr).toContain(`REFUSED ${code}`);expect(existsSync(join(w,out))).toBe(false);
+ }
+});
