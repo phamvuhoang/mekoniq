@@ -1,0 +1,130 @@
+// G-CLOUD5 (A0) rules and supplement reader (scripts/a0-cloud.mjs) on a synthetic supplement: the arm task report is the shipped MJ-ARM-PP01 seed 7 sample (source 1386e5c5), the runner
+// artifact and the Cloud Run readback are written here, the handoff interface is the working tree's (the same bytes as at the record's commit), toolCommit is stubbed except in its own test.
+import {afterEach,expect,test} from 'vitest';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname,join} from 'node:path';
+// @ts-expect-error plain ESM script
+import {A0_BASE,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues} from '../../scripts/a0-cloud.mjs';
+
+type Doc=Record<string,any>;// eslint-disable-line @typescript-eslint/no-explicit-any
+const sha=(b:string|Buffer)=>createHash('sha256').update(b).digest('hex'),src=A0_BASE.sourceCommit,lab=A0_BASE.labCommit,imageId='sha256:'+'1'.repeat(64),runUrl='https://github.com/o/r/actions/runs/1/attempts/1';
+const iface=JSON.parse(readFileSync('robotics/simulation-mujoco/fixtures/arm-cell-v1/handoff-interface.json','utf8')),armTask=JSON.parse(readFileSync('apps/lab/public/samples/arm-task/arm-task-report.json','utf8'));
+const pin={sourceCommit:src,schemaHash:'3'.repeat(64),artifactSha256:'4'.repeat(64),portableToolsDigest:'5'.repeat(64)};
+const q={release:'a0',recordKind:'release',candidateId:'a0-candidate-01',accepted:false,acceptedBy:null,identity:{before:{sourceCommit:src},identityStable:true},lab:{commit:lab,pin},
+ cases:{CLD10:{status:'not_run'},CLD11:{status:'not_run'}},gates:{'G-CLOUD5':{status:'not_run',accepted:false}}};
+const qBytes=Buffer.from(JSON.stringify(q)),sentinels=Buffer.from(JSON.stringify({accepted:false,platform:'darwin-arm64',values:{'arm.mujoco.jobsCompleted':4,'arm.mujoco.endTick':1319}}));
+const runId='0f0e0d0c-0b0a-4000-8000-000000000001',url='https://mekoniq-lab-runtime-x-as.a.run.app',origin='https://lab.mekoniq.app',revision='mekoniq-lab-runtime-00011-abc';
+const image='asia-southeast1-docker.pkg.dev/mekoniq/lab/mekoniq-lab-runtime@sha256:'+'6'.repeat(64),noTool=()=>[];
+const dirs:string[]=[];afterEach(()=>{for(const d of dirs.splice(0))rmSync(d,{recursive:true,force:true});});
+
+const report=(tick=1319,over:Doc={})=>({schemaHash:pin.schemaHash,manifest:{runId,sourceCommit:src,scenario:{id:'MJ-ARM-PP01',revision:1},seed:7,backendSetId:'engineering-mujoco-arm-only-v1',mode:'simulation',access:'simulated'},
+ outcome:{status:'completed',tick},armTask:structuredClone(armTask),...over});
+const actions=(tick:number)=>({created:{runId,runRevision:0,tick:0,status:'ready'},start:{kind:'start',runId,expectedRevision:0,runRevision:1,startTick:0,endTick:0,status:'running'},
+ steps:[...Array(Math.ceil(tick/250)).keys()].map(i=>({kind:'step',ticks:250,runId,expectedRevision:i+1,runRevision:i+2,startTick:i*250,endTick:Math.min(tick,(i+1)*250),status:(i+1)*250>=tick?'completed':'running'}))});
+function cloudDocs(tick=1319,over:Doc={}){
+ const spec={serviceAccountName:'mekoniq-lab-runtime@mekoniq.iam.gserviceaccount.com',timeoutSeconds:3600,containerConcurrency:20,containers:[{image,resources:{limits:{cpu:'1',memory:'2Gi'}},
+  env:[{name:'LAB_ALLOW_ORIGIN',value:origin},{name:'LAB_PUBLIC_HOST',value:new URL(url).host},{name:'MEKONIQ_LAB_ACCESS_KEY',valueFrom:{secretKeyRef:{key:'latest',name:'lab-access-key'}}}]}]};
+ const ann={'autoscaling.knative.dev/maxScale':'1','autoscaling.knative.dev/minScale':'0','run.googleapis.com/execution-environment':'gen2'},ready=[{type:'Ready',status:'True'}];
+ return {deployment:{schema:'mekoniq-cloud-run-deployment/2',accepted:false,project:'mekoniq',region:'asia-southeast1',service:'mekoniq-lab-runtime',url,origin,platform:'linux/amd64',sourceCommit:src,labCommit:lab,
+   schemaHash:pin.schemaHash,artifactSha256:pin.artifactSha256,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},revision,image},
+  service:{metadata:{name:'mekoniq-lab-runtime',labels:{'cloud.googleapis.com/location':'asia-southeast1'},annotations:{}},spec:{template:{metadata:{name:revision,labels:{},annotations:ann},spec}},
+   status:{url,latestReadyRevisionName:revision,traffic:[{revisionName:revision,percent:100}],conditions:ready}},
+  revision:{metadata:{name:revision,labels:{'cloud.googleapis.com/location':'asia-southeast1','serving.knative.dev/service':'mekoniq-lab-runtime'},annotations:ann},spec,status:{imageDigest:image,conditions:ready}},
+  promotion:{Id:imageId,Os:'linux',Architecture:'amd64',RepoDigests:[image],Config:{Labels:{'org.opencontainers.image.revision':src}}},
+  health:{sourceCommit:src,schemaHash:pin.schemaHash,protocolMajor:2,allowOrigin:origin,features:{bearer:true},deployment:{bind:'public'},scenarioIds:['MJ-ARM-PP01'],
+   backends:[{id:'mujoco_arm',installed:true,reachable:true,enabled:true}]},
+  readiness:{scenarioId:'MJ-ARM-PP01',backendSetId:'engineering-mujoco-arm-only-v1',canStart:true,checks:[{id:'backend:mujoco_arm',status:'ready',reasonCodes:[]}]},
+  actions:actions(tick),report:report(tick),...over};
+}
+const asFiles=(docs:Doc)=>new Map(Object.entries(docs).map(([k,v])=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(v,null,1)+'\n')]));
+/** A whole supplement on disk, its summary's verdicts computed as the producer computes them; `edit` runs before checksums.json is written. */
+async function supplement({tick=1319,docs={} as Doc,summary={} as Doc,nativeSource=src,edit=(_d:string)=>{}}={}){
+ const dir=mkdtempSync(join(tmpdir(),'a0-cloud-'));dirs.push(dir);
+ const put=(p:string,b:string|Buffer)=>{mkdirSync(dirname(join(dir,p)),{recursive:true});writeFileSync(join(dir,p),b);};
+ const n:Record<string,string>={'run.txt':`sha=${nativeSource}\nrunner=r\narch=X64\nurl=${runUrl}\n`,'host.txt':`source=${nativeSource}\nhead=${nativeSource}\nrunner_arch=X64\nrun=${runUrl}\nLinux h 6.8.0 #1 SMP x86_64 GNU/Linux\ndaemon=linux/amd64\n`,
+  'image.json':JSON.stringify({Id:imageId,Os:'linux',Architecture:'amd64',revision:nativeSource}),'qualification-exit.txt':'0\n','container/cld07.json':'{}',
+  'container/test.json':JSON.stringify({success:true,numFailedTests:0,numPendingTests:0,numPassedTests:1,testResults:[{name:'/w/tests/integration/r6-container.test.ts',assertionResults:[{status:'passed'}]}]})};
+ for(const k of ['install','build','container']){n[k+'.log']='ok\n';n[k+'-exit.txt']='0\n';}
+ const sums=Object.keys(n).sort().map(k=>`${sha(n[k]!)}  ./${k}`).join('\n')+'\n';
+ for(const [k,v] of Object.entries(n))put('native/'+k,v);put('native/SHA256SUMS',sums);
+ const all=cloudDocs(tick,docs);for(const [k,v] of Object.entries(all))if(v!==undefined)put(`cloud/${k}.json`,JSON.stringify(v,null,1)+'\n');
+ const cases=await scoreCloud(asFiles(Object.fromEntries(Object.entries(all).filter(([,v])=>v!==undefined))),q,qBytes,imageId,iface);
+ put('summary.json',JSON.stringify({schema:'mekoniq-a0-cloud/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:src,labCommit:lab,toolCommit:'7'.repeat(40),
+  native:{imageId,workflowRun:runUrl,resultSha256:sha(sums)},cleanup:[{runId,archived:true}],cases,...summary}));
+ edit(dir);
+ const files:Record<string,string>={};const walk=(p:string)=>{for(const e of readdirSync(join(dir,p),{withFileTypes:true})){const k=p?p+'/'+e.name:e.name;if(e.isDirectory())walk(k);else files[k]=sha(readFileSync(join(dir,k)));}};walk('');
+ writeFileSync(join(dir,'checksums.json'),JSON.stringify({algorithm:'sha256',files}));
+ return dir;
+}
+const read=(dir:string,bytes=qBytes,s=sentinels)=>readA0Supplement(dir,bytes,s,{iface,tool:noTool});
+
+test('the endTick rule is fixed at 2 % of the Mac 1319: 1293 and 1345 pass, 1292 and 1346 fail',()=>{
+ expect([1292,1293,1319,1345,1346].map(t=>endTickWithin(t))).toEqual([false,true,true,true,false]);
+ expect([1319.5,Number.NaN,undefined].map(t=>endTickWithin(t))).toEqual([false,false,false]);
+});
+test('CLD10 on the sample run: every rule passes; a slow end, a place beyond the pinned tolerance, a failed clause, a contact and a missing job each fail by name',async()=>{
+ const ok=await checkCld10(report(),iface);expect(ok.issues).toEqual([]);
+ expect(ok.measured).toMatchObject({endTick:1319,macEndTick:1319,jobsCompleted:4,maxPlaceOffsetM:0.007890283949538963,placeToleranceM:iface.giver.placeToleranceM});
+ for(const t of [1292,1346])expect((await checkCld10(report(t),iface)).issues).toEqual(['CLD10_END_TICK:'+t]);
+ for(const t of [1293,1345])expect((await checkCld10(report(t),iface)).issues).toEqual([]);
+ const far=report();far.armTask.jobs[3].place.offsetFromStationM=iface.giver.placeToleranceM+1e-6;expect((await checkCld10(far,iface)).issues).toEqual(['CLD10_PLACE_OUTSIDE_LIMIT:place-2']);
+ const clause=report();clause.armTask.handoffs[0].clauses.find((c:Doc)=>c.clause==='giver.relativeSpeed').status='fail';
+ expect((await checkCld10(clause,iface)).issues).toEqual([`CLD10_CLAUSE_NOT_PASS:${clause.armTask.handoffs[0].propId}:giver.relativeSpeed`]);
+ const hit=report();hit.armTask.collisions.sweepHits=1;expect((await checkCld10(hit,iface)).issues).toEqual(['CLD10_COLLISIONS']);
+ const job=report();job.armTask.jobs[2].status='failed';job.armTask.jobs[2].reasonCode='LIFT_NOT_REACHED';expect((await checkCld10(job,iface)).issues).toContain('CLD10_JOB_NOT_COMPLETED:pick-2');
+ expect((await checkCld10(report(),null)).issues).toEqual(['HANDOFF_INTERFACE_UNREADABLE','CLD10_PLACE_OUTSIDE_LIMIT:place-1','CLD10_PLACE_OUTSIDE_LIMIT:place-2']);
+});
+test('a complete supplement reads back with CLD10 and CLD11 tested',async()=>{
+ expect(await read(await supplement())).toEqual({CLD10:[],CLD11:[]});
+});
+test('CLD11 passes while CLD10 fails: the revision served the pin and completed the run, but the end tick left the 2 % band',async()=>{
+ expect(await read(await supplement({tick:1346}))).toEqual({CLD10:['CLD10_END_TICK:1346'],CLD11:[]});
+});
+test('CLD11 fails on its own when the run did not complete or health names another commit; CLD10 is still scored from the report',async()=>{
+ const stuck=await supplement({docs:{report:{...report(),outcome:{status:'needs_attention',tick:1319}}}});
+ expect(await read(stuck)).toEqual({CLD10:[],CLD11:['RUN_NOT_COMPLETED']});
+ const other=await supplement({docs:{health:{...cloudDocs().health,sourceCommit:'8'.repeat(40)}}});
+ expect(await read(other)).toEqual({CLD10:[],CLD11:['HEALTH_IDENTITY_OR_ORIGIN']});
+});
+test('a missing artifact: one listed but gone, or never written, fails both cases by name',async()=>{
+ const gone=await supplement();rmSync(join(gone,'cloud/report.json'));
+ expect(await read(gone)).toEqual({CLD10:['ARTIFACT_MISSING:cloud/report.json'],CLD11:['ARTIFACT_MISSING:cloud/report.json']});
+ const never=await supplement({docs:{readiness:undefined}});
+ expect(await read(never)).toEqual({CLD10:[],CLD11:['ARTIFACT_MISSING:cloud/readiness.json']});
+ const noNative=await supplement({edit:d=>rmSync(join(d,'native/image.json'))});
+ expect((await read(noNative)).CLD10[0]).toMatch(/^CLD10_NATIVE_CHECKSUM_INVENTORY$/);
+});
+test('a wrong digest: a changed file, another record\'s bytes, another image deployed, or a summary that claims another verdict',async()=>{
+ const changed=await supplement();writeFileSync(join(changed,'cloud/report.json'),'{}');
+ expect((await read(changed)).CLD11).toEqual(['ARTIFACT_HASH_MISMATCH:cloud/report.json']);
+ const dir=await supplement();
+ expect((await read(dir,Buffer.from(JSON.stringify(q)+' '))).CLD10).toEqual(['CANDIDATE_BINDING']);
+ const image2=await supplement({docs:{promotion:{...cloudDocs().promotion,Id:'sha256:'+'9'.repeat(64)}}});
+ expect(await read(image2)).toEqual({CLD10:['NATIVE_PROMOTION_MISMATCH'],CLD11:['NATIVE_PROMOTION_MISMATCH']});
+ const lies=await supplement({tick:1346,summary:{cases:{CLD10:{issues:[],measured:null},CLD11:{issues:[]}}}});
+ expect(await read(lies)).toEqual({CLD10:['CLD10_END_TICK:1346','SUMMARY_VERDICT_MISMATCH'],CLD11:[]});
+});
+test('a wrong tuple: another candidate, Lab commit or source commit, an image built elsewhere, or a Mac baseline that is not 1319 on darwin-arm64',async()=>{
+ const dir=await supplement();
+ for(const bad of [{...q,lab:{...q.lab,commit:'b'.repeat(40)}},{...q,identity:{...q.identity,before:{sourceCommit:'b'.repeat(40)}}},{...q,candidateId:'a0-candidate-02'}])
+  expect((await read(dir,Buffer.from(JSON.stringify(bad)))).CLD10).toEqual(['A0_TUPLE_MISMATCH']);
+ expect((await read(dir,Buffer.from(JSON.stringify({...q,cases:{...q.cases,CLD10:{status:'tested'}}})))).CLD11).toEqual(['A0_RECORD_NOT_SUPPLEMENTABLE']);
+ expect((await read(await supplement({nativeSource:'b'.repeat(40)}))).CLD10).toEqual(['CLD10_NATIVE_SOURCE']);
+ expect((await read(dir,qBytes,Buffer.from(JSON.stringify({accepted:false,platform:'linux-x64',values:{'arm.mujoco.jobsCompleted':4,'arm.mujoco.endTick':1319}})))).CLD10).toEqual(['MAC_BASELINE_MISMATCH']);
+ expect((await readA0Supplement(dir,qBytes,sentinels,{iface,tool:()=>['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']})).CLD11).toEqual(['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']);
+});
+test('toolCommit: a descendant that changes only tooling and keeps the pin is fine; a runtime path, another pin or an unrelated commit is not',()=>{
+ const repo=mkdtempSync(join(tmpdir(),'a0-tool-'));dirs.push(repo);
+ const git=(...a:string[])=>execFileSync('git',['-C',repo,...a],{encoding:'utf8',env:{...process.env,GIT_AUTHOR_NAME:'t',GIT_AUTHOR_EMAIL:'t@t',GIT_COMMITTER_NAME:'t',GIT_COMMITTER_EMAIL:'t@t'}}).trim();
+ const put=(p:string,s:string)=>{mkdirSync(dirname(join(repo,p)),{recursive:true});writeFileSync(join(repo,p),s);},commit=(m:string)=>{git('add','-A');git('commit','-qm',m);return git('rev-parse','HEAD');};
+ git('init','-q');put('packages/runtime.ts','1');put('scripts/old.mjs','1');const base=commit('source');
+ put('apps/lab/config/source-runtime.lock.json',JSON.stringify(pin));commit('pin');put('scripts/a0-cloud.mjs','tool');const tool=commit('tool');
+ expect(toolCommitIssues(repo,tool,pin,base)).toEqual([]);
+ put('packages/runtime.ts','2');const touched=commit('runtime');expect(toolCommitIssues(repo,touched,pin,base)).toEqual(['TOOL_COMMIT_CHANGES_RUNTIME:packages/runtime.ts']);
+ expect(toolCommitIssues(repo,tool,{...pin,schemaHash:'0'.repeat(64)},base)).toEqual(['TOOL_COMMIT_PIN_MISMATCH']);
+ git('checkout','-q','--orphan','other');put('x','1');const stray=commit('stray');expect(toolCommitIssues(repo,stray,pin,base)).toEqual(['TOOL_COMMIT_NOT_DESCENDANT']);
+ expect(toolCommitIssues(repo,'nope',pin,base)).toEqual(['TOOL_COMMIT_INVALID']);
+});

@@ -1,0 +1,120 @@
+// G-CLOUD5 (A0) producer: CLD10 and CLD11 scored separately from ONE run of MJ-ARM-PP01 seed 7 on the Cloud Run service, written as a supplement beside (never inside) the immutable A0 record;
+// reader and rules scripts/a0-cloud.mjs (A0_BASE, CLD10).
+//   plan      --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint https://…run.app --origin https://lab.mekoniq.app        reads everything back; prints what execute would bind to
+//   reference --candidate A0_DIR --endpoint http://127.0.0.1:PORT --origin http://127.0.0.1:4175 --out FRESH_DIR             the same HTTP flow against the pinned runtime on this Mac
+//             (loopback, MEKONIQ_LAB_ACCESS_KEY): a smoke of the producer; the CLD10 rule applied and the end tick compared with the record's sentinel (1 tick, TQ-04). Not part of the supplement.
+//   execute   --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint … --origin … --release-approved --out FRESH_DIR
+//             after ONE Cloud Run deploy of that CI image (the artifact of .github/workflows/r6-cld-native.yml pushed at the record's source commit) the user ordered and traffic moved to it:
+//             gcloud/docker readback of the deployment before and after, health, readiness, the run, its report; both verdicts recomputed from disk by the reader. A failing CLD10 is recorded too.
+// A0_DIR is the extracted record (robot/evidence-archive/a0-chain-1386e5c5/a0-candidate-01): verifyA0Directory must read it back clean. The producer's own tree must be clean; its HEAD is the
+// toolCommit the reader checks. MEKONIQ_LAB_ACCESS_KEY comes from the environment and never reaches the evidence. It never deploys, never moves traffic, never edits the record, never accepts.
+// Guard: LAB_SIMEXT_EVIDENCE_DIR=<A0 dir> LAB_CLOUD_EVIDENCE_DIR=<supplement> pnpm test:acceptance -- cloud-run
+import {parseArgs} from 'node:util';
+import {execFileSync} from 'node:child_process';
+import {cpSync,existsSync,mkdirSync,realpathSync,writeFileSync} from 'node:fs';
+import {basename,dirname,join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {randomUUID} from 'node:crypto';
+import {tsImport} from 'tsx/esm/api';
+import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
+import {verifyA0Directory,interfaceAt} from './a0-readback.mjs';
+import {A0_BASE,CLD10,SUMMARY_SCHEMA,checkA0Candidate,checkMacBaseline,toolCommitIssues,projectHealth,projectReadiness,checkArmHealth,checkArmReadiness,checkRunCompleted,checkCld10,scoreCloud,readA0Supplement} from './a0-cloud.mjs';
+import {readNativeProvenance} from './r6-cloud.mjs';
+import {sha,must,project,region,service} from './r4-cloud-evidence.mjs';
+import {secrets,safeBytes,endpointCheck,deploymentReadback} from './record-r4-cloud.mjs';
+
+const source=fileURLToPath(new URL('../',import.meta.url));
+/** 250-tick steps as stop-v1 and CLD06; MJ-ARM-PP01 ends near tick 1319, the cap only stops a run that never leaves `running`. */
+const STEP=250,MAX_STEPS=40;
+const failure=e=>{const m=e?.message??'';return /^[A-Z][A-Z0-9_]*(?::[A-Za-z0-9_./-]+)*$/.test(m)&&m.length<=200?m:'RECORDER_OPERATION_FAILED';};
+
+async function readCandidate(dir){
+ const read=p=>boundedEvidenceRead(dir,p),qBytes=read('qualification.json'),q=JSON.parse(qBytes),sentinelsBytes=read('sentinels.json');
+ checkA0Candidate(q);checkMacBaseline(JSON.parse(sentinelsBytes));
+ const problems=await verifyA0Directory(dir);must(!problems.length,'CANDIDATE_INVALID:'+String(problems[0]).replace(/[^A-Za-z0-9_./:-]/g,'_').slice(0,120));
+ return {q,qBytes,sentinelsBytes};
+}
+function toolIdentity(pin){
+ const git=(...a)=>execFileSync('git',['-C',source,...a],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+ must(git('status','--porcelain','--untracked-files=all')==='','CLEAN_TOOL_TREE_REQUIRED');
+ const toolCommit=git('rev-parse','HEAD'),issues=toolCommitIssues(source,toolCommit,pin);must(!issues.length,issues[0]);
+ return toolCommit;
+}
+/** health → pairing → readiness → create → start → steps → report → archive. Returns the documents; the archive runs in `finally`, so a failure never leaves the run holding the MuJoCo slot. */
+async function smoke({endpoint,origin,pin,cloud,summary}){
+ const key=process.env.MEKONIQ_LAB_ACCESS_KEY;must(typeof key==='string'&&key.length>0,'ACCESS_KEY_REQUIRED');secrets.add(key);
+ const {readArmCellFixture}=await tsImport(join(source,'packages/lab-runtime/src/v2/armtask/fixture.ts'),import.meta.url),cell=readArmCellFixture(join(source,'robotics/simulation-mujoco'));
+ const docs={},context={scenarioId:CLD10.scenarioId,backendSetId:CLD10.backendSetId};let bearer,id=null,archived=false;
+ const api=async(path,body,status=200)=>{
+  const r=await fetch(endpoint+'/lab/v2'+path,{method:body===undefined?'GET':'POST',redirect:'error',signal:AbortSignal.timeout(180000),
+   headers:{Origin:origin,...body===undefined?{}:{'Content-Type':'application/json'},...bearer?{Authorization:'Bearer '+bearer}:{}},...body===undefined?{}:{body:JSON.stringify(body)}});
+  must(r.status===status,'HTTP_'+r.status+'_'+path.split('?')[0].replace(/[0-9a-f-]{36}/g,'id'));return {value:await r.json(),allowOrigin:r.headers.get('access-control-allow-origin')};};
+ try{
+  const h=await api('/health');docs.health=projectHealth(h.value,h.allowOrigin);checkArmHealth(docs.health,pin,origin,cloud);
+  const paired=(await api('/sessions',{token:key},201)).value;
+  must(typeof paired.sessionToken==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(paired.sessionToken),'SESSION_RECEIPT_INVALID');
+  bearer=paired.sessionToken;secrets.add(bearer);if(typeof paired.csrfToken==='string')secrets.add(paired.csrfToken);
+  docs.readiness=projectReadiness((await api('/readiness',{...context,project:cell.project})).value);checkArmReadiness(docs.readiness);
+  const created=(await api('/runs',{...context,project:cell.project,scenarioRevision:CLD10.scenarioRevision,seed:CLD10.seed,mode:'simulation',access:'simulated',
+   runtimeIdentity:{sourceCommit:pin.sourceCommit,schemaHash:pin.schemaHash}},201)).value;
+  id=created.run?.id;must(typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id),'CREATE_RUN_ID_INVALID');if(typeof created.reclaimToken==='string')secrets.add(created.reclaimToken);
+  const actions={created:{runId:id,runRevision:created.run.runRevision,tick:created.tick,status:created.run.status},start:null,steps:[]};docs.actions=actions;
+  let cur=actions.created;
+  const act=async(kind,payload)=>{const actionId=randomUUID(),startNs=process.hrtime.bigint().toString(),{value}=await api('/runs/'+id+'/actions',{actionId,expectedRevision:cur.runRevision,kind,payload});
+   const row={actionId,kind,...payload,runId:value.run?.id,expectedRevision:cur.runRevision,runRevision:value.run?.runRevision,startTick:cur.tick,endTick:value.tick,status:value.run?.status,startNs,endNs:process.hrtime.bigint().toString()};
+   if(kind==='start')actions.start=row;else actions.steps.push(row);cur={runRevision:row.runRevision,tick:row.endTick,status:row.status};};
+  await act('start',{});
+  while(cur.status==='running'){must(actions.steps.length<MAX_STEPS,'STEP_LIMIT');await act('step',{ticks:STEP});}
+  docs.report=(await api('/runs/'+id+'/report')).value;
+  checkRunCompleted(docs.report,actions,pin);
+  const {value}=await api('/runs/'+id+'/archive',{});archived=value.runId===id&&value.archived===true;must(archived,'ARCHIVE_RECEIPT_INVALID');
+ }finally{
+  if(id&&!archived)try{const {value}=await api('/runs/'+id+'/archive',{});archived=value.runId===id&&value.archived===true;}catch{/* recorded below */}
+  summary.cleanup=id?[{runId:id,archived}]:[];
+ }
+ return docs;
+}
+async function main(){
+ const {positionals,values:v}=parseArgs({allowPositionals:true,options:Object.fromEntries([...['candidate','native','endpoint','origin','out'].map(k=>[k,{type:'string'}]),['release-approved',{type:'boolean'}]])});
+ const [mode]=positionals,local=mode==='reference';must(positionals.length===1&&['plan','reference','execute'].includes(mode),'MODE_REQUIRED');
+ must(v.candidate&&v.endpoint&&v.origin,'CANDIDATE_ENDPOINT_AND_ORIGIN_REQUIRED');endpointCheck(v.endpoint,v.origin,local);
+ const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await readCandidate(cand),pin=q.lab.pin,toolCommit=toolIdentity(pin);
+ const iface=interfaceAt(A0_BASE.sourceCommit);must(iface,'HANDOFF_INTERFACE_UNREADABLE');
+ let native=null;
+ if(mode!=='reference'){must(v.native,'NATIVE_ARTIFACT_REQUIRED');const p=readNativeProvenance(resolve(v.native),pin.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}
+ else must(process.platform==='darwin'&&process.arch==='arm64'&&!v.native&&!v['release-approved'],'MAC_REFERENCE_HOST');
+ if(mode==='plan'){console.log(JSON.stringify({mode,candidateId:q.candidateId,qualificationSha256:sha(qBytes),sourceCommit:pin.sourceCommit,labCommit:q.lab.commit,schemaHash:pin.schemaHash,
+  artifactSha256:pin.artifactSha256,toolCommit,native,service,project,region,endpoint:v.endpoint,origin:v.origin,cld10:{...CLD10,macEndTick:A0_BASE.macEndTick,placeToleranceM:iface.giver.placeToleranceM},accepted:false}));return;}
+ must(mode==='reference'||v['release-approved']===true,'RELEASE_APPROVAL_REQUIRED');
+ must(v.out&&!existsSync(v.out),'FRESH_OUT_REQUIRED');const out=join(realpathSync(dirname(resolve(v.out))),basename(resolve(v.out)));must(out!==cand&&!out.startsWith(cand+'/'),'OUTPUT_IN_CANDIDATE');
+ const base={accepted:false,project,region,service,url:v.endpoint,origin:v.origin,platform:'linux/amd64',sourceCommit:pin.sourceCommit,labCommit:q.lab.commit,schemaHash:pin.schemaHash,artifactSha256:pin.artifactSha256,
+  qualification:{sha256:sha(qBytes),candidateId:q.candidateId}};
+ const metadata=mode==='execute'?deploymentReadback({schema:'mekoniq-cloud-run-deployment/2',...base},{imageId:native.imageId}):null;
+ mkdirSync(out,{mode:0o700});
+ const dir=mode==='execute'?join(out,'cloud'):out;mkdirSync(dir,{recursive:true,mode:0o700});
+ const store=(k,doc)=>writeFileSync(join(dir,k+'.json'),safeBytes(JSON.stringify(doc,null,1)+'\n'),{flag:'wx',mode:0o600});
+ const summary={schema:mode==='execute'?SUMMARY_SCHEMA:'mekoniq-a0-mac-reference/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:A0_BASE.sourceCommit,labCommit:A0_BASE.labCommit,
+  toolCommit,endpoint:v.endpoint,origin:v.origin,...native?{native}:{hostArch:process.arch},cleanup:[]};
+ let docs={};
+ try{docs=await smoke({endpoint:v.endpoint,origin:v.origin,pin,cloud:mode==='execute',summary});}catch(e){summary.failure=failure(e);}
+ if(mode==='execute'){
+  try{const final=deploymentReadback(metadata.deployment,{imageId:native.imageId});must(final.deployment.revision===metadata.deployment.revision&&final.deployment.image===metadata.deployment.image,'DEPLOYMENT_CHANGED');}
+  catch(e){summary.failure??=failure(e);}
+  for(const [k,doc] of Object.entries(metadata))store(k,doc);
+  cpSync(resolve(v.native),join(out,'native'),{recursive:true});
+ }
+ for(const [k,doc] of Object.entries(docs))store(k,doc);
+ if(mode==='execute'){const files=new Map(Object.keys({...metadata,...docs}).map(k=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(k in docs?docs[k]:metadata[k],null,1)+'\n')]));
+  summary.cases=await scoreCloud(files,q,qBytes,native.imageId,iface);}
+ else{summary.cld10=docs.report?await checkCld10(docs.report,iface):{issues:[summary.failure??'RUN_MISSING'],measured:null};
+  summary.sameAsRecord=Number.isSafeInteger(docs.report?.outcome?.tick)&&Math.abs(docs.report.outcome.tick-A0_BASE.macEndTick)<=1;
+  summary.status=!summary.failure&&!summary.cld10.issues.length&&summary.sameAsRecord?'recorded':'failed';}
+ writeFileSync(join(out,'summary.json'),safeBytes(JSON.stringify(summary,null,1)+'\n'),{flag:'wx',mode:0o600});
+ const files=Object.fromEntries(evidenceInventory(dirname(out),basename(out)).map(f=>[f.file.slice(basename(out).length+1),f.sha256]));
+ writeFileSync(join(out,'checksums.json'),JSON.stringify({algorithm:'sha256',files},null,1)+'\n',{flag:'wx',mode:0o600});
+ if(mode==='execute'){const back=await readA0Supplement(out,qBytes,sentinelsBytes,{iface});
+  console.log(JSON.stringify({mode,out,accepted:false,cases:back,measured:summary.cases.CLD10.measured,failure:summary.failure??null}));
+  must(!back.CLD10.length&&!back.CLD11.length,'G_CLOUD5_NOT_TESTED');}
+ else{console.log(JSON.stringify({mode,out,accepted:false,status:summary.status,failure:summary.failure??null,cld10:summary.cld10,sameAsRecord:summary.sameAsRecord}));must(summary.status==='recorded','REFERENCE_FAILED');}
+}
+if(import.meta.main)main().catch(e=>{console.error(failure(e));process.exitCode=1;});

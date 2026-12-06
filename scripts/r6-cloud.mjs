@@ -46,7 +46,15 @@ export async function checkCld07Evidence(e,{source,imageId},host){
 }
 /** The complete runner output: checksums against an independent inventory, tuple, run identity, image, every step's exit, the container test's own result, then checkCld07Evidence. */
 export async function readR6Native(dir,expectedSource,host=hostVenueCompile){
- const check=(ok,c)=>{if(!ok)throw Error('CLD07_NATIVE_'+c);},read=p=>boundedEvidenceRead(dir,p),sums=read('SHA256SUMS'),listed=new Map();
+ const {read,sums,source,url,image}=readNativeProvenance(dir,expectedSource);
+ const e=JSON.parse(read('container/cld07.json')),issues=await checkCld07Evidence(e,{source,imageId:image.Id},host);
+ return {platform:'linux/amd64',sourceCommit:source,imageId:image.Id,workflowRun:url,result:{sha256:sha(sums)},issues,
+  cld07:{imageBundleDigest:e.bundle?.bundleDigest,clearanceDigest:e.report?.clearance?.digest,reportDigest:e.report?.digest},cld09:{inventory:e.inventory,ifc:e.ifc}};
+}
+/** Where the image came from (shared with A0's G-CLOUD5, scripts/a0-cloud.mjs): the r6-cld-native.yml artifact complete against its SHA256SUMS, built at `expectedSource` on a native x86-64
+ * runner, every step exit 0 and the container test passed. Throws `<prefix>…`. */
+export function readNativeProvenance(dir,expectedSource,prefix='CLD07_NATIVE_'){
+ const check=(ok,c)=>{if(!ok)throw Error(prefix+c);},read=p=>boundedEvidenceRead(dir,p),sums=read('SHA256SUMS'),listed=new Map();
  for(const line of sums.toString().trimEnd().split('\n')){const m=/^([a-f0-9]{64}) {2}\.\/(.+)$/.exec(line);check(m&&!listed.has(m[2]),'CHECKSUM_TABLE');listed.set(m[2],m[1]);}
  const inventory=evidenceInventory(dirname(dir),basename(dir)).map(f=>({...f,file:f.file.slice(basename(dir).length+1)})).filter(f=>f.file!=='SHA256SUMS');
  const required=['run.txt','host.txt','image.json','qualification-exit.txt','container/cld07.json','container/test.json',...STEPS.flatMap(k=>[k+'.log',k+'-exit.txt'])];
@@ -61,9 +69,7 @@ export async function readR6Native(dir,expectedSource,host=hostVenueCompile){
  const vt=JSON.parse(read('container/test.json')),cases=vt.testResults?.flatMap(r=>r.assertionResults??[])??[];
  check(vt.success===true&&vt.numFailedTests===0&&vt.numPendingTests===0&&vt.numPassedTests===1&&cases.length===1&&cases[0].status==='passed'&&
   vt.testResults.length===1&&vt.testResults[0].name.endsWith('/tests/integration/r6-container.test.ts'),'CONTAINER_TEST');
- const e=JSON.parse(read('container/cld07.json')),issues=await checkCld07Evidence(e,{source,imageId:image.Id},host);
- return {platform:'linux/amd64',sourceCommit:source,imageId:image.Id,workflowRun:url,result:{sha256:sha(sums)},issues,
-  cld07:{imageBundleDigest:e.bundle?.bundleDigest,clearanceDigest:e.report?.clearance?.digest,reportDigest:e.report?.digest},cld09:{inventory:e.inventory,ifc:e.ifc}};
+ return {read,sums,source,url,image};
 }
 /** The R6 record this supplement may bind to: r6, nothing accepted, the three cloud cases still not_run with their reasons. */
 export function checkR6Candidate(q){
