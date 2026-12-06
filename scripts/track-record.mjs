@@ -98,7 +98,7 @@ export async function recordTrack(args,listing=loadListing()){
  const env={...process.env,LAB_V2_CLEAN_EXPORT:'1',PYTHONDONTWRITEBYTECODE:'1',PYTEST_ADDOPTS:'-p no:cacheprovider',NO_COLOR:'1',LAB_A0_JOINT_REPORT:join(out,ARTIFACTS_A0.jointReport)};delete env.FORCE_COLOR;
  const suites=await runA0Suites(list,{out,root,lab,env,signal:abort.signal});
  // stage a1: the oracle, one real MJ-ARM-PP01 run and the feasibility report compared with it, read back into the A1 cases and gates (G-JOINT1 and the sentinels stay as for every stage)
- const a1=o.stage==='a1'?a1Record({suites,commands:produceA1Artifacts(out,{root,env}),evidence:await collectA1Evidence(out,{root})}):{};
+ const a1=o.stage==='a1'?a1Record({suites,commands:produceA1Artifacts(out,{root,env}),evidence:await collectA1Evidence(out,{root,sourceCommit:before.sourceCommit})}):{};
  const after=identity(),identityStable=JSON.stringify(before)===JSON.stringify(after)&&labIdentity(root,lab).commit===labCommit&&!labIdentity(root,lab).dirty;
  let current=null;try{current=collectSentinels(out,{...listing,sentinels:compared});await writeFile(join(out,'sentinels.json'),JSON.stringify(current)+'\n',{flag:'wx'});}catch(e){console.error(e.message);}
  const m={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:o.track,stage:o.stage,accepted:false,acceptedBy:null,acceptedAt:null,identity:{before,after,identityStable},

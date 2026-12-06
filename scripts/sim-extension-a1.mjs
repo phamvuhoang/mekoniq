@@ -17,7 +17,7 @@ export const SUITES_A1=[
  V('kin-unit',['tests/unit/arm-statics.test.ts','tests/unit/arm-analysis-tool.test.ts','tests/unit/arm-oracle-input.test.ts','tests/unit/lab-arm-verify.test.ts']),
  V('kin-oracle',['tests/integration/arm-oracle.test.ts']),
  {id:'kin-py',repo:'source',kind:'pytest',python:'.venv-armkin/bin/python',cwd:'robotics/arm-analysis',files:['tests']},
- V('fea-unit',['tests/unit/arm-cell-layout.test.ts','tests/unit/arm-cell-feasibility.test.ts','tests/unit/arm-cell-report.test.ts','tests/unit/lab-arm-cli.test.ts']),
+ V('fea-unit',['tests/unit/arm-cell-layout.test.ts','tests/unit/arm-cell-feasibility.test.ts','tests/unit/arm-cell-continuity.test.ts','tests/unit/arm-cell-report.test.ts','tests/unit/lab-arm-cli.test.ts']),
  V('fea-gateway',['tests/integration/arm-cell-gateway.test.ts']),
  V('web-unit-a1',['tests/unit/arm-cell-model.test.ts','tests/unit/arm-cell-report-view.test.ts','tests/unit/samples.test.ts'],'lab'),
  E('e2e-arm-cell-journey','mujoco-arm-cell-journey.spec.ts','mujoco'),
@@ -79,32 +79,50 @@ const files=dir=>readdirSync(dir,{recursive:true}).filter(p=>statSync(join(dir,p
 const disposition=issues=>{const missing=issues.filter(x=>/_MISSING(:|$)/.test(x));const use=missing.length?missing:issues;return {status:!use.length?'tested':missing.length?'not_run':'failed',issues:use};};
 /** Every A1 artifact read back from the files alone: per-case dispositions of KIN01, KIN02, FEA03, FEA04 and the evidence a record must declare exactly (stations with their reasons,
  * segments with pair and clearance, the comparison, the run). The oracle and the report are re-verified by lab-arm.mjs against this tree. */
-export async function collectA1Evidence(dir,{root}){
- const node=args=>spawnSync(process.execPath,args,{cwd:root,encoding:'utf8',timeout:300_000,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}});
- const codes=r=>{if(r.status===2){try{return ['BLOCKED:'+JSON.parse(r.stdout.trim().split('\n').at(-1)).code];}catch{return ['CRASHED'];}}return [...new Set(r.stdout.split('\n').map(l=>/^[A-Z][A-Z0-9_]*/.exec(l)?.[0]).filter(Boolean))];};
+/** The issues of a check process (spawnSync result) under one prefix: none only for exit 0. A timeout, a signal, a failed spawn and an exit with no code of its own each have one. */
+export function spawnIssues(r,prefix){
+ if(r.error?.code==='ETIMEDOUT')return [prefix+'_TIMEOUT'];if(r.signal)return [`${prefix}_SIGNAL:${r.signal}`];if(r.error)return [`${prefix}_SPAWN_FAILED:${r.error.code??r.error.name}`];
+ if(r.status===0)return [];const out=r.stdout??'';
+ if(r.status===2){try{return [`${prefix}_BLOCKED:`+JSON.parse(out.trim().split('\n').at(-1)).code];}catch{return [prefix+'_CRASHED'];}}
+ const codes=[...new Set(out.split('\n').map(l=>/^[A-Z][A-Z0-9_]*/.exec(l)?.[0]).filter(Boolean))];return codes.length?codes.map(c=>`${prefix}_${c}`):[`${prefix}_EXIT:${r.status}`];
+}
+/** sourceCommit: the record's (identity.before.sourceCommit); the run must be of that clean commit. */
+export async function collectA1Evidence(dir,{root,sourceCommit,timeoutMs=300_000}){
+ const node=args=>spawnSync(process.execPath,args,{cwd:root,encoding:'utf8',timeout:timeoutMs,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}});
  // the oracle: its output, re-verified (schema, every row within the spec's tolerance, nothing stale against this tree)
  const oDir=join(dir,ARTIFACTS_A1.oracle),oracle=[];
- if(!existsSync(join(oDir,'kinematic-oracle-v1.json')))oracle.push('A1_ORACLE_MISSING');else{const r=node(['scripts/lab-arm.mjs','verify','--oracle',oDir]);if(r.status!==0)oracle.push(...codes(r).map(c=>'A1_ORACLE_'+c));}
+ if(!existsSync(join(oDir,'kinematic-oracle-v1.json')))oracle.push('A1_ORACLE_MISSING');else oracle.push(...spawnIssues(node(['scripts/lab-arm.mjs','verify','--oracle',oDir]),'A1_ORACLE'));
  // the run: every file its manifest's, none unlisted, MJ-ARM-PP01 seed 7
  const rDir=join(dir,ARTIFACTS_A1.run),man=parse(bytes(join(rDir,'manifest.json'))),runReport=bytes(join(rDir,'arm-task-report.json')),run=[];let runEvidence=null;
  if(!man||!runReport)run.push('A1_RUN_MISSING');else{
   const listed=new Map((man.files??[]).map(f=>[f.path,f.sha256]));
   if(files(rDir).filter(p=>p!=='manifest.json').some(p=>listed.get(p)!==sha(readFileSync(join(rDir,p))))||[...listed.keys()].some(p=>!existsSync(join(rDir,p))))run.push('A1_RUN_MANIFEST_MISMATCH');
-  const r=parse(runReport);if(man.scenarioId!=='MJ-ARM-PP01'||man.seed!==7||r?.scenario?.id!=='MJ-ARM-PP01')run.push('A1_RUN_NOT_MJ_ARM_PP01_SEED_7');
-  runEvidence={runId:r?.runId??null,scenarioId:man.scenarioId??null,seed:man.seed??null,cycleTicks:(r?.cycles??[]).map(c=>c.ticks),jobs:(r?.jobs??[]).map(j=>j.status),reportSha256:sha(runReport)};}
+  // bound to the record: the run of its clean source commit; the two manifests (the directory's, the run report's) and the arm task report name one run of MJ-ARM-PP01 seed 7
+  // on the MuJoCo arm, completed
+  const r=parse(runReport),rr=parse(bytes(join(rDir,'run-report.json'))),rm=rr?.manifest;
+  if(!rr)run.push('A1_RUN_REPORT_MISSING');else{
+   if(/-dirty$/.test(man.sourceCommit??''))run.push('A1_RUN_SOURCE_DIRTY');else if(!/^[0-9a-f]{40}$/.test(sourceCommit??'')||man.sourceCommit!==sourceCommit)run.push('A1_RUN_SOURCE_NOT_THE_RECORD');
+   if(rm?.sourceCommit!==man.sourceCommit||rm?.runId!==r?.runId)run.push('A1_RUN_MANIFESTS_DISAGREE');
+   if(!isDeepStrictEqual(rr.armTask,r))run.push('A1_RUN_REPORT_NOT_THE_ARM_TASK');
+   if(!(rm?.backends?.length>0)||rm.backends.some(b=>b.id!=='mujoco_arm'))run.push('A1_RUN_BACKEND_NOT_MUJOCO');
+   if(rr.outcome?.status!=='completed'||(r?.jobs??[]).some(j=>j.status!=='completed'))run.push('A1_RUN_NOT_COMPLETED');}
+  if(man.scenarioId!=='MJ-ARM-PP01'||man.seed!==7||r?.scenario?.id!=='MJ-ARM-PP01'||r?.seed!==7||rm&&(rm.scenario?.id!=='MJ-ARM-PP01'||rm.seed!==7))run.push('A1_RUN_NOT_MJ_ARM_PP01_SEED_7');
+  runEvidence={runId:r?.runId??null,sourceCommit:man.sourceCommit??null,scenarioId:man.scenarioId??null,seed:man.seed??null,backends:rm?.backends?.map(b=>b.id)??null,outcome:rr?.outcome?.status??null,
+   cycleTicks:(r?.cycles??[]).map(c=>c.ticks),jobs:(r?.jobs??[]).map(j=>j.status),reportSha256:sha(runReport)};}
  // the report: regenerated byte for byte from its inputs, the inputs the committed fixture's, compared with this run
- const fDir=join(dir,ARTIFACTS_A1.feasibility),report=parse(bytes(join(fDir,'report.json'))),fea=[];
- if(!report)fea.push('A1_REPORT_MISSING');else{
-  const r=node(['scripts/lab-arm.mjs','verify','--report',fDir]);if(r.status===1)fea.push('A1_REPORT_REGENERATION_MISMATCH');else if(r.status!==0)fea.push(...codes(r).map(c=>'A1_REPORT_'+c));
+ // integrity: the report verified and regenerated, of the committed fixture (FEA04 and FEA03); the verdicts and the comparison: FEA03 only
+ const fDir=join(dir,ARTIFACTS_A1.feasibility),report=parse(bytes(join(fDir,'report.json'))),sound=[],fea=[];
+ if(!report)sound.push('A1_REPORT_MISSING');else{
+  const r=node(['scripts/lab-arm.mjs','verify','--report',fDir]);sound.push(...r.status===1&&!r.error&&!r.signal?['A1_REPORT_REGENERATION_MISMATCH']:spawnIssues(r,'A1_REPORT'));
   for(const [p,code] of [['layout.json','A1_LAYOUT_NOT_THE_FIXTURE'],['arm-feasibility-policy-v1.json','A1_POLICY_NOT_THE_FIXTURE']]){
-   const mine=parse(bytes(join(fDir,'inputs',p==='layout.json'?'layout.json':'policy.json'))),fixture=parse(bytes(join(root,A1_FIXTURE,p)));if(!mine||mine.digest!==fixture?.digest)fea.push(code);}
+   const mine=parse(bytes(join(fDir,'inputs',p==='layout.json'?'layout.json':'policy.json'))),fixture=parse(bytes(join(root,A1_FIXTURE,p)));if(!mine||mine.digest!==fixture?.digest)sound.push(code);}
   const sim=bytes(join(fDir,'inputs/simulated-report.json'));if(runReport&&(!sim||!sim.equals(runReport)))fea.push('A1_SIMULATED_REPORT_NOT_THE_RUN');
   const c=report.comparison;if(!c)fea.push('A1_COMPARISON_MISSING');else if(c.threshold?.value==null)fea.push('A1_COMPARISON_THRESHOLD_UNSET');else if(c.within!==true)fea.push('A1_CYCLE_OUTSIDE_THRESHOLD');
   if(report.cycle?.complete!==true)fea.push('A1_CYCLE_INCOMPLETE');
   for(const s of report.stations??[])if(s.verdict!=='reachable')fea.push(`A1_STATION_NOT_REACHABLE:${s.stationId}:${s.verdict}`);}
- const handoff=report?.stations?.find(s=>s.stationId==='handoff'),corners=!report?['A1_REPORT_MISSING']:!handoff||handoff.corners.tested!==8||handoff.corners.reached!==8?[`A1_HANDOFF_CORNERS:${handoff?.corners.reached??0}/${handoff?.corners.tested??0}`]:[];
+ const handoff=report?.stations?.find(s=>s.stationId==='handoff'),corners=!report?[]:!handoff||handoff.corners.tested!==8||handoff.corners.reached!==8?[`A1_HANDOFF_CORNERS:${handoff?.corners.reached??0}/${handoff?.corners.tested??0}`]:[];
  const c=report?.comparison;
- return {artifactDispositions:{KIN01:disposition(oracle),KIN02:disposition(oracle),FEA03:disposition([...run,...fea]),FEA04:disposition(corners)},
+ return {artifactDispositions:{KIN01:disposition(oracle),KIN02:disposition(oracle),FEA03:disposition([...run,...sound,...fea]),FEA04:disposition([...sound,...corners])},
   evidence:{oracle:oracle.length?oracle:'pass',run:runEvidence,reportDigest:report?.digest??null,
    stations:report?.stations?.map(s=>({stationId:s.stationId,verdict:s.verdict,reasons:s.reasons,corners:s.corners}))??null,
    segments:report?.segments?.map(s=>({from:s.from,to:s.to,sweep:s.sweep,pair:s.pair,minClearanceM:s.minClearanceM}))??null,
@@ -122,7 +140,7 @@ export async function checkA1Record(dir,m,{root}){
  const r=[],a=m.a1??{},suites=Array.isArray(m.suites)?m.suites:[];
  for(const s of SUITES_A1)if(!suites.some(x=>x.id===s.id))r.push('SUITE_MISSING:'+s.id);
  for(const id of Object.keys(A1_EXITS)){const c=(a.commands??[]).find(x=>x.id===id);if(!c||!A1_EXITS[id].includes(c.exitCode))r.push('A1_COMMAND_FAILED:'+id);}
- const e=await collectA1Evidence(dir,{root});
+ const e=await collectA1Evidence(dir,{root,sourceCommit:m.identity?.before?.sourceCommit});
  for(const k of new Set([...Object.keys(e.evidence),...Object.keys(a.evidence??{})]))if(!isDeepStrictEqual(e.evidence[k],a.evidence?.[k]))r.push('A1_EVIDENCE_MISMATCH:'+k);
  for(const id of ARTIFACT_CASES_A1)if(!isDeepStrictEqual(e.artifactDispositions[id],a.artifactDispositions?.[id]))r.push('ARTIFACT_DISPOSITION_MISMATCH:'+id);
  const q=qualifyA1({suites,lab:true,artifactDispositions:e.artifactDispositions});
