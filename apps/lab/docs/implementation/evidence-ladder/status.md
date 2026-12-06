@@ -67,6 +67,8 @@ Mỗi mục có test đỏ trước. Các chỗ đổi so với quy tắc của 
 | Câu tổng kết | Bậc 7 có sidecar hợp lệ nhưng còn khoảng hở bên dưới vẫn in "Chưa có người chấp nhận." | In rằng có sidecar hợp lệ (người, lúc) nhưng còn khoảng hở bên dưới nên không tính; mức khẳng định giữ nguyên | `ladder-view.test.ts` |
 | Câu Nhật | Mức 0: 下から合格した段はまだありません。 Mức 4: シミュレーションで動力学シミュレーション済み(…)。 | Mức 0: 1段目から連続して合格した段はまだありません。 Mức 4: 動力学シミュレーション済み（…）。 Mức 5: シミュレーション上でコントローラーが作業を完了（…）。 Ngoặc nhãn dùng ngoặc toàn khổ | `ladder-view.test.ts` |
 
+Chốt câu chữ (lệnh của người dùng, 06/12/2026): câu tổng kết mức 4 là "Đã mô phỏng động lực học" / "Simulated with dynamics" (giữ nhãn trong ngoặc khi có, câu mức 5 và bản Nhật giữ nguyên); lý do `STOP_NOT_MATCHED` là "Chưa xác nhận được báo cáo dừng thuộc drive đang hiển thị." / 「停止レポートが表示中の駆動のものか確認できていません。」 / "Not confirmed that the stop report belongs to the drive shown.", đúng cả khi thiếu digest lẫn khi digest khác. Test: `ladder-view.test.ts`.
+
 Giới hạn còn lại: `StopReportV1` và mục `drive` của báo cáo run không ghi drive model digest, nên trong Lab hiện tại bậc 5 truyền động luôn là `not_run` `STOP_NOT_MATCHED` và mức khẳng định của truyền động dừng ở 4. Muốn bậc 5 đạt, runtime phải ghi drive model digest vào báo cáo dừng; đó là thay đổi ở source (schema và re-pin), ngoài phạm vi của nhánh này.
 
 ## v1 không làm

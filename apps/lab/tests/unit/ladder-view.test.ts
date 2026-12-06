@@ -73,3 +73,17 @@ test('pre-merge: Japanese summary at claim 0 and claim 4 reads naturally (no dou
  expect(ladderSummary(five)).toMatch(/^シミュレーション上でコントローラーが作業を完了（/);
  setLocale('vi');
 });
+test('final wording: claim 4 names the rung once, labels kept; STOP_NOT_MATCHED fits a missing and a different digest',async()=>{
+ const four=ladderOf('arm_task',[t(1),t(2),t(3),t(4,{labels:[{kind:'model',value:'assumed'},{kind:'link',value:'in_process'}]})]),bare=ladderOf('arm_task',[t(1),t(2),t(3),t(4)]);
+ setLocale('vi');expect(ladderSummary(four)).toMatch(/^Đã mô phỏng động lực học \(model giả định, in_process\)\. /);expect(ladderSummary(bare)).toMatch(/^Đã mô phỏng động lực học\. /);
+ expect(ladderSummary(five)).toMatch(/^Controller đã làm xong việc trong mô phỏng \(/);
+ setLocale('en');expect(ladderSummary(four)).toMatch(/^Simulated with dynamics \(model assumed, in_process\)\. /);expect(ladderSummary(bare)).toMatch(/^Simulated with dynamics\. /);
+ expect(ladderSummary(five)).toMatch(/^Controller completed the task in simulation \(/);
+ setLocale('ja');expect(ladderSummary(four)).toMatch(/^動力学シミュレーション済み（モデル /);
+ const strip=(lang:'vi'|'ja'|'en')=>{setLocale(lang);return ladderStripHtml(ladderOf('drive',[{rung:2,status:'not_applicable'},{rung:5,status:'not_run',reason:'STOP_NOT_MATCHED'}]),{testid:'d'});};
+ expect(strip('vi')).toContain('Chưa xác nhận được báo cáo dừng thuộc drive đang hiển thị.');
+ expect(strip('en')).toContain('Not confirmed that the stop report belongs to the drive shown.');
+ expect(strip('ja')).toContain('停止レポートが表示中の駆動のものか確認できていません。');
+ for(const l of ['vi','ja','en'] as const)expect(strip(l)).not.toMatch(/không ghi|names no|記録がなく/);
+ setLocale('vi');
+});

@@ -40,7 +40,7 @@ const REASON=():Record<ReasonCode,string>=>({
  STOP_NOT_FIRED:tr('Có hàm dừng không kích hoạt','作動しなかった停止機能があります','A stop function did not fire'),
  STOP_INVARIANT_VIOLATED:tr('Có bất biến dừng bị vi phạm','違反した停止の不変条件があります','A stop invariant was violated'),
  STOP_NOT_EVIDENCED:tr('Có bất biến dừng chưa có bằng chứng','証拠のない停止の不変条件があります','A stop invariant has no evidence'),
- STOP_NOT_MATCHED:tr('Báo cáo dừng không ghi drive model nên chưa đối chiếu được với drive đang hiển thị','停止レポートに駆動モデルの記録がなく、表示中の駆動と照合できません','The stop report names no drive model, so it cannot be matched to the drive shown'),
+ STOP_NOT_MATCHED:tr('Chưa xác nhận được báo cáo dừng thuộc drive đang hiển thị.','停止レポートが表示中の駆動のものか確認できていません。','Not confirmed that the stop report belongs to the drive shown.'),
  NOT_HARDWARE_LINK:tr('Mức kết nối không phải hardware','接続レベルがhardwareではありません','The link level is not hardware'),
  NOT_MEASURED:tr('Nguồn số đo không phải measured','測定値の出所がmeasuredではありません','The numbers are not measured'),
  NO_SIDECAR:tr('Không có sidecar chấp nhận','承認サイドカーがありません','No acceptance sidecar'),
@@ -72,7 +72,8 @@ export function ladderSummary(l:Ladder):string{
  const fact=(k:FactKey)=>r7.facts.find(f=>f.k===k)?.v??'';
  if(l.claim===0)out.push(tr('Chưa có bậc nào đạt từ dưới lên.','1段目から連続して合格した段はまだありません。','No rung is tested from the bottom up.'));
  else if(l.claim<=3)out.push(tr(`${rungName(l.claim)}.`,`${rungName(l.claim)}。`,`${rungName(l.claim)}.`));
- else if(l.claim<=5)out.push(tr(`${rungName(l.claim)} trong mô phỏng${L}.`,l.claim===4?`${rungName(4)}${jL}。`:`シミュレーション上で${rungName(5)}${jL}。`,`${rungName(l.claim)} in simulation${L}.`));
+ else if(l.claim===4)out.push(tr(`${rungName(4)}${L}.`,`${rungName(4)}${jL}。`,`${rungName(4)}${L}.`));
+ else if(l.claim===5)out.push(tr(`${rungName(5)} trong mô phỏng${L}.`,`シミュレーション上で${rungName(5)}${jL}。`,`${rungName(5)} in simulation${L}.`));
  else if(l.claim===6)out.push(tr(`Đã đo trên thiết bị${L}.`,`実機で測定済み${jL}。`,`Measured on the device${L}.`));
  else out.push(tr(`Đã có người chấp nhận: ${fact('acceptedBy')}, ${fact('acceptedAt')}.`,`人が承認済み:${fact('acceptedBy')}、${fact('acceptedAt')}。`,`Accepted by a person: ${fact('acceptedBy')}, ${fact('acceptedAt')}.`));
  if(l.claim<6)out.push(r6.status==='blocked_external'?tr('Đo trên thiết bị đang bị chặn bởi bên ngoài.','実機での測定は外部要因で保留中です。','Measurement on the device is blocked externally.')
