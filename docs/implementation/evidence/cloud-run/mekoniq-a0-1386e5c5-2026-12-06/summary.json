@@ -1,0 +1,35 @@
+{
+ "schema": "mekoniq-a0-cloud/1",
+ "accepted": false,
+ "qualification": {
+  "sha256": "df1121389f18348ec79bf839f1ae9b628b829f4611373d0bdc88e2c8cfa322a9",
+  "candidateId": "a0-candidate-01"
+ },
+ "sourceCommit": "1386e5c56b790114a283349c434561799d23eef6",
+ "labCommit": "a3dc57cb5373d86bbe3d2298275baba6150ebd05",
+ "toolCommit": "fcb16dbf06d59326fc654d86a2f6e65055aaaa89",
+ "endpoint": "https://mekoniq-lab-runtime-ojykcqdkja-as.a.run.app",
+ "origin": "https://lab.mekoniq.app",
+ "native": {
+  "imageId": "sha256:77168061827edf69cb9773cfffd349a8d9c4947433e0c33a9edf249b6159d8f7",
+  "workflowRun": "https://github.com/phamvuhoang/mekoniq/actions/runs/47619569568/attempts/1",
+  "resultSha256": "46f15e3096b80a96ba095ba8648ac28354561c92d7c15b9bec4791851db7dea4"
+ },
+ "cases": {
+  "CLD10": {
+   "issues": [],
+   "measured": {
+    "endTick": 1319,
+    "macEndTick": 1319,
+    "relativeTolerance": 0.02,
+    "endTickDeltaRatio": 0,
+    "jobsCompleted": 4,
+    "maxPlaceOffsetM": 0.007891595826517819,
+    "placeToleranceM": 0.04228172675626649
+   }
+  },
+  "CLD11": {
+   "issues": []
+  }
+ }
+}

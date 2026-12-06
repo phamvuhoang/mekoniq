@@ -1,0 +1,139 @@
+{
+ "sourceCommit": "1386e5c56b790114a283349c434561799d23eef6",
+ "schemaHash": "30e144b093a1f118ac28bb45b7bfaf0a39570662aa55e64e23c7a162fbd5e0b8",
+ "protocolMajor": 2,
+ "allowOrigin": "https://lab.mekoniq.app",
+ "features": {
+  "bearer": true
+ },
+ "deployment": {
+  "bind": "public"
+ },
+ "scenarioIds": [
+  "FD01",
+  "FD07",
+  "FD02",
+  "FD03",
+  "FD04",
+  "FD04-blocked",
+  "FD04-reopen",
+  "FD05-payload",
+  "FD05-battery",
+  "FD05-capability",
+  "FD05-binding",
+  "BV01",
+  "FD02-cups",
+  "CAMPAIGN-FD02-FD07-BV01-BV03",
+  "IR-FD01",
+  "IR-FD03",
+  "IR-FD04",
+  "IR-FD04-blocked",
+  "IR-FD07",
+  "IR-VEN-FD01",
+  "IR-VEN01",
+  "IR-VEN02",
+  "MJ-FD01",
+  "WB-FD01",
+  "WB-FD07",
+  "WB-BV01",
+  "MJ-CELL-BV01",
+  "MJ-BV01",
+  "MJ-TRAY01",
+  "MJ-BENCH-WHEEL",
+  "MJ-BENCH-ARM",
+  "ARM-PP01",
+  "MJ-ARM-PP01"
+ ],
+ "backends": [
+  {
+   "id": "mock_amr",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "mock_coffee",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "mock_arm",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "gazebo_nav2",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "linuxcnc_sim",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "coffee_io_sim",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "moveit_gazebo_arm",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "engineering_coffee_process",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "valetudo_native",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "cell_native",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "irsim_2d",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "webots_3d",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "webots_arm",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "mujoco_arm",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "mujoco_3d",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  }
+ ]
+}

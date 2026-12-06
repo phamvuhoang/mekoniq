@@ -1,0 +1,15 @@
+source=1386e5c56b790114a283349c434561799d23eef6
+head=1386e5c56b790114a283349c434561799d23eef6
+runner=GitHub Actions 1000004742
+runner_arch=X64
+runner_image=ubuntu24 20261129.29.1
+event=push
+ref=refs/heads/r6/cld-native
+run=https://github.com/phamvuhoang/mekoniq/actions/runs/47619569568/attempts/1
+run_attempt=1
+Linux ip-10-0-139-182 7.0.0-1018-aws #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+docker_endpoint=unix:///var/run/docker.sock
+daemon=linux/amd64
+docker_server=28.0.4 docker_client=28.0.4
+v24.22.2
+10.32.1

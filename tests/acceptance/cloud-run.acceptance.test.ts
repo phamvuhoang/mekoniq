@@ -11,6 +11,10 @@ import {verifyR6Directory} from '../../scripts/r6-readback.mjs';
 // @ts-expect-error plain ESM script without types
 import {readR6Supplement} from '../../scripts/r6-cloud.mjs';
 // @ts-expect-error plain ESM script without types
+import {verifyA0Directory} from '../../scripts/a0-readback.mjs';
+// @ts-expect-error plain ESM script without types
+import {readA0Supplement} from '../../scripts/a0-cloud.mjs';
+// @ts-expect-error plain ESM script without types
 import {checkCld06Rescore,checkCloudRunEvidence,checkCloudRunR4Evidence,checkCloudRunR5Evidence} from '../../scripts/cloud-run-qualification.mjs';
 // @ts-expect-error plain ESM script without types
 import {checkQualification} from '../../scripts/sim-extension-qualification.mjs';
@@ -21,8 +25,13 @@ test('a Cloud Run supplement passes its own release and base qualification check
  expect(base,'LAB_SIMEXT_EVIDENCE_DIR must select its base qualification').toBeTruthy();
  const reader=(root:string)=>(path:string)=>{try{return boundedEvidenceRead(root,path);}catch{return null;}};
  const readBase=reader(base!),bytes=readBase('qualification.json');expect(bytes).toBeTruthy();
- const record=JSON.parse(bytes!.toString());expect(['r6','r5','r4','r2a']).toContain(record.release);
- if(record.release==='r6'){
+ const record=JSON.parse(bytes!.toString());expect(['a0','r6','r5','r4','r2a']).toContain(record.release);
+ if(record.release==='a0'){
+  // G-CLOUD5: the A0 record keeps CLD10/CLD11 not_run; the supplement binds its exact bytes and the Mac baseline in its sentinels.json, and both cases are recomputed from the artifacts.
+  // CLD11 tested with CLD10 failed is a recorded result, never a pass of the gate.
+  expect(await verifyA0Directory(base!)).toEqual([]);
+  expect(await readA0Supplement(cloud!,bytes,readBase('sentinels.json'))).toEqual({CLD10:[],CLD11:[]});
+ }else if(record.release==='r6'){
   // G-CLOUD4: the R6 record keeps CLD07–CLD09 not_run; CLD07/CLD09 from the native artifact, CLD08 only once cloud/ is recorded (LAB_R6_EXPECT_CLD08=1 requires it)
   expect(await verifyR6Directory(base!)).toEqual([]);
   const cases=await readR6Supplement(cloud!,bytes);

@@ -38,6 +38,10 @@ function metadata(v){
 function spec(v){return {serviceAccountName:v?.serviceAccountName,timeoutSeconds:v?.timeoutSeconds,containerConcurrency:v?.containerConcurrency,
  containers:v?.containers?.map(c=>({image:c.image,resources:{limits:{cpu:c.resources?.limits?.cpu,memory:c.resources?.limits?.memory}},env:c.env}))};}
 export function deploymentReadback(base,native){
+ const docs=readDeployment(base);checkDeployment(docs.deployment,docs.service,docs.revision,docs.promotion,native);return docs;
+}
+/** The gcloud/docker readback alone, without checkDeployment: A0 stores it even when it no longer matches, and its reader judges it. */
+export function readDeployment(base){
  const describe=(type,name)=>JSON.parse(external('gcloud',['run',type,'describe',name,'--project='+project,'--region='+region,'--format=json']));
  const svc=describe('services',service),ready=svc.status?.latestReadyRevisionName;
  must(typeof ready==='string'&&/^mekoniq-lab-runtime-[a-z0-9-]+$/.test(ready),'SERVICE_REVISION_INVALID');
@@ -49,9 +53,7 @@ export function deploymentReadback(base,native){
  const serviceDoc={metadata:metadata(svc.metadata),spec:{template:{metadata:metadata(svc.spec?.template?.metadata),spec:spec(svc.spec?.template?.spec)}},
   status:{url:svc.status.url,latestReadyRevisionName:ready,traffic:svc.status.traffic?.map(({revisionName,percent})=>({revisionName,percent})),conditions:conditions(svc.status)}};
  const revisionDoc={metadata:metadata(rev.metadata),spec:spec(rev.spec),status:{imageDigest:image,conditions:conditions(rev.status)}};
- const d={...base,revision:ready,image};
- checkDeployment(d,serviceDoc,revisionDoc,promotion,native);
- return {deployment:d,service:serviceDoc,revision:revisionDoc,promotion};
+ return {deployment:{...base,revision:ready,image},service:serviceDoc,revision:revisionDoc,promotion};
 }
 export async function readCandidate(dir,assess=assessR4Directory){
  const read=p=>boundedEvidenceRead(dir,p);
