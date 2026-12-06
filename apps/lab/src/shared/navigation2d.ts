@@ -1,4 +1,4 @@
-// Synced from source packages/contracts/generated/navigation2d.ts @ a972404f10f1a267647b990c3c93db7bfee83f12 (sha256 7672d74744c7d9e0600778f8d4ce40aeef7d577defc38eba32db879a2c401d69). Run node scripts/sync-engineering-contracts.mjs; do not edit.
+// Synced from source packages/contracts/generated/navigation2d.ts @ b8c842c13e3f9ecdd9402cdbe3fcd82962be409a (sha256 99238f74d1a6f604a2e31e7dc6f3927429f231b33147ebc092409b7d07599b6c). Run node scripts/sync-engineering-contracts.mjs; do not edit.
 /* Generated from the navigation/validation schemas. Run pnpm contracts:generate; do not edit. */
 import type { CalibrationResult, Digest, EngineeringId, Link, Joint, Pose, Scalar, SensorModel, SourceRef } from './engineering';
 /**
@@ -4401,6 +4401,14 @@ export interface ArmFeasibilityPolicyV1 {
     clearanceM: ArmFeasibilityThreshold;
     staticLoadFraction: ArmFeasibilityThreshold;
   };
+  /**
+   * The allowed difference between the predicted cycle and the mean cycle of a simulated run of scenarioId, as a fraction of the simulated cycle. Absent: the comparison is reported without a verdict.
+   */
+  comparison?: {
+    scenarioId: 'MJ-ARM-PP01';
+    chosenAfterData: true;
+    cycleFraction: ArmFeasibilityThreshold;
+  };
   digest: string;
 }
 /**
@@ -4517,7 +4525,10 @@ export interface ArmCellFeasibilityReportV1 {
   comparison: {
     scenarioId: 'MJ-ARM-PP01';
     runId: string;
-    reportSha256: FeaDigest;
+    /**
+     * sha256 of the RFC 8785 canonical JSON of the run's arm task report: the same for the route and the CLI, whatever the file's formatting
+     */
+    reportSha256: string;
     predictedCycleTicks: number;
     simulatedCycleTicks: number;
     differenceTicks: number;
