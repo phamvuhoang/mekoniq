@@ -65,4 +65,86 @@ Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong lis
 
 ## Phần cloud (G-CLOUD5)
 
-CLD10 cần một host x86-64 thật chạy `MJ-ARM-PP01` (seed 7) ở đúng source commit và so với kết quả Mac trong dung sai; CLD11 cần Cloud Run phục vụ kịch bản. Cả hai chỉ làm khi người dùng ra lệnh push nhánh và lệnh deploy, theo quy trình phát hành ở [r5-qualification.md](r5-qualification.md#cld06-quy-trình-phát-hành-hiện-hành) và [lab-runtime-cloud-run.md](lab-runtime-cloud-run.md). Push `main` deploy Lab với pin và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ; deploy Cloud Run trước, rồi mới push.
+Bằng chứng bổ sung nằm **cạnh** record `a0-candidate-01`, không bao giờ nằm trong nó. Nó gắn với SHA-256 `df1121389f18…` của `qualification.json`; record giữ nguyên CLD10/CLD11 `not_run`. Producer: [`scripts/record-a0-cloud.mjs`](../../scripts/record-a0-cloud.mjs). Reader và quy tắc: [`scripts/a0-cloud.mjs`](../../scripts/a0-cloud.mjs). Guard: `cloud-run`.
+
+### Quy tắc (người dùng chốt 06/12/2026, trước mọi phép đo x86-64)
+
+Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-only-v1`, được chấm thành hai case riêng.
+
+- **CLD10**:
+  - đủ 4 việc `completed`;
+  - mọi điều khoản `HANDOFF_CLAUSES` của cả hai lần bàn giao đều `pass`;
+  - 0 va chạm (`disallowedContacts`, `sweepHits`);
+  - từng lần đặt nằm trên `tray`, `insideMargin` và `offsetFromStationM ≤ giver.placeToleranceM` của giao diện bàn giao ở source commit của record (0,04228 m);
+  - |endTick − 1319| ≤ 2 % × 1319. Kết quả: 1293..1345 đạt, 1292 và 1346 trượt.
+  - Mốc 1319 là `arm.mujoco.endTick` trong `sentinels.json` của record (`darwin-arm64`), viết cứng trong `A0_BASE`. Candidate mới cần một hàng mới, chốt trước khi đo.
+- **CLD11**:
+  - revision đang nhận 100 % traffic chạy đúng image CI x86-64 của `1386e5c5` (digest registry, `Id` của image, nhãn revision);
+  - health trả đúng pin và schema (`1386e5c5`, `30e144b0…`), bind `public`, có `MJ-ARM-PP01` và `mujoco_arm`;
+  - readiness `canStart`;
+  - run `completed` ở đúng tick của lệnh bước cuối, rồi được archive.
+- **Hỏng chung:** deployment sai, binding hỏng, tuple sai, image khác nguồn, `toolCommit` chạm runtime, hoặc artifact thiếu/sai digest. Khi đó cả hai case hỏng. CLD11 đạt mà CLD10 trượt vẫn là kết quả được ghi; G-CLOUD5 khi đó chưa `tested`.
+- **`toolCommit`** (HEAD sạch của cây chạy producer):
+  - là hậu duệ của `1386e5c5`;
+  - không đổi `packages/`, `robotics/`, `deploy/`, `package.json`, lockfile, `.node-version`, `scripts/export-lab-runtime.mjs`;
+  - pin Lab giữ nguyên.
+
+  Vì vậy image và pin vẫn là `1386e5c5`, dù source commit tính theo đường dẫn của nhánh đã đổi.
+
+### Trình tự (mỗi bước có lệnh riêng của người dùng)
+
+1. **Push nhánh CI** (dựng image native): `git -C source push origin 1386e5c56b790114a283349c434561799d23eef6:refs/heads/r6/cld-native`.
+   - Fast-forward từ `75be1edb`. Workflow `r6-cld-native.yml` ở `1386e5c5` dựng image amd64, chạy test container R6, rồi lưu image theo ID.
+   - Tải hai artifact: `r6-cld-native-…` (provenance) và `r6-image-…` (`image.tar` + `handoff.json`).
+   - Push nhánh có thể tạo preview Vercel.
+   - **Dừng nếu** job đỏ, hoặc `node scripts/record-a0-cloud.mjs plan --native <artifact> …` báo `CLD10_NATIVE_*`.
+2. **Mốc Mac (tùy chọn, smoke producer):**
+   - Chạy runtime đã ghim trên loopback, khóa truyền qua `MEKONIQ_LAB_ACCESS_KEY`. Launcher bỏ khóa, nên gọi thẳng `apps/lab/.runtime/<artifactSha256>/runtime.mjs` với các cờ MuJoCo của `pnpm lab:mujoco`.
+   - Chạy `record-a0-cloud.mjs reference --candidate <A0 đã giải nén> --endpoint http://127.0.0.1:4176 --origin http://127.0.0.1:4175 --out <mới>`.
+   - Phải `recorded`: CLD10 không lỗi và endTick lệch ≤ 1 tick so với record (TQ-04).
+   - Bước này không thuộc bằng chứng bổ sung. Đo 06/12: tick 1319, lệch đặt 0,007890 m, khoảng 8 phút (phần lớn là `verifyA0Directory`).
+3. **Ghi đường lùi trước khi deploy:**
+   - revision đang nhận traffic và digest của nó (hiện `mekoniq-lab-runtime-00010-z2w`, `50d8b63d`);
+   - `vercel ls mekoniq --scope henry-projects` và `vercel ls mekoniq-lab --scope henry-projects`: deployment production hiện tại.
+   - `main` trên GitHub hiện ghim `50d8b63d`, khớp `00010-z2w`. Đó là **cặp Lab–runtime** đang chạy.
+4. **Deploy Cloud Run** theo [r5-qualification.md](r5-qualification.md#cld06-quy-trình-phát-hành-hiện-hành) bước 2–3:
+   - kiểm ba digest trong `handoff.json`;
+   - `docker load`, tag `${R}:a0-1386e5c`, push, ghi digest registry;
+   - `IMAGE=<registry>@sha256:… deploy/lab-runtime/cloud-run.sh` (dry-run), rồi `--execute`;
+   - giữ image vừa đẩy trong Docker cục bộ: producer đọc nó bằng `docker image inspect`.
+5. **Chuyển traffic** là một bước có tên riêng trong lệnh deploy:
+   - Kiểm `gcloud run services describe mekoniq-lab-runtime --region=asia-southeast1 --project=mekoniq --format='value(status.traffic)'`.
+   - Revision mới chưa nhận 100 % thì chạy `gcloud run services update-traffic mekoniq-lab-runtime --to-latest --region=asia-southeast1 --project=mekoniq`.
+   - Producer từ chối mọi trạng thái chia traffic (`SERVICE_TRAFFIC_OR_IDENTITY`).
+   - **Dừng và lùi ngay** (bước 8) nếu `GET /lab/v2/health` không trả `sourceCommit` `1386e5c5…` và `schemaHash` `30e144b0…`.
+6. **Ghi bằng chứng bổ sung:**
+
+   ```sh
+   MEKONIQ_LAB_ACCESS_KEY=… node scripts/record-a0-cloud.mjs execute --candidate <A0 đã giải nén> --native <artifact r6-cld-native> \
+     --endpoint https://mekoniq-lab-runtime-ojykcqdkja-as.a.run.app --origin https://lab.mekoniq.app --release-approved --out <mới, ngoài cây>
+   LAB_SIMEXT_EVIDENCE_DIR=<A0 đã giải nén> LAB_CLOUD_EVIDENCE_DIR=<bằng chứng bổ sung> pnpm test:acceptance -- cloud-run
+   ```
+
+   - Producer đọc deployment trước và sau run (`DEPLOYMENT_CHANGED`) và ghi cả khi CLD10 trượt.
+   - Exit 0 chỉ khi reader trả CLD10 và CLD11 đều rỗng.
+   - Commit bằng chứng vào `docs/implementation/evidence/cloud-run/mekoniq-a0-1386e5c5-<ngày>/`.
+7. **Điều kiện trước khi push `main`.** Thiếu một điều kiện thì không push:
+   - (a) health của revision đang nhận 100 % traffic trả đúng `1386e5c5` và `30e144b0…`;
+   - (b) reader cho CLD11 `[]`;
+   - (c) `record-a0-cloud.mjs` đã đọc deployment sau run và revision không đổi;
+   - (d) bằng chứng bổ sung đã commit;
+   - (e) có lệnh push `main` riêng.
+
+   CLD10 trượt không làm cặp Lab–runtime lệch. Tuy vậy G-CLOUD5 chưa `tested`; báo người dùng để người dùng quyết định có push hay không. Push `main` deploy cả `mekoniq` lẫn `mekoniq-lab`. Smoke sau push:
+   - Lab tại `lab.mekoniq.app` ghép nối được với Cloud Run, không có `RUNTIME_PIN_MISMATCH`;
+   - `www.mekoniq.app/health/ready` trả `{"ready":true}`.
+8. **Rollback cặp Lab–runtime.** Lab và runtime luôn lùi cùng nhau, không bao giờ chỉ một bên:
+   - **Trước khi push `main`:** chỉ Cloud Run đã đổi. Chạy `gcloud run services update-traffic mekoniq-lab-runtime --to-revisions=mekoniq-lab-runtime-00010-z2w=100 --region=asia-southeast1 --project=mekoniq`. Cặp trở lại `50d8b63d`/`50d8b63d`; không push.
+   - **Sau khi push `main`:**
+     - promote lại hai deployment Vercel đã ghi ở bước 3 (`vercel promote <dpl> --scope henry-projects` cho `mekoniq-lab` và `mekoniq`);
+     - **và** chạy lệnh traffic ở trên. Lab cũ ghim `50d8b63d` chỉ chạy với `00010-z2w`;
+     - kiểm lại health và `lab.mekoniq.app`;
+     - lần push sau phải ghim lại theo runtime đang phục vụ.
+   - Không xóa revision hay image mới; giữ chúng để điều tra.
+
+Không bước nào ở trên được ghi `accepted:true` hay sửa record gốc. Chấp nhận chỉ là sidecar do người viết.

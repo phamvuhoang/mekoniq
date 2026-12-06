@@ -254,7 +254,7 @@ Không điểm nào xảy ra.
 ## Còn lại cho người dùng
 
 1. **Soát record và ký** nếu chấp nhận (sidecar `acceptance.json` do người viết; chưa có).
-2. **Phát hành:** deploy Cloud Run theo lệnh của người dùng **trước**, rồi mới push `main` (push deploy Lab với pin `1386e5c5` và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ, `50d8b63d` theo lần kiểm ở Task 15). CLD10, CLD11 (G-CLOUD5) chỉ chạy được sau lệnh push nhánh và lệnh deploy. Commit bằng chứng này làm source commit theo đường dẫn đổi; pin và record vẫn ở `1386e5c5`.
+2. **Phát hành:** deploy Cloud Run theo lệnh của người dùng **trước**, rồi mới push `main` (push deploy Lab với pin `1386e5c5` và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ, `50d8b63d` theo lần kiểm ở Task 15). CLD10, CLD11 (G-CLOUD5) chỉ chạy được sau lệnh push nhánh và lệnh deploy. Tooling của G-CLOUD5 (producer `record-a0-cloud.mjs`, reader `a0-cloud.mjs`, guard `cloud-run` nhánh A0, quy tắc CLD10 chốt 06/12) và trình tự traffic, điều kiện trước push `main`, rollback cặp Lab–runtime: [`a0-qualification.md`](../../operations/a0-qualification.md#phần-cloud-g-cloud5). Smoke producer trên loopback với runtime đã ghim ngày 06/12: CLD10 không lỗi, tick 1319. Commit bằng chứng này làm source commit theo đường dẫn đổi; pin và record vẫn ở `1386e5c5`.
 3. Sót đã biết: câu `note` mà `record-sim-extension-a0.mjs --plan` in ra vẫn nhắc suite `ars-mujoco-grip` đã xóa. Nó không đi vào record; chưa sửa vì đó là thay đổi code.
 
 ## Ghi chú cho plan 02/03
