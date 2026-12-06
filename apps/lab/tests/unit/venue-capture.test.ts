@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {expect,test,vi} from 'vitest';
 vi.hoisted(()=>{(globalThis as Record<string,unknown>).localStorage={getItem:()=>'vi',setItem:()=>{}};(globalThis as Record<string,unknown>).document={documentElement:{lang:'vi'}};});
-import {addCoverageRect,addScanDoor,checkMarksDoc,classifyCaptureFile,marksReady,stampMarks,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc} from '../../src/venue/capture';
+import {addCoverageRect,addScanDoor,checkMarksDoc,classifyCaptureFile,marksReady,marksStale,stampMarks,venueSealed,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc} from '../../src/venue/capture';
 import {sealVenue,type P,type Venue} from '../../src/venue/model';
 import {canonicalJson,sha256Hex} from '../../src/twin/hash';
 import {captureReportHtml,isCaptureReport} from '../../src/venue/capture-view';
@@ -76,4 +76,18 @@ test('points made under survey rev 1 are not sealed under rev 2, nor under anoth
  const other=sealVenue({...structuredClone(design),name:`${design.name} (edited)`});expect(marksReady(s,other)).toEqual(['MARKS_STALE:basedOn']);
  const empty=sessionFrom({pairs:[],anchors:[]});stampMarks(empty,design);empty.survey=rev2();expect(marksReady(empty,design)).not.toContain('MARKS_STALE:survey');   // nothing marked yet: nothing stale
  stampMarks(empty,design);expect(empty.madeOn?.survey?.revision).toBe(2);
+});
+
+// fix-fcfa7fc3: stale points are locked, and a design is taken only when its content matches its digest (sealVenue).
+test('stale points are named by marksStale; nothing marked is never stale',()=>{
+ const marks=load('marks.json'),design=load('design.json') as Venue,s=sessionFrom({pairs:[],anchors:[]});
+ stampMarks(s,design);s.pairs=sessionFrom(marks).pairs;expect(marksStale(s,design)).toEqual([]);
+ s.survey=rev2();expect(marksStale(s,design)).toEqual(['MARKS_STALE:survey']);
+ expect(marksStale(s,sealVenue({...structuredClone(design),name:'x'}))).toEqual(['MARKS_STALE:survey','MARKS_STALE:basedOn']);
+ expect(marksStale(sessionFrom({pairs:[],anchors:[]}),design)).toEqual([]);
+});
+test('a design is sealed only when its recomputed digest matches',()=>{
+ for(const n of ['design.json','observed.json'])expect(venueSealed(load(n))).toBe(true);
+ const d=load('design.json');d.name+=' (edited)';expect(venueSealed(d)).toBe(false);expect(venueSealed(sealVenue(d))).toBe(true);
+ expect(venueSealed({...load('design.json'),digest:undefined})).toBe(false);
 });

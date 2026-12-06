@@ -27,9 +27,13 @@ export function stampMarks(m:MarkSession,design:Venue|null):void{
  const now={survey:ref(m.survey),design:ref(design)};
  m.madeOn=!hasPoints(m)||!m.madeOn?now:{survey:m.madeOn.survey??now.survey,design:m.madeOn.design??now.design};
 }
+/** Points made on another survey set or design than the ones open now. While this is not empty the points are locked: only reopening those inputs or clearing them helps. */
+export const marksStale=(m:MarkSession,design:Venue|null):string[]=>hasPoints(m)&&m.madeOn?[...m.madeOn.survey&&!same(m.madeOn.survey,ref(m.survey))?['MARKS_STALE:survey']:[],...m.madeOn.design&&!same(m.madeOn.design,ref(design))?['MARKS_STALE:basedOn']:[]]:[];
+/** The design's content matches its digest under the sealVenue convention; a design that does not is never a basedOn. */
+export const venueSealed=(v:Venue):boolean=>typeof v?.digest==='string'&&sealVenue(v).digest===v.digest;
 /** What still stops the export, by code; empty means the marks can be sealed. */
 export function marksReady(m:MarkSession,design:Venue|null):string[]{
- const stale=hasPoints(m)&&m.madeOn?[...m.madeOn.survey&&!same(m.madeOn.survey,ref(m.survey))?['MARKS_STALE:survey']:[],...m.madeOn.design&&!same(m.madeOn.design,ref(design))?['MARKS_STALE:basedOn']:[]]:[];
+ const stale=marksStale(m,design);
  if(!m.survey)return [...stale,'MARKS_SURVEY_REQUIRED',...design?.kind==='as_designed'?[]:['MARKS_DESIGN_REQUIRED']];
  const out:string[]=[...stale];
  for(const d of m.survey.distances){const p=m.pairs[d.id];if(!p||!done(p.a)||!done(p.b))out.push(`MARKS_PAIR_MISSING:${d.id}`);}
