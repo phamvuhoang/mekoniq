@@ -3,8 +3,9 @@
 //   CLD10  the x86-64 image's arm task result against the Mac (A0_BASE.macEndTick, the record's own sentinel): four jobs completed, every handoff clause pass, no collision, every place on the tray
 //          inside its margin and within giver.placeToleranceM of the handoff interface at the record's source commit, |endTick − 1319| ≤ 2 % of 1319 (1293..1345 pass, 1292 and 1346 fail)
 //   CLD11  the serving revision is the CI image of the record's source commit (deployment readback), health names the pin and schema, the arm-only set is ready, and the run really completed
-// Layout: native/ (the r6-cld-native.yml artifact at the source commit: image provenance), cloud/ (deployment, service, revision, promotion, health, readiness, actions, report),
-// summary.json (binding, toolCommit, the producer's verdicts), checksums.json. Every verdict is recomputed here from the artifacts; a summary that says otherwise is SUMMARY_VERDICT_MISMATCH.
+// Layout: native/ (the r6-cld-native.yml artifact at the source commit: image provenance), cloud/ (deployment, service, revision, promotion as read before the run, the same four under
+// cloud/after/ as read after it, health, readiness, actions, report, archive: the run's archive receipt), summary.json (binding, toolCommit, the producer's verdicts and, when the smoke
+// stopped, failedStep and failure), checksums.json. Whatever the producer collected before a failure is kept. Every verdict is recomputed here from the artifacts; a summary that says otherwise is SUMMARY_VERDICT_MISMATCH.
 // toolCommit (the producer's tree) must descend from the source commit, change nothing the runtime is built from, and carry the record's Lab pin unchanged.
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -106,7 +107,7 @@ export async function checkCld10(report,iface){
   endTickDeltaRatio:Number.isSafeInteger(tick)?(tick-A0_BASE.macEndTick)/A0_BASE.macEndTick:null,jobsCompleted:a.jobs.filter(j=>j.status==='completed').length,
   maxPlaceOffsetM:offsets.every(Number.isFinite)&&offsets.length?Math.max(...offsets):null,placeToleranceM:Number.isFinite(limit)?limit:null}};
 }
-/** Both verdicts from the cloud/ documents (a Map of path → bytes); the deployment and its binding fail both, the run's completion fails CLD11, the arm task rule fails CLD10. */
+/** Both verdicts from the cloud/ documents (a Map of path → bytes); the deployment, its binding and a deployment that changed during the run fail both, the run's completion fails CLD11, the arm task rule fails CLD10. */
 export async function scoreCloud(files,q,qBytes,imageId,iface){
  const j=k=>{const b=files.get('cloud/'+k+'.json');must(b,'ARTIFACT_MISSING:cloud/'+k+'.json');return JSON.parse(b);},pin=q.lab.pin;
  let origin,report;
@@ -114,10 +115,13 @@ export async function scoreCloud(files,q,qBytes,imageId,iface){
   must(d.schema==='mekoniq-cloud-run-deployment/2'&&d.accepted===false&&d.qualification?.sha256===sha(qBytes)&&d.qualification.candidateId===q.candidateId&&d.sourceCommit===pin.sourceCommit&&
    d.labCommit===q.lab.commit&&d.schemaHash===pin.schemaHash&&d.artifactSha256===pin.artifactSha256,'DEPLOYMENT_CANDIDATE_BINDING');
   checkDeployment(d,j('service'),j('revision'),j('promotion'),{imageId});
+  const a=Object.fromEntries(['deployment','service','revision','promotion'].map(k=>[k,j('after/'+k)]));checkDeployment(a.deployment,a.service,a.revision,a.promotion,{imageId});
+  must(same(a.deployment,d)&&same(a.service.status?.traffic,j('service').status?.traffic)&&a.revision.status?.imageDigest===j('revision').status?.imageDigest&&same(a.promotion,j('promotion')),'DEPLOYMENT_CHANGED');
   origin=d.origin;report=j('report');
  }catch(e){return {CLD10:{issues:[e.message],measured:null},CLD11:{issues:[e.message]}};}
  const cld11=[];
- try{checkArmHealth(j('health'),pin,origin,true);checkArmReadiness(j('readiness'));checkRunCompleted(report,j('actions'),pin);}catch(e){cld11.push(e.message);}
+ try{checkArmHealth(j('health'),pin,origin,true);checkArmReadiness(j('readiness'));checkRunCompleted(report,j('actions'),pin);
+  const ar=j('archive');must(ar.runId===report.manifest.runId&&ar.archived===true,'ARCHIVE_RECEIPT_INVALID');}catch(e){cld11.push(e.message);}
  return {CLD10:await checkCld10(report,iface),CLD11:{issues:cld11}};
 }
 /** Reads a whole supplement back. Per-case issues ([] = tested); never throws. `iface` and `tool` are seams for the tests (defaults: the interface at the record's commit, git). */
@@ -131,8 +135,6 @@ export async function readA0Supplement(dir,qBytes,sentinelsBytes,{iface=interfac
  const t=tool(root,s.toolCommit,q.lab.pin);if(t.length)return fail(t.join(';'));
  let native;try{const p=readNativeProvenance(join(dir,'native'),A0_BASE.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}catch(e){return fail(e.message);}
  if(!same(s.native,native))return fail('NATIVE_SUMMARY_MISMATCH');
- const v=await scoreCloud(files,q,qBytes,native.imageId,iface),producer=s.failure===undefined?[]:['PRODUCER_FAILURE:'+s.failure];
- let runId=null;try{runId=JSON.parse(files.get('cloud/report.json')).manifest.runId;}catch{/* scoreCloud names the missing report */}
- const cleanup=same(s.cleanup,[{runId,archived:true}])?[]:['SMOKE_CLEANUP_INCOMPLETE'];
- return {CLD10:[...producer,...v.CLD10.issues,...same(s.cases?.CLD10,v.CLD10)?[]:['SUMMARY_VERDICT_MISMATCH']],CLD11:[...producer,...v.CLD11.issues,...cleanup,...same(s.cases?.CLD11,v.CLD11)?[]:['SUMMARY_VERDICT_MISMATCH']]};
+ const v=await scoreCloud(files,q,qBytes,native.imageId,iface),producer=s.failure===undefined?[]:['PRODUCER_FAILURE:'+(s.failedStep?s.failedStep+':':'')+s.failure];
+ return {CLD10:[...producer,...v.CLD10.issues,...same(s.cases?.CLD10,v.CLD10)?[]:['SUMMARY_VERDICT_MISMATCH']],CLD11:[...producer,...v.CLD11.issues,...same(s.cases?.CLD11,v.CLD11)?[]:['SUMMARY_VERDICT_MISMATCH']]};
 }

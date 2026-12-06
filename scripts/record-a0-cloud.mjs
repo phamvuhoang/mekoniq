@@ -20,7 +20,7 @@ import {verifyA0Directory,interfaceAt} from './a0-readback.mjs';
 import {A0_BASE,CLD10,SUMMARY_SCHEMA,checkA0Candidate,checkMacBaseline,toolCommitIssues,projectHealth,projectReadiness,checkArmHealth,checkArmReadiness,checkRunCompleted,checkCld10,scoreCloud,readA0Supplement} from './a0-cloud.mjs';
 import {readNativeProvenance} from './r6-cloud.mjs';
 import {sha,must,project,region,service} from './r4-cloud-evidence.mjs';
-import {secrets,safeBytes,endpointCheck,deploymentReadback} from './record-r4-cloud.mjs';
+import {secrets,safeBytes,endpointCheck,deploymentReadback,readDeployment} from './record-r4-cloud.mjs';
 import {sourceCommit,sourceDirty,labDirty} from './repo-identity.mjs';
 
 const source=fileURLToPath(new URL('../',import.meta.url));
@@ -40,22 +40,24 @@ function toolIdentity(pin){
  const toolCommit=sourceCommit(source),issues=toolCommitIssues(source,toolCommit,pin);must(!issues.length,issues[0]);
  return toolCommit;
 }
-/** health → pairing → readiness → create → start → steps → report → archive. Returns the documents; the archive runs in `finally`, so a failure never leaves the run holding the MuJoCo slot. */
-async function smoke({endpoint,origin,pin,cloud,summary}){
+/** health → pairing → readiness → create → start → steps → report → archive, filling `docs` as it goes so a failure keeps what was collected; `summary.failedStep` names the step that
+ * threw. The archive runs again in `finally`, so a failure never leaves the run holding the MuJoCo slot; its receipt is docs.archive. */
+export async function smoke({endpoint,origin,pin,cloud,summary,docs}){
  const key=process.env.MEKONIQ_LAB_ACCESS_KEY;must(typeof key==='string'&&key.length>0,'ACCESS_KEY_REQUIRED');secrets.add(key);
  const {readArmCellFixture}=await tsImport(join(source,'packages/lab-runtime/src/v2/armtask/fixture.ts'),import.meta.url),cell=readArmCellFixture(join(source,'robotics/simulation-mujoco'));
- const docs={},context={scenarioId:CLD10.scenarioId,backendSetId:CLD10.backendSetId};let bearer,id=null,archived=false;
+ let step='health';const context={scenarioId:CLD10.scenarioId,backendSetId:CLD10.backendSetId};let bearer,id=null,archived=false;
  const api=async(path,body,status=200)=>{
   const r=await fetch(endpoint+'/lab/v2'+path,{method:body===undefined?'GET':'POST',redirect:'error',signal:AbortSignal.timeout(180000),
    headers:{Origin:origin,...body===undefined?{}:{'Content-Type':'application/json'},...bearer?{Authorization:'Bearer '+bearer}:{}},...body===undefined?{}:{body:JSON.stringify(body)}});
   must(r.status===status,'HTTP_'+r.status+'_'+path.split('?')[0].replace(/[0-9a-f-]{36}/g,'id'));return {value:await r.json(),allowOrigin:r.headers.get('access-control-allow-origin')};};
+ const archive=async()=>{const {value}=await api('/runs/'+id+'/archive',{});docs.archive={runId:value.runId,archived:value.archived};archived=value.runId===id&&value.archived===true;};
  try{
   const h=await api('/health');docs.health=projectHealth(h.value,h.allowOrigin);checkArmHealth(docs.health,pin,origin,cloud);
-  const paired=(await api('/sessions',{token:key},201)).value;
+  step='pairing';const paired=(await api('/sessions',{token:key},201)).value;
   must(typeof paired.sessionToken==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(paired.sessionToken),'SESSION_RECEIPT_INVALID');
   bearer=paired.sessionToken;secrets.add(bearer);if(typeof paired.csrfToken==='string')secrets.add(paired.csrfToken);
-  docs.readiness=projectReadiness((await api('/readiness',{...context,project:cell.project})).value);checkArmReadiness(docs.readiness);
-  const created=(await api('/runs',{...context,project:cell.project,scenarioRevision:CLD10.scenarioRevision,seed:CLD10.seed,mode:'simulation',access:'simulated',
+  step='readiness';docs.readiness=projectReadiness((await api('/readiness',{...context,project:cell.project})).value);checkArmReadiness(docs.readiness);
+  step='create';const created=(await api('/runs',{...context,project:cell.project,scenarioRevision:CLD10.scenarioRevision,seed:CLD10.seed,mode:'simulation',access:'simulated',
    runtimeIdentity:{sourceCommit:pin.sourceCommit,schemaHash:pin.schemaHash}},201)).value;
   id=created.run?.id;must(typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id),'CREATE_RUN_ID_INVALID');if(typeof created.reclaimToken==='string')secrets.add(created.reclaimToken);
   const actions={created:{runId:id,runRevision:created.run.runRevision,tick:created.tick,status:created.run.status},start:null,steps:[]};docs.actions=actions;
@@ -63,15 +65,13 @@ async function smoke({endpoint,origin,pin,cloud,summary}){
   const act=async(kind,payload)=>{const actionId=randomUUID(),startNs=process.hrtime.bigint().toString(),{value}=await api('/runs/'+id+'/actions',{actionId,expectedRevision:cur.runRevision,kind,payload});
    const row={actionId,kind,...payload,runId:value.run?.id,expectedRevision:cur.runRevision,runRevision:value.run?.runRevision,startTick:cur.tick,endTick:value.tick,status:value.run?.status,startNs,endNs:process.hrtime.bigint().toString()};
    if(kind==='start')actions.start=row;else actions.steps.push(row);cur={runRevision:row.runRevision,tick:row.endTick,status:row.status};};
-  await act('start',{});
-  while(cur.status==='running'){must(actions.steps.length<MAX_STEPS,'STEP_LIMIT');await act('step',{ticks:STEP});}
-  docs.report=(await api('/runs/'+id+'/report')).value;
+  step='start';await act('start',{});
+  step='step';while(cur.status==='running'){must(actions.steps.length<MAX_STEPS,'STEP_LIMIT');await act('step',{ticks:STEP});}
+  step='report';docs.report=(await api('/runs/'+id+'/report')).value;
   checkRunCompleted(docs.report,actions,pin);
-  const {value}=await api('/runs/'+id+'/archive',{});archived=value.runId===id&&value.archived===true;must(archived,'ARCHIVE_RECEIPT_INVALID');
- }finally{
-  if(id&&!archived)try{const {value}=await api('/runs/'+id+'/archive',{});archived=value.runId===id&&value.archived===true;}catch{/* recorded below */}
-  summary.cleanup=id?[{runId:id,archived}]:[];
- }
+  step='archive';await archive();must(archived,'ARCHIVE_RECEIPT_INVALID');
+ }catch(e){summary.failedStep=step;throw e;}
+ finally{if(id&&!archived)try{await archive();}catch{/* the receipt stays missing; the reader names it */}}
  return docs;
 }
 async function main(){
@@ -89,22 +89,23 @@ async function main(){
  must(v.out&&!existsSync(v.out),'FRESH_OUT_REQUIRED');const out=join(realpathSync(dirname(resolve(v.out))),basename(resolve(v.out)));must(out!==cand&&!out.startsWith(cand+'/'),'OUTPUT_IN_CANDIDATE');
  const base={accepted:false,project,region,service,url:v.endpoint,origin:v.origin,platform:'linux/amd64',sourceCommit:pin.sourceCommit,labCommit:q.lab.commit,schemaHash:pin.schemaHash,artifactSha256:pin.artifactSha256,
   qualification:{sha256:sha(qBytes),candidateId:q.candidateId}};
+ // before the run: must match, or nothing runs; after it: stored as read (cloud/after/), the reader judges it
  const metadata=mode==='execute'?deploymentReadback({schema:'mekoniq-cloud-run-deployment/2',...base},{imageId:native.imageId}):null;
  mkdirSync(out,{mode:0o700});
  const dir=mode==='execute'?join(out,'cloud'):out;mkdirSync(dir,{recursive:true,mode:0o700});
  const store=(k,doc)=>writeFileSync(join(dir,k+'.json'),safeBytes(JSON.stringify(doc,null,1)+'\n'),{flag:'wx',mode:0o600});
  const summary={schema:mode==='execute'?SUMMARY_SCHEMA:'mekoniq-a0-mac-reference/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:A0_BASE.sourceCommit,labCommit:A0_BASE.labCommit,
-  toolCommit,endpoint:v.endpoint,origin:v.origin,...native?{native}:{hostArch:process.arch},cleanup:[]};
- let docs={};
- try{docs=await smoke({endpoint:v.endpoint,origin:v.origin,pin,cloud:mode==='execute',summary});}catch(e){summary.failure=failure(e);}
+  toolCommit,endpoint:v.endpoint,origin:v.origin,...native?{native}:{hostArch:process.arch}};
+ const docs={};
+ try{await smoke({endpoint:v.endpoint,origin:v.origin,pin,cloud:mode==='execute',summary,docs});}catch(e){summary.failure=failure(e);}
  if(mode==='execute'){
-  try{const final=deploymentReadback(metadata.deployment,{imageId:native.imageId});must(final.deployment.revision===metadata.deployment.revision&&final.deployment.image===metadata.deployment.image,'DEPLOYMENT_CHANGED');}
-  catch(e){summary.failure??=failure(e);}
-  for(const [k,doc] of Object.entries(metadata))store(k,doc);
+  for(const [k,doc] of Object.entries(metadata))docs[k]=doc;
+  try{for(const [k,doc] of Object.entries(readDeployment(metadata.deployment)))docs['after/'+k]=doc;}catch(e){if(!summary.failure){summary.failedStep='deployment-after';summary.failure=failure(e);}}
   cpSync(resolve(v.native),join(out,'native'),{recursive:true});
  }
+ if(mode==='execute')mkdirSync(join(dir,'after'),{mode:0o700});
  for(const [k,doc] of Object.entries(docs))store(k,doc);
- if(mode==='execute'){const files=new Map(Object.keys({...metadata,...docs}).map(k=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(k in docs?docs[k]:metadata[k],null,1)+'\n')]));
+ if(mode==='execute'){const files=new Map(Object.entries(docs).map(([k,doc])=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(doc,null,1)+'\n')]));
   summary.cases=await scoreCloud(files,q,qBytes,native.imageId,iface);}
  else{summary.cld10=docs.report?await checkCld10(docs.report,iface):{issues:[summary.failure??'RUN_MISSING'],measured:null};
   summary.sameAsRecord=Number.isSafeInteger(docs.report?.outcome?.tick)&&Math.abs(docs.report.outcome.tick-A0_BASE.macEndTick)<=1;

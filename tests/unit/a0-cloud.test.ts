@@ -8,6 +8,9 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 // @ts-expect-error plain ESM script
 import {A0_BASE,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues} from '../../scripts/a0-cloud.mjs';
+// @ts-expect-error plain ESM script
+import {smoke} from '../../scripts/record-a0-cloud.mjs';
+import {createServer} from 'node:http';
 
 type Doc=Record<string,any>;// eslint-disable-line @typescript-eslint/no-explicit-any
 const sha=(b:string|Buffer)=>createHash('sha256').update(b).digest('hex'),src=A0_BASE.sourceCommit,lab=A0_BASE.labCommit,imageId='sha256:'+'1'.repeat(64),runUrl='https://github.com/o/r/actions/runs/1/attempts/1';
@@ -37,8 +40,10 @@ function cloudDocs(tick=1319,over:Doc={}){
   health:{sourceCommit:src,schemaHash:pin.schemaHash,protocolMajor:2,allowOrigin:origin,features:{bearer:true},deployment:{bind:'public'},scenarioIds:['MJ-ARM-PP01'],
    backends:[{id:'mujoco_arm',installed:true,reachable:true,enabled:true}]},
   readiness:{scenarioId:'MJ-ARM-PP01',backendSetId:'engineering-mujoco-arm-only-v1',canStart:true,checks:[{id:'backend:mujoco_arm',status:'ready',reasonCodes:[]}]},
-  actions:actions(tick),report:report(tick),...over};
+  actions:actions(tick),report:report(tick),archive:{runId,archived:true},...over};
 }
+/** The deployment as read after the run: by default the same revision, image, traffic and promotion as before. */
+const after=(d:Doc)=>Object.fromEntries(['deployment','service','revision','promotion'].map(k=>['after/'+k,structuredClone(d[k])]));
 const asFiles=(docs:Doc)=>new Map(Object.entries(docs).map(([k,v])=>[`cloud/${k}.json`,Buffer.from(JSON.stringify(v,null,1)+'\n')]));
 /** A whole supplement on disk, its summary's verdicts computed as the producer computes them; `edit` runs before checksums.json is written. */
 async function supplement({tick=1319,docs={} as Doc,summary={} as Doc,nativeSource=src,edit=(_d:string)=>{}}={}){
@@ -50,10 +55,10 @@ async function supplement({tick=1319,docs={} as Doc,summary={} as Doc,nativeSour
  for(const k of ['install','build','container']){n[k+'.log']='ok\n';n[k+'-exit.txt']='0\n';}
  const sums=Object.keys(n).sort().map(k=>`${sha(n[k]!)}  ./${k}`).join('\n')+'\n';
  for(const [k,v] of Object.entries(n))put('native/'+k,v);put('native/SHA256SUMS',sums);
- const all=cloudDocs(tick,docs);for(const [k,v] of Object.entries(all))if(v!==undefined)put(`cloud/${k}.json`,JSON.stringify(v,null,1)+'\n');
+ const before=cloudDocs(tick),all={...before,...after(before),...docs};for(const [k,v] of Object.entries(all))if(v!==undefined)put(`cloud/${k}.json`,JSON.stringify(v,null,1)+'\n');
  const cases=await scoreCloud(asFiles(Object.fromEntries(Object.entries(all).filter(([,v])=>v!==undefined))),q,qBytes,imageId,iface);
  put('summary.json',JSON.stringify({schema:'mekoniq-a0-cloud/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:src,labCommit:lab,toolCommit:'7'.repeat(40),
-  native:{imageId,workflowRun:runUrl,resultSha256:sha(sums)},cleanup:[{runId,archived:true}],cases,...summary}));
+  native:{imageId,workflowRun:runUrl,resultSha256:sha(sums)},cases,...summary}));
  edit(dir);
  const files:Record<string,string>={};const walk=(p:string)=>{for(const e of readdirSync(join(dir,p),{withFileTypes:true})){const k=p?p+'/'+e.name:e.name;if(e.isDirectory())walk(k);else files[k]=sha(readFileSync(join(dir,k)));}};walk('');
  writeFileSync(join(dir,'checksums.json'),JSON.stringify({algorithm:'sha256',files}));
@@ -125,6 +130,41 @@ test('a wrong tuple: another candidate, Lab commit or source commit, an image bu
  expect((await read(await supplement({nativeSource:'b'.repeat(40)}))).CLD10).toEqual(['CLD10_NATIVE_SOURCE']);
  expect((await read(dir,qBytes,Buffer.from(JSON.stringify({accepted:false,platform:'linux-x64',values:{'arm.mujoco.jobsCompleted':4,'arm.mujoco.endTick':1319}})))).CLD10).toEqual(['MAC_BASELINE_MISMATCH']);
  expect((await readA0Supplement(dir,qBytes,sentinels,{iface,tool:()=>['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']})).CLD11).toEqual(['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']);
+});
+test('the archive receipt is the run\'s own: missing, another run\'s or not archived fails CLD11 alone',async()=>{
+ expect(await read(await supplement({docs:{archive:undefined}}))).toEqual({CLD10:[],CLD11:['ARTIFACT_MISSING:cloud/archive.json']});
+ expect(await read(await supplement({docs:{archive:{runId:'0f0e0d0c-0b0a-4000-8000-000000000009',archived:true}}}))).toEqual({CLD10:[],CLD11:['ARCHIVE_RECEIPT_INVALID']});
+ expect(await read(await supplement({docs:{archive:{runId,archived:false}}}))).toEqual({CLD10:[],CLD11:['ARCHIVE_RECEIPT_INVALID']});
+});
+test('the deployment read before and after the run must be one revision, image, traffic and promotion; a change or a missing readback fails both cases',async()=>{
+ const d=cloudDocs(),moved=after(d);moved['after/service'].status.traffic=[{revisionName:'mekoniq-lab-runtime-00010-z2w',percent:100}];
+ expect(await read(await supplement({docs:moved}))).toEqual({CLD10:['SERVICE_TRAFFIC_OR_IDENTITY'],CLD11:['SERVICE_TRAFFIC_OR_IDENTITY']});
+ const other='mekoniq-lab-runtime-00012-new',next=after(d);next['after/deployment'].revision=other;next['after/service'].status.latestReadyRevisionName=other;
+ next['after/service'].status.traffic=[{revisionName:other,percent:100}];next['after/revision'].metadata.name=other;
+ expect(await read(await supplement({docs:next}))).toEqual({CLD10:['DEPLOYMENT_CHANGED'],CLD11:['DEPLOYMENT_CHANGED']});
+ expect(await read(await supplement({docs:{'after/deployment':undefined}}))).toEqual({CLD10:['ARTIFACT_MISSING:cloud/after/deployment.json'],CLD11:['ARTIFACT_MISSING:cloud/after/deployment.json']});
+});
+test('a smoke that failed midway is a producer failure naming its step in both cases, beside what was kept',async()=>{
+ const half=await supplement({docs:{report:undefined},summary:{failedStep:'step',failure:'HTTP_503_/runs/id/actions'}});
+ const why='PRODUCER_FAILURE:step:HTTP_503_/runs/id/actions';
+ expect(await read(half)).toEqual({CLD10:[why,'ARTIFACT_MISSING:cloud/report.json'],CLD11:[why,'ARTIFACT_MISSING:cloud/report.json']});
+});
+test('the producer smoke keeps what it collected when a step fails, names the step and still archives the run',async()=>{
+ const local='http://127.0.0.1:4175',health={...cloudDocs().health,allowOrigin:undefined,deployment:{bind:'loopback'}};let steps=0;
+ const server=createServer((req,res)=>{let body='';req.on('data',c=>body+=c);req.on('end',()=>{
+  const send=(status:number,v:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Access-Control-Allow-Origin':local});res.end(JSON.stringify(v));},path=req.url!.replace('/lab/v2','');
+  if(path==='/health')return send(200,health);if(path==='/sessions')return send(201,{sessionToken:'session-token-1'});if(path==='/readiness')return send(200,cloudDocs().readiness);
+  if(path==='/runs')return send(201,{run:{id:runId,runRevision:0,status:'ready'},tick:0});
+  if(path===`/runs/${runId}/archive`)return send(200,{runId,archived:true});
+  if(path===`/runs/${runId}/actions`){const a=JSON.parse(body);if(a.kind==='start')return send(200,{run:{id:runId,runRevision:1,status:'running'},tick:0});
+   return ++steps===1?send(200,{run:{id:runId,runRevision:2,status:'running'},tick:250}):send(503,{});}
+  send(404,{});});});
+ await new Promise<void>(ok=>server.listen(0,'127.0.0.1',ok));const port=(server.address() as {port:number}).port;
+ process.env.MEKONIQ_LAB_ACCESS_KEY='k'.repeat(40);const summary:Doc={},docs:Doc={};
+ try{await expect(smoke({endpoint:`http://127.0.0.1:${port}`,origin:local,pin,cloud:false,summary,docs})).rejects.toThrow('HTTP_503_/runs/id/actions');}
+ finally{delete process.env.MEKONIQ_LAB_ACCESS_KEY;server.close();}
+ expect(summary.failedStep).toBe('step');expect(Object.keys(docs).sort()).toEqual(['actions','archive','health','readiness']);
+ expect(docs.actions.steps.length).toBe(1);expect(docs.archive).toEqual({runId,archived:true});
 });
 test('toolCommit: a descendant that changes only tooling and keeps the pin is fine; a runtime path, another pin or an unrelated commit is not',()=>{
  const repo=mkdtempSync(join(tmpdir(),'a0-tool-'));dirs.push(repo);
