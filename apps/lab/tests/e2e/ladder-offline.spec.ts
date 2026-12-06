@@ -60,7 +60,7 @@ test('deployment in EN: three ladders beside the readiness list, all claiming no
  await offline(page,baseURL);await go(page,'deployment','EN');
  const d=page.getByTestId('deployment-ladders');await expect(d).toBeVisible();
  for(const s of ['arm_task','venue','drive'])await expect(d.getByTestId(`deployment-ladder-${s}`)).toHaveAttribute('data-claim','0');
- await expect(d.locator('section.ladder')).toHaveCount(3);await expect(page.locator('.readiness-row')).toHaveCount(5);
+ await expect(d.locator('section.ladder')).toHaveCount(3);await expect(d.locator('h3')).toHaveText(['Arm task','Venue','Drive']);await expect(page.locator('.readiness-row')).toHaveCount(5);
  await expect(d.getByTestId('deployment-ladder-drive').locator('li[data-rung="2"]')).toHaveAttribute('data-status','not_applicable');
 });
 for(const width of [390,1024,1440])for(const lang of ['VI','JA','EN'])for(const where of ['assembly','venue','deployment'] as const)

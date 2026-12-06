@@ -16,7 +16,7 @@ import { AssemblyWorkspace } from "./ui/assembly-page";
 import { VenueWorkspace } from "./ui/venue-page";
 import { httpTwinRuntime } from "./scenarios/controls";
 import { evidenceLadder } from "./reports/ladder";
-import { ladderStripHtml } from "./reports/ladder-view";
+import { ladderStripHtml, subjectName } from "./reports/ladder-view";
 import { loadTarget, loopbackPage } from "./runtime/target";
 import { businessSimulationNote, illustrativeNote } from "./ui/labels";
 
@@ -774,7 +774,7 @@ ${p ? `<label class="field-label" for="world-object">${tr("Chọn đối tượn
     const t = this.twin.ladderInputs();
     return `<section class="panel deployment-ladders" data-testid="deployment-ladders"><h2>${tr("Thang kiểm chứng của phiên này", "このセッションの検証ラダー", "Evidence ladder of this session")}</h2>
 <p class="field-help">${tr("Tính từ những gì Lab đã nạp trong phiên; thứ chưa nạp hiện là chưa chạy.", "このセッションで読み込んだ内容から計算します。未読み込みのものは未実行と表示します。", "Computed from what the Lab has loaded in this session; anything not loaded shows as not run.")}</p>
-${ladderStripHtml(evidenceLadder("arm_task", t.arm_task), { testid: "deployment-ladder-arm_task" })}${ladderStripHtml(evidenceLadder("venue", this.venue.ladderInputs()), { testid: "deployment-ladder-venue" })}${ladderStripHtml(evidenceLadder("drive", t.drive), { testid: "deployment-ladder-drive" })}</section>`;
+${(["arm_task", "venue", "drive"] as const).map((s) => `<h3>${subjectName(s)}</h3>${ladderStripHtml(evidenceLadder(s, s === "venue" ? this.venue.ladderInputs() : t[s]), { testid: `deployment-ladder-${s}` })}`).join("")}</section>`;
   }
   private deployment() {
     return `<div class="deployment-grid">

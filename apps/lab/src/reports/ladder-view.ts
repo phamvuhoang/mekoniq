@@ -57,6 +57,7 @@ const ICON:Record<RungStatus,string>={tested:'check',failed:'cross',blocked_exte
 const MODEL_ORDER:readonly string[]=['illustrative','assumed','nominal','calibrated'],LINK_ORDER:readonly string[]=['in_process','protocol_double','controller_in_the_loop','hardware'];
 
 export const rungName=(rung:Rung):string=>NAMES()[rung];
+export const subjectName=(s:LadderSubject):string=>SUBJECT()[s];
 const modelWord=(v:string)=>`${tr('model','モデル','model')} ${(LEVEL_WORDS[v as MaturityLevel]?.()??v).toLocaleLowerCase()}`;
 const labelText=(l:RungLabel)=>l.kind==='model'?modelWord(l.value):l.value;
 const lowest=(vs:string[],order:readonly string[])=>vs.length?[...vs].sort((a,b)=>order.indexOf(a)-order.indexOf(b))[0]:undefined;
