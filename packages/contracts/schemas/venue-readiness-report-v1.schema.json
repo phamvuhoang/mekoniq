@@ -291,7 +291,8 @@
               "planner_no_path",
               "planner_budget",
               "disconnected",
-              "handoff_missing"
+              "handoff_missing",
+              "route_through_unobserved"
             ]
           },
           "reachable": {
@@ -598,7 +599,8 @@
               "planner_no_path",
               "planner_budget",
               "disconnected",
-              "handoff_missing"
+              "handoff_missing",
+              "route_through_unobserved"
             ]
           }
         }

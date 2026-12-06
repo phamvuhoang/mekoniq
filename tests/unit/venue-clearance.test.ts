@@ -1,4 +1,5 @@
 // R6-04..R6-06 / CLR01-CLR04: footprint clearance with analytic references (corridor, door, L corner), the five outcomes, closed doors and source tracing (plan P-09..P-13).
+import {readFileSync} from 'node:fs';
 import {describe,expect,test} from 'vitest';
 import {projectNavigationModel,robotHeightBandM} from '../../packages/lab-runtime/src/engineering/navigation-model';
 import {projectPhysicalModel} from '../../packages/lab-runtime/src/engineering/physical-model';
@@ -6,7 +7,7 @@ import {defaultNavigationPolicy,NAVIGATION_SCHEMA_HASH} from '../../packages/lab
 import {assessClearance,type ClearanceAssessmentV1} from '../../packages/lab-runtime/src/venue/clearance';
 import {admitVenue,type VenueSpatialModelV1} from '../../packages/lab-runtime/src/venue/contracts';
 import {navigationFixture,type NavigationFixtureName} from '../support/navigation2d';
-import {door,rectP,station,twoRoomVenue,venue,wall} from '../support/venue';
+import {asObserved,door,readinessVenue,rectP,station,twoRoomVenue,venue,wall} from '../support/venue';
 
 type P=[number,number];
 const policy=defaultNavigationPolicy(),res=policy.parameters.gridResolutionM,E=Math.SQRT2*res;
@@ -138,5 +139,55 @@ describe('CLR04 explanations trace to source elements; weak bases near a thresho
  });
  test('every result carries the model limitations',()=>{
   expect(assess(twoRoomVenue()).limitations.join(' ')).toContain('blocked does not prove the real robot cannot pass');
+ });
+});
+
+describe('S-SCAN Task 11: routes through unobserved floor, the scan band and the sliced band',()=>{
+ const outcomes=(a:ClearanceAssessmentV1)=>a.pairs.map(p=>`${p.toStationId}:${p.outcome}:${p.reason}`);
+ const YES=['free_rotation','aligned_only'];
+ /** The observed revision of the sample venue with a zero scan band, so each test changes exactly one thing. */
+ const seen=(o:Parameters<typeof asObserved>[1]={})=>asObserved(readinessVenue(),{errorBandM:0,...o});
+ const base=()=>assess(readinessVenue({basis:'derived'}));
+ test('SCN07 a venue without coverage keeps the clearance digest of the committed R6 sample, byte for byte',()=>{
+  const sample=JSON.parse(readFileSync(new URL('../../apps/lab/public/samples/venue-report/report.json',import.meta.url),'utf8')) as {clearance:{digest:string}};
+  expect(assess(readinessVenue()).digest).toBe(sample.clearance.digest);
+ });
+ test('full coverage and a zero scan band change nothing',()=>{const a=assess(seen());expect(outcomes(a)).toEqual(outcomes(base()));expect(a.survey).toEqual(base().survey);});
+ test('SCN08 a route that ends in unobserved floor needs a survey, with the position of the first unobserved point',()=>{
+  const b=base(),a=assess(seen({regions:[{outer:rectP(0,0,6.5,7),holes:[]}]}));     // east of x 6.5 nobody scanned; t-02 and t-04 stand at x 8
+  for(const id of ['t-02','t-04']){
+   expect(YES).toContain(pair(b,id).outcome);                                         // premise: reachable today
+   const p=pair(a,id);expect([p.outcome,p.reason]).toEqual(['needs_survey','route_through_unobserved']);
+   const item=p.survey.find(s=>s.reason==='route_through_unobserved')!;
+   expect(item.decisive).toBe(true);expect(item.openingId).toBeNull();expect(item.elements).toEqual([]);expect(item.at[0]).toBeGreaterThan(6.5-res);expect(item.at[0]).toBeLessThan(6.5+2*res);
+  }
+  for(const id of ['t-01','t-03'])expect([pair(a,id).outcome,pair(a,id).reason]).toEqual([pair(b,id).outcome,pair(b,id).reason]);
+  expect(a.survey.some(s=>s.reason==='route_through_unobserved')).toBe(true);
+ });
+ test('SCN08 a hole in the middle of observed floor is unobserved too',()=>{
+  const a=assess(seen({regions:[{outer:rectP(0,0,10,7),holes:[rectP(7.4,2.3,2,2.4)]}]}));
+  expect(pair(a,'t-02').reason).toBe('route_through_unobserved');expect(pair(a,'t-01').reason).toBe(pair(base(),'t-01').reason);
+ });
+ test('nothing observed: every table that was reachable needs a survey; a blocked route stays blocked',()=>{
+  const b=base(),none=assess(seen({regions:[]}));
+  none.pairs.forEach((p,i)=>{const q=b.pairs[i]!;expect([p.outcome,p.reason]).toEqual(YES.includes(q.outcome)?['needs_survey','route_through_unobserved']:[q.outcome,q.reason]);});
+  expect(none.pairs.some(p=>p.reason==='route_through_unobserved')).toBe(true);
+  const p=pair(assess(asObserved(corridor(0.3),{errorBandM:0,regions:[]})));
+  expect(p.outcome).toBe('blocked');expect(p.survey.some(s=>s.reason==='route_through_unobserved'&&!s.decisive)).toBe(true);
+ });
+ test('RF4 a robot taller than the slice band was never looked for: nothing counts as observed',()=>{
+  const r=robot(),tall:[number,number]=[r.band[0],1.6],v=seen();                     // seen(): sliced band [0.03, 1.3]
+  expect(assessClearance(v,r.model,policy,r.band).pairs.some(p=>p.reason==='route_through_unobserved')).toBe(false);
+  const t=assessClearance(v,r.model,policy,tall);
+  expect(t.pairs.some(p=>YES.includes(p.outcome))).toBe(false);expect(t.pairs.some(p=>p.reason==='route_through_unobserved')).toBe(true);
+  expect(assessClearance(seen({sliceBandM:null,declaredBy:'operator'}),r.model,policy,tall).pairs.some(p=>p.reason==='route_through_unobserved')).toBe(false);
+ });
+ test('the scan band widens every threshold of the revision, not only at openings',()=>{
+  expect(assess(seen({errorBandM:0.5,basis:'assumed'})).pairs.every(p=>p.outcome==='needs_survey'&&p.reason==='weak_basis_near_threshold')).toBe(true);
+  // derived door (band 0): only the scan band can widen the thresholds, also for a corridor with no opening at all
+  const d=assess(seen({errorBandM:0.5}));expect(d.pairs.every(p=>p.outcome==='needs_survey'&&p.reason==='weak_basis_near_threshold')).toBe(true);
+  expect(pair(assess(corridor(1.6))).outcome).toBe('free_rotation');
+  const c=pair(assess(asObserved(corridor(1.6),{errorBandM:0.5})));expect([c.outcome,c.reason,c.portal]).toEqual(['needs_survey','weak_basis_near_threshold',null]);
+  expect(c.survey[0]!.thresholdsM.length).toBeGreaterThan(0);
  });
 });

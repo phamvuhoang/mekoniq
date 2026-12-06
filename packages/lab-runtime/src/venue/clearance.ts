@@ -3,13 +3,13 @@ import type {NavigationModel2DV1,NavigationPolicyV1,NavigationSceneV1} from '../
 import {sealDocument} from '../v2/navigation2d/contracts';
 import {pointDistance} from '../v2/navigation2d/geometry';
 import type {VenueSpatialModelV1} from './contracts';
-import {closestPoint,segmentDistance} from './geometry';
+import {closestPoint,pointInPolygon,segmentDistance} from './geometry';
 import type {P} from './geometry';
 import {minWidth,venueSceneParts,type ElementOrigin} from './projection';
 
 export const CLEARANCE_METHOD='widest-path-grid-v1';
 export type ClearanceOutcome='blocked'|'aligned_only'|'free_rotation'|'needs_survey'|'no_route';
-export type ClearanceReason='narrower_than_robot'|'between_thresholds'|'rotation_clear'|'within_grid_error'|'weak_basis_near_threshold'|'planner_no_path'|'planner_budget'|'disconnected'|'handoff_missing';
+export type ClearanceReason='narrower_than_robot'|'between_thresholds'|'rotation_clear'|'within_grid_error'|'weak_basis_near_threshold'|'planner_no_path'|'planner_budget'|'disconnected'|'handoff_missing'|'route_through_unobserved';
 /** D04 bands of a clear width by basis (plan P-11): how far a nominal or assumed value may be from the truth. */
 export const BASIS_BAND_M={measured:0,derived:0,nominal:0.05,assumed:0.10} as const;
 const r4=(v:number)=>Math.round(v*1e4)/1e4;
@@ -97,6 +97,18 @@ export function assessClearance(venue:VenueSpatialModelV1,model:NavigationModel2
  };
  const simplify=(path:number[]):[number,number][]=>{const pts=path.map(at);return pts.filter((q,i)=>i===0||i===pts.length-1||((pts[i+1]![0]-q[0])*(q[1]-pts[i-1]![1])!==(pts[i+1]![1]-q[1])*(q[0]-pts[i-1]![0])));};
 
+ // S-SCAN (plan 04 Task 11, D1, P6/P7): only for a revision with coverage. The scan band widens every threshold (max with the opening's band); floor outside the
+ // observed regions, inside a hole, or everywhere when the robot is taller than the sliced band, was never looked at, so a route through it is not "reachable".
+ const cov=venue.coverage,scanBand=cov?venue.capture?.errorBandM??0:0,slice=venue.capture?.sliceBandM??null,blind=!!cov&&!!slice&&robotBandM[1]>slice[1]!+1e-9;
+ const observed=(q:P)=>!cov||(!blind&&cov.regions.some(r=>pointInPolygon(q,r.outer as P[])&&!r.holes.some(h=>pointInPolygon(q,h as P[]))));
+ const firstUnobserved=(path:number[],route:[number,number][]|null):P|null=>{
+  if(!cov)return null;
+  for(const k of path){const q=at(k);if(!observed(q))return q;}
+  for(let i=1;route&&i<route.length;i++){const [a,b]=[route[i-1]!,route[i]!],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(res/2)));
+   for(let t=i===1?0:1;t<=n;t++){const q:P=[a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n];if(!observed(q))return q;}}
+  return null;
+ };
+
  const robotId=model.robotId;
  // a planner scene of this venue only: same polygons as the compiled scene, the robot alone, no targets (a handoff in collision is a result, not a compile error)
  const planScene={schemaVersion:1,documentType:'navigation-scene',sceneDigest:'',world:{id:venue.id,revision:venue.revision,hash:venue.digest,widthM:b.x,heightM:b.y,obstacles:parts.map(q=>({id:q.id,verticesM:q.verticesM})),boundaries:[]},
@@ -115,9 +127,9 @@ export function assessClearance(venue:VenueSpatialModelV1,model:NavigationModel2
   // the bottleneck value is the path minimum; among cells that tie, the reported spot is the one with the narrowest two-sided passage (a doorway, not a wall one side)
   const low=Math.min(...path.map(k=>dist[k]!)),ties=path.filter(k=>dist[k]===low).map(k=>{const lim=limiting(at(k));return {k,lim,two:lim.length===2?lim[0]!.distanceM+lim[1]!.distanceM:Infinity};}).sort((x,y)=>x.two-y.two||x.k-y.k);
   const bi=ties[0]!.k,lim=ties[0]!.lim,width=2*low,capped=low===cap,q=at(bi),portal=portalAt(q);
-  const near=(t:number,band=0)=>Math.abs(width-t)<=e+band;
+  const near=(t:number,band=0)=>Math.abs(width-t)<=e+band,band=Math.max(portal?.bandM??0,scanBand);
   let outcome:ClearanceOutcome,reason:ClearanceReason;
-  if(portal&&portal.bandM>0&&(near(straight,portal.bandM)||near(rotate,portal.bandM))){outcome='needs_survey';reason='weak_basis_near_threshold';}
+  if(band>0&&(near(straight,band)||near(rotate,band))){outcome='needs_survey';reason='weak_basis_near_threshold';}
   else if(!capped&&(near(straight)||near(rotate))){outcome='needs_survey';reason='within_grid_error';}
   else if(width<straight){outcome='blocked';reason='narrower_than_robot';}
   else if(capped||width>=rotate){outcome='free_rotation';reason='rotation_clear';}
@@ -127,10 +139,15 @@ export function assessClearance(venue:VenueSpatialModelV1,model:NavigationModel2
    const r=plannerRoute([a.position[0]!,a.position[1]!,a.yawRad],[z.position[0]!,z.position[1]!,z.yawRad]);route=r.route;
    if(!route&&outcome!=='needs_survey'){if(r.failure==='PLANNER_BUDGET_EXCEEDED'){outcome='needs_survey';reason='planner_budget';}else{outcome='blocked';reason='planner_no_path';}}
   }
-  const thresholds=[straight,rotate].filter(t=>near(t,portal?.bandM??0)).map(r4);
+  const thresholds=[straight,rotate].filter(t=>near(t,band)).map(r4);
   const survey:SurveyItem[]=outcome==='needs_survey'?[{at:[r4(q[0]),r4(q[1])],openingId:portal?.openingId??null,elements:[...new Set(lim.map(x=>x.id))],
    measure:portal?`clear width of opening ${portal.name??portal.openingId} (now ${portal.clearWidthM} m, ${portal.basis})`:`free width between ${[...new Set(lim.map(x=>x.name??x.id))].join(' and ')}`,decisive:true,thresholdsM:thresholds,reason}]
    :portal&&portal.bandM>0?[{at:[r4(q[0]),r4(q[1])],openingId:portal.openingId,elements:[portal.openingId],measure:`clear width of opening ${portal.name??portal.openingId} (now ${portal.clearWidthM} m, ${portal.basis})`,decisive:false,thresholdsM:[],reason}]:[];
+  const u=firstUnobserved(path,route);
+  if(u){
+   const decisive=outcome==='free_rotation'||outcome==='aligned_only';if(decisive){outcome='needs_survey';reason='route_through_unobserved';}
+   survey.push({at:[r4(u[0]),r4(u[1])],openingId:null,elements:[],measure:`what stands on the route from ${from.id} to ${to.id} here: this area was not observed`,decisive,thresholdsM:[],reason:'route_through_unobserved'});
+  }
   return {...base,outcome,reason,bottleneckWidthM:r4(width),bottleneckAt:[r4(q[0]),r4(q[1])],widthCapped:capped,limitingElements:lim,portal,widestPath:simplify(path),plannerRoute:route,survey};
  });
  const seen=new Set<string>(),survey=pairs.flatMap(x=>x.survey).filter(s=>{const k=`${s.openingId??s.elements.join('+')}@${s.at.join(',')}`;if(seen.has(k))return false;seen.add(k);return true;}).sort((x,y)=>Number(y.decisive)-Number(x.decisive));

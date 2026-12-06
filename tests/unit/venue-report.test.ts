@@ -14,7 +14,7 @@ import {worldHash} from '../../packages/lab-runtime/src/v2/assets';
 import {projectVenueWorld} from '../../packages/lab-runtime/src/venue/projection';
 const WORLD=worldHash(projectVenueWorld(readinessVenue()).world as {revision:number});
 import {navigationFixture} from '../support/navigation2d';
-import {readinessVenue,twoRoomVenue} from '../support/venue';
+import {asObserved,readinessVenue,rectP,twoRoomVenue} from '../support/venue';
 
 const policy=defaultNavigationPolicy(),{input}=navigationFixture('serve'),ph=projectPhysicalModel(input,'amr-1',NAVIGATION_SCHEMA_HASH),model=projectNavigationModel(ph,policy);
 const report=(v:VenueSpatialModelV1,fleet:Parameters<typeof buildReadinessReport>[2]=null)=>buildReadinessReport(v,assessClearance(v,model,policy,robotHeightBandM(ph)),fleet,'a'.repeat(64));
@@ -97,4 +97,10 @@ describe('RDY01 the fleet comparison (Q4)',()=>{
   ['another order script',run({robots:['a']}),run({robots:['b','c'],script:[['guest-1','t-01',10],['guest-2','t-03',12]]}),'FLEET_ORDERS_MISMATCH'],
   ['two single-robot runs',run({robots:['a']}),run({robots:['b']}),'FLEET_ROBOT_COUNT'],
  ])('refuses %s',(_,a,b,code)=>{expect(()=>compareFleet(a,b)).toThrow(code);});
+});
+
+test('S-SCAN Task 11: a route through unobserved floor reaches the report as a survey, schema-valid',()=>{
+ const r=report(asObserved(readinessVenue(),{errorBandM:0,regions:[{outer:rectP(0,0,6.5,7),holes:[]}]}));
+ expect(valid(r)).toEqual([]);
+ expect(r.reachability.find(x=>x.stationId==='t-02')).toMatchObject({reachable:'survey',reason:'route_through_unobserved'});
 });

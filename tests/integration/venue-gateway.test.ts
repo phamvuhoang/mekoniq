@@ -12,7 +12,8 @@ import {projectVenueWorld} from '../../packages/lab-runtime/src/venue/projection
 import {irPython,irsimAvailable,workerRoot} from '../support/irsim-mission';
 import {testCompiler,writeFixtureCatalog} from '../support/engineering';
 import {navigationFixture} from '../support/navigation2d';
-import {readinessVenue,venueCompileInput} from '../support/venue';
+import {asObserved,readinessVenue,venueCompileInput} from '../support/venue';
+import {manifest} from '../support/venue-capture';
 
 const roots:string[]=[],gateways:LabGateway[]=[];
 afterEach(async()=>{for(const g of gateways.splice(0))await g.close();for(const d of roots.splice(0))await rm(d,{recursive:true,force:true});});
@@ -62,3 +63,10 @@ test.skipIf(!irsimAvailable)('report of a compiled venue bundle: built from the 
  const r2=await t.post(owner,'venue/report',{engineeringRef:{bundleDigest:legacy.bundleDigest,projectDigest:legacy.projectDigest},robotId:'amr-1'});
  expect([r2.status,(await r2.json()).error]).toEqual([409,'VENUE_NOT_IN_BUNDLE']);
 },180_000);
+
+test('S-SCAN Task 11: admit takes a valid as_observed revision born from a scan and refuses a raw capture manifest',async()=>{
+ const t=await boot(false),h=await t.pair(),o=asObserved(readinessVenue());
+ expect(await (await t.post(h,'venue/admit',{venue:o})).json()).toEqual({ok:true,issues:[],world:projectVenueWorld(o).world});
+ const raw=await (await t.post(h,'venue/admit',{venue:manifest()})).json();
+ expect([raw.ok,raw.world]).toEqual([false,null]);expect(raw.issues.map((i:{code:string})=>i.code)).toContain('VENUE_SCHEMA_INVALID');
+});
