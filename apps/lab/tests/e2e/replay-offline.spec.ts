@@ -27,6 +27,8 @@ test('drive-fault sample: opens with every runtime request denied, its manifest 
  const checked=await page.evaluate(async()=>{const c=await(await fetch('/replays/catalog.json')).json(),e=c.replays.find((r:{id:string})=>r.id==='drive-fault'),bytes=await(await fetch('/replays/drive-fault/manifest.json')).arrayBuffer(),h=await crypto.subtle.digest('SHA-256',bytes);return {entry:e,sha:[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')};});
  expect(checked.entry.manifestSha256).toBe(checked.sha);expect(checked.entry.provenance).toContain('accepted:false');expect(checked.entry.provenance).toContain('not_calibrated');expect(checked.entry.title).toHaveLength(3);
  await page.goto('/#replay/drive-fault');await expect(page.locator('#replay-cursor')).toBeVisible({timeout:90000});
+ // S-LADDER WEB39: the 3D view of a recording says it is a replay of this run
+ const motion=page.getByTestId('motion-source');await expect(motion).toHaveAttribute('data-source','replay');await expect(motion).toContainText(checked.entry.recording);
  const section=page.locator('#replay-faults').getByTestId('fault-evidence');await expect(section).toHaveAttribute('data-available','true');
  const row=section.locator('tr[data-verdict]').first();await expect(row).toHaveAttribute('data-verdict','detected_in_time');await expect(row).toContainText('drive-trip');await expect(row).toContainText('amr-1/wheel-right');await expect(row).toContainText('tick 2401');
  await row.locator('[data-action="twin-fault-jump"]').click();await expect(page.locator('#replay-cursor')).toHaveValue('2401',{timeout:30000});await expect(page.locator('#replay-time')).toContainText('tick 2401');

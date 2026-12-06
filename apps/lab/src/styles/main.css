@@ -2802,11 +2802,11 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
   .venue-report section{break-inside:avoid}
   .venue-report-panel{border:0;padding:0}
 }
-/* S-LADDER strip: words and icon first, the border only helps (as .maturity-badge). One column on narrow screens, seven from 720px. */
-.ladder { display: grid; gap: 8px; margin: 12px 0; }
+/* S-LADDER strip: words and icon first, the border only helps (as .maturity-badge). One column when the strip is narrow, seven once it is 720px wide (a container query: the strip often sits in a side panel). */
+.ladder { display: grid; gap: 8px; margin: 12px 0; container-type: inline-size; }
 .ladder-summary { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .ladder-rungs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 720px) { .ladder-rungs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@container (min-width: 720px) { .ladder-rungs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .ladder-rungs > li { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .ladder-rungs > li[data-status="tested"] { border-color: var(--accent); }
 .ladder-rungs > li[data-status="failed"] { border-color: var(--danger); }
@@ -2817,8 +2817,8 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .ladder-icon { display: inline-flex; align-self: center; }
 .ladder-labels { flex-basis: 100%; color: var(--muted); }
 .ladder-rungs details > :not(summary) { margin: 0; padding: 0 8px 6px; font-size: 12px; overflow-wrap: anywhere; }
-.ladder-facts { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 2px 8px; }
-.ladder-facts dd { margin: 0; min-width: 0; }
+.ladder-facts dt { font-weight: 600; }
+.ladder-facts dd { margin: 0 0 4px; min-width: 0; }
 .ladder-facts code { word-break: break-all; }
 .ladder-split { margin: 0; overflow-wrap: anywhere; }
 .deployment-grid > .deployment-ladders { grid-column: 1 / -1; }
