@@ -7,7 +7,7 @@ import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} fro
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 // @ts-expect-error plain ESM script
-import {A0_BASE,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues} from '../../scripts/a0-cloud.mjs';
+import {A0_BASE,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues,indexedQualificationIssues} from '../../scripts/a0-cloud.mjs';
 // @ts-expect-error plain ESM script
 import {smoke} from '../../scripts/record-a0-cloud.mjs';
 import {createServer} from 'node:http';
@@ -64,7 +64,7 @@ async function supplement({tick=1319,docs={} as Doc,summary={} as Doc,nativeSour
  writeFileSync(join(dir,'checksums.json'),JSON.stringify({algorithm:'sha256',files}));
  return dir;
 }
-const read=(dir:string,bytes=qBytes,s=sentinels)=>readA0Supplement(dir,bytes,s,{iface,tool:noTool});
+const read=(dir:string,bytes=qBytes,s=sentinels)=>readA0Supplement(dir,bytes,s,{iface,tool:noTool,index:noTool});
 
 test('the endTick rule is fixed at 2 % of the Mac 1319: 1293 and 1345 pass, 1292 and 1346 fail',()=>{
  expect([1292,1293,1319,1345,1346].map(t=>endTickWithin(t))).toEqual([false,true,true,true,false]);
@@ -129,7 +129,7 @@ test('a wrong tuple: another candidate, Lab commit or source commit, an image bu
  expect((await read(dir,Buffer.from(JSON.stringify({...q,cases:{...q.cases,CLD10:{status:'tested'}}})))).CLD11).toEqual(['A0_RECORD_NOT_SUPPLEMENTABLE']);
  expect((await read(await supplement({nativeSource:'b'.repeat(40)}))).CLD10).toEqual(['CLD10_NATIVE_SOURCE']);
  expect((await read(dir,qBytes,Buffer.from(JSON.stringify({accepted:false,platform:'linux-x64',values:{'arm.mujoco.jobsCompleted':4,'arm.mujoco.endTick':1319}})))).CLD10).toEqual(['MAC_BASELINE_MISMATCH']);
- expect((await readA0Supplement(dir,qBytes,sentinels,{iface,tool:()=>['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']})).CLD11).toEqual(['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']);
+ expect((await readA0Supplement(dir,qBytes,sentinels,{iface,tool:()=>['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts'],index:noTool})).CLD11).toEqual(['TOOL_COMMIT_CHANGES_RUNTIME:packages/x.ts']);
 });
 test('the archive receipt is the run\'s own: missing, another run\'s or not archived fails CLD11 alone',async()=>{
  expect(await read(await supplement({docs:{archive:undefined}}))).toEqual({CLD10:[],CLD11:['ARTIFACT_MISSING:cloud/archive.json']});
@@ -165,6 +165,22 @@ test('the producer smoke keeps what it collected when a step fails, names the st
  finally{delete process.env.MEKONIQ_LAB_ACCESS_KEY;server.close();}
  expect(summary.failedStep).toBe('step');expect(Object.keys(docs).sort()).toEqual(['actions','archive','health','readiness']);
  expect(docs.actions.steps.length).toBe(1);expect(docs.archive).toEqual({runId,archived:true});
+});
+test('the qualification bytes are the ones the committed index.json names in full at beeb4e43; other bytes, a partial digest or an unreadable index fail both cases',async()=>{
+ expect(A0_BASE.indexCommit).toBe('beeb4e43f9eb576198594dcdea21acb16b56121d');
+ expect(A0_BASE.indexPath).toBe('docs/implementation/evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/index.json');
+ const repo=mkdtempSync(join(tmpdir(),'a0-index-'));dirs.push(repo);
+ const git=(...a:string[])=>execFileSync('git',['-C',repo,...a],{encoding:'utf8',env:{...process.env,GIT_AUTHOR_NAME:'t',GIT_AUTHOR_EMAIL:'t@t',GIT_COMMITTER_NAME:'t',GIT_COMMITTER_EMAIL:'t@t'}}).trim();
+ const index=(digest:string)=>JSON.stringify({accepted:false,release:'a0',candidateId:'a0-candidate-01',sourceCommit:src,labCommit:lab,records:{'a0-candidate-01':{file:'qualification.json',sha256:digest}}});
+ const commit=(digest:string)=>{mkdirSync(dirname(join(repo,A0_BASE.indexPath)),{recursive:true});writeFileSync(join(repo,A0_BASE.indexPath),index(digest));git('add','-A');git('commit','-qm','i');return git('rev-parse','HEAD');};
+ git('init','-q');const full=commit(sha(qBytes)),partial=commit(sha(qBytes).slice(0,12));
+ expect(indexedQualificationIssues(repo,qBytes,full)).toEqual([]);
+ expect(indexedQualificationIssues(repo,Buffer.from(JSON.stringify(q)+' '),full)).toEqual(['QUALIFICATION_NOT_INDEXED']);
+ expect(indexedQualificationIssues(repo,qBytes,partial)).toEqual(['QUALIFICATION_NOT_INDEXED']);
+ expect(indexedQualificationIssues(repo,qBytes,'0'.repeat(40))).toEqual(['QUALIFICATION_INDEX_UNREADABLE']);
+ const dir=await supplement();
+ expect(await readA0Supplement(dir,qBytes,sentinels,{iface,tool:noTool,index:()=>['QUALIFICATION_NOT_INDEXED']})).toEqual({CLD10:['QUALIFICATION_NOT_INDEXED'],CLD11:['QUALIFICATION_NOT_INDEXED']});
+ expect(await readA0Supplement(dir,qBytes,sentinels,{iface,tool:noTool,index:(_r:string,b:Buffer)=>indexedQualificationIssues(repo,b,full)})).toEqual({CLD10:[],CLD11:[]});
 });
 test('toolCommit: a descendant that changes only tooling and keeps the pin is fine; a runtime path, another pin or an unrelated commit is not',()=>{
  const repo=mkdtempSync(join(tmpdir(),'a0-tool-'));dirs.push(repo);

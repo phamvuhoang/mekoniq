@@ -17,7 +17,7 @@ import {randomUUID} from 'node:crypto';
 import {tsImport} from 'tsx/esm/api';
 import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
 import {verifyA0Directory,interfaceAt} from './a0-readback.mjs';
-import {A0_BASE,CLD10,SUMMARY_SCHEMA,checkA0Candidate,checkMacBaseline,toolCommitIssues,projectHealth,projectReadiness,checkArmHealth,checkArmReadiness,checkRunCompleted,checkCld10,scoreCloud,readA0Supplement} from './a0-cloud.mjs';
+import {A0_BASE,CLD10,SUMMARY_SCHEMA,indexedQualificationIssues,checkA0Candidate,checkMacBaseline,toolCommitIssues,projectHealth,projectReadiness,checkArmHealth,checkArmReadiness,checkRunCompleted,checkCld10,scoreCloud,readA0Supplement} from './a0-cloud.mjs';
 import {readNativeProvenance} from './r6-cloud.mjs';
 import {sha,must,project,region,service} from './r4-cloud-evidence.mjs';
 import {secrets,safeBytes,endpointCheck,deploymentReadback,readDeployment} from './record-r4-cloud.mjs';
@@ -30,7 +30,7 @@ const failure=e=>{const m=e?.message??'';return /^[A-Z][A-Z0-9_]*(?::[A-Za-z0-9_
 
 async function readCandidate(dir){
  const read=p=>boundedEvidenceRead(dir,p),qBytes=read('qualification.json'),q=JSON.parse(qBytes),sentinelsBytes=read('sentinels.json');
- checkA0Candidate(q);checkMacBaseline(JSON.parse(sentinelsBytes));
+ checkA0Candidate(q);checkMacBaseline(JSON.parse(sentinelsBytes));{const x=indexedQualificationIssues(source,qBytes);must(!x.length,x[0]);}
  const problems=await verifyA0Directory(dir);must(!problems.length,'CANDIDATE_INVALID:'+String(problems[0]).replace(/[^A-Za-z0-9_./:-]/g,'_').slice(0,120));
  return {q,qBytes,sentinelsBytes};
 }

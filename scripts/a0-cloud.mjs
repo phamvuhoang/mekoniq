@@ -1,5 +1,5 @@
 // G-CLOUD5 (A0) supplement reader and the CLD10/CLD11 rules, fixed before any x86-64 measurement (user decision 2026-12-06). The A0 record keeps CLD10/CLD11 not_run; this evidence sits beside
-// it (never inside) and binds to the SHA-256 of its exact qualification.json bytes. One Cloud Run run of MJ-ARM-PP01 seed 7 is scored twice:
+// it (never inside) and binds to the SHA-256 of its exact qualification.json bytes, which must be the full digest index.json names at A0_BASE.indexCommit. One Cloud Run run of MJ-ARM-PP01 seed 7 is scored twice:
 //   CLD10  the x86-64 image's arm task result against the Mac (A0_BASE.macEndTick, the record's own sentinel): four jobs completed, every handoff clause pass, no collision, every place on the tray
 //          inside its margin and within giver.placeToleranceM of the handoff interface at the record's source commit, |endTick − 1319| ≤ 2 % of 1319 (1293..1345 pass, 1292 and 1346 fail)
 //   CLD11  the serving revision is the CI image of the record's source commit (deployment readback), health names the pin and schema, the arm-only set is ready, and the run really completed
@@ -22,7 +22,9 @@ import {interfaceAt} from './a0-readback.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),root0=resolve(dirname(fileURLToPath(import.meta.url)),'..'),ENGINE=join(root0,'packages/lab-runtime/src/');
 const must=(ok,code)=>{if(!ok)throw Error(code);},hex=/^[a-f0-9]{64}$/,uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,empty=x=>Array.isArray(x)&&x.length===0;
 /** The only candidate this supplement may bind to, and its Mac baseline (sentinels.json, darwin-arm64). A new candidate needs its own row, fixed before it is measured. */
-export const A0_BASE=Object.freeze({candidateId:'a0-candidate-01',sourceCommit:'1386e5c56b790114a283349c434561799d23eef6',labCommit:'a3dc57cb5373d86bbe3d2298275baba6150ebd05',macPlatform:'darwin-arm64',macEndTick:1319});
+export const A0_BASE=Object.freeze({candidateId:'a0-candidate-01',sourceCommit:'1386e5c56b790114a283349c434561799d23eef6',labCommit:'a3dc57cb5373d86bbe3d2298275baba6150ebd05',macPlatform:'darwin-arm64',macEndTick:1319,
+ // the evidence commit whose index.json names the record's qualification.json by its full SHA-256
+ indexCommit:'beeb4e43f9eb576198594dcdea21acb16b56121d',indexPath:'docs/implementation/evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/index.json'});
 export const CLD10=Object.freeze({scenarioId:'MJ-ARM-PP01',scenarioRevision:1,seed:7,backendSetId:'engineering-mujoco-arm-only-v1',jobs:4,handoffs:2,endTickRelative:0.02});
 export const SUMMARY_SCHEMA='mekoniq-a0-cloud/1';
 /** Paths a tool commit must not touch: what the runtime, its image and its tool closure are built from. */
@@ -51,6 +53,12 @@ export function toolCommitIssues(root,toolCommit,pin,sourceCommit=A0_BASE.source
  const r=changed.filter(p=>RUNTIME_PATHS.test(p)).map(p=>'TOOL_COMMIT_CHANGES_RUNTIME:'+p);
  if(!PIN_KEYS.every(k=>lock?.[k]===pin?.[k]))r.push('TOOL_COMMIT_PIN_MISMATCH');
  return r;
+}
+/** The record bytes are the ones index.json, as committed at `commit`, names in full for this candidate and tuple. Issues ([] = indexed). */
+export function indexedQualificationIssues(root,qBytes,commit=A0_BASE.indexCommit,path=A0_BASE.indexPath){
+ let x;try{x=JSON.parse(execFileSync('git',['-C',root,'show',`${commit}:${path}`],{encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:64*1024*1024}));}catch{return ['QUALIFICATION_INDEX_UNREADABLE'];}
+ const r=x?.records?.[A0_BASE.candidateId];
+ return x?.accepted===false&&x.candidateId===A0_BASE.candidateId&&x.sourceCommit===A0_BASE.sourceCommit&&x.labCommit===A0_BASE.labCommit&&r?.file==='qualification.json'&&hex.test(r.sha256??'')&&r.sha256===sha(qBytes)?[]:['QUALIFICATION_NOT_INDEXED'];
 }
 /** What the producer keeps of /health (no credential-bearing field). */
 export const projectHealth=(h,allowOrigin)=>({sourceCommit:h.sourceCommit,schemaHash:h.schemaHash,protocolMajor:h.protocolMajor,allowOrigin,features:{bearer:h.features?.bearer},
@@ -124,12 +132,13 @@ export async function scoreCloud(files,q,qBytes,imageId,iface){
   const ar=j('archive');must(ar.runId===report.manifest.runId&&ar.archived===true,'ARCHIVE_RECEIPT_INVALID');}catch(e){cld11.push(e.message);}
  return {CLD10:await checkCld10(report,iface),CLD11:{issues:cld11}};
 }
-/** Reads a whole supplement back. Per-case issues ([] = tested); never throws. `iface` and `tool` are seams for the tests (defaults: the interface at the record's commit, git). */
-export async function readA0Supplement(dir,qBytes,sentinelsBytes,{iface=interfaceAt(A0_BASE.sourceCommit),tool=toolCommitIssues,root=root0}={}){
+/** Reads a whole supplement back. Per-case issues ([] = tested); never throws. `iface`, `tool` and `index` are seams for the tests (defaults: the interface at the record's commit, git). */
+export async function readA0Supplement(dir,qBytes,sentinelsBytes,{iface=interfaceAt(A0_BASE.sourceCommit),tool=toolCommitIssues,index=indexedQualificationIssues,root=root0}={}){
  const fail=code=>({CLD10:[code],CLD11:[code]});
  const {files,issues,q}=checkedSupplementFiles(p=>boundedEvidenceRead(dir,p),qBytes);
  if(issues.length)return fail(issues.join(';'));
  try{checkA0Candidate(q);checkMacBaseline(JSON.parse(sentinelsBytes));}catch(e){return fail(e instanceof SyntaxError?'MAC_BASELINE_MISMATCH':e.message);}
+ {const x=index(root,qBytes);if(x.length)return fail(x.join(';'));}
  let s;try{s=JSON.parse(files.get('summary.json'));}catch{return fail('SUMMARY_MISSING');}
  if(s.schema!==SUMMARY_SCHEMA||s.accepted!==false||s.qualification?.sha256!==sha(qBytes)||s.qualification.candidateId!==q.candidateId||s.sourceCommit!==A0_BASE.sourceCommit||s.labCommit!==A0_BASE.labCommit)return fail('CANDIDATE_BINDING');
  const t=tool(root,s.toolCommit,q.lab.pin);if(t.length)return fail(t.join(';'));
