@@ -972,14 +972,10 @@ def spawn_worker():
 
 
 def drive_to_speed(p):
-    def ask(line):
-        p.stdin.write(line + "\n")
-        p.stdin.flush()
-        return json.loads(p.stdout.readline())
     for op in ("open", "scan", "configure", "start"):
-        assert ask(req(op))["ok"]
+        assert ask(p, req(op))["ok"]
     for t in range(40):
-        out = ask(req("step", t, {"commands": [{"axisId": a, "seq": t + 1, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]}, f"s{t}"))
+        out = ask(p, req("step", t, {"commands": [{"axisId": a, "seq": t + 1, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]}, f"s{t}"))
         assert out["ok"]
     assert [f["state"] for f in out["result"]["feedback"]] == ["enabled"] * 2
     return out
@@ -1019,5 +1015,168 @@ def test_the_worker_process_stops_a_silent_sender_with_stdin_still_open(close_at
         p.stdin.close()
         assert p.wait(10) == 0
         assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+# ---- P1 follow-up: after `silence` returns, a client that stays silent still gets the stop sequence ---------------------------------------------------------------
+# contracts §3: silence ends the session (only stop follows) and the result is read when the silence ends. Review e2c010be (post-silence.json): with the slave
+# still in OP the worker left 0x000F on the bus until an explicit stop. The deadline is the same watchdogTicks x 20 ms, counted from the silence's return.
+def silenced(watchdog, clock, target=2.0):
+    r = Rig(kit(watchdogMs=watchdog), clock=clock)
+    at_speed(r, target=target)
+    res = r.do("silence", {"ms": 1000})
+    return r, res
+
+
+@pytest.mark.parametrize("watchdog", [100, None])   # 100: the slave trips (SAFE-OP, Fault); None: the slave stays in OP, still turning
+def test_after_silence_a_client_that_stays_silent_gets_the_stop_sequence_without_a_request(watchdog):
+    import copy
+    c = FakeClock()
+    r, res = silenced(watchdog, c)
+    kept = copy.deepcopy(res)
+    v = [a["velocityRadS"] for a in res["axes"]]
+    assert (res["alState"] != "OP" and v == pytest.approx([0, 0], abs=1e-3)) if watchdog else (res["alState"] == "OP" and min(v) > 1.5)
+    c.t += DEADLINE_NS
+    assert r.s.poll() is None                                       # at the deadline: not yet
+    c.t += 1
+    rows = drain(r, c)
+    seen = [cws(x) for x in rows]
+    assert rows and seen[-1] == [0, 0] and not any(set(w) & ADVANCING for w in seen)
+    if not watchdog:                                               # still in OP: the ramp is held, then 0x0000 at rest
+        assert seen[0] == [0x0002, 0x0002] and all(abs(a["velocityRaw"]) < 20 for a in rows[-1]["axes"]) and not coasted(r)
+    assert res == kept                                              # what silence returned is the reading at its end, untouched
+    assert code(r.step) == "BENCH_ORDER_VIOLATION" and code(r.do, "start") == "BENCH_ORDER_VIOLATION"
+    n = r.bus.cycle
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and "error" not in stop
+    assert r.do("stop")["controlwords"] == [0, 0] and r.bus.cycle <= n + 1   # idempotent: at most one more 0x0000 frame, none after the first stop
+
+
+def test_stop_during_the_post_silence_stop_holds_the_ramp_and_a_second_stop_changes_nothing():
+    c = FakeClock()
+    r, _ = silenced(None, c)
+    c.t += DEADLINE_NS + 1
+    for _ in range(3):
+        row = r.s.poll()
+        c.t += 4_000_000
+    assert cws(row) == [0x0002, 0x0002] and all(abs(a["velocityRaw"]) > 20 for a in row["axes"])   # mid-ramp
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and stop["velocityRadS"] == pytest.approx([0, 0], abs=0.05) and not coasted(r)
+    n = r.bus.cycle
+    assert r.do("stop") == stop and r.bus.cycle == n
+    c.t += 10 * DEADLINE_NS
+    assert r.s.poll() is None and r.bus.cycle == n
+
+
+def kit_file(tmp_path, **sim):
+    k = kit(**sim)
+    p = tmp_path / "kit.json"
+    p.write_text(json.dumps(k))
+    return p
+
+
+def spawn(kit_path):
+    boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
+    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), "--role", "bus", "--kit", str(kit_path), "--bus", "sim", "--session-id", "t"],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=BENCH, bufsize=1)
+
+
+def ask(p, line):
+    p.stdin.write(line + "\n")
+    p.stdin.flush()
+    return json.loads(p.stdout.readline())
+
+
+@pytest.mark.parametrize("watchdog", [100, None])
+def test_the_worker_process_finishes_the_stop_after_silence_with_stdin_open(tmp_path, watchdog):
+    p = spawn(kit_file(tmp_path, watchdogMs=watchdog))
+    try:
+        drive_to_speed(p)
+        res = ask(p, req("silence", 40, {"ms": 200}))
+        assert res["ok"] and (res["result"]["alState"] == "OP") == (watchdog is None)
+        events = stderr_events(p, "freeRunIdle")                    # nothing more is sent: the worker ends the stop by itself
+        assert events[-1]["controlwords"] == [0, 0] and any(e["event"] == "postSilenceStop" for e in events)
+        p.stdin.close()
+        assert p.wait(10) == 0 and stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+# ---- P2 (plan 02): the worker's own ways into the stop path: SIGTERM, a bus error after an accepted command, a free-run error, a stop that fails ------------------
+def test_sigterm_while_the_worker_waits_for_a_request_runs_the_stop_path(tmp_path):
+    import signal
+    p = spawn(kit_file(tmp_path))
+    try:
+        drive_to_speed(p)
+        p.send_signal(signal.SIGTERM)                               # stdin stays open
+        assert p.wait(10) == 128 + signal.SIGTERM
+        assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+def test_a_bus_error_after_an_accepted_step_is_fatal_and_the_stop_path_runs():
+    r = Rig()
+    at_speed(r)
+    r.bus.bus_error(1)                                              # the next exchange raises, as SoemBus would on a lost frame
+    assert code(r.step, target=2.0) == "WORKER_BUS_FAILED"
+    assert code(r.step, target=2.0) == "BENCH_ORDER_VIOLATION"      # nothing after it: the session failed
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and "error" not in stop and not coasted(r)
+
+
+def test_the_worker_process_answers_a_bus_error_once_and_stops_by_itself_with_stdin_open(tmp_path):
+    # steps 0-39 use cycles 0-199; the error hits the first exchange of tick 40
+    p = spawn(kit_file(tmp_path, events=[{"atCycle": 200, "do": "bus_error", "exchanges": 1}]))
+    try:
+        drive_to_speed(p)
+        out = ask(p, req("step", 40, {"commands": [{"axisId": a, "seq": 41, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]}, "s40"))
+        assert not out["ok"] and out["error"]["code"] == "WORKER_BUS_FAILED"
+        assert p.wait(10) == 1                                      # no request, no stdin close: it stopped and left
+        assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+@pytest.mark.parametrize("final", ["confirmed", "unconfirmed", "raises"])
+def test_a_stop_whose_sequence_fails_still_writes_the_last_word_on_both_axes_and_says_which_write_was_confirmed(final):
+    r = Rig()
+    at_speed(r)
+    r.bus.bus_error({"confirmed": 1, "unconfirmed": 1, "raises": 10}[final])
+    if final == "unconfirmed":
+        r.bus.wkc_loss(3)                                           # the frame of the last word goes out but comes back without a working counter
+    stop = r.do("stop")                                             # never raises
+    assert stop["error"].startswith("BENCH_SYNC_LOST")
+    fw = stop["finalWrite"]
+    assert [a["axisId"] for a in fw["axes"]] == AXES and all(a["controlword"] == 0 for a in fw["axes"])
+    assert [a["confirmed"] for a in fw["axes"]] == ([True, True] if final == "confirmed" else [False, False])
+    assert (fw["error"] is None) == (final != "raises")
+    assert r.s.phase == "stopped" and r.bus.closed
+
+
+def test_a_free_run_error_while_the_client_is_silent_stops_the_axes_and_reports_it():
+    c, events, fatal = FakeClock(), [], []
+    r = Rig(clock=c, on_event=events.append, on_fatal=lambda: fatal.append(1))
+    at_speed(r)
+    c.t += DEADLINE_NS + 1
+    assert r.s.poll() is not None                                   # the free run started (COMMAND_TIMEOUT, 0x0002)
+    r.bus.bus_error(1)
+    c.t += 4_000_000
+    assert r.s.poll() is None                                       # this cycle failed: the loop took the stop path
+    err = next(e for e in events if e["event"] == "freeRunError")
+    assert err["detail"].startswith("BENCH_SYNC_LOST") and err["stop"]["controlwords"] == [0, 0] and fatal == [1]
+    assert r.s.phase == "stopped" and r.bus.closed and not coasted(r)
+    assert code(r.step) == "BENCH_ORDER_VIOLATION" and r.do("stop")["controlwords"] == [0, 0]
+
+
+def test_the_worker_process_stops_and_exits_on_a_free_run_error_while_the_client_is_silent(tmp_path):
+    p = spawn(kit_file(tmp_path, events=[{"atCycle": 202, "do": "bus_error", "exchanges": 1}]))   # the 3rd free-run cycle
+    try:
+        drive_to_speed(p)
+        events = stderr_events(p, "stopped")                        # stdin open, nothing sent
+        err = next(e for e in events if e["event"] == "freeRunError")
+        assert err["detail"].startswith("BENCH_SYNC_LOST") and events[-1] == {"event": "stopped", "controlwords": [0, 0]}
+        assert p.wait(10) == 1
     finally:
         p.kill()

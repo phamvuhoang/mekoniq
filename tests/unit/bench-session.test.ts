@@ -45,20 +45,48 @@ describe('worker wire discipline (KSW01)',()=>{
   await expect(w.request('describe',{},0)).rejects.toMatchObject({code:'BENCH_REQUEST_IN_FLIGHT',outcome:'not_sent'});
   expect((await first).ok).toBe(true);
  },20_000);
- it('a worker silent past the 200 ms step deadline: WORKER_TIMEOUT, the process group is killed, nothing is sent again',async()=>{
+ it('a worker silent past the 200 ms step deadline: WORKER_TIMEOUT, nothing is sent again, stdin is closed, and the group is killed only after the stop deadline (P2)',async()=>{
   const log=join(dir,'received.log'),pidFile=join(dir,'python.pid'),wrapper=join(dir,'tee-python.sh');
   // every line the worker receives goes through tee into the log; the python pid is written so the test can freeze only the worker
   writeFileSync(wrapper,`#!/bin/sh\ntee -a '${log}' | sh -c 'echo $$ > "$0"; exec "$@"' '${pidFile}' '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
-  const {w}=await open({python:wrapper,deadlinesMs:{}});   // the production deadlines: the 200 ms step contract is the subject
+  const {w}=await open({python:wrapper,deadlinesMs:{}});   // the production deadlines: the 200 ms step and the 5 s stop are the subject
   for(const op of ['open','scan','configure','start'] as const)expect((await w.request(op,{},0)).ok).toBe(true);
   const py=Number(readFileSync(pidFile,'utf8'));process.kill(py,'SIGSTOP');
   const t0=Date.now();
   await expect(w.request('step',{commands:cmd(1)},0)).rejects.toMatchObject({code:'WORKER_TIMEOUT',outcome:'unknown'});
   expect(Date.now()-t0).toBeGreaterThanOrEqual(190);
-  expect(await gone(py)).toBe(true);   // the timeout itself killed the group, before close()
+  expect(alive(py)).toBe(true);   // the timeout does not kill: a worker that is stopping must not be cut off mid-ramp
   await expect(w.request('step',{commands:cmd(1)},0)).rejects.toMatchObject({code:'WORKER_LOST',outcome:'not_sent'});
+  await new Promise(r=>setTimeout(r,BENCH_DEADLINES_MS.stop-1000));
+  expect(alive(py)).toBe(true);   // still inside the stop deadline
+  expect(await gone(py)).toBe(true);   // ... and killed once it ran out (the worker stayed frozen)
+  expect(Date.now()-t0).toBeGreaterThanOrEqual(BENCH_DEADLINES_MS.stop);
   await w.close();
   expect(readFileSync(log,'utf8').trim().split('\n').map(l=>(JSON.parse(l) as {op:string}).op)).toEqual(['open','scan','configure','start','step']);
+ },20_000);
+ it('a worker that answers after its ACK deadline gets stdin closed and ends through its own stop path before the stop deadline (P2)',async()=>{
+  const pidFile=join(dir,'python-late.pid'),wrapper=join(dir,'pid-python-late.sh');
+  writeFileSync(wrapper,`#!/bin/sh\necho $$ > '${pidFile}'\nexec '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
+  const {w}=await open({python:wrapper,deadlinesMs:{}});
+  for(const op of ['open','scan','configure','start'] as const)expect((await w.request(op,{},0)).ok).toBe(true);
+  const py=Number(readFileSync(pidFile,'utf8'));process.kill(py,'SIGSTOP');
+  await expect(w.request('step',{commands:cmd(1)},0)).rejects.toMatchObject({code:'WORKER_TIMEOUT',outcome:'unknown'});
+  const t0=Date.now();process.kill(py,'SIGCONT');
+  expect(await gone(py)).toBe(true);
+  expect(Date.now()-t0).toBeLessThan(BENCH_DEADLINES_MS.stop);   // it left by itself, not by the kill at the deadline
+  expect(JSON.parse(w.stderr.trim().split('\n').at(-1)!)).toEqual({event:'stopped',controlwords:[0,0]});
+ },20_000);
+ it('an ACK with a WORKER_* code ends the worker: the request rejects with that code, nothing is sent again, the worker stops by itself (P2)',async()=>{
+  const log=join(dir,'received-fatal.log'),wrapper=join(dir,'tee-python-fatal.sh');
+  writeFileSync(wrapper,`#!/bin/sh\ntee -a '${log}' | '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
+  const {w}=await open({python:wrapper,sim:{events:[{atCycle:5,do:'bus_error',exchanges:1}]}});   // the first exchange of the second step
+  for(const op of ['open','scan','configure','start'] as const)expect((await w.request(op,{},0)).ok).toBe(true);
+  expect((await w.request('step',{commands:cmd(1)},0)).ok).toBe(true);
+  await expect(w.request('step',{commands:cmd(2)},1)).rejects.toMatchObject({code:'WORKER_BUS_FAILED',outcome:'unknown'});
+  await expect(w.request('step',{commands:cmd(3)},2)).rejects.toMatchObject({code:'WORKER_LOST',outcome:'not_sent'});
+  await w.close();
+  expect(JSON.parse(w.stderr.trim().split('\n').at(-1)!)).toEqual({event:'stopped',controlwords:[0,0]});
+  expect(readFileSync(log,'utf8').trim().split('\n').map(l=>(JSON.parse(l) as {op:string}).op)).toEqual(['open','scan','configure','start','step','step']);
  },20_000);
 });
 

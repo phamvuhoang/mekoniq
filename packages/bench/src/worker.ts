@@ -1,6 +1,7 @@
 // The client of one bench_worker process (contracts §3). The wire discipline is copied from lab-runtime's worker-client.ts (K01 decision: COPY), not shared:
-// one request in flight, an ACK deadline per op, a lost ACK is `unknown` and never sent again, any doubt kills the whole process group, and the client is then
-// terminal: a lost worker is never replaced inside a run.
+// one request in flight, an ACK deadline per op, a lost ACK is `unknown` and never sent again, and the client is then terminal: a lost worker is never replaced
+// inside a run. Any doubt (no ACK in time, an ACK with a WORKER_* code, a protocol violation) closes stdin, which the worker treats as `stop`, and gives it the
+// stop deadline to end its own stop sequence; only then is the process group killed (P2 of plan 02: a client must not cut a braking ramp short).
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -10,6 +11,8 @@ import {validateBenchCycle,validateBenchKit,validateBenchTick,validateBenchWire}
 
 export type BenchOp='describe'|'open'|'scan'|'configure'|'start'|'step'|'silence'|'imuConfigure'|'stop';
 export interface BenchAck{requestId:string;ok:boolean;tick:number;result?:Record<string,unknown>;error?:{code:string;detail:string}}
+/** An ACK with one of these codes means the worker is ending (it answers once, then stops by itself): the request rejects, the client is lost. */
+const FATAL_ACK=/^WORKER_/;
 /** `unknown`: the request was on the wire and may have been applied; `not_sent`: it never left this process. */
 export class BenchWorkerError extends Error{
  constructor(readonly code:string,readonly outcome:'unknown'|'not_sent',detail:string){super(`${code}: ${detail}`);this.name='BenchWorkerError';}
@@ -48,7 +51,7 @@ export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kit
  const args=isolatedPythonArgs([ROOT],['-m','bench_worker'],['--role',o.role,'--kit',kitPath,'--bus',o.bus,'--session-id',o.sessionId,...o.readOnly?['--read-only']:[]]);
  const child=spawn(o.python,args,{cwd:ROOT,env:{PATH:'/usr/bin:/bin',...bytecodeEnv(),LANG:'C.UTF-8'} as unknown as NodeJS.ProcessEnv,stdio:['pipe','pipe','pipe'],detached:true});
  await new Promise<void>((ok,no)=>{child.once('spawn',ok);child.once('error',e=>no(new BenchWorkerError('WORKER_LOST','not_sent',e.message)));});
- let state:'ready'|'lost'|'closed'='ready',tick=0,n=0,buffer='',stderr='',closing:Promise<void>|undefined;
+ let state:'ready'|'lost'|'closed'='ready',tick=0,n=0,buffer='',stderr='',closing:Promise<void>|undefined,stopping=false;
  let inFlight:{op:BenchOp;requestId:string;expectedTick:number;timer:NodeJS.Timeout;resolve:(a:BenchAck)=>void;reject:(e:Error)=>void}|undefined;
  // settled by the process ending; after 'exit' the pipes get 500 ms, then are destroyed (a grandchild holding them must not hold us: worker-client.ts)
  const exited=new Promise<void>(done=>{
@@ -56,11 +59,19 @@ export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kit
   child.once('close',fin);child.once('exit',()=>{setTimeout(fin,500).unref();});
  });
  const killGroup=()=>{try{if(child.pid)process.kill(-child.pid,'SIGKILL');}catch{/* already gone */}};
+ /** stdin closed = `stop` for the worker; it gets the stop deadline to end its sequence, then the group is killed (also after a clean exit: grandchildren). */
+ const shutdown=()=>{
+  if(stopping)return;
+  stopping=true;child.stdin.end();
+  const grace=setTimeout(killGroup,deadlines.stop);
+  void exited.then(()=>{clearTimeout(grace);killGroup();});
+ };
  const fail=(code:string,detail:string)=>{
   if(state!=='ready')return;
-  state='lost';killGroup();
+  state='lost';
   const cur=inFlight;inFlight=undefined;
   if(cur){clearTimeout(cur.timer);cur.reject(new BenchWorkerError(code,'unknown',detail));}
+  shutdown();
  };
  const onLine=(line:string)=>{
   let r:BenchAck;
@@ -70,6 +81,7 @@ export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kit
   if(!cur||r.requestId!==cur.requestId)return fail('WORKER_PROTOCOL','late, duplicate or foreign response');
   if(r.ok?r.result===undefined||r.error!==undefined:r.result!==undefined)return fail('WORKER_PROTOCOL','ok disagrees with result/error');
   if(r.tick<tick)return fail('WORKER_PROTOCOL','tick went backwards');
+  if(!r.ok&&FATAL_ACK.test(r.error!.code)){tick=r.tick;return fail(r.error!.code,r.error!.detail);}   // the worker is stopping: reject, send nothing more
   if(cur.op==='step'&&r.ok){
    // the rows a step returns are data only after they pass the same schemas the evidence uses
    const res=r.result as {feedback?:unknown;vendor?:unknown;cycles?:unknown};
@@ -114,9 +126,8 @@ export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kit
    closing??=(async()=>{
     if(inFlight)fail('WORKER_LOST','closed with a request in flight');
     if(state==='ready')state='closed';
-    child.stdin.end();
-    const grace=setTimeout(killGroup,deadlines.stop);
-    await exited;clearTimeout(grace);killGroup();
+    shutdown();
+    await exited;
    })();
    return closing;
   },

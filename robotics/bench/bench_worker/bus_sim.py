@@ -23,7 +23,8 @@ It is configured only through the kit's `simSlave` object (ruling R4); every kno
     corruptReadback     null  an object ('6072:00', '1600:02', ...) whose SDO read returns the written value + 0x100 (a mapping entry reads back another subindex)
     events              []    [{atCycle, do, ...}] applied before exchange number atCycle (0 = the first after start):
                               inject_error {position, code} | force_velocity {position, rawVelocity|null} | wkc_loss {cycles} | cut_power {logic: bool}
-                              | restore_power {} (motor power only)
+                              | restore_power {} (motor power only) | bus_error {exchanges} (the next n exchanges raise BENCH_SYNC_LOST, as a lost
+                              frame on a real bus would)
 
 The same knobs are Python attributes/methods for the bench's own tests (`writes`, `corrupt_readback`, `inject_error`, `force_velocity`, `wkc_loss`, `cut_power`);
 the events call those methods, so both routes share one implementation. All numbers are `assumed`.
@@ -75,7 +76,7 @@ class SimBus:
         self.events = sorted(cfg["events"], key=lambda e: e["atCycle"])
         self.al_state, self.al_status = "INIT", 0
         self.cycle_ms, self.cycle, self.lost, self.logic, self.power, self.silent_ms = None, 0, 0, True, cfg["motorPower"], 0.0
-        self.closed = False
+        self.closed, self.failing = False, 0
 
     # ---- mailbox ----
     def _load_map(self, s, idx, objs):
@@ -137,6 +138,9 @@ class SimBus:
     def restore_power(self):
         self.power = True
 
+    def bus_error(self, exchanges):
+        self.failing = max(self.failing, exchanges)
+
     def _event(self, e):
         do = e["do"]
         if do == "inject_error":
@@ -149,6 +153,8 @@ class SimBus:
             self.cut_power(e["logic"])
         elif do == "restore_power":
             self.restore_power()
+        elif do == "bus_error":
+            self.bus_error(e["exchanges"])
         else:
             raise ValueError(f"unknown simSlave event {do!r}")
 
@@ -235,6 +241,9 @@ class SimBus:
             raise RuntimeError("exchange after close: no cycle may follow the session's stop")
         while self.events and self.events[0]["atCycle"] <= self.cycle:
             self._event(self.events.pop(0))
+        if self.failing:
+            self.failing -= 1
+            raise BenchError("BENCH_SYNC_LOST", "simulated bus error (simSlave bus_error)")
         self.cycle += 1
         reached = self.logic and self.lost == 0
         self.lost = max(0, self.lost - 1)

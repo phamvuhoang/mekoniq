@@ -6,6 +6,12 @@ a deadline of watchdogTicks x 20 ms after its last new seq on the worker's monot
 bus cycles on its own, every cycleMs, through the same `_cycle`: the expiry latches COMMAND_TIMEOUT and the stop sequence of stopseq rule 2 ends every axis at
 0x0000. A step that arrives after the deadline is checked against it before its commands are accepted, so a late new seq never re-arms. One lock serialises
 `handle` and `poll`: each cycle has exactly one writer. `free_run=True` (the worker process) runs `poll` on a thread; tests call it on a controlled clock.
+After `silence` (the session is over, only stop follows) the same deadline runs from the silence's return: a client that stays silent gets the stop sequence of
+`stop`, one cycle per poll, without a request. The silence result itself is the reading at the end of the silence and is never touched.
+
+The stop path (P2): `stop`, stdin closing, SIGTERM (__main__), a bus error after an accepted command (WORKER_BUS_FAILED: the session is broken, nothing but
+stop follows) and an error inside the free run all end in `_stop`. A stop whose sequence fails still writes 0x0000 to every axis once more and reports, per
+axis, whether that frame came back with a good working counter (`finalWrite`).
 
 Every gate before torque fails closed on its own (spec B1 §6): the op gates in `handle`, the command check in `_step`, and `_gate`, which sees every controlword
 just before it goes on the bus and replaces any word that leads toward enable by 0x0000 while read-only, quick stop, a worker fault, a stale channel or a session
@@ -29,6 +35,14 @@ import time
 from collections import deque
 
 from . import BenchError
+
+
+class WorkerFatal(BenchError):
+    """A failure after the worker accepted a command: answered once, then only the stop path follows (__main__ ends the process)."""
+
+
+def _err(e):
+    return f"{e.code}: {e.detail}" if isinstance(e, BenchError) else f"{type(e).__name__}: {e}"
 from .channel import CommandChannel
 from .cia402 import ADVANCING, DISABLED, ENABLED, ENABLE_OPERATION, FAULT, QUICK_STOP, neutral_fault, neutral_state, next_controlword
 from .stopseq import quick_stop_word
@@ -36,7 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.1.0"   # the bench record carries it (worker.version); bump on any change of behaviour
+WORKER_VERSION = "1.2.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 CHANNEL_DEFAULTS = {"quickStopRestRadS": 0.05, "quickStopHoldMs": 2000, "wkcErrorCyclesToLoss": 5, "enableTimeoutTicks": 100}   # kit `channel` knobs: tuning for real hardware, not code
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
@@ -67,8 +81,8 @@ def _hex(v):
 
 
 class BenchSession:
-    def __init__(self, kit: dict, bus, *, read_only: bool, clock=time.monotonic_ns, free_run: bool = False, on_event=None):
-        self.kit, self.bus, self.read_only, self.clock, self.on_event = kit, bus, read_only, clock, on_event
+    def __init__(self, kit: dict, bus, *, read_only: bool, clock=time.monotonic_ns, free_run: bool = False, on_event=None, on_fatal=None):
+        self.kit, self.bus, self.read_only, self.clock, self.on_event, self.on_fatal = kit, bus, read_only, clock, on_event, on_fatal
         self.axes = kit["axes"]
         self.n = len(self.axes)
         b, lim, ch = kit["bus"], kit["limits"], kit["channel"]
@@ -91,12 +105,11 @@ class BenchSession:
         self.deadline_ns, self.fresh_ns = ch["watchdogTicks"] * TICK_NS, [None] * self.n
         self.free_rows, self.free_running, self.free_error, self._timed_out = deque(maxlen=4096), False, None, []
         self.lock, self._halt, self._free_run, self._thread = threading.RLock(), threading.Event(), free_run, None
+        self.silenced_ns, self.stop_result, self._stop_done = None, None, False   # _stop_done: the post-silence stop sequence wrote 0x0000 everywhere
 
     # ---- the op gates ----
     def handle(self, op: str, payload: dict, expected_tick: int) -> dict:
         with self.lock:
-            if self.free_error is not None and op not in ("describe", "stop"):
-                raise RuntimeError(f"the free-run loop failed: {self.free_error}")   # serve answers WORKER_LOST and stops
             return self._handle(op, payload, expected_tick)
 
     def _handle(self, op, payload, expected_tick):
@@ -242,6 +255,17 @@ class BenchSession:
 
     def _step(self, payload):
         commands = self._check(payload.get("commands"))      # the whole tick is refused before anything changes
+        try:
+            return self._run_step(commands)
+        except Exception as e:                               # past the check every failure is fatal: answered once, only stop follows
+            raise self._broken(e) from e
+
+    def _broken(self, e):
+        """A refusal of the bus (BenchError: lost frame, sync lost) is WORKER_BUS_FAILED; anything else is an internal fault, WORKER_LOST as before."""
+        self.phase = "broken"
+        return WorkerFatal("WORKER_BUS_FAILED" if isinstance(e, BenchError) else "WORKER_LOST", _err(e))
+
+    def _run_step(self, commands):
         now, edges = self.clock(), []
         self._expire_by_time(now)                            # a late step: past the deadline the latch comes first, so a late new seq never re-arms
         for i, c in enumerate(commands):
@@ -322,30 +346,48 @@ class BenchSession:
         return all(neutral_state(self.sw[i]) in (DISABLED, FAULT) and self.cw[i] == 0 for i in range(self.n))
 
     def poll(self):
-        """Free run: one bus cycle when an axis is past its deadline and something is still to stop; returns its row, or None. Called every cycleMs.
+        """Free run: one bus cycle when the deadline has passed and something is still to stop; returns its row, or None. Called every cycleMs.
+        Started: an axis past watchdogTicks x 20 ms after its last new seq gets the per-cycle decision of a step (COMMAND_TIMEOUT, stopseq rule 2). Silenced:
+        the same deadline after the silence returned, then the stop sequence of `stop`. An error in a cycle takes the stop path (`_fatal`).
         ponytail: SimBus has no time of its own, so before the deadline and once idle no cycle runs; SoemBus (K08) keeps the bus cycling and calls the same _cycle."""
         with self.lock:
             now = self.clock()
-            if self.phase != "started" or not any(self._time_expired(i, now) for i in range(self.n)) or self._idle():
-                if self.free_running and self.phase == "started" and self._idle():
+            if self.phase == "silenced":
+                due = self.silenced_ns is not None and now - self.silenced_ns > self.deadline_ns and not self._stop_done
+            else:
+                due = self.phase == "started" and any(self._time_expired(i, now) for i in range(self.n)) and not self._idle()
+            if not due:
+                if self.free_running and self.phase in ("started", "silenced") and (self._idle() or self.phase == "silenced"):
                     self._emit({"event": "freeRunIdle", "monoNs": now, "controlwords": list(self.cw)})
                 self.free_running = False
                 return None
-            self.free_running = True
-            row, _ = self._cycle(False, [False] * self.n)
-            self._report_timeouts()
+            try:
+                if self.phase == "silenced":
+                    if not self.free_running:
+                        self._emit({"event": "postSilenceStop", "deadlineMs": self.deadline_ns // 1_000_000, "silenceReturnMonoNs": self.silenced_ns, "startMonoNs": now})
+                    self.free_running = True
+                    row, self._stop_done = self._stop_cycle()
+                else:
+                    self.free_running = True
+                    row, _ = self._cycle(False, [False] * self.n)
+                    self._report_timeouts()
+            except Exception as e:                           # noqa: BLE001  nobody to answer: stop here, report, let the process end
+                self._fatal(e)
+                return None
             self.free_rows.append(row)
             return row
+
+    def _fatal(self, e):
+        self.free_error = _err(e)
+        stop = self._stop({})
+        self._emit({"event": "freeRunError", "detail": self.free_error[:300], "stop": stop})
+        if self.on_fatal:
+            self.on_fatal()
 
     def _run(self):
         # ponytail: a relative sleep of cycleMs (jitter is the OS scheduler's); SoemBus (K08) paces with an absolute clock_nanosleep
         while not self._halt.wait(self.cycle_ms / 1000):
-            try:
-                self.poll()
-            except Exception as e:  # noqa: BLE001  the loop cannot answer anyone: the next request is refused and the process stops (handle)
-                self.free_error = f"{type(e).__name__}: {e}"
-                self._emit({"event": "freeRunError", "detail": self.free_error[:300]})
-                return
+            self.poll()
 
     def _quick_stop_word(self, i):
         cw = quick_stop_word(self.sw[i], self.rest[i], self.qs_ms[i], rest_cycles_needed=self.cpt, hold_ms=self.hold_ms)
@@ -402,7 +444,11 @@ class BenchSession:
         if isinstance(ms, bool) or not isinstance(ms, int) or not 0 < ms <= 10000:
             raise BenchError("BENCH_LIMIT_EXCEEDED", f"silence ms {ms} outside 1..10000")
         self.phase = "silenced"                              # the session ends here (spec B1 §7.4): only stop and describe follow
-        r = self.bus.silence(ms)
+        try:
+            r = self.bus.silence(ms)
+        except Exception as e:
+            raise self._broken(e) from e
+        self.silenced_ns = self.clock()                      # the post-silence deadline runs from here
         by_pos = sorted(range(self.n), key=lambda i: self.axes[i]["slavePosition"])
         axes = []
         for i, s in zip(by_pos, r["slaves"]):
@@ -411,24 +457,52 @@ class BenchSession:
                          "velocityRadS": None if s["velocityRaw"] is None else velocity_from_raw(s["velocityRaw"], u)})
         return r | {"axes": axes}
 
+    def _stop_cycle(self):
+        """One cycle of the stop sequence (stopseq rule 2): moving axes hold the quick-stop ramp, the others get 0x0000. Returns (row, every word 0x0000)."""
+        moving = [neutral_state(self.sw[i]) in (ENABLED, QUICK_STOP) for i in range(self.n)]   # also after silence: a slave that did not trip still runs
+        outs = [{"controlword": self._quick_stop_word(i) if moving[i] else 0x0000, "targetRaw": 0} for i in range(self.n)]
+        return self._exchange(outs), not any(o["controlword"] for o in outs)
+
+    def _final_write(self):
+        """After a failed stop sequence: 0x0000 to every axis in one more frame; `confirmed` per axis = that frame came back with a good working counter."""
+        axes = [{"axisId": a["axisId"], "controlword": 0x0000, "confirmed": False} for a in self.axes]
+        try:
+            self._exchange([{"controlword": 0x0000, "targetRaw": 0}] * self.n)
+        except Exception as e:  # noqa: BLE001  reported, never raised: stop always answers
+            return {"axes": axes, "error": _err(e)}
+        for i, x in enumerate(axes):
+            x["confirmed"] = bool(self.read_ok[i])
+        return {"axes": axes, "error": None}
+
     def _stop(self, payload):
         """Quick stop what is enabled and hold the ramp (stopseq), then disable voltage everywhere; the last controlword of every axis is 0x0000. The hold time
-        bounds it (schema: quickStopHoldMs <= 4000, inside the 5 s ACK). Idempotent. Ends the free run: it holds the lock, so it takes over from the cycle under
-        way, and after it no cycle runs (phase stopped)."""
+        bounds it (schema: quickStopHoldMs <= 4000, inside the 5 s ACK). Idempotent: a second stop returns the first one's result and touches nothing. Ends
+        the free run: it holds the lock, so it takes over from the cycle under way, and after it no cycle runs (phase stopped). Never raises: a failure in the
+        sequence is reported with the result of one more 0x0000 frame (`error`, `finalWrite`)."""
+        if self.stop_result is not None:
+            return self.stop_result
         self._halt.set()
+        error = final = None
         try:
-            if self.phase in ("started", "silenced"):
-                for _ in range(int(self.hold_ms // self.cycle_ms) + 2):
-                    moving = [neutral_state(self.sw[i]) in (ENABLED, QUICK_STOP) for i in range(self.n)]   # also after silence: a slave that did not trip still runs
-                    outs = [{"controlword": self._quick_stop_word(i) if moving[i] else 0x0000, "targetRaw": 0} for i in range(self.n)]
-                    self._exchange(outs)
-                    if not any(o["controlword"] for o in outs):
-                        break
-                else:
-                    self._exchange([{"controlword": 0x0000, "targetRaw": 0}] * self.n)
+            if self.phase in ("started", "silenced", "broken"):
+                try:
+                    for _ in range(int(self.hold_ms // self.cycle_ms) + 2):
+                        if self._stop_cycle()[1]:
+                            break
+                    else:
+                        self._exchange([{"controlword": 0x0000, "targetRaw": 0}] * self.n)
+                except Exception as e:  # noqa: BLE001
+                    error, final = _err(e), self._final_write()
         finally:
             self.phase = "stopped"
-            self.bus.close()
+            try:
+                self.bus.close()
+            except Exception as e:  # noqa: BLE001
+                error = error or f"close: {_err(e)}"
         # the speed each axis had when its last word went out: at rest means the ramp was held, not cut into a coast; null when that exchange read nothing
-        return {"controlwords": list(self.cw), "velocityRadS": [velocity_from_raw(x["velocityRaw"], a["units"]) if ok and x["velocityRaw"] is not None else None
+        out = {"controlwords": list(self.cw), "velocityRadS": [velocity_from_raw(x["velocityRaw"], a["units"]) if ok and x["velocityRaw"] is not None else None
                                                                 for x, a, ok in zip(self.last, self.axes, self.read_ok)]}
+        if error:
+            out |= {"error": error, "finalWrite": final}
+        self.stop_result = out
+        return out

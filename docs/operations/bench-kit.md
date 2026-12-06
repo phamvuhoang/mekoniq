@@ -154,7 +154,8 @@ Exit 0: mọi case `tested`. Exit 1: bị từ chối hoặc thất bại lúc c
 | `HOST_TICK_LATE` | Nhịp 20 ms trễ quá `tickLatenessMaxMs`: lỗi của máy chủ | Sửa máy (quyền ưu tiên, kernel, C-state); không nới policy |
 | `BENCH_STOP_INCOMPLETE` | Chuỗi dừng không đưa mọi tầng công suất về tắt | Bấm nút dừng khẩn; kiểm drive trước khi làm gì khác |
 | `CASE_SCRIPT_ERROR`, `CASE_EVALUATE_ERROR` | Lỗi trong code của case | Báo lỗi phần mềm; không chạy tiếp case đó |
-| `WORKER_TIMEOUT`, `WORKER_LOST`, `SENSOR_WORKER_LOST` | Worker không trả lời hoặc đã thoát; không bao giờ được thay trong một lần chạy | Kiểm máy và cáp; chạy lại bằng `--from` |
+| `WORKER_TIMEOUT`, `WORKER_LOST`, `SENSOR_WORKER_LOST` | Worker không trả lời hoặc đã thoát; không bao giờ được thay trong một lần chạy. Công cụ đóng stdin để worker tự chạy chuỗi dừng, chờ hết hạn `stop` (5 s) rồi mới diệt tiến trình | Kiểm máy và cáp; chạy lại bằng `--from` |
+| `WORKER_BUS_FAILED` | Bus lỗi sau khi worker đã nhận một lệnh hợp lệ (mất frame, mất đồng bộ). Worker trả lời một lần, chạy chuỗi dừng rồi thoát; nếu chuỗi dừng cũng lỗi, dòng `stopped` cuối trên stderr ghi `error` và `finalWrite`, cho biết lần ghi 0x0000 cuối của từng trục có được xác nhận không | Bấm nút dừng khẩn nếu trục còn quay; kiểm cáp và drive trước khi chạy lại bằng `--from` |
 | `BENCH_ORDER_VIOLATION` | Case chạy khi case nó đòi chưa đạt, hoặc lệnh worker sai thứ tự | Chạy theo thứ tự của bộ |
 | `BENCH_READ_ONLY` | Lệnh ghi hoặc enable trong phiên chỉ đọc | Đúng như thiết kế với `identify` |
 | `BENCH_LIMIT_EXCEEDED` | Giới hạn của kit vượt trần, hoặc `sdoWrites` mâu thuẫn với giới hạn | Sửa hồ sơ bộ kit bằng revision mới |

@@ -7,24 +7,43 @@ package; pass the package root (the directory that holds `bench_worker/`, i.e. r
         <abs path>/robotics/bench --role bus --kit <abs path to kit.json> --bus sim --session-id <id> [--read-only]
 
 Role `bus` answers every op but imuConfigure; role `sensors` (K06) answers describe, open, step, imuConfigure, stop and never imports bus*. A malformed line, a request of another session or
-an internal error answers once, stops the drives and exits 1; stdin closing is a stop. The last stderr line is {"event":"stopped","controlwords":[...]} (the sensors role: {"event":"stopped"})."""
+an internal error answers once, stops the drives and exits 1; stdin closing is a stop. The last stderr line is {"event":"stopped","controlwords":[...]} (the sensors role: {"event":"stopped"});
+a stop whose sequence failed adds "error" and "finalWrite" (which axis confirmed the last 0x0000).
+
+The stop path (P2 of plan 02) is also taken without a request: a WORKER_* answer (a bus error after an accepted command) ends the loop, exit 1; SIGTERM ends it,
+exit 128 + 15, and while a request is being handled it waits for that request to finish (never cut a cycle in half); an error in the free-run loop (nobody to
+answer) stops the drives inside the loop, then ends the process the SIGTERM way with exit 1."""
 import argparse
 import json
 import os
+import signal
 import sys
 
 from . import BenchError
 from .wire import MAX_LINE_BYTES, parse_request, response
 
 
-def serve(session, session_id):
+class _Terminate(BaseException):
+    """Raised by the SIGTERM handler while the loop waits on stdin; a BaseException so no `except Exception` of a request swallows it."""
+
+
+def serve(session, session_id, ctl=None):
+    """`ctl` is shared with the session's on_fatal: {"busy", "signal", "fatal"}."""
+    ctl = ctl if ctl is not None else {}
+    ctl.update(busy=False, signal=None, fatal=ctl.get("fatal", False))
     out, code, stopped = sys.stdout, 0, None
+
+    def on_signal(signum, frame):
+        ctl["signal"] = signum
+        if not ctl["busy"]:
+            raise _Terminate()
+    previous = signal.signal(signal.SIGTERM, on_signal)
     try:
-        while True:
+        while not ctl["signal"]:
             raw = sys.stdin.buffer.readline(MAX_LINE_BYTES + 1)
             if not raw:
                 break
-            result = None
+            ctl["busy"], result = True, None
             try:
                 req = parse_request(raw, session_id)
             except BenchError as e:
@@ -36,20 +55,28 @@ def serve(session, session_id):
                 result = session.handle(req["op"], req["payload"], req["expectedTick"])
                 line = response(req["requestId"], session.tick, result)
             except BenchError as e:
-                line = response(req["requestId"], session.tick, error=e)
+                line, code = response(req["requestId"], session.tick, error=e), 1 if e.code.startswith("WORKER_") else 0   # WORKER_*: answered once, then stop
             except Exception as e:  # noqa: BLE001  an internal fault: answer, stop the drives, exit
                 line, code = response(req["requestId"], session.tick, error=BenchError("WORKER_LOST", f"{type(e).__name__}: {e}")), 1
             out.write(line + "\n")
             out.flush()
+            ctl["busy"] = False
             if code or req["op"] == "stop":
                 stopped = result if req["op"] == "stop" and not code else None
                 break
+    except _Terminate:
+        pass
     finally:
+        ctl["busy"] = True                                   # a second SIGTERM while stopping is recorded, never raised into the stop
         if stopped is None:
             stopped = session.handle("stop", {}, session.tick)
-        sys.stderr.write(json.dumps({"event": "stopped"} | ({"controlwords": stopped["controlwords"]} if "controlwords" in stopped else {})) + "\n")
+        extra = {k: stopped[k] for k in ("error", "finalWrite") if k in stopped}
+        sys.stderr.write(json.dumps({"event": "stopped"} | ({"controlwords": stopped["controlwords"]} if "controlwords" in stopped else {}) | extra) + "\n")
         sys.stderr.flush()
-    return code
+        signal.signal(signal.SIGTERM, previous)
+    if ctl["fatal"]:
+        return 1
+    return 128 + ctl["signal"] if ctl["signal"] else code
 
 
 def main(argv=None):
@@ -73,7 +100,12 @@ def main(argv=None):
         return serve(SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only), args.session_id)
     from .bus_sim import SimBus
     from .session import BenchSession
-    return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only, free_run=True, on_event=_event_line), args.session_id)
+    ctl = {"fatal": False}
+
+    def on_fatal():                                          # from the free-run thread, after it stopped the drives: end the process the SIGTERM way
+        ctl["fatal"] = True
+        os.kill(os.getpid(), signal.SIGTERM)
+    return serve(BenchSession(kit, SimBus(kit), read_only=args.read_only, free_run=True, on_event=_event_line, on_fatal=on_fatal), args.session_id, ctl)
 
 
 def _event_line(event):
