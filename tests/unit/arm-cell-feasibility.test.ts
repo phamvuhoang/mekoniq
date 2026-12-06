@@ -74,3 +74,13 @@ test('a base yaw that is no multiple of 90 degrees inflates the static boxes and
  const d=structuredClone(fx);d.arm.baseInMap.yawRad=0.3;expect(analyseCell(seal(d),policy,ctx).notes).toContain('STATIC_BOX_INFLATED');
 });
 test('the same inputs give the same analysis',()=>{expect(JSON.stringify(analyseCell(fx,policy,ctx))).toBe(JSON.stringify(analyseCell(fx,policy,ctx)));});
+test('review: a via no IK reaches is charged to the station the move serves, never two green rows',()=>{
+ const d=structuredClone(fx);d.via[0]!.tcp.position=[2,0,0.3];const a=analyseCell(seal(d),policy,ctx);
+ expect(a.cycle.complete).toBe(false);expect(a.stations.some(s=>s.verdict==='unreachable')).toBe(true);
+ expect(a.stations.flatMap(s=>s.reasons).some(r=>r.code.startsWith('IK_')&&r.targetId?.endsWith('/high'))).toBe(true);
+});
+test('review: every segment and every target is judged by some station',()=>{
+ const d=structuredClone(fx);d.statics.push({id:'b',min:[0.13,-0.02,0.48],max:[0.17,0.02,0.52],basis:'assumed'});const a=analyseCell(seal(d),policy,ctx);
+ const judged=new Set(a.stations.flatMap(s=>s.reasons.flatMap(r=>r.segment?[r.segment.join('>')]:[])));
+ for(const s of a.segments)if(s.sweep==='COLLISION')expect(judged).toContain(`${s.from}>${s.to}`);
+});

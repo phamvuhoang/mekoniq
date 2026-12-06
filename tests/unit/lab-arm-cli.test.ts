@@ -48,3 +48,8 @@ test('feasibility refuses an output that is not empty, a policy that is not seal
  const other=cli('feasibility','--layout',fixture,'--simulated-report',await write('s.json',s),'--out',join(await tmp(),'r'));expect(other.status).toBe(2);expect(other.stdout).toContain('SIMULATED_RUN_MISMATCH');
 });
 test('usage errors exit 2',()=>{expect(cli('feasibility','--layout',fixture).status).toBe(2);expect(cli('verify').status).toBe(2);expect(cli('nope').status).toBe(2);});
+test('review: a via no IK reaches exits 1, not 0',async()=>{
+ const d=fx();delete d.digest;d.via[0].tcp.position=[2,0,0.3];
+ const out=join(await tmp(),'r'),r=cli('feasibility','--layout',await write('via.json',d),'--out',out);expect(r.status).toBe(1);
+ expect(JSON.parse(readFileSync(join(out,'report.json'),'utf8')).cycle.complete).toBe(false);
+});

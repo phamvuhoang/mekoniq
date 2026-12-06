@@ -7,7 +7,7 @@
 //   node scripts/lab-arm.mjs check --layout FILE
 //       admission of an arm cell layout: 0 admitted, 2 refused (one `CODE path` line per problem)
 //   node scripts/lab-arm.mjs feasibility --layout FILE [--policy FILE] [--simulated-report FILE] --out DIR
-//       the feasibility report (report.json, inputs/): 0 every station reachable, 1 a station is not, 2 refused. A layout without a digest is sealed first, as the route does.
+//       the feasibility report (report.json, inputs/): 0 every station reachable and the cycle complete, 1 otherwise, 2 refused. A layout without a digest is sealed first, as the route does.
 //   node scripts/lab-arm.mjs verify --report DIR
 //       rebuild report.json from inputs/: 0 same bytes, 1 REGENERATION_MISMATCH
 import {spawnSync} from 'node:child_process';
@@ -88,7 +88,7 @@ async function cell(){
   const v=parsed.value,doc=v&&typeof v==='object'&&!Array.isArray(v)&&!('digest' in v)?L.sealArmCellLayout(v):v;return L.admitArmCellLayout(doc,ctx);};
  const build=(layout,policy,simBytes)=>R.buildFeasibilityReport({layout,policy,model:ctx.model,handoff:ctx.handoff,
   ...simBytes?{simulated:{report:JSON.parse(simBytes.toString('utf8')),sha256:createHash('sha256').update(simBytes).digest('hex')}}:{}});
- const exit=(report)=>report.stations.every(s=>s.verdict==='reachable')?0:1;
+ const exit=(report)=>report.cycle.complete&&report.stations.every(s=>s.verdict==='reachable')?0:1;
  if(command==='check'){if(!o.layout)usage('LAYOUT_REQUIRED');const a=layoutOf(o.layout);if(!a.ok)return refuse(a.problems);console.log(JSON.stringify({status:'admitted',digest:a.layout.digest}));return 0;}
  if(command==='feasibility'){
   if(!o.layout||!o.out)usage(o.layout?'OUT_REQUIRED':'LAYOUT_REQUIRED');

@@ -78,8 +78,11 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
  // ---- stations ----
  const lim=policy.marginal,staticPath=(id:string)=>{const i=layout.statics.findIndex(s=>s.id===id);const s=layout.statics[i];return s&&(s.basis==='assumed'||s.basis==='nominal')?[{path:`/statics/${i}`,basis:s.basis}]:[];};
  const stationIds=[...new Set(expanded.flatMap(t=>t.stationId?[t.stationId]:[]))];
+ // a via or home target belongs to the station its move serves (the next station in the sequence; after the last one, the last), so its IK failure, its branch jump and
+ // the segments touching it are judged by a station: no target or segment of the cycle is left unjudged
+ const owner=expanded.map((t,k)=>t.stationId??expanded.slice(k).find(x=>x.stationId)?.stationId??expanded.slice(0,k).reverse().find(x=>x.stationId)?.stationId??null);
  const stations=stationIds.map((stationId):StationResult=>{
-  const idx=expanded.flatMap((t,i)=>t.stationId===stationId?[i]:[]),own=new Set(idx.map(i=>targets[i]!.targetId)),T=idx.map(i=>targets[i]!),E=idx.map(i=>expanded[i]!);
+  const idx=expanded.flatMap((t,i)=>owner[i]===stationId?[i]:[]),own=new Set(idx.map(i=>targets[i]!.targetId)),T=idx.map(i=>targets[i]!),E=idx.map(i=>expanded[i]!);
   const S=segments.filter(s=>own.has(s.from)||own.has(s.to)),reasons:Reason[]=[];
   for(const t of T)if(!t.q)reasons.push({code:`IK_${t.ikReason}`,detail:`no IK solution for ${t.targetId}: ${t.ikReason}`,targetId:t.targetId,...t.residual?{value:t.residual.positionM}:{}});
   const nominal=T[E.findIndex(e=>e.kind==='station')];let corners={tested:0,reached:0};
