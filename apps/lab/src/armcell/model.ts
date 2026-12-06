@@ -39,6 +39,7 @@ export const reasonLabel=(code:string):string=>{
  if(ik&&code!=='IK_BRANCH_JUMP'){const why=IK[ik[1]!];return `${tr('Không có lời giải IK','IK解なし','No IK solution')}${why?`: ${why()}`:` (${esc(ik[1]!)})`}`;}
  return ({
   IK_BRANCH_JUMP:tr('Khớp đổi nhánh: bước giữa hai đích quá lớn','分岐の跳躍：目標間の関節移動が大きい','Branch jump: a joint moves too far between targets'),
+  CONTINUITY_UNVERIFIED:tr('Chưa xác nhận được tính liên tục: IK không có lời giải giữa đoạn','連続性を確認できない：区間の途中でIK解なし','Continuity not verified: no IK solution inside the move'),
   CORNER_UNREACHABLE:tr('Một góc của vùng dung sai không tới được','許容範囲の角に届かない','A corner of the tolerance envelope is not reachable'),
   SEGMENT_COLLISION:tr('Đoạn di chuyển va chạm','移動区間で干渉','A motion segment collides'),
   SEGMENT_SWEEP_UNCERTAIN:tr('Kiểm tra quét chưa chắc chắn','掃引判定が不確か','The sweep check is uncertain'),

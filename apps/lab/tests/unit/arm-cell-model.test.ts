@@ -31,3 +31,6 @@ test('review: a layout without an arm base is refused at import, the page still 
  const w=new ArmCellWorkspace(()=>{},{} as TwinRuntime,()=>{},()=>[]),l={...layout(),arm:{}};
  await w.file('arm-cell-import',new File([JSON.stringify(l)],'l.json'));expect(()=>w.html()).not.toThrow();expect(w.html()).toContain('ARM_CELL_LAYOUT_EXPECTED');
 });
+test('CONTINUITY_UNVERIFIED has its own words in each language, never read as a missing IK solution',()=>{
+ for(const l of ['vi','ja','en'] as const){setLocale(l);const t=reasonLabel('CONTINUITY_UNVERIFIED');expect(t).not.toBe('CONTINUITY_UNVERIFIED');expect(t).not.toBe(reasonLabel('IK_UNREACHABLE'));}
+});
