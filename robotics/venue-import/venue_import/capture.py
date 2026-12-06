@@ -332,19 +332,123 @@ def run_preview(manifest_path, files_dir, out_dir, lock_digest):
     return _write_slice(out_dir, "slice-preview", doc, states)
 
 
+# ---- final slice and coverage (Task 9, P8/P14) ---------------------------------------------------------------------------------------------------
+FLOOR_TOL_M, BAND_MARGIN_M, CELL_M_RANGE = 0.03, 0.10, (0.05, 0.25)
+MAX_COVERAGE_VERTICES, MAX_REGIONS, MAX_HOLES, MAX_RING = 20_000, 64, 256, 2000
+FRAGMENTED = "bản quét quá thưa so với cỡ ô; quét dày hơn hoặc chạy lại với --cell-m lớn hơn (the scan is too sparse for the cell size; scan denser or run again with a larger --cell-m)"
+
+
+def _runs(mask):
+    """[row, first column, length] of every run of True, row by row."""
+    out = []
+    for r, row in enumerate(mask):
+        d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
+        out += [[r, int(a), int(b - a)] for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0])]
+    return out
+
+
+def occupied_runs(states):
+    return _runs(states == OCCUPIED)
+
+
+def _ring(coords):
+    return [[q(x), q(y)] for x, y in list(coords)[:-1]]
+
+
+def q(v):
+    r = round(float(v), 6)
+    return 0.0 if r == 0 else r
+
+
+def coverage_regions(states, cell, origin=(0.0, 0.0)):
+    """Observed cells (free or occupied) merged, shrunk by one cell, then simplified by half a cell (P14): the result always lies inside the observed cells,
+    and an unknown cell anywhere, even one ringed by floor, stays outside it. Counter-clockwise outer rings, open (no repeated first vertex), six decimals."""
+    from shapely.geometry import box
+    from shapely.geometry.polygon import orient
+    from shapely.ops import unary_union
+    boxes = [box(origin[0] + c0 * cell, origin[1] + r * cell, origin[0] + (c0 + n) * cell, origin[1] + (r + 1) * cell) for r, c0, n in _runs(states != UNKNOWN)]
+    if not boxes:
+        return []
+    g = unary_union(boxes).buffer(-cell, join_style="mitre").simplify(cell / 2, preserve_topology=True)
+    parts = [orient(p, 1.0) for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area >= 4 * cell * cell]
+    parts.sort(key=lambda p: (-round(p.area, 9), p.bounds))
+    regions = [{"outer": _ring(p.exterior.coords), "holes": [_ring(h.coords) for h in p.interiors]} for p in parts]
+    rings = [r["outer"] for r in regions] + [h for r in regions for h in r["holes"]]
+    if len(regions) > MAX_REGIONS or any(len(r["holes"]) > MAX_HOLES for r in regions) or any(len(x) > MAX_RING for x in rings) or sum(map(len, rings)) > MAX_COVERAGE_VERTICES:
+        raise CaptureError("CAPTURE_COVERAGE_TOO_FRAGMENTED", f"{len(regions)} regions, {sum(len(r['holes']) for r in regions)} holes, {sum(map(len, rings))} vertices; {FRAGMENTED}")
+    return regions
+
+
+def run_final(manifest_path, files_dir, out_dir, lock_digest, *, preview, scale, rotation_rad, translation, outline_size, band_m, cell_m=0.05):
+    """Final pass (P8): the scan refitted on the floor of the preview, taken into the design frame by the TypeScript fit (x, y = scale · R · (u, v) + t,
+    h = scale · h), cut on a metric grid from (0, 0) over the outline size, band (FLOOR_TOL_M, robot top + BAND_MARGIN_M]. Writes slice-final.{json,png}."""
+    if not CELL_M_RANGE[0] <= cell_m <= CELL_M_RANGE[1]:
+        raise CaptureError("CAPTURE_CELL_OUT_OF_RANGE", f"--cell-m {cell_m} is outside {CELL_M_RANGE[0]}..{CELL_M_RANGE[1]} m")
+    m, path = load_capture(manifest_path, files_dir)
+    if m["form"] != "point_cloud":
+        raise CaptureError("CAPTURE_FORM_HAS_NO_SLICE", "a parametric capture is converted, not sliced")
+    if preview.get("manifest") != {"id": m["id"], "digest": m["digest"]} or preview.get("pass") != "preview" or not preview.get("floor"):
+        raise CaptureError("CAPTURE_PREVIEW_MISMATCH", "the preview slice was not cut from this manifest")
+    pts, info = read_ply(path)
+    floor = fit_floor(pts, m["declared"]["upAxis"])
+    old = preview["floor"]
+    if any(abs(a - b) > 1e-9 for k in floor for a, b in zip(np.atleast_1d(floor[k]), np.atleast_1d(old[k]))):
+        raise CaptureError("CAPTURE_FLOOR_FRAME_CHANGED", "the floor refitted on this file differs from the floor of the preview the marks were made on")
+    uvh = to_floor_frame(pts, old)
+    c, s = np.cos(rotation_rad), np.sin(rotation_rad)
+    xyh = np.column_stack([scale * (c * uvh[:, 0] - s * uvh[:, 1]) + translation[0], scale * (s * uvh[:, 0] + c * uvh[:, 1]) + translation[1], scale * uvh[:, 2]])
+    W, H = outline_size
+    nx, ny = int(np.ceil(W / cell_m - 1e-9)), int(np.ceil(H / cell_m - 1e-9))
+    band = (FLOOR_TOL_M, q9(band_m[1] + BAND_MARGIN_M))
+    states, counts = grid_states(xyh, (0.0, 0.0), cell_m, nx, ny, band, FLOOR_TOL_M)
+    regions = coverage_regions(states, cell_m)
+    from shapely.geometry import Polygon
+    doc = _base_doc(m, "final", lock_digest, info["generator"] or m.get("generator"))
+    doc.update(grid={"unitsPerPx": q9(cell_m), "unit": "m", "origin": [0.0, 0.0]}, floor=old, band={"low": band[0], "high": band[1], "unit": "m", "rule": "robot_band_plus_margin"},
+               counts={"points": info["points"], "droppedNonFinite": info["droppedNonFinite"], **counts},
+               transform={"scale": q9(scale), "rotationRad": q9(rotation_rad), "translationM": [q(translation[0]), q(translation[1])]},
+               coverage={"cellM": q9(cell_m), "regions": regions, "observedAreaM2": q(sum(Polygon(r["outer"], r["holes"]).area for r in regions)), "outlineAreaM2": q(W * H)},
+               occupiedRuns=occupied_runs(states))
+    return _write_slice(out_dir, "slice-final", doc, states)
+
+
 def main(argv=None):
-    """python -B -E -s -m venue_import.capture preview --manifest M --dir D --out DIR [--lock-digest HEX]"""
+    """python -B -E -s -m venue_import.capture preview --manifest M --dir D --out DIR [--lock-digest HEX]
+       python -B -E -s -m venue_import.capture final --manifest M --dir D --preview FILE --transform S,THETA,TX,TY --outline-size W,H --band-m LO,HI [--cell-m 0.05] --out DIR"""
     import argparse
+
+    def nums(n):
+        def parse(v):
+            x = [float(t) for t in v.split(",")]
+            if len(x) != n:
+                raise argparse.ArgumentTypeError(f"{n} comma-separated numbers")
+            return x
+        return parse
     ap = argparse.ArgumentParser(prog="venue_import.capture")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    pv = sub.add_parser("preview")
-    for a in ("--manifest", "--dir", "--out"):
-        pv.add_argument(a, required=True)
-    pv.add_argument("--lock-digest")
+    for name in ("preview", "final"):
+        p = sub.add_parser(name)
+        for a in ("--manifest", "--dir", "--out"):
+            p.add_argument(a, required=True)
+        p.add_argument("--lock-digest")
+    fp = sub.choices["final"]
+    fp.add_argument("--preview", required=True)
+    fp.add_argument("--transform", required=True, type=nums(4))
+    fp.add_argument("--outline-size", required=True, type=nums(2))
+    fp.add_argument("--band-m", required=True, type=nums(2))
+    fp.add_argument("--cell-m", type=float, default=0.05)
     a = ap.parse_args(argv)
     lock = a.lock_digest or _sha256_file(LOCK_PATH)
     try:
-        doc = run_preview(a.manifest, a.dir, a.out, lock)
+        if a.cmd == "preview":
+            doc = run_preview(a.manifest, a.dir, a.out, lock)
+        else:
+            try:
+                preview = json.loads(open(a.preview, "rb").read())
+            except (OSError, ValueError) as e:
+                raise CaptureError("CAPTURE_PREVIEW_MISMATCH", f"preview: {e}") from None
+            s, th, tx, ty = a.transform
+            doc = run_final(a.manifest, a.dir, a.out, lock, preview=preview, scale=s, rotation_rad=th, translation=(tx, ty), outline_size=a.outline_size, band_m=a.band_m, cell_m=a.cell_m)
     except CaptureError as e:
         print(f"REFUSED {e.code} {e.detail}", file=sys.stderr)
         return 2
