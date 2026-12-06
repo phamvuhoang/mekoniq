@@ -273,7 +273,8 @@ describe('part provenance (P6)',()=>{
   expect(v.ok).toBe(false);expect(v.issues.map(i=>i.code)).toContain('PART_SOURCE_DIRTY');
  });
  it('a record of parts written before P6 reads back as such: PART_PROVENANCE_MISSING per part, and a note of what is still verified; nothing else is wrong',async()=>{
-  const d=await forged(x=>{delete x.provenance;},r=>{for(const k of ['identity','conformance'] as const)delete r.parts[k]!.provenance;});
+  // as the code before P6/P7 assembled it: no provenance, and devices with the axis id and firmware null (scripts/bench.mjs at 14fa96b8)
+  const d=await forged(x=>{delete x.provenance;},r=>{for(const k of ['identity','conformance'] as const)delete r.parts[k]!.provenance;for(const v of r.devices)v.firmware=null;});
   const v=await verifyBenchRecord(d);
   expect(v.issues).toEqual([{code:'PART_PROVENANCE_MISSING',path:'/parts/identity'},{code:'PART_PROVENANCE_MISSING',path:'/parts/conformance'}]);
   expect(v.notes).toEqual(['identity','conformance'].map(k=>expect.stringMatching(new RegExp(`^${k}: written before P6.*still verified: .*manifest.*kit and policy digests.*serials.*verdicts.*host.*not verifiable: .*source commit.*tree.*machine.*worker`)) as string));

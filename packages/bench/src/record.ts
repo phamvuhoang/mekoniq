@@ -106,6 +106,7 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
  if(!k.ok||!p.ok)return {fields:null,issues,notes};
  const {kit}=k,{policy}=p,parts={} as BenchRecordV1['parts'],cases:BenchRecordV1['cases']={},verdicts=new Map<string,CaseVerdict>(),measurements:BenchRecordV1['measurements']=[];
  const loads:Partial<Record<string,BenchSessionV1['declarations']['shaftLoad']>>={};let identity:SessionExtra|null=null,first:{kind:string;p:PartProvenance;host:SessionExtra['host']}|null=null;
+ let legacy=false;   // an identity part written before P6/P7: its devices are derived as then (axis id, firmware null), so readback reports only what is missing
  const roleRef=new Map<string,PartProvenance['workers'][number]>();   // per role: the worker of the first part that ran one (each role has its own version)
  for(const kind of PARTS){
   const d=join(root,kind);parts[kind]=null;
@@ -126,6 +127,7 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
   if(kind==='identity')identity=extra;
   // P6: the same rule at assembly and readback; the first part with provenance is the reference for the others
   const prov=extra?(raw as {provenance?:unknown}).provenance:undefined;let provenance:PartProvenance|undefined;
+  if(kind==='identity')legacy=!!extra&&prov===undefined;
   if(extra&&prov===undefined){add('PART_PROVENANCE_MISSING',`/parts/${kind}`);notes.push(LEGACY_NOTE(kind));}
   else if(extra&&!provenanceOk(prov))add('PART_PROVENANCE_INCOMPLETE',`${kind}/${kind}.json`);
   else if(extra&&provenanceOk(prov)){
@@ -164,8 +166,8 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
  return {issues,notes,fields:{host:{...identity.host,testLevel},worker:{...identity.worker,busBackend:kit.bus.backend},kit:{id:kit.id,revision:kit.revision,digest:kit.digest},parts,
   policyDigest:policy.digest,conditions:{shaftLoad:loads.conformance??loads.measure??loads.identity??'bare',busMode:kit.bus.mode,cycleMs:kit.bus.cycleMs,sync:kit.bus.sync},
   // P7: the design's device id when the kit names a design (else the axis id), and the firmware string scan read (1 slave per axis on the bench)
-  devices:identity.slaves.map(s=>({deviceId:identity!.deviceIds?.[s.axisId]??s.axisId,profileId:kit.axes.find(a=>a.axisId===s.axisId)?.profile.id??'',vendorId:s.vendorId,productCode:s.productCode,
-   revision:String(s.revision),serial:s.serial,firmware:s.strings?.['100A:00']||null})),
+  devices:identity.slaves.map(s=>({deviceId:legacy?s.axisId:identity!.deviceIds?.[s.axisId]??s.axisId,profileId:kit.axes.find(a=>a.axisId===s.axisId)?.profile.id??'',vendorId:s.vendorId,productCode:s.productCode,
+   revision:String(s.revision),serial:s.serial,firmware:legacy?null:s.strings?.['100A:00']||null})),
   deviations:BENCH_DEVIATIONS,cases,gates:Object.fromEntries(HARDWARE_GATES_BENCH.map(g=>[g,{status:gateStatus(g,cases,{testLevel}),accepted:false as const}])),
   closures:closuresFor(identity.checks,verdicts,kit),measurements,
   externalGates:{'G-SAFE1':{status:'blocked_external',accepted:false}}}};
