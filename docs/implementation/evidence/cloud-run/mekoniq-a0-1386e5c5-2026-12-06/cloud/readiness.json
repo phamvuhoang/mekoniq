@@ -1,0 +1,62 @@
+{
+ "scenarioId": "MJ-ARM-PP01",
+ "backendSetId": "engineering-mujoco-arm-only-v1",
+ "canStart": true,
+ "checks": [
+  {
+   "id": "scenario",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "backend-set",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "host",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "protocol",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "model",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "clock",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "fixture",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "profile",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "world",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "backend:mujoco_arm",
+   "status": "ready",
+   "reasonCodes": []
+  },
+  {
+   "id": "runner",
+   "status": "ready",
+   "reasonCodes": []
+  }
+ ]
+}

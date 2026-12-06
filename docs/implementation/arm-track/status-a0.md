@@ -13,7 +13,7 @@ Theo lệnh ghi record của người dùng. Tuple: source `1386e5c56b790114a283
 | G-JOINT1 (JNT01–JNT04) | `tested` |
 | G-WEB5 (WEB17–WEB19) | `tested` |
 | G-REG8 (REG08, record R6 cùng tuple `r6-a0-chain`) | `tested` |
-| G-CLOUD5 (CLD10, CLD11) | `not_run`: chờ lệnh push nhánh và lệnh deploy |
+| G-CLOUD5 (CLD10, CLD11) | `not_run` trong record; [supplement](../evidence/cloud-run/mekoniq-a0-1386e5c5-2026-12-06/) ngày 06/12: CLD10, CLD11 không lỗi, guard `cloud-run` đạt (chưa ký) |
 | G-ARM-HW, G-HIF-HW | `blocked_external` |
 
 - 19/21 case `tested`, 2 `not_run`, 0 `failed`. Reader không báo lỗi nào; guard `sim-extension` 13/13.
@@ -59,7 +59,17 @@ Mục này và các mục đo của Task 17 giữ nguyên như đã ghi lúc đ�
 - **G-ARM1:** ở lần chạy Task 17 test ARS05 nguyên văn spec còn đỏ; đợt chốt trước record đã thay theo quyết định của người dùng và ARS05 xanh.
 - **G-WEB5:** WEB17 (hành trình trên runtime MuJoCo thật) **đỏ** ở lần chạy Task 17 (`870276ec`, pin `9a5498d4`) vì một lỗi do đợt sửa sau review gây ra; đã sửa ở `61a28070` và **xanh** lại (xem [WEB17](#web17-đỏ-rồi-xanh-preset-mujoco-của-nhóm-tay-máy-bị-tắt-dưới-labmujoco)).
 - **G-REG8:** REG08 cần record R6 **cùng tuple** (source commit của A0). Chưa có: record R6 hiện có (`r6-candidate-02`) ở source `75be1edb`.
-- **G-CLOUD5:** CLD10, CLD11 chưa chạy (cần lệnh push nhánh và lệnh deploy).
+- **G-CLOUD5:** record giữ CLD10, CLD11 `not_run`. Bằng chứng bổ sung ngày 06/12 ([supplement](../evidence/cloud-run/mekoniq-a0-1386e5c5-2026-12-06/)) ràng buộc đúng bytes `qualification.json` (`df112138…`): CLD10 và CLD11 không lỗi; guard `cloud-run` đạt. Chi tiết ở [Cloud Run G-CLOUD5](#cloud-run-g-cloud5-06122026).
+
+### Cloud Run G-CLOUD5 (06/12/2026)
+
+Lệnh của người dùng, từng bước một: push nhánh `r6/cld-native`, deploy ở 0 % traffic, rồi mở cửa sổ traffic tạm.
+- **CI:** run [47619569568](https://github.com/phamvuhoang/mekoniq/actions/runs/47619569568) attempt 1. Image `sha256:77168061…` linux/amd64, label revision `1386e5c5`. Tag registry `a0-1386e5c5`, digest `sha256:7c7fe707c3c8c721502cb26a7973f8f367e391d86cdd33ebea99b5e8b69510fb`.
+- **Revision:** `mekoniq-lab-runtime-00011-rng`, deploy với `--no-traffic`. Cửa sổ traffic 100 % từ 08:37:30Z đến 08:46:04Z, sau đó trả về `00010-z2w` (`50d8b63d`). Lab production ghép nối được sau khi trả.
+- **Producer:** `record-a0-cloud.mjs execute`, toolCommit `fcb16dbf`, exit 0. CLD10 không lỗi: endTick 1319 (Mac 1319), 4 việc, lệch đặt lớn nhất 0,007891595826517819 m. CLD11 không lỗi. Deployment trước và sau run khớp nhau.
+- **Guard:** `LAB_SIMEXT_EVIDENCE_DIR=<a0-candidate-01> LAB_CLOUD_EVIDENCE_DIR=<supplement> pnpm test:acceptance -- cloud-run` đạt 1/1.
+- **Ngoài Git:** nhật ký cửa sổ traffic ở `evidence-archive/a0-cloud-1386e5c5/window-drive.log`, log guard ở `guard-cloud-run.log`. Cùng thư mục: bản ghi rollback trước deploy, biên bản deploy, plan và smoke Mac.
+- **Chưa làm:** production vẫn chạy `00010-z2w`. Chuyển traffic vĩnh viễn đi cùng push `main`. Record vẫn `accepted:false`, chưa có sidecar ký.
 
 ### Kết quả theo gate (lần chạy Task 17, không phải record)
 
@@ -70,7 +80,7 @@ Mục này và các mục đo của Task 17 giữ nguyên như đã ghi lúc đ�
 | G-JOINT1 | JNT01–JNT04 | xanh | run ghép seed 7: phục vụ 2, 2/2 lần bàn giao đạt, 0 vi phạm, 0 gap |
 | G-WEB5 | WEB17–WEB19 | xanh (WEB17 đỏ ở `870276ec`, xanh ở `61a28070`) | lỗi preset đã sửa, xem dưới |
 | G-REG8 | REG08 | `track-unit` 14/14 xanh; **thiếu record R6 cùng tuple** | không thể `tested` cho tới khi chạy chuỗi |
-| G-CLOUD5 | CLD10, CLD11 | không chạy | cần lệnh push nhánh và deploy |
+| G-CLOUD5 | CLD10, CLD11 | không chạy ở Task 17; đạt trong [supplement](../evidence/cloud-run/mekoniq-a0-1386e5c5-2026-12-06/) ngày 06/12 | revision `00011-rng`, cửa sổ traffic tạm |
 | G-ARM-HW, G-HIF-HW | — | `blocked_external` | ngoài A0 |
 
 ### Kết quả theo suite của bảng A0
