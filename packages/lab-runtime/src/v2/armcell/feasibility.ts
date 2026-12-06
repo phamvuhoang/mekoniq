@@ -66,19 +66,22 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
   r.condition??=jacobianCondition(si,q).condition;r.jointMarginRad=q.map((v,i)=>Math.min(v-si.limits[i]!.min,si.limits[i]!.max-v));
   r.staticLoadFraction=gravityTorque(model.inertial,q,held?payload:undefined).map((v,i)=>Math.abs(v)/model.torqueLimitNm[i]!);});
  // ---- IK continuity (P12): along each straight move between two targets of one station (approach, station, lift, retreat) the IK is followed from the first solution in
- // CONTINUITY_STEPS steps of the Cartesian line; the largest joint step, or the gap left to the second target's own solution, is the branch jump. Joint moves between targets of
+ // CONTINUITY_STEPS steps of the Cartesian line; the largest joint step, or the gap left to the second target's own solution, is the branch jump; a step
+ // with no IK solution is CONTINUITY_UNVERIFIED on that move. Joint moves between targets of
  // different stations or vias are joint-space moves, large by design, and are not judged here. ----
  const jumps=new Map<string,Reason[]>();
  for(let k=1;k<expanded.length;k++){
   const a=expanded[k-1]!,z=expanded[k]!,qa=targets[k-1]!.q,qz=targets[k]!.q;if(!a.stationId||a.stationId!==z.stationId||!qa||!qz||!a.pose||!z.pose)continue;
   const step=(p:readonly number[],q:readonly number[])=>q.reduce((w,v,i)=>Math.abs(v-p[i]!)>w.value?{value:Math.abs(v-p[i]!),i}:w,{value:0,i:0});
   const qa0=a.pose.quaternionXyzw,qz0=z.pose.quaternionXyzw,sign=qa0.reduce((n,v,i)=>n+v*qz0[i]!,0)<0?-1:1;
-  let q:readonly number[]=qa,worst={value:0,i:0};
+  let q:readonly number[]=qa,worst={value:0,i:0},lost:number|null=null;
   for(let n=1;n<=CONTINUITY_STEPS;n++){const f=n/CONTINUITY_STEPS,quat=qa0.map((v,i)=>v+(sign*qz0[i]!-v)*f),norm=Math.hypot(...quat);
    const r=solve({position:a.pose.position.map((v,i)=>v+(z.pose!.position[i]!-v)*f) as Vec3,quaternionXyzw:quat.map(v=>v/norm) as [number,number,number,number]},q);
-   if(!r.ok){q=qz;worst=step(qa,qz);break;} // the line leaves the IK: the jump is the whole move
+   if(!r.ok){lost=f;break;} // the line leaves the IK: its continuity cannot be followed, however close the two ends are
    const s0=step(q,r.q);if(s0.value>worst.value)worst=s0;q=r.q;}
-  const end=step(q,qz);if(end.value>worst.value)worst=end;
+  if(lost!==null)jumps.set(a.stationId,[...jumps.get(a.stationId)??[],{code:'CONTINUITY_UNVERIFIED',detail:`${a.id} → ${z.id}: no IK solution at ${(lost*100).toFixed(1)} % of the straight move, so it is not known to stay on one branch`,
+   segment:[a.id,z.id],targetId:z.id,fraction:lost}]);
+  else{const end=step(q,qz);if(end.value>worst.value)worst=end;}
   if(worst.value>policy.ik.maxBranchJumpRad.value)jumps.set(a.stationId,[...jumps.get(a.stationId)??[],{code:'IK_BRANCH_JUMP',detail:`${a.id} → ${z.id}: the IK leaves its branch, ${si.jointNames[worst.i]} steps ${worst.value.toFixed(4)} rad`,
    segment:[a.id,z.id],targetId:z.id,joint:si.jointNames[worst.i]!,value:worst.value,limit:policy.ik.maxBranchJumpRad.value}]);
  }
@@ -112,7 +115,7 @@ export function analyseCell(layout:ArmCellLayoutV1,policy:ArmFeasibilityPolicyV1
   const unreachable=reasons.some(r=>r.code.startsWith('IK_')||r.code==='CORNER_UNREACHABLE'),collision=reasons.some(r=>r.code==='SEGMENT_COLLISION');
   const solved=T.filter(t=>t.q),margins=solved.flatMap(t=>t.jointMarginRad!.map((m,i)=>({t,m,i}))),worst=margins.reduce<typeof margins[number]|null>((w,x)=>!w||x.m<w.m?x:w,null);
   const condition=maxOf(solved.map(t=>t.condition!)),loads=solved.flatMap(t=>t.staticLoadFraction!.map((f,i)=>({t,f,i}))),heavy=loads.reduce<typeof loads[number]|null>((w,x)=>!w||x.f>w.f?x:w,null);
-  reasons.push(...jumps.get(stationId)??[]); // after the two flags: a branch jump is never read as unreachable, and is shown even beside a collision
+  reasons.push(...jumps.get(stationId)??[]); // after the two flags: a branch jump or an unverified move is never read as unreachable, and is shown even beside a collision
   if(!unreachable&&!collision){
    if(worst&&worst.m<lim.jointMarginRad.value)reasons.push({code:'JOINT_MARGIN_LOW',detail:`${si.jointNames[worst.i]} is ${worst.m.toFixed(4)} rad from its limit at ${worst.t.targetId}`,targetId:worst.t.targetId,joint:si.jointNames[worst.i]!,value:worst.m,limit:lim.jointMarginRad.value});
    const hot=solved.find(t=>t.condition===condition);
