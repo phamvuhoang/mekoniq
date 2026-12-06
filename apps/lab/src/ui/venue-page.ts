@@ -6,7 +6,7 @@ import type {TwinRuntime} from '../scenarios/controls';
 import {tr} from '../i18n';
 import {esc} from './icons';
 import {canonicalJson,sha256Hex} from '../twin/hash';
-import {JSON_LIMIT,PNG_LIMIT,addCoverageRect,addScanDoor,classifyCaptureFile,marksReady,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
+import {JSON_LIMIT,PNG_LIMIT,addCoverageRect,addScanDoor,checkMarksDoc,classifyCaptureFile,marksReady,stampMarks,pxToScan,scanBorn,scanToPx,sealMarks,unknownPath,type MarkSession,type SliceDoc,type SurveyDoc} from '../venue/capture';
 import {captureIssueLabel,captureReportHtml,generatedLabel,isCaptureReport,type CaptureReport} from '../venue/capture-view';
 import {addDoor,addObstacle,addStation,addWall,attachVenue,blankVenue,checkScale,nextRevision,removeElement,setOpening,traceScale,tracedVenue,type Basis,type P,type StationKind,type TraceScale,type Venue} from '../venue/model';
 import {evidenceLadder,type VenueInputs} from '../reports/ladder';
@@ -201,8 +201,8 @@ ${s.anchors.map((a,k)=>`<tr><th scope="row"><code>${esc(a.id)}</code></th><td><s
 <td><button class="button ${active('anchor',a.id)?'':'quiet'}" data-action="venue-capture-anchor-pick" data-value="${k}" aria-pressed="${active('anchor',a.id)}">${tr('Chọn trên ảnh','画像で選ぶ','Pick on image')} ${esc(a.id)}</button> <button class="button quiet" data-action="venue-capture-anchor-remove" data-value="${k}">${tr('Xóa','削除','Remove')} ${esc(a.id)}</button></td></tr>`).join('')}
 </tbody></table></div>
 <div class="venue-toolbar"><button class="button quiet" data-action="venue-capture-anchor-add">${tr('Thêm điểm neo','アンカーを追加','Add an anchor')}</button></div>
-<div id="venue-capture-export"><div class="venue-toolbar"><button class="button" data-action="venue-capture-export-marks" ${missing.length?'disabled':''}>${tr('Xuất phiếu đánh dấu','マークを書き出す','Export the marks')}</button></div>
-${missing.length?`<ul class="venue-issues" data-testid="venue-capture-missing">${missing.map(m=>`<li><code>${esc(m)}</code></li>`).join('')}</ul>`:''}</div>
+<div id="venue-capture-export"><div class="venue-toolbar"><button class="button" data-action="venue-capture-export-marks" ${missing.length?'disabled':''}>${tr('Xuất phiếu đánh dấu','マークを書き出す','Export the marks')}</button>${missing.some(m=>m.startsWith('MARKS_STALE:'))?` <button class="button quiet" data-action="venue-capture-reset">${tr('Bỏ các điểm cũ','古い点を消す','Clear the old points')}</button>`:''}</div>
+${missing.length?`<ul class="venue-issues" data-testid="venue-capture-missing">${missing.map(m=>`<li><code>${esc(m)}</code>${m==='MARKS_STALE:survey'?` ${tr('Các điểm được đánh dấu trên phiếu đo khác: mở lại phiếu đó hoặc đánh dấu lại.','点は別の測定票でマークされました。その測定票を開き直すか、マークし直してください。','The points were marked on another survey set: reopen it or mark again.')}`:m==='MARKS_STALE:basedOn'?` ${tr('Các điểm được đánh dấu trên bản thiết kế khác: mở lại bản đó hoặc đánh dấu lại.','点は別の設計でマークされました。その設計を開き直すか、マークし直してください。','The points were marked on another design: reopen it or mark again.')}`:''}</li>`).join('')}</ul>`:''}</div>
 </section>`;
   }
   private elements():string{
@@ -233,7 +233,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     this.mountCapture();
   }
   private pickCapture(px:P):void{
-    const c=this.capture;if(!c?.active)return;const s=c.session,p=pxToScan(s.slice,px);
+    const c=this.capture;if(!c?.active)return;const s=c.session,p=pxToScan(s.slice,px);stampMarks(s,this.draft);
     if(c.active.kind==='anchor'){const a=s.anchors.find(x=>x.id===c.active!.id);if(a)a.scan=p;c.active=null;return this.rerender();}
     const q=s.pairs[c.active.id]??{a:null,b:null};
     if(!q.a||q.b){s.pairs[c.active.id]={a:p,b:null};}else{s.pairs[c.active.id]={a:q.a,b:p};c.active=null;}
@@ -268,6 +268,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   change(id:string,value:string):void{
     if(id==='venue-show-design'){this.showDesign=!this.showDesign;return this.rerender();}
     const pc=/^venue-capture-(.+)-(au|av|bu|bv)$/.exec(id),ac=/^venue-capture-anchor-(\d+)-(su|sv|vx|vy)$/.exec(id);
+    if((ac||pc)&&this.capture)stampMarks(this.capture.session,this.draft);
     if(ac&&this.capture){const a=this.capture.session.anchors[Number(ac[1])];if(!a)return;const k=ac[2]!,key=k[0]==='s'?'scan':'venue',i=k[1]==='u'||k[1]==='x'?0:1,cur:P=a[key]?[...a[key]] as P:[NaN,NaN];cur[i]=value.trim()===''?NaN:num(value);a[key]=cur;return this.refreshMarking();}
     if(pc&&this.capture){const s=this.capture.session,q=s.pairs[pc[1]!]??{a:null,b:null},k=pc[2]!,end=k[0] as 'a'|'b',cur:P=q[end]?[...q[end]] as P:[NaN,NaN];cur[k[1]==='u'?0:1]=value.trim()===''?NaN:num(value);s.pairs[pc[1]!]={...q,[end]:cur};return this.refreshMarking();}
     const op=/^venue-op-(clear|basis|state)-(.+)$/.exec(id);
@@ -287,24 +288,29 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
         else{let doc:unknown;try{doc=JSON.parse(await f.text());}catch{throw new Error(`CAPTURE_FILE_UNREADABLE ${f.name}`);}json.push({name:f.name,doc});}
       }
       const docs=json.map(j=>({...j,kind:classifyCaptureFile(j.doc)})),odd=docs.find(d=>!d.kind);if(odd)throw new Error(`CAPTURE_FILE_UNKNOWN ${odd.name}`);
+      // Every check runs on the whole batch before anything on the page changes or any image URL is revoked (fix-0cf75f79): a refused batch leaves the session as it was.
       const slices=docs.filter(d=>d.kind==='slice').map(d=>d.doc as SliceDoc);
+      for(const sl of slices)if(!digestOk(sl as unknown as {digest:string}))throw new Error(`SLICE_DIGEST_MISMATCH ${sl.image.path}`);
       for(const p of png)if(!slices.some(s=>s.image.sha256===p.sha))throw new Error(`CAPTURE_IMAGE_MISMATCH ${p.name}`);
       for(const s of slices)if(!png.some(p=>p.sha===s.image.sha256))throw new Error(`CAPTURE_IMAGE_MISSING ${s.image.path}`);
       const survey=docs.find(d=>d.kind==='survey')?.doc as SurveyDoc|undefined;if(survey&&!digestOk(survey as unknown as {digest:string}))throw new Error('SURVEY_DIGEST_MISMATCH');
-      const url=(s:SliceDoc)=>URL.createObjectURL(png.find(p=>p.sha===s.image.sha256)!.file);
-      const preview=slices.find(s=>s.pass==='preview');
-      if(preview){if(this.capture)URL.revokeObjectURL(this.capture.url);this.capture={session:{slice:preview,survey:survey??null,pairs:{},anchors:[]},url:url(preview),active:null};}
-      else if(survey&&this.capture)this.capture.session.survey=survey;
-      const final=slices.find(s=>s.pass==='final');
       const capRep=docs.find(d=>d.kind==='capture_report')?.doc;if(capRep&&!isCaptureReport(capRep))throw new Error('CAPTURE_REPORT_SCHEMA_UNKNOWN');
       const readiness=docs.find(d=>d.kind==='readiness_report')?.doc;if(readiness&&!isReadinessReport(readiness))throw new Error('VENUE_REPORT_SCHEMA_UNKNOWN');
+      const venues=docs.filter(d=>d.kind==='venue').map(d=>d.doc as Venue),open=venues.find(v=>v.kind==='as_observed')??venues.at(-1);
+      const preview=slices.find(s=>s.pass==='preview'),final=slices.find(s=>s.pass==='final'),design=open??this.draft;
+      const session:MarkSession|null=preview?{slice:preview,survey:survey??null,pairs:{},anchors:[]}:this.capture?{...this.capture.session,survey:survey??this.capture.session.survey}:null;
+      const marks=docs.find(d=>d.kind==='marks')?.doc as {survey:SurveyDoc;basedOn:{id:string;revision:number;digest:string};pairs:{distanceId:string;a:P;b:P}[];anchors:{id:string;scan:P;venue:P}[]}|undefined;
+      if(marks){if(!session)throw new Error('MARKS_SLICE_REQUIRED');const issues=checkMarksDoc(marks,{slice:session.slice,survey:session.survey,design});if(issues.length)throw new Error(issues.join(' '));}
+      // apply
+      const url=(s:SliceDoc)=>URL.createObjectURL(png.find(p=>p.sha===s.image.sha256)!.file);
+      if(preview){if(this.capture)URL.revokeObjectURL(this.capture.url);this.capture={session:session!,url:url(preview),active:null};}
+      else if(session&&this.capture)this.capture.session=session;
       if(final){if(this.backdrop)URL.revokeObjectURL(this.backdrop.url);this.backdrop={slice:final,url:url(final)};}
       if(capRep)this.captureReport=capRep as CaptureReport;if(readiness){this.report=readiness as ReadinessReport;this.reportFrom='file';}
-      const venues=docs.filter(d=>d.kind==='venue').map(d=>d.doc as Venue);
       for(const v of venues)if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);
-      const open=venues.find(v=>v.kind==='as_observed')??venues.at(-1);if(open){this.trace=null;this.v.kind=open.kind;this.draft=open;this.admission=null;this.clicks=[];this.persist();}
-      const marks=docs.find(d=>d.kind==='marks')?.doc as {slice?:{digest:string};pairs?:{distanceId:string;a:P;b:P}[];anchors?:{id:string;scan:P;venue:P}[]}|undefined;
-      if(marks&&this.capture&&marks.slice?.digest===this.capture.session.slice.digest){const s=this.capture.session;for(const q of marks.pairs??[])s.pairs[q.distanceId]={a:q.a,b:q.b};s.anchors=(marks.anchors??[]).map(a=>({...a}));}
+      if(open){this.trace=null;this.v.kind=open.kind;this.draft=open;this.admission=null;this.clicks=[];this.persist();}
+      if(marks&&this.capture){const s=this.capture.session;s.pairs=Object.fromEntries(marks.pairs.map(q=>[q.distanceId,{a:[...q.a] as P,b:[...q.b] as P}]));s.anchors=marks.anchors.map(a=>({id:a.id,scan:[...a.scan] as P,venue:[...a.venue] as P}));
+        s.madeOn={survey:{id:marks.survey.id,revision:marks.survey.revision,digest:marks.survey.digest},design:{...marks.basedOn}};}
       this.message=tr(`Đã mở ${list.length} file bản quét.`,`スキャンのファイルを ${list.length} 件開きました。`,`Opened ${list.length} capture file(s).`);this.rerender();
     }catch(e){this.message=(e as Error).message;this.rerender();}
   }
@@ -327,6 +333,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
   click(action:string,value?:string):void{
     const c=this.capture;
     if(action==='venue-capture-mark'&&c&&value){c.active={kind:'pair',id:value};return this.rerender();}
+    if(action==='venue-capture-reset'&&c){c.session={...c.session,pairs:{},anchors:[],madeOn:null};c.active=null;return this.rerender();}
     if(action==='venue-capture-anchor-add'&&c){const used=new Set(c.session.anchors.map(a=>a.id));let k=1;while(used.has(`a${k}`))k++;c.session.anchors.push({id:`a${k}`,scan:null,venue:null});return this.rerender();}
     if(action==='venue-capture-anchor-pick'&&c){const a=c.session.anchors[Number(value)];if(a)c.active={kind:'anchor',id:a.id};return this.rerender();}
     if(action==='venue-capture-anchor-remove'&&c){c.session.anchors.splice(Number(value),1);c.active=null;return this.rerender();}

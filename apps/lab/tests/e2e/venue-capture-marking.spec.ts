@@ -1,5 +1,6 @@
 // WEB35 (S-SCAN plan 04 Task 18): open the preview slice, its image and the survey set beside an open design, mark every distance and three anchors by pointer and
 // by keyboard, and export sealed marks. No scale and no check error are shown while marking (P20). Offline: every request outside the page's origin is blocked.
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -43,4 +44,57 @@ for(const [lang,cal,chk] of [['JA','較正','検証'],['EN','Calibration','Check
 test('WEB35 an image that is not the image of the slice is refused',async({page})=>{
  await openVenuePage(page);await page.setInputFiles('#venue-capture-open',[join(S,'slice-preview.json'),join(S,'slice-final.png')]);
  await expect(page.getByTestId('venue-message')).toContainText('CAPTURE_IMAGE_MISMATCH');await expect(page.getByTestId('venue-capture-marking')).toHaveCount(0);
+});
+
+// fix-0cf75f79 (review s-scan-review-0cf75f79): marks keep their sources, and a refused batch leaves the session as it was. Each case runs by a multi-file batch and
+// by single files.
+const canon=(v:unknown):unknown=>v&&typeof v==='object'?Array.isArray(v)?v.map(canon):Object.fromEntries(Object.keys(v).sort().map(k=>[k,canon((v as Record<string,unknown>)[k])])):v;
+const reseal=<T extends {digest:string}>(v:T):T=>{const {digest:_,...b}=v;void _;return {...v,digest:createHash('sha256').update(JSON.stringify(canon(b))).digest('hex')};};
+const json=(name:string,body:unknown)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(body))});
+const sample=(n:string)=>JSON.parse(readFileSync(join(S,n),'utf8'));
+const rev2=()=>{const s=sample('survey.json');s.revision=2;s.distances[0].valueM+=1;return json('survey-rev2.json',reseal(s));};
+const exportBtn=(page:Page)=>page.locator('[data-action="venue-capture-export-marks"]');
+const exportMarks=async(page:Page)=>{await expect(exportBtn(page)).toBeEnabled();const [dl]=await Promise.all([page.waitForEvent('download'),exportBtn(page).click()]);return JSON.parse(readFileSync((await dl.path())!,'utf8'));};
+const withDesign=async(page:Page,lang:'VI'|'JA'|'EN'='EN')=>{await openVenuePage(page,lang);await page.setInputFiles('#venue-import',join(S,'design.json'));await expect(page.locator('#venue-svg .vz-wall')).toHaveCount(2);};
+const opened=(page:Page,n:number)=>expect(page.getByTestId('venue-message')).toContainText(`Opened ${n} capture file`);
+test('fix-0cf75f79 points made under survey rev 1 are not sealed under rev 2 (batch); the same inputs export the same marks',async({page})=>{
+ const marks=sample('marks.json');await withDesign(page);
+ await page.setInputFiles('#venue-capture-open',['slice-preview.json','slice-preview.png','survey.json','marks.json'].map(f=>join(S,f)));
+ expect(await exportMarks(page)).toEqual(marks);
+ await page.setInputFiles('#venue-capture-open',[rev2()]);await expect(page.getByTestId('venue-capture-marking')).toContainText('rev 2');
+ await expect(exportBtn(page)).toBeDisabled();await expect(page.getByTestId('venue-capture-missing')).toContainText('MARKS_STALE:survey');
+ await expect(page.getByTestId('venue-capture-anchors').locator('tbody tr')).toHaveCount(4);                         // the points stay, unsealed
+ await page.setInputFiles('#venue-capture-open',join(S,'survey.json'));await expect(page.getByTestId('venue-capture-marking')).toContainText('rev 1');
+ expect(await exportMarks(page)).toEqual(marks);
+ const edited=sample('design.json');edited.name+=' (edited)';await page.setInputFiles('#venue-import',json('design-edited.json',reseal(edited)));
+ await expect(exportBtn(page)).toBeDisabled();await expect(page.getByTestId('venue-capture-missing')).toContainText('MARKS_STALE:basedOn');
+ await page.getByRole('button',{name:'Clear the old points'}).focus();await page.keyboard.press('Enter');                         // by keyboard
+ await expect(page.locator('#venue-capture-svg .vz-mark')).toHaveCount(0);await expect(page.getByTestId('venue-capture-missing')).not.toContainText('MARKS_STALE');
+});
+test('fix-0cf75f79 old marks are refused in a session on survey rev 2 (single files); reopening the right inputs exports them',async({page})=>{
+ const marks=sample('marks.json');await withDesign(page);
+ await page.setInputFiles('#venue-capture-open',['slice-preview.json','slice-preview.png'].map(f=>join(S,f)));await opened(page,2);
+ await page.setInputFiles('#venue-capture-open',[rev2()]);await opened(page,1);
+ await page.setInputFiles('#venue-capture-open',join(S,'marks.json'));
+ await expect(page.getByTestId('venue-message')).toContainText('MARKS_STALE:survey');
+ await expect(page.locator('#venue-capture-svg .vz-mark')).toHaveCount(0);await expect(page.getByTestId('venue-capture-anchors').locator('tbody tr')).toHaveCount(0);
+ await expect(exportBtn(page)).toBeDisabled();
+ await page.setInputFiles('#venue-capture-open',join(S,'survey.json'));await opened(page,1);
+ await page.setInputFiles('#venue-capture-open',join(S,'marks.json'));await opened(page,1);
+ expect(await exportMarks(page)).toEqual(marks);
+ const moved=sample('marks.json');moved.pairs[0].a[0]+=1;await page.setInputFiles('#venue-capture-open',[json('marks-moved.json',moved)]);
+ await expect(page.getByTestId('venue-message')).toContainText('MARKS_DIGEST_MISMATCH');expect(await exportMarks(page)).toEqual(marks);
+});
+for(const how of ['batch','single'] as const)test(`fix-0cf75f79 a refused ${how} keeps the session: image, design, pairs and four anchors, and the same marks`,async({page})=>{
+ await withDesign(page);
+ await page.setInputFiles('#venue-capture-open',['slice-preview.json','slice-preview.png','survey.json','marks.json'].map(f=>join(S,f)));
+ const before=await exportMarks(page),href=await page.locator('#venue-capture-svg image').getAttribute('href');
+ const bad=json('invalid-report.json',{documentType:'venue-capture-report',schemaVersion:2});
+ await page.setInputFiles('#venue-capture-open',how==='batch'?[...['slice-preview.json','slice-preview.png','survey.json'].map(f=>({name:f,mimeType:f.endsWith('.png')?'image/png':'application/json',buffer:readFileSync(join(S,f))})),bad]:[bad]);
+ await expect(page.getByTestId('venue-message')).toContainText('CAPTURE_REPORT_SCHEMA_UNKNOWN');
+ await expect(page.locator('#venue-capture-svg image')).toHaveAttribute('href',href!);
+ expect(await page.evaluate(async h=>(await fetch(h)).ok,href!)).toBe(true);                                         // the image URL was not revoked
+ await expect(page.locator('#venue-svg .vz-wall')).toHaveCount(2);await expect(page.locator('#venue-capture-svg .vz-mark')).toHaveCount(6);
+ await expect(page.getByTestId('venue-capture-anchors').locator('tbody tr')).toHaveCount(4);
+ const after=await exportMarks(page);expect(after).toEqual(before);expect(after.digest).toBe(before.digest);
 });
