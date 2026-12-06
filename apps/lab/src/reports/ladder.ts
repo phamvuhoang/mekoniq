@@ -2,6 +2,9 @@
 // that is tested together with every applicable rung below it (VL-10). A tested rung above a gap is kept and marked, never counted (VL-11). No boolean in the output (VL-12).
 // Rung 7 is reached only through a person's acceptance sidecar bound to the record's sha256 (VL-13); rung 6 only from a hardware link with measured numbers (VL-14).
 // Pure: no network, no file, no clock. The record's own acceptance flag is never read.
+import type {ArmTaskReportV1,StopReportV1,TuningResultV1} from '../shared/navigation2d';
+import type {ReadinessReport} from '../venue/report-view';
+import {overallLevel,type MaturityLevels} from './calibration';
 export type Rung=1|2|3|4|5|6|7;
 export type RungStatus='tested'|'failed'|'not_run'|'blocked_external'|'not_applicable';
 export type LadderSubject='arm_task'|'venue'|'drive';
@@ -61,4 +64,100 @@ export function ladderOf(subject:LadderSubject,rungs:readonly RungInput[],opts:L
  const objects=[...new Set(tested.flatMap(r=>Object.keys(r.digests)))].sort();
  const split=objects.filter(o=>new Set(tested.filter(r=>o in r.digests).map(r=>r.digests[o])).size>1).map(o=>({object:o,rungs:tested.filter(r=>o in r.digests&&r.digests[o]!==ref[o]).map(r=>r.rung)}));
  return {subject,rungs:out,claim,gaps,split};
+}
+
+// ---- Mappers (plan Task 2): what each page already holds → rungs. Missing data is not_run with a reason, never a guess (spec §10); nothing empty is ever tested (P9).
+// Old reports kept in IndexedDB may miss fields, hence `?.` and `?? []` everywhere.
+export interface ArmTaskInputs {report:ArmTaskReportV1|null;maturity:MaturityLevels|null;view:{armModel:'mesh'|'chain'|null;issues:number}|null;platform?:string|null;acceptance?:AcceptanceInput|null}
+export interface VenueInputs {report:ReadinessReport|null;admission:{digest:string;ok:boolean}|null;drawnDigest:string|null;acceptance?:AcceptanceInput|null}
+export interface DriveInputs {bench:{runId:string;driveDigest:string;controlProfile:{id:string;revision:number;digest:string};status:TuningResultV1['status']|null}|null;maturity:MaturityLevels|null;
+ electrical:{digest:string;state:'compiled'|'blocked'}|null;stop:readonly StopReportV1[]|null;measurement?:MeasurementInput|null;acceptance?:AcceptanceInput|null}
+export interface LadderInputs {arm_task:ArmTaskInputs;venue:VenueInputs;drive:DriveInputs}
+const short=(d:string)=>d.slice(0,12);
+const kN=(k:number,n:number)=>`${k}/${n}`;
+const no=(r:Rung,status:RungStatus,reason:ReasonCode,x:Omit<RungInput,'rung'|'status'|'reason'>={}):RungInput=>({rung:r,status,reason,...x});
+
+function armTaskRungs(i:ArmTaskInputs):RungInput[]{
+ const r=i.report,id=r?.identity,out:RungInput[]=[];
+ const handoffInterface=id?.handoffInterfaceDigest;
+ out.push(r&&id?{rung:1,status:'tested',digests:{scene:id.sceneDigest,programs:id.programsDigest,handoffInterface:id.handoffInterfaceDigest},
+  facts:[{k:'run',v:r.runId},{k:'scenario',v:`${r.scenario?.id} r${r.scenario?.revision}`},{k:'seed',v:String(r.seed)},{k:'fixture',v:`${id.fixture?.id} r${id.fixture?.revision}`},
+   {k:'scene',v:short(id.sceneDigest)},{k:'programs',v:short(id.programsDigest)},{k:'handoffInterface',v:short(id.handoffInterfaceDigest)}]}:no(1,'not_run','LAB_NOT_LOADED'));
+ // P7: only the mesh drawn by this page's viewer counts; the fallback chain is an illustration (VL-22).
+ out.push(!i.view?no(2,'not_run','NOT_DRAWN_HERE'):i.view.armModel==='mesh'&&i.view.issues===0?{rung:2,status:'tested',facts:[{k:'armModel',v:'mesh'}]}:no(2,'not_run','ILLUSTRATIVE_VIEW',{facts:[{k:'armModel',v:i.view.armModel??'—'}]}));
+ // P8: the swept collision check is the one static check with a number in the report.
+ const c=r?.collisions,hf:Fact[]=handoffInterface?[{k:'handoffInterface',v:short(handoffInterface)}]:[];
+ out.push(!c||typeof c.sweepHits!=='number'?no(3,'not_run','LAB_NOT_LOADED'):c.sweepHits===0?{rung:3,status:'tested',facts:[{k:'sweepHits',v:'0'},...hf]}:no(3,'failed','SWEEP_HIT',{facts:[{k:'sweepHits',v:String(c.sweepHits)},...hf]}));
+ const p=r?.plant;
+ if(!p)out.push(no(4,'not_run','LAB_NOT_LOADED'));
+ else{
+  const labels:RungLabel[]=[{kind:'model',value:i.maturity?overallLevel(i.maturity):r!.provenance},...i.platform?[{kind:'platform' as const,value:i.platform}]:[]];
+  const facts:Fact[]=[{k:'engine',v:p.id==='mujoco_arm'?`mujoco ${p.engineVersion??'—'}`:p.id},{k:'grip',v:p.grip}];
+  out.push(p.id==='mujoco_arm'?{rung:4,status:'tested',labels,facts}:no(4,'not_run','MOCK_PLANT',{labels,facts}));
+ }
+ if(!r)out.push(no(5,'not_run','LAB_NOT_LOADED'));
+ else{
+  const jobs=r.jobs??[],clauses=(r.handoffs??[]).flatMap(h=>h.clauses??[]),contacts=r.collisions?.disallowedContacts??0;
+  const facts:Fact[]=[{k:'jobs',v:kN(jobs.filter(j=>j.status==='completed').length,jobs.length)},{k:'clauses',v:kN(clauses.filter(c=>c.status==='pass').length,clauses.length)},{k:'disallowedContacts',v:String(contacts)}];
+  out.push(r.receiver?.envelope==='outside_envelope'?no(5,'not_run','OUTSIDE_ENVELOPE',{facts})
+   :!jobs.length||!clauses.length?no(5,'not_run','NO_EVIDENCE',{facts})
+   :jobs.some(j=>j.status!=='completed')?no(5,'failed','JOBS_FAILED',{facts})
+   :clauses.some(c=>c.status==='fail')?no(5,'failed','CLAUSES_FAILED',{facts})
+   :clauses.some(c=>c.status!=='pass')?no(5,'not_run','NO_EVIDENCE',{facts})
+   :contacts!==0?no(5,'failed','CONTACT_DISALLOWED',{facts})
+   :{rung:5,status:'tested',facts});
+ }
+ out.push(no(6,'not_run','NO_REAL_ARM'));
+ return out;
+}
+
+function venueRungs(i:VenueInputs):RungInput[]{
+ const r=i.report,a=i.admission&&i.drawnDigest!==null&&i.admission.digest===i.drawnDigest?i.admission:null;
+ const facts:Fact[]=r?[{k:'venue',v:`${r.venue?.id} r${r.venue?.revision}`},{k:'venueKind',v:String(r.venue?.kind)}]:a?[{k:'venue',v:short(a.digest)}]:[];
+ const out:RungInput[]=[a&&!a.ok?no(1,'failed','ADMISSION_FAILED',{digests:{venue:a.digest},facts})
+  :a?{rung:1,status:'tested',digests:{venue:a.digest},facts}
+  :r?.venue?.digest?{rung:1,status:'tested',digests:{venue:r.venue.digest},facts}:no(1,'not_run','LAB_NOT_LOADED')];
+ out.push(i.drawnDigest!==null?{rung:2,status:'tested',digests:{venue:i.drawnDigest},facts:[{k:'venue',v:short(i.drawnDigest)}]}:no(2,'not_run','NOT_DRAWN_HERE'));
+ if(!r)out.push(no(3,'not_run','LAB_NOT_LOADED'));
+ else{
+  const st=r.reachability??[],digests:Record<string,string>={...r.venue?.digest?{venue:r.venue.digest}:{},...r.robot?.navigationModelDigest?{navigationModel:r.robot.navigationModelDigest}:{}};
+  const facts3:Fact[]=[{k:'stations',v:kN(st.filter(s=>s.reachable==='yes').length,st.length)},...r.robot?.navigationModelDigest?[{k:'navigationModel' as const,v:short(r.robot.navigationModelDigest)}]:[]];
+  out.push(!st.length?no(3,'not_run','NO_EVIDENCE',{facts:facts3})
+   :st.some(s=>s.reachable==='no')?no(3,'failed','ROUTE_BLOCKED',{digests,facts:facts3})
+   :st.some(s=>s.reachable!=='yes')?no(3,'blocked_external','NEEDS_SURVEY',{digests,facts:facts3})
+   :{rung:3,status:'tested',digests,facts:facts3});
+ }
+ // P10: the venue page holds no IR-SIM run yet.
+ out.push(no(4,'not_run','LAB_NOT_LOADED'),no(5,'not_run','LAB_NOT_LOADED'),no(6,'blocked_external','SITE_GATES_EXTERNAL'));
+ return out;
+}
+
+function driveRungs(i:DriveInputs):RungInput[]{
+ const b=i.bench,out:RungInput[]=[];
+ out.push(b?{rung:1,status:'tested',digests:{driveModel:b.driveDigest,controlProfile:b.controlProfile.digest},
+  facts:[{k:'run',v:b.runId},{k:'driveModel',v:short(b.driveDigest)},{k:'controlProfile',v:`${b.controlProfile.id} r${b.controlProfile.revision}`}]}:no(1,'not_run','LAB_NOT_LOADED'));
+ out.push({rung:2,status:'not_applicable'});
+ const e=i.electrical,ef:Fact[]=e?[{k:'electricalBundle',v:short(e.digest)},{k:'ercState',v:e.state}]:[];
+ out.push(!e?no(3,'not_run','LAB_NOT_LOADED'):e.state==='compiled'?{rung:3,status:'tested',facts:ef}:no(3,'failed','ERC_BLOCKED',{facts:ef}));
+ if(!b||b.status===null)out.push(no(4,'not_run','LAB_NOT_LOADED'));
+ else{
+  const x={labels:[...i.maturity?[{kind:'model' as const,value:overallLevel(i.maturity)}]:[],{kind:'link' as const,value:'controller_in_the_loop'}],digests:{driveModel:b.driveDigest},facts:[{k:'benchStatus' as const,v:b.status}]};
+  out.push(b.status==='completed'?{rung:4,status:'tested',...x}:no(4,'failed','BENCH_NOT_COMPLETED',x));
+ }
+ const s=i.stop??[];
+ if(!s.length)out.push(no(5,'not_run','LAB_NOT_LOADED'));
+ else{
+  const inv=s.flatMap(x=>x.invariants??[]).filter(v=>v.result!=='not_applicable');
+  const facts:Fact[]=[{k:'stops',v:kN(s.filter(x=>x.verdict==='fired').length,s.length)},{k:'invariants',v:kN(inv.filter(v=>v.result==='pass').length,inv.length)}];
+  out.push(inv.some(v=>v.result==='violated')?no(5,'failed','STOP_INVARIANT_VIOLATED',{facts}):s.some(x=>x.verdict!=='fired')?no(5,'failed','STOP_NOT_FIRED',{facts}):{rung:5,status:'tested',facts});
+ }
+ out.push(no(6,'not_run','NO_EVIDENCE'));
+ return out;
+}
+
+/** VL-40: the ladder of one subject from what the page has loaded. */
+export function evidenceLadder<S extends LadderSubject>(subject:S,inputs:LadderInputs[S]):Ladder{
+ if(subject==='arm_task'){const i=inputs as ArmTaskInputs;return ladderOf(subject,armTaskRungs(i),{acceptance:i.acceptance??null});}
+ if(subject==='venue'){const i=inputs as VenueInputs;return ladderOf(subject,venueRungs(i),{acceptance:i.acceptance??null,...i.drawnDigest!==null?{current:{venue:i.drawnDigest}}:{}});}
+ const i=inputs as DriveInputs;return ladderOf(subject,driveRungs(i),{acceptance:i.acceptance??null,measurement:i.measurement??null});
 }
