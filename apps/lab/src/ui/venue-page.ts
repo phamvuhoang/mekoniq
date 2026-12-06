@@ -77,6 +77,7 @@ export class VenueWorkspace {
 <label class="button quiet venue-file">${tr('Mở kết quả quét…','スキャン結果を開く…','Open capture files…')}<input id="venue-capture-open" type="file" multiple accept=".json,.png,application/json,image/png"></label>
 <button class="button quiet" data-action="venue-sample-model">${tr('Mô hình mẫu','サンプルモデル','Sample model')}</button>
 <button class="button quiet" data-action="venue-sample-report">${tr('Báo cáo mẫu','サンプルレポート','Sample report')}</button>
+<button class="button quiet" data-action="venue-sample-capture">${tr('Mẫu bản quét (dữ liệu sinh)','スキャンのサンプル（生成データ）','Capture sample (generated data)')}</button>
 </div>
 ${this.message?`<p class="venue-message" role="status" data-testid="venue-message">${esc(this.message)}</p>`:''}
 ${d||this.trace?this.editor():`<p class="venue-empty">${tr('Chưa có mô hình. Dựng tay, vẽ trên ảnh có tỉ lệ, mở JSON từ công cụ nhập IFC, hoặc mở mẫu.','モデルがありません。手作業で作成、縮尺付き画像からトレース、IFC取込ツールのJSONを開く、またはサンプルを開いてください。','No model yet. Build one by hand, trace a scaled image, open the IFC tool\'s JSON, or open the sample.')}</p>`}
@@ -338,7 +339,7 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     if(action==='venue-export-model'&&this.draft)return this.download(`${this.draft.id}-rev${this.draft.revision}.json`,JSON.stringify(this.draft,null,1));
     if(action==='venue-admit')return void this.run(async()=>{const d=this.draft!,r=await this.rt.admitVenue!(d);this.admission={digest:d.digest,...r};});
     if(action==='venue-assess')return void this.run(()=>this.assess());
-    if(action==='venue-sample-model'||action==='venue-sample-report')return void this.run(()=>this.sample(action==='venue-sample-model'));
+    if(action==='venue-sample-model'||action==='venue-sample-report'||action==='venue-sample-capture')return void this.run(()=>this.sample(action==='venue-sample-model'?'model':action==='venue-sample-report'?'report':'capture'));
     if(action==='venue-print')return window.print();
     if(action==='venue-export-json'&&this.report)return this.download(`venue-readiness-${this.report.venue.id}-rev${this.report.venue.revision}.json`,JSON.stringify(this.report,null,1));
     if(action==='venue-export-html'&&this.report)return this.download(`venue-readiness-${this.report.venue.id}-rev${this.report.venue.revision}.html`,new Blob([readinessReportDocument(this.report)],{type:'text/html'}));
@@ -359,11 +360,23 @@ ${L.stations.map(s=>row(s.id,esc(s.kind),s.handoff?`(${s.handoff.position[0]}, $
     if(!isReadinessReport(r))throw new Error('VENUE_REPORT_SCHEMA_UNKNOWN');
     this.report=r;this.reportFrom='runtime';
   }
-  /** The shipped sample, read back against its manifest's sha256 before anything is shown. */
-  private async sample(model:boolean):Promise<void>{
-    const base=`${import.meta.env.BASE_URL}samples/venue-report/`,get=async(p:string)=>{const r=await fetch(base+p,{cache:'no-store'});if(!r.ok)throw new Error(`SAMPLE_MISSING ${p}`);return new Uint8Array(await r.arrayBuffer());};
+  /** The shipped samples, read back against their manifest's sha256 before anything is shown. The capture sample (WEB37) checks all eleven files first, then puts
+   *  the design and the observed revision in the history, the observed one as the draft, the final slice under it, and both reports beside it. */
+  private async sample(which:'model'|'report'|'capture'):Promise<void>{
+    const model=which==='model',base=`${import.meta.env.BASE_URL}samples/${which==='capture'?'venue-capture':'venue-report'}/`,get=async(p:string)=>{const r=await fetch(base+p,{cache:'no-store'});if(!r.ok)throw new Error(`SAMPLE_MISSING ${p}`);return new Uint8Array(await r.arrayBuffer());};
     const manifest=JSON.parse(new TextDecoder().decode(await get('manifest.json'))) as {files:{path:string;sha256:string}[]};
-    const read=async(p:string)=>{const b=await get(p);if(sha256Hex(b)!==manifest.files.find(f=>f.path===p)?.sha256)throw new Error(`SAMPLE_CHECKSUM ${p}`);return JSON.parse(new TextDecoder().decode(b)) as unknown;};
+    const bytes=async(p:string)=>{const b=await get(p);if(sha256Hex(b)!==manifest.files.find(f=>f.path===p)?.sha256)throw new Error(`SAMPLE_CHECKSUM ${p}`);return b;};
+    const read=async(p:string)=>JSON.parse(new TextDecoder().decode(await bytes(p))) as unknown;
+    if(which==='capture'){
+      const files=new Map<string,Uint8Array>();for(const f of manifest.files)files.set(f.path,await bytes(f.path));
+      const doc=(p:string)=>JSON.parse(new TextDecoder().decode(files.get(p)))as unknown;
+      const design=doc('design.json') as Venue,observed=doc('observed.json') as Venue,final=doc('slice-final.json') as SliceDoc,capRep=doc('report.json'),readiness=doc('readiness.json');
+      if(!isCaptureReport(capRep))throw new Error('CAPTURE_REPORT_SCHEMA_UNKNOWN');if(!isReadinessReport(readiness))throw new Error('VENUE_REPORT_SCHEMA_UNKNOWN');
+      const png=files.get(final.image.path);if(!png)throw new Error(`SAMPLE_MISSING ${final.image.path}`);
+      for(const v of [design,observed])if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);
+      if(this.backdrop)URL.revokeObjectURL(this.backdrop.url);this.backdrop={slice:final,url:URL.createObjectURL(new Blob([png as BlobPart],{type:'image/png'}))};
+      this.trace=null;this.captureReport=capRep;this.report=readiness;this.reportFrom='sample';this.v.kind=observed.kind;this.set(observed);return;
+    }
     if(model){const v=await read('venue.json') as Venue;this.trace=null;if(!this.history.some(h=>h.digest===v.digest))this.history.push(v);this.report=null;this.set(v);return;}
     const r=await read('report.json');if(!isReadinessReport(r))throw new Error('VENUE_REPORT_SCHEMA_UNKNOWN');this.report=r;this.reportFrom='sample';
   }
