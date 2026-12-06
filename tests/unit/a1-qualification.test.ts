@@ -11,7 +11,8 @@ import {suiteInvocation} from '../../scripts/record-sim-extension-a0.mjs';
 import {CASES_A0,GATES_A0} from '../../scripts/sim-extension-a0.mjs';
 
 type Suite={id:string;kind:string;repo:string;files?:string[];command?:string[];python?:string;cwd?:string};type Input={suites:Record<string,unknown>[]}&Record<string,unknown>;
-const allGreen:Input={suites:(SUITES_A1 as Suite[]).map(s=>({id:s.id,kind:s.kind,exitCode:0,result:{summary:{passed:3,failed:0,skipped:0,total:3}}})),lab:true,sourceCommit:'a'.repeat(40)};
+const allGreen:Input={suites:(SUITES_A1 as Suite[]).map(s=>({id:s.id,kind:s.kind,exitCode:0,result:{summary:{passed:3,failed:0,skipped:0,total:3}}})),lab:true,sourceCommit:'a'.repeat(40),
+ artifactDispositions:Object.fromEntries(['KIN01','KIN02','FEA03','FEA04'].map(id=>[id,{status:'tested',issues:[]}]))};
 const withSuite=(i:Input,id:string,over:object):Input=>({...i,suites:i.suites.map(s=>s.id===id?{...s,...over}:s)});
 const statuses=(q:{gates:Record<string,{status:string}>})=>Object.fromEntries(Object.entries(q.gates).map(([g,x])=>[g,x.status]));
 const STAGE=['kin-unit','kin-oracle','kin-py','fea-unit','fea-gateway','web-unit-a1','e2e-arm-cell-journey','e2e-arm-cell-i18n','e2e-arm-cell-sample'];
@@ -46,4 +47,8 @@ test('the track recorder knows stage a1: its nine suites, the four of G-JOINT1 a
 test('a pytest suite runs its pinned interpreter in its own directory without bytecode or cache and writes JUnit XML',()=>{
  const s=(SUITES_A1 as Suite[]).find(x=>x.kind==='pytest')!,inv=suiteInvocation(s,{root:'/src',lab:'/lab',abs:'/out/suites/kin-py/result.xml'});
  expect(inv).toEqual({executable:'/src/.venv-armkin/bin/python',args:['-B','-m','pytest','tests','-q','-p','no:cacheprovider','--junitxml=/out/suites/kin-py/result.xml'],cwd:'/src/robotics/arm-analysis'});
+});
+test('without the A1 evidence read back, KIN01, KIN02, FEA03 and FEA04 are not_run, never tested',()=>{
+ const q=qualifyA1Structure({...allGreen,artifactDispositions:undefined});for(const id of ['KIN01','KIN02','FEA03','FEA04'])expect(q.cases[id].status).toBe('not_run');
+ expect(statuses(q)).toEqual({'G-KIN1':'not_run','G-FEA1':'not_run','G-WEB6':'tested','G-CLOUD6':'not_run'});
 });

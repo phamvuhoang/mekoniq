@@ -103,3 +103,8 @@ test('TQ-04: the track recorder refuses a baseline of another platform, or of no
  await expect(run(ELSEWHERE)).rejects.toThrow('SENTINEL_PLATFORM_MISMATCH');
  await expect(run()).rejects.toThrow('SENTINEL_PLATFORM_MISMATCH');
  await expect(run(HOST)).rejects.toThrow('UNKNOWN_SUITE:no-such-suite');}); // the same platform passes on to the next refusal
+test('the track reader reads the A1 evidence of a stage-a1 record, and only of a stage-a1 record',async()=>{
+ const a1=await verifyTrackDirectory(trackDir());
+ for(const x of ['SUITE_MISSING:kin-py','A1_COMMAND_FAILED:oracle','A1_EVIDENCE_MISMATCH:oracle','ARTIFACT_DISPOSITION_MISMATCH:FEA03'])expect(a1).toContain(x);
+ const a0=await verifyTrackDirectory(record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a0'},false));expect(a0.filter((x:string)=>/^A1_|ARTIFACT_DISPOSITION/.test(x))).toEqual([]);
+},120_000);
