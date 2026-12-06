@@ -1,5 +1,5 @@
 // S-SCAN document fixtures (plan 04): a sealed manifest, a survey set and five distances. Every value is an assumed fixture value, not a site survey.
-import {sealCapture,type CaptureManifestV1,type CaptureParametricV1,type CaptureSliceV1,type SurveySetV1} from '../../packages/lab-runtime/src/venue/capture/contracts';
+import {sealCapture,type CaptureManifestV1,type CaptureMarksV1,type CaptureParametricV1,type CaptureSliceV1,type SurveySetV1} from '../../packages/lab-runtime/src/venue/capture/contracts';
 import type {CaptureFit,FrameFit} from '../../packages/lab-runtime/src/venue/capture/fit';
 import type {buildDraft} from '../../packages/lab-runtime/src/venue/capture/revision';
 import {sealVenue,type VenueSpatialModelV1} from '../../packages/lab-runtime/src/venue/contracts';
@@ -54,3 +54,12 @@ export function traceLike(draft:VenueSpatialModelV1,from:VenueSpatialModelV1):Ve
    openings:f.openings.map(x=>{const [a,b]=x.segment;return {...x,clearWidthM:{value:Math.round(Math.hypot(b![0]-a![0],b![1]-a![1])*1e4)/1e4,basis},sourceRef:ref(x.id,'opening')};})};});
  return sealVenue(d);
 }
+
+// Task 13: marks whose pairs match the survey set at a factor of 2 (anchors on the sample outline), and an observed revision rebanded to a fit.
+export function marksFor(s:SurveySetV1,o:{manifest?:CaptureManifestV1;base?:VenueSpatialModelV1;sliceDigest?:string}={}):CaptureMarksV1{
+ const m=o.manifest??manifest(),b=o.base??readinessVenue({basis:'nominal'});let y=0;
+ const pairs=s.distances.map(d=>{const h=d.valueM/2;y+=0.5;return d.id==='d02'?{distanceId:d.id,a:[0,0] as [number,number],b:[0,h] as [number,number]}:{distanceId:d.id,a:[0,y] as [number,number],b:[h,y] as [number,number]};});
+ return sealCapture<CaptureMarksV1>({schemaVersion:1,documentType:'venue-capture-marks',id:'room-a-marks',revision:1,supersedes:null,manifest:{id:m.id,digest:m.digest},survey:{id:s.id,revision:s.revision,digest:s.digest},
+  slice:{digest:o.sliceDigest??H},basedOn:{id:b.id,revision:b.revision,digest:b.digest},pairs,anchors:[{id:'SW',scan:[0,0],venue:[0,0]},{id:'SE',scan:[5,0],venue:[10,0]},{id:'NW',scan:[0,3.5],venue:[0,7]}]});
+}
+export function reband(v:VenueSpatialModelV1,fit:CaptureFit):VenueSpatialModelV1{const {digest:_,...d}=structuredClone(v);void _;d.capture={...d.capture!,errorBandM:fit.errorBandM,basis:fit.basis};return sealVenue(d);}
