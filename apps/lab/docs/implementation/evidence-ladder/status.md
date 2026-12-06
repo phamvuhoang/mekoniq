@@ -28,12 +28,15 @@ Plan: `robot/docs/2026-12-04-fidelity-and-workcells/plans/01-s-ladder-verificati
 | Lệnh | Kết quả |
 |---|---|
 | `pnpm -C apps/lab test:unit` (sau lượt sửa của review cuối) | 103 file, 887/887 đạt |
+| `pnpm -C apps/lab test:unit` (sau lượt sửa trước merge) | 104 file, 893/893 đạt |
 | `pnpm -C apps/lab typecheck`, `pnpm -C apps/lab build` | exit 0 |
 | `playwright test ladder-offline replay-offline arm-sample-offline venue-a11y samples-offline brand-accessibility` | 74/74 đạt |
 | `playwright test tests/e2e/ladder-offline.spec.ts` (sau khi thêm tiêu đề ba dải ở trang Triển khai) | 33/33 đạt |
 | Bộ offline ở trên cộng `ladder-mock.spec.ts` (bỏ qua khi không có runtime), sau lượt sửa của review cuối | 74/74 đạt, 1 bỏ qua (`ladder-mock` chạy riêng ở dòng mock) |
 | `pnpm test:mock-e2e twin-workspace.spec.ts` | 6/6 đạt |
 | `pnpm test:mock-e2e ladder-mock.spec.ts twin-workspace.spec.ts` (sau lượt sửa của review cuối) | 7/7 đạt |
+| Bộ offline cộng `ladder-mock.spec.ts`, sau lượt sửa trước merge (thêm case bản nháp khôi phục rồi vào Triển khai) | 75/75 đạt, 1 bỏ qua |
+| `pnpm test:mock-e2e ladder-mock.spec.ts twin-workspace.spec.ts`, `test:mujoco-e2e -- mujoco-arm-task.spec.ts`, `mujoco-control.spec.ts` (cờ như dưới), sau lượt sửa trước merge | 7/7, 1/1, 1/1 đạt |
 | `pnpm test:mujoco-e2e -- mujoco-arm-task.spec.ts` | 1/1 đạt (claim 5, bậc 2 đạt từ mesh; chạy lại sau lượt sửa, thêm bước 3D → 2D → 3D) |
 | `pnpm test:mujoco-e2e -- --mujoco-mobile --production-ui --irsim-python <source>/.venv-irsim/bin/python --linkforge-python <source>/.venv-linkforge/bin/python mujoco-control.spec.ts` | 1/1 đạt |
 
@@ -49,10 +52,22 @@ Ghi chú về lệnh control: `--mujoco-mobile` cần thêm hai venv kỹ thuậ
 - Báo cáo thiếu `receiver` vẫn đạt bậc 5. Test: `ladder-subjects.test.ts`.
 
 Để lại (minor):
-- Dải mặt bằng trên trang Triển khai tính bậc 2 từ bản nháp khôi phục trong localStorage, kể cả khi phiên chưa mở trang Mặt bằng.
-- Bậc 1 của truyền động ghi control profile gốc của bench (`base`), không phải bản gain đã sửa.
-- Báo cáo dừng ở bậc 5 của truyền động không được đối chiếu với drive của bench.
 - Trang Mặt bằng chỉ hiện dải khi có báo cáo.
+
+## Lượt sửa trước merge (lệnh của người dùng, 06/12/2026)
+
+Mỗi mục có test đỏ trước. Các chỗ đổi so với quy tắc của plan:
+
+| Mục | Quy tắc cũ của plan | Quy tắc mới | Test |
+|---|---|---|---|
+| Bậc 5 tay máy | Thiếu `disallowedContacts` được tính là 0; điều khoản gộp chung mọi lần bàn giao, nên một lần bàn giao không có điều khoản nào vẫn qua; thiếu bằng chứng được xét trước vi phạm | Có bằng chứng vi phạm (việc không xong, điều khoản `fail`, số tiếp xúc > 0) thì `failed`. Ngoài ra, thiếu số tiếp xúc, không có lần bàn giao nào, hoặc một lần bàn giao không có điều khoản thì `not_run` `NO_EVIDENCE` | `ladder-subjects.test.ts` |
+| Bậc 5 truyền động | Mọi báo cáo dừng đã nạp đều tính; `not_evidenced` bị bỏ qua nên vẫn đạt | Chỉ báo cáo dừng chạy trên đúng drive model đang hiển thị mới tính; không khớp thì `not_run` `STOP_NOT_MATCHED`. `violated` thì `failed`, `not_evidenced` thì `not_run` `STOP_NOT_EVIDENCED`, chỉ có bất biến `not_applicable` thì `not_run` `NO_EVIDENCE` | `ladder-subjects.test.ts`, `mujoco-control.spec.ts` |
+| Bậc 1 truyền động | `controlProfile` là profile gốc của bench (`base`) | Là profile bench đã chạy thật (`request.bench.controlProfile`, bản nháp đã seal, cùng digest mà kết quả tuning ghi) | `ladder-session.test.ts`, `mujoco-control.spec.ts` |
+| Bậc 2 mặt bằng ở Triển khai | Bản nháp đang giữ (kể cả bản khôi phục từ localStorage) được coi là đã vẽ | Chỉ đạt sau khi trang Mặt bằng đã vẽ đúng digest đó trong phiên | `ladder-session.test.ts`, `ladder-offline.spec.ts` |
+| Câu tổng kết | Bậc 7 có sidecar hợp lệ nhưng còn khoảng hở bên dưới vẫn in "Chưa có người chấp nhận." | In rằng có sidecar hợp lệ (người, lúc) nhưng còn khoảng hở bên dưới nên không tính; mức khẳng định giữ nguyên | `ladder-view.test.ts` |
+| Câu Nhật | Mức 0: 下から合格した段はまだありません。 Mức 4: シミュレーションで動力学シミュレーション済み(…)。 | Mức 0: 1段目から連続して合格した段はまだありません。 Mức 4: 動力学シミュレーション済み（…）。 Mức 5: シミュレーション上でコントローラーが作業を完了（…）。 Ngoặc nhãn dùng ngoặc toàn khổ | `ladder-view.test.ts` |
+
+Giới hạn còn lại: `StopReportV1` và mục `drive` của báo cáo run không ghi drive model digest, nên trong Lab hiện tại bậc 5 truyền động luôn là `not_run` `STOP_NOT_MATCHED` và mức khẳng định của truyền động dừng ở 4. Muốn bậc 5 đạt, runtime phải ghi drive model digest vào báo cáo dừng; đó là thay đổi ở source (schema và re-pin), ngoài phạm vi của nhánh này.
 
 ## v1 không làm
 
@@ -60,6 +75,5 @@ Ghi chú về lệnh control: `--mujoco-mobile` cần thêm hai venv kỹ thuậ
 - Bậc 4 và 5 của mặt bằng là `not_run` (`LAB_NOT_LOADED`) vì trang Mặt bằng chưa giữ run IR-SIM nào (P10).
 - Trạng thái `kinematic` của nhãn nguồn chuyển động chưa có trang nào dùng.
 - Bản in của báo cáo mặt bằng không có dải.
-- Dải mặt bằng ở trang Triển khai lấy bản nháp đang giữ trong phiên (kể cả bản khôi phục từ localStorage) làm bản "đã vẽ".
 - Lab không so revision của mesh với run: bậc 2 của việc tay máy chỉ nói trình xem của trang đã vẽ mesh mà không lỗi (P7).
 - Không thay bảng sẵn sàng của trang Triển khai; ba dải đứng bên dưới nó, mỗi dải có tên.

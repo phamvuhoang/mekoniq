@@ -56,3 +56,20 @@ test('Review Focus 3: the language is read when the strip is built, not when the
  setLocale('en');const en=ladderStripHtml(five,{testid:'x'});setLocale('vi');const vi_=ladderStripHtml(five,{testid:'x'});
  expect(en).toContain('Declared');expect(vi_).toContain('Đã khai');expect(en).not.toBe(vi_);
 });
+const sidecar={schemaVersion:1,documentType:'review-acceptance',acceptedBy:'Reviewer',acceptedAt:'2026-12-06T01:02:03Z',recordSha256:'a'.repeat(64)};
+const acceptedGap=ladderOf('arm_task',[t(1),t(2),t(3),{rung:4,status:'not_run',reason:'MOCK_PLANT'},t(5)],{acceptance:{recordSha256:'a'.repeat(64),sidecar}});
+test('pre-merge: a valid sidecar above a gap is named, never read as acceptance of the claim; the claim stays',()=>{
+ expect(acceptedGap.claim).toBe(3);expect(acceptedGap.rungs[6]).toMatchObject({status:'tested',note:'floating'});
+ setLocale('vi');expect(ladderSummary(acceptedGap)).toBe('Đã kiểm tĩnh. Chưa đo trên thiết bị. Có sidecar chấp nhận hợp lệ (Reviewer, 2026-12-06T01:02:03Z) nhưng các bậc bên dưới còn khoảng hở, nên không tính.');
+ setLocale('ja');expect(ladderSummary(acceptedGap)).toBe('静的検査済み。実機ではまだ測定していません。有効な承認サイドカー（Reviewer、2026-12-06T01:02:03Z）がありますが、下の段に未合格があるため数えません。');
+ setLocale('en');expect(ladderSummary(acceptedGap)).toBe('Statically checked. Not measured on the device. A valid acceptance sidecar exists (Reviewer, 2026-12-06T01:02:03Z), but rungs below it have gaps, so it does not count.');
+ setLocale('vi');
+});
+test('pre-merge: Japanese summary at claim 0 and claim 4 reads naturally (no doubled simulation word)',()=>{
+ setLocale('ja');
+ expect(ladderSummary(ladderOf('venue',[]))).toMatch(/^1段目から連続して合格した段はまだありません。/);
+ const four=ladderSummary(ladderOf('arm_task',[t(1),t(2),t(3),t(4,{labels:[{kind:'model',value:'assumed'}]})]));
+ expect(four).toMatch(/^動力学シミュレーション済み（モデル /);expect(four).not.toContain('シミュレーションで動力学');
+ expect(ladderSummary(five)).toMatch(/^シミュレーション上でコントローラーが作業を完了（/);
+ setLocale('vi');
+});

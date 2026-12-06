@@ -8,7 +8,7 @@ import {overallLevel,type MaturityLevels} from './calibration';
 export type Rung=1|2|3|4|5|6|7;
 export type RungStatus='tested'|'failed'|'not_run'|'blocked_external'|'not_applicable';
 export type LadderSubject='arm_task'|'venue'|'drive';
-export type ReasonCode='NO_EVIDENCE'|'LAB_NOT_LOADED'|'NOT_DRAWN_HERE'|'ILLUSTRATIVE_VIEW'|'MOCK_PLANT'|'OUTSIDE_ENVELOPE'|'SWEEP_HIT'|'JOBS_FAILED'|'CLAUSES_FAILED'|'CONTACT_DISALLOWED'|'NO_REAL_ARM'|'ADMISSION_FAILED'|'ROUTE_BLOCKED'|'NEEDS_SURVEY'|'SITE_GATES_EXTERNAL'|'NOTHING_TO_DRAW'|'ERC_BLOCKED'|'BENCH_NOT_COMPLETED'|'STOP_NOT_FIRED'|'STOP_INVARIANT_VIOLATED'|'NOT_HARDWARE_LINK'|'NOT_MEASURED'|'NO_SIDECAR'|'SIDECAR_SHA_MISMATCH'|'SIDECAR_INVALID';
+export type ReasonCode='NO_EVIDENCE'|'LAB_NOT_LOADED'|'NOT_DRAWN_HERE'|'ILLUSTRATIVE_VIEW'|'MOCK_PLANT'|'OUTSIDE_ENVELOPE'|'SWEEP_HIT'|'JOBS_FAILED'|'CLAUSES_FAILED'|'CONTACT_DISALLOWED'|'NO_REAL_ARM'|'ADMISSION_FAILED'|'ROUTE_BLOCKED'|'NEEDS_SURVEY'|'SITE_GATES_EXTERNAL'|'NOTHING_TO_DRAW'|'ERC_BLOCKED'|'BENCH_NOT_COMPLETED'|'STOP_NOT_FIRED'|'STOP_INVARIANT_VIOLATED'|'STOP_NOT_EVIDENCED'|'STOP_NOT_MATCHED'|'NOT_HARDWARE_LINK'|'NOT_MEASURED'|'NO_SIDECAR'|'SIDECAR_SHA_MISMATCH'|'SIDECAR_INVALID';
 export type LabelKind='model'|'link'|'measurement'|'platform';
 export interface RungLabel {kind:LabelKind;value:string}
 export type FactKey='run'|'scenario'|'seed'|'scene'|'programs'|'handoffInterface'|'fixture'|'engine'|'grip'|'armModel'|'sweepHits'|'disallowedContacts'|'jobs'|'clauses'|'venue'|'venueKind'|'navigationModel'|'stations'|'driveModel'|'controlProfile'|'electricalBundle'|'ercState'|'benchStatus'|'stops'|'invariants'|'measurementRef'|'recordSha256'|'acceptedBy'|'acceptedAt'|'gates';
@@ -73,7 +73,9 @@ export function ladderOf(subject:LadderSubject,rungs:readonly RungInput[],opts:L
 export interface ArmTaskInputs {report:ArmTaskReportV1|null;maturity:MaturityLevels|null;view:{armModel:'mesh'|'chain'|null;issues:number}|null;platform?:string|null;acceptance?:AcceptanceInput|null}
 export interface VenueInputs {report:ReadinessReport|null;admission:{digest:string;ok:boolean}|null;drawnDigest:string|null;acceptance?:AcceptanceInput|null}
 export interface DriveInputs {bench:{runId:string;driveDigest:string;controlProfile:{id:string;revision:number;digest:string};status:TuningResultV1['status']|null}|null;maturity:MaturityLevels|null;
- electrical:{digest:string;state:'compiled'|'blocked'}|null;stop:readonly StopReportV1[]|null;measurement?:MeasurementInput|null;acceptance?:AcceptanceInput|null}
+ electrical:{digest:string;state:'compiled'|'blocked'}|null;
+ /** Each stop report with the drive model it ran on; null when nothing names it (StopReportV1 carries no drive digest), and then it cannot count for this drive. */
+ stop:readonly {report:StopReportV1;driveDigest:string|null}[]|null;measurement?:MeasurementInput|null;acceptance?:AcceptanceInput|null}
 export interface LadderInputs {arm_task:ArmTaskInputs;venue:VenueInputs;drive:DriveInputs}
 const short=(d:string)=>d.slice(0,12);
 const kN=(k:number,n:number)=>`${k}/${n}`;
@@ -100,14 +102,14 @@ function armTaskRungs(i:ArmTaskInputs):RungInput[]{
  }
  if(!r)out.push(no(5,'not_run','LAB_NOT_LOADED'));
  else{
-  const jobs=r.jobs??[],clauses=(r.handoffs??[]).flatMap(h=>h.clauses??[]),contacts=r.collisions?.disallowedContacts??0;
-  const facts:Fact[]=[{k:'jobs',v:kN(jobs.filter(j=>j.status==='completed').length,jobs.length)},{k:'clauses',v:kN(clauses.filter(c=>c.status==='pass').length,clauses.length)},{k:'disallowedContacts',v:String(contacts)}];
+  const jobs=r.jobs??[],handoffs=r.handoffs??[],clauses=handoffs.flatMap(h=>h.clauses??[]),contacts=r.collisions?.disallowedContacts,counted=typeof contacts==='number';
+  const facts:Fact[]=[{k:'jobs',v:kN(jobs.filter(j=>j.status==='completed').length,jobs.length)},{k:'clauses',v:kN(clauses.filter(c=>c.status==='pass').length,clauses.length)},{k:'disallowedContacts',v:counted?String(contacts):'—'}];
+  // evidence of a violation fails the rung even when other evidence is missing; missing evidence (no contact count, a handoff with no clause) is never a pass
   out.push(r.receiver?.envelope==='outside_envelope'?no(5,'not_run','OUTSIDE_ENVELOPE',{facts})
-   :r.receiver?.envelope!=='inside'||!jobs.length||!clauses.length?no(5,'not_run','NO_EVIDENCE',{facts})
    :jobs.some(j=>j.status!=='completed')?no(5,'failed','JOBS_FAILED',{facts})
    :clauses.some(c=>c.status==='fail')?no(5,'failed','CLAUSES_FAILED',{facts})
-   :clauses.some(c=>c.status!=='pass')?no(5,'not_run','NO_EVIDENCE',{facts})
-   :contacts!==0?no(5,'failed','CONTACT_DISALLOWED',{facts})
+   :counted&&contacts!==0?no(5,'failed','CONTACT_DISALLOWED',{facts})
+   :r.receiver?.envelope!=='inside'||!jobs.length||!handoffs.length||handoffs.some(h=>!h.clauses?.length)||clauses.some(c=>c.status!=='pass')||!counted?no(5,'not_run','NO_EVIDENCE',{facts})
    :{rung:5,status:'tested',facts});
  }
  out.push(no(6,'not_run','NO_REAL_ARM'));
@@ -137,6 +139,7 @@ function venueRungs(i:VenueInputs):RungInput[]{
 
 function driveRungs(i:DriveInputs):RungInput[]{
  const b=i.bench,out:RungInput[]=[];
+ // rung 1 names the control profile the bench ran (its draft), not the profile it was drafted from
  out.push(b?{rung:1,status:'tested',digests:{driveModel:b.driveDigest,controlProfile:b.controlProfile.digest},
   facts:[{k:'run',v:b.runId},{k:'driveModel',v:short(b.driveDigest)},{k:'controlProfile',v:`${b.controlProfile.id} r${b.controlProfile.revision}`}]}:no(1,'not_run','LAB_NOT_LOADED'));
  out.push({rung:2,status:'not_applicable'});
@@ -150,9 +153,16 @@ function driveRungs(i:DriveInputs):RungInput[]{
  const s=i.stop??[];
  if(!s.length)out.push(no(5,'not_run','LAB_NOT_LOADED'));
  else{
-  const inv=s.flatMap(x=>x.invariants??[]).filter(v=>v.result!=='not_applicable');
-  const facts:Fact[]=[{k:'stops',v:kN(s.filter(x=>x.verdict==='fired').length,s.length)},{k:'invariants',v:kN(inv.filter(v=>v.result==='pass').length,inv.length)}];
-  out.push(inv.some(v=>v.result==='violated')?no(5,'failed','STOP_INVARIANT_VIOLATED',{facts}):s.some(x=>x.verdict!=='fired')?no(5,'failed','STOP_NOT_FIRED',{facts}):{rung:5,status:'tested',facts});
+  // only stop reports run on the drive this ladder shows count; the others are listed in the facts, never judged here
+  const mine=b?s.filter(x=>x.driveDigest===b.driveDigest).map(x=>x.report):[],shown=mine.length?mine:s.map(x=>x.report);
+  const inv=shown.flatMap(x=>x.invariants??[]).filter(v=>v.result!=='not_applicable');
+  const facts:Fact[]=[{k:'stops',v:kN(shown.filter(x=>x.verdict==='fired').length,shown.length)},{k:'invariants',v:kN(inv.filter(v=>v.result==='pass').length,inv.length)}];
+  out.push(!mine.length?no(5,'not_run','STOP_NOT_MATCHED',{facts})
+   :inv.some(v=>v.result==='violated')?no(5,'failed','STOP_INVARIANT_VIOLATED',{facts})
+   :mine.some(x=>x.verdict!=='fired')?no(5,'failed','STOP_NOT_FIRED',{facts})
+   :inv.some(v=>v.result!=='pass')?no(5,'not_run','STOP_NOT_EVIDENCED',{facts})
+   :!inv.length?no(5,'not_run','NO_EVIDENCE',{facts})
+   :{rung:5,status:'tested',facts});
  }
  out.push(no(6,'not_run','NO_EVIDENCE'));
  return out;

@@ -63,6 +63,15 @@ test('deployment in EN: three ladders beside the readiness list, all claiming no
  await expect(d.locator('section.ladder')).toHaveCount(3);await expect(d.locator('h3')).toHaveText(['Arm task','Venue','Drive']);await expect(page.locator('.readiness-row')).toHaveCount(5);
  await expect(d.getByTestId('deployment-ladder-drive').locator('li[data-rung="2"]')).toHaveAttribute('data-status','not_applicable');
 });
+test('deployment after a venue draft restored from localStorage, the Venue page never opened: rung 2 of the venue is not drawn; drawing it on #venue makes it tested',async({page,baseURL})=>{
+ const venue=await (await page.request.get('/samples/venue-report/venue.json')).json();
+ await page.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){localStorage.setItem('mekoniq.venue.v1',JSON.stringify({draft:v,history:[]}));sessionStorage.setItem('seeded','1');}},venue);
+ await offline(page,baseURL);await go(page,'deployment','EN');
+ const two=page.getByTestId('deployment-ladder-venue').locator('li[data-rung="2"]');
+ await expect(two).toHaveAttribute('data-status','not_run');await expect(two.locator('.ladder-reason')).toHaveText('This page does not draw the model');
+ await page.goto('/#venue');await expect(page.locator('#venue-svg')).toBeVisible();
+ await page.goto('/#deployment');await expect(two).toHaveAttribute('data-status','tested');
+});
 for(const width of [390,1024,1440])for(const lang of ['VI','JA','EN'])for(const where of ['assembly','venue','deployment'] as const)
  test(`ladder on ${where} at ${width}px in ${lang}: no serious accessibility violation, no overflow of the page or of a rung`,async({page,baseURL})=>{
   await page.setViewportSize({width,height:900});await offline(page,baseURL);await go(page,where,lang);

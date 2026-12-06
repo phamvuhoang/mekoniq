@@ -88,7 +88,7 @@ export class ControlPanel {
  private validatedHealth=new WeakMap<TwinHealth,boolean>();
  private history:Bench[]=[];
  /** S-LADDER: the newest bench of this page (its run, drive model, base control profile and tuning outcome), or null. */
- lastBench():(DriveInputs['bench']&{scenarioId:string})|null{const b=this.history.at(-1);return b?{runId:b.runId,driveDigest:b.driveDigest,controlProfile:{id:b.base.id,revision:b.base.revision,digest:b.base.digest},status:b.tuning?.status??null,scenarioId:b.scenarioId}:null;}private plotCache={key:'',plots:'',table:''};
+ lastBench():(DriveInputs['bench']&{scenarioId:string})|null{const b=this.history.at(-1);return b?{runId:b.runId,driveDigest:b.driveDigest,controlProfile:{id:b.request.bench.controlProfile.id,revision:b.request.bench.controlProfile.revision,digest:b.request.bench.controlProfile.digest},status:b.tuning?.status??null,scenarioId:b.scenarioId}:null;}private plotCache={key:'',plots:'',table:''};
  /** This page's open bench runs (in flight, or finished and not read yet): its marks, refreshed every MARK_REFRESH_MS while any is open. */
  private page=pageId();private own=new Set<string>();private beat:ReturnType<typeof setInterval>|undefined;private freeing=false;private closing=false;
  constructor(private host:ControlHost){}

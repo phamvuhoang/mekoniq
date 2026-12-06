@@ -39,6 +39,8 @@ const REASON=():Record<ReasonCode,string>=>({
  BENCH_NOT_COMPLETED:tr('Bài bench không chạy hết','ベンチが完了しませんでした','The bench did not complete'),
  STOP_NOT_FIRED:tr('Có hàm dừng không kích hoạt','作動しなかった停止機能があります','A stop function did not fire'),
  STOP_INVARIANT_VIOLATED:tr('Có bất biến dừng bị vi phạm','違反した停止の不変条件があります','A stop invariant was violated'),
+ STOP_NOT_EVIDENCED:tr('Có bất biến dừng chưa có bằng chứng','証拠のない停止の不変条件があります','A stop invariant has no evidence'),
+ STOP_NOT_MATCHED:tr('Báo cáo dừng không ghi drive model nên chưa đối chiếu được với drive đang hiển thị','停止レポートに駆動モデルの記録がなく、表示中の駆動と照合できません','The stop report names no drive model, so it cannot be matched to the drive shown'),
  NOT_HARDWARE_LINK:tr('Mức kết nối không phải hardware','接続レベルがhardwareではありません','The link level is not hardware'),
  NOT_MEASURED:tr('Nguồn số đo không phải measured','測定値の出所がmeasuredではありません','The numbers are not measured'),
  NO_SIDECAR:tr('Không có sidecar chấp nhận','承認サイドカーがありません','No acceptance sidecar'),
@@ -66,18 +68,19 @@ const lowest=(vs:string[],order:readonly string[])=>vs.length?[...vs].sort((a,b)
 export function ladderSummary(l:Ladder):string{
  const on=l.rungs.filter(r=>r.status==='tested'&&r.note===null&&r.rung<=l.claim),labels=on.flatMap(r=>r.labels),of=(k:RungLabel['kind'])=>labels.filter(x=>x.kind===k).map(x=>x.value);
  const model=lowest(of('model'),MODEL_ORDER),link=lowest(of('link'),LINK_ORDER),parts=[...model?[modelWord(model)]:[],...link?[link]:[],...new Set(of('measurement')),...new Set(of('platform'))];
- const L=parts.length?` (${parts.join(', ')})`:'',jL=parts.length?`(${parts.join('、')})`:'',r6=l.rungs[5]!,r7=l.rungs[6]!,out:string[]=[];
+ const L=parts.length?` (${parts.join(', ')})`:'',jL=parts.length?`（${parts.join('、')}）`:'',r6=l.rungs[5]!,r7=l.rungs[6]!,out:string[]=[];
  const fact=(k:FactKey)=>r7.facts.find(f=>f.k===k)?.v??'';
- if(l.claim===0)out.push(tr('Chưa có bậc nào đạt từ dưới lên.','下から合格した段はまだありません。','No rung is tested from the bottom up.'));
+ if(l.claim===0)out.push(tr('Chưa có bậc nào đạt từ dưới lên.','1段目から連続して合格した段はまだありません。','No rung is tested from the bottom up.'));
  else if(l.claim<=3)out.push(tr(`${rungName(l.claim)}.`,`${rungName(l.claim)}。`,`${rungName(l.claim)}.`));
- else if(l.claim<=5)out.push(tr(`${rungName(l.claim)} trong mô phỏng${L}.`,`シミュレーションで${rungName(l.claim)}${jL}。`,`${rungName(l.claim)} in simulation${L}.`));
+ else if(l.claim<=5)out.push(tr(`${rungName(l.claim)} trong mô phỏng${L}.`,l.claim===4?`${rungName(4)}${jL}。`:`シミュレーション上で${rungName(5)}${jL}。`,`${rungName(l.claim)} in simulation${L}.`));
  else if(l.claim===6)out.push(tr(`Đã đo trên thiết bị${L}.`,`実機で測定済み${jL}。`,`Measured on the device${L}.`));
  else out.push(tr(`Đã có người chấp nhận: ${fact('acceptedBy')}, ${fact('acceptedAt')}.`,`人が承認済み:${fact('acceptedBy')}、${fact('acceptedAt')}。`,`Accepted by a person: ${fact('acceptedBy')}, ${fact('acceptedAt')}.`));
  if(l.claim<6)out.push(r6.status==='blocked_external'?tr('Đo trên thiết bị đang bị chặn bởi bên ngoài.','実機での測定は外部要因で保留中です。','Measurement on the device is blocked externally.')
   :r6.status==='failed'?tr('Phép đo trên thiết bị không đạt.','実機での測定は不合格です。','The measurement on the device failed.')
   :r6.status==='tested'?tr('Đã đo trên thiết bị nhưng chưa nối xuống.','実機で測定済みですが、下の段と未接続です。','Measured on the device, not connected downward.')
   :tr('Chưa đo trên thiết bị.','実機ではまだ測定していません。','Not measured on the device.'));
- if(l.claim<7)out.push(r7.status==='failed'?tr('Sidecar chấp nhận không hợp lệ.','承認サイドカーが無効です。','The acceptance sidecar is not valid.'):tr('Chưa có người chấp nhận.','人による承認はまだありません。','Not accepted by a person.'));
+ if(l.claim<7)out.push(r7.status==='tested'?tr(`Có sidecar chấp nhận hợp lệ (${fact('acceptedBy')}, ${fact('acceptedAt')}) nhưng các bậc bên dưới còn khoảng hở, nên không tính.`,`有効な承認サイドカー（${fact('acceptedBy')}、${fact('acceptedAt')}）がありますが、下の段に未合格があるため数えません。`,`A valid acceptance sidecar exists (${fact('acceptedBy')}, ${fact('acceptedAt')}), but rungs below it have gaps, so it does not count.`)
+  :r7.status==='failed'?tr('Sidecar chấp nhận không hợp lệ.','承認サイドカーが無効です。','The acceptance sidecar is not valid.'):tr('Chưa có người chấp nhận.','人による承認はまだありません。','Not accepted by a person.'));
  if(l.split.length)out.push(tr('Các bậc đạt nằm trên các revision khác nhau.','合格した段が異なるリビジョンにあります。','Tested rungs sit on different revisions.'));
  return out.join(tr(' ','',' '));
 }

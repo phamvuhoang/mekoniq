@@ -76,6 +76,10 @@ test('Control tab: a wheel bench, A/B after a gain change, export and import, bo
  await expect(ladder.locator('li[data-rung="4"]')).toHaveAttribute('data-status','tested');
  const r3=await ladder.locator('li[data-rung="3"]').getAttribute('data-status');
  await expect(ladder.locator('li[data-rung="4"]')).toHaveAttribute('data-note',r3==='tested'?'':'floating');await expect(page.getByTestId('tuning-metrics')).toBeVisible();
+ // pre-merge: rung 1 names the profile the bench ran (its sealed draft, one revision above the served base), and no stop report counts for this drive
+ const ran=a.request.bench.controlProfile as {id:string;revision:number};
+ await expect(ladder.locator('li[data-rung="1"] dd').nth(2)).toHaveText(`${ran.id} r${ran.revision}`);
+ await expect(ladder.locator('li[data-rung="5"]')).toHaveAttribute('data-status','not_run');
  await checkMetrics(a.tuning);await checkPlots(a);
  // §6.3 at 1440×900 (ruling 1): after a bench the three plots, the metric line, the gains and Run are in view side by side
  // the panel keeps the scroll offset it had in the 390 px stack (320 px of 1159); the design is "plots start under the sticky head" (scroll-padding), so align them there before measuring the fit

@@ -374,7 +374,7 @@ export class TwinWorkspace {
   const b=this.control.lastBench(),project=this.engineeringProjectDigest(),el=project?this.electricalFor(project):null;
   return {arm_task:{report:full?.armTask??null,maturity:this.maturityLevels(f),view,platform:full?.verification?.target??null},
    drive:{bench:b?{runId:b.runId,driveDigest:b.driveDigest,controlProfile:b.controlProfile,status:b.status}:null,maturity:(b&&maturityOf(this.health)?.[b.scenarioId==='MJ-BENCH-WHEEL'?'mujoco_3d':'mujoco_arm'])||null,
-    electrical:el?{digest:el.bundle.digest,state:el.bundle.state}:null,stop:full?.stopReport?[full.stopReport]:null}};
+    electrical:el?{digest:el.bundle.digest,state:el.bundle.state}:null,stop:full?.stopReport?[{report:full.stopReport,driveDigest:null}]:null}};
  }
  /** V15: a calibration record read from a local file (no runtime needed); shown beside the bench it was made for. */
  private calibrationBlock(){

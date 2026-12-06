@@ -27,7 +27,9 @@ export class VenueWorkspace {
   private trace:Trace|null=null;
   private admission:Admission|null=null;
   /** S-LADDER (P11): the readiness report, the runtime's admission and the draft drawn on this page. */
-  ladderInputs():VenueInputs{return {report:this.report,admission:this.admission?{digest:this.admission.digest,ok:this.admission.ok}:null,drawnDigest:this.draft?.digest??null};}
+  ladderInputs():VenueInputs{return {report:this.report,admission:this.admission?{digest:this.admission.digest,ok:this.admission.ok}:null,drawnDigest:this.draft&&this.drawn===this.draft.digest?this.drawn:null};}
+  /** The digest this page last drew; a draft restored from localStorage is not drawn until the Venue page renders it. */
+  private drawn:string|null=null;
   private report:ReadinessReport|null=null;
   private reportFrom:'runtime'|'sample'|null=null;
   private receipt:BundleReceipt|null=null;
@@ -94,7 +96,7 @@ ${ladderStripHtml(evidenceLadder('venue',this.ladderInputs()),{testid:'venue-lad
 </div>`;
   }
   private editor():string{
-    const f=this.frame(),d=this.draft,L=d?.levels[0];
+    const f=this.frame(),d=this.draft,L=d?.levels[0];if(d)this.drawn=d.digest;
     if(!f)return '';
     const poly=(pts:readonly (readonly number[])[])=>pts.map(p=>f.toPx([p[0]!,p[1]!]).map(v=>v.toFixed(1)).join(',')).join(' ');
     const c=(p:readonly number[],r:number,cls:string,title:string)=>{const [x,y]=f.toPx([p[0]!,p[1]!]);return `<circle class="${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"><title>${esc(title)}</title></circle>`;};
