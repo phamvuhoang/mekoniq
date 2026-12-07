@@ -310,8 +310,12 @@ describe('benchEvidence and closures',()=>{
  it('closuresFor: UNVERIFIED_FIRMWARE closed by KID02; not_run is not_measured; a rule without a case is not_measured with caseId null',()=>{
   const check={ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/drive-left',detail:'firmware not verified'};
   const v=(status:CaseVerdict['status'],observed?:Record<string,string>):CaseVerdict=>({status,reason:status==='not_run'?'x':null,measurements:[],...observed?{observed}:{}});
-  expect(closuresFor([check],new Map([['KID02',v('tested',{'/devices/drive-left':'V1.07'})]]),KIT)).toEqual([{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/drive-left',result:'confirmed',caseId:'KID02',observed:'V1.07'}]);
-  expect(closuresFor([check],new Map([['KID02',v('failed',{'/devices/drive-left':'V0.9'})]]),KIT)[0]).toMatchObject({result:'contradicted',observed:'V0.9'});
+  // review cbc3b36b: each row by its own device (`<path>#result`, set by KID02 per device); the case's status alone settles no row
+  expect(closuresFor([check],new Map([['KID02',v('tested',{'/devices/drive-left':'V1.07','/devices/drive-left#result':'confirmed'})]]),KIT)).toEqual([{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/drive-left',result:'confirmed',caseId:'KID02',observed:'V1.07'}]);
+  expect(closuresFor([check],new Map([['KID02',v('failed',{'/devices/drive-left':'V0.9','/devices/drive-left#result':'contradicted'})]]),KIT)[0]).toMatchObject({result:'contradicted',observed:'V0.9'});
+  expect(closuresFor([check],new Map([['KID02',v('tested',{'/devices/drive-left':'V1.07'})]]),KIT)[0]).toMatchObject({result:'not_measured',observed:null});   // no judgement for that device
+  expect(closuresFor([check],new Map([['KID02',v('tested',{'/devices/drive-right':'V1.07','/devices/drive-right#result':'confirmed'})]]),KIT)[0]).toMatchObject({result:'not_measured',caseId:'KID02',observed:null});
+  expect(closuresFor([{ruleId:'UNVERIFIED_BUS_EXPOSURE',path:'/allocation/bumper',detail:''}],new Map([['KID03',v('tested')]]),KIT)[0]).toMatchObject({result:'not_measured',caseId:'KID03',observed:null});
   expect(closuresFor([check],new Map([['KID02',v('not_run')]]),KIT)[0]).toMatchObject({result:'not_measured',caseId:'KID02',observed:null});
   expect(closuresFor([{ruleId:'UNVERIFIED_BUS_EXPOSURE',path:'/devices/x',detail:''}],new Map(),KIT)[0]).toMatchObject({result:'not_measured',caseId:'KID03'});
   expect(closuresFor([{ruleId:'MISSING_FUSE',path:'/nets/x',detail:''}],new Map([['KID02',v('tested')]]),KIT)).toEqual([{ruleId:'MISSING_FUSE',path:'/nets/x',result:'not_measured',caseId:null,observed:null}]);

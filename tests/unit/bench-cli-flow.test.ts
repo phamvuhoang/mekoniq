@@ -527,3 +527,51 @@ describe('--from keeps a stored case only on the identity it ran on (P6, review 
   expect(await verifyBenchRecord(rec)).toEqual({ok:true,issues:[]});
  },180_000);
 });
+
+// P7 to the checklist (review cbc3b36b pdo.json, r5.json): an unread PDO map stops the run at the identity check; the R5 checklist rows of the kit's electrical design
+// (compiled from the digest-checked file) go into the identity part and the record's closures, each row by its own device; nothing for a kit without a design.
+describe('PDO maps and R5 checklist rows through the CLI flow (P7, review cbc3b36b)',()=>{
+ const HW_A=JSON.parse(readFileSync(new URL('../../robotics/catalog/electrical/serve-hw-a-v1.json',import.meta.url),'utf8')) as {id:string;revision:number;digest:string};
+ const reseal=(edit:(k:BenchKitV1)=>void)=>{const {digest:_,...k}=structuredClone(KIT);void _;edit(k as BenchKitV1);return sealBench<BenchKitV1>(k);};
+ const hwA=()=>reseal(k=>{k.electricalDesign={id:HW_A.id,revision:HW_A.revision,digest:HW_A.digest};});
+ it('slave 2\'s 1600:00 aborts: the identity part keeps slave 2\'s other reads and the error; KID04 failed; run refuses before any worker',async()=>{
+  const kit=reseal(k=>{k.simSlave!.sdoAbort=[{position:2,object:'1600:00'}];}),r=rig(kit),identity=fresh('identity');
+  expect(await identify(r.l,identity,r.io)).toBe(1);
+  const x=JSON.parse(readFileSync(join(identity,'identity.json'),'utf8')) as {slaves:{rxPdo:unknown;txPdo:unknown;readErrors?:Record<string,string>;strings?:Record<string,string>}[]};
+  expect(x.slaves[1]!.rxPdo).toBeNull();expect(x.slaves[1]!.txPdo).toEqual(x.slaves[0]!.txPdo);expect(Object.keys(x.slaves[1]!.readErrors!)).toEqual(['1600:00']);
+  expect(x.slaves[1]!.strings?.['100A:00']).toBe('SIM-FW 1.0.0');
+  expect(r.lines.join('\n')).toMatch(/KID04 failed PDO_SNAPSHOT_MISSING amr-1\/wheel-right 1600:00 \(BENCH_SDO_ABORT/);
+  const run2=rig(kit);expect(await run(run2.l,{identity,suite:'conformance',out:fresh('conformance'),only:'KCF02'},run2.io)).toBe(1);
+  expect(run2.calls).toEqual([]);expect(run2.lines.join('\n')).toMatch(/REFUSED BENCH_IDENTITY_NOT_CLEAN: KID04 failed PDO_SNAPSHOT_MISSING/);
+ },120_000);
+ it('serve-hw-a-v1: every unverified row of the compiled design in the identity part and the record; firmware rows by device; the rest not_measured',async()=>{
+  const r=rig(hwA()),identity=fresh('identity');expect(await identify(r.l,identity,r.io)).toBe(0);
+  const x=JSON.parse(readFileSync(join(identity,'identity.json'),'utf8')) as {checks:{ruleId:string;path:string}[];electrical:{design:unknown;bundleDigest:string}};
+  expect(x.electrical.design).toEqual({id:HW_A.id,revision:HW_A.revision,digest:HW_A.digest});expect(x.electrical.bundleDigest).toMatch(/^[0-9a-f]{64}$/);
+  expect(x.checks).toHaveLength(48);
+  const rec=await assembleBenchRecord({identity},fresh('record'),{candidateId:'r5',sourceCommit:'abc1234'});
+  expect(rec.closures).toHaveLength(48);
+  const by=(p:string)=>rec.closures.find(c=>c.path===p);
+  expect(by('/devices/drive-left')).toEqual({ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/drive-left',result:'confirmed',caseId:'KID02',observed:'SIM-FW 1.0.0'});
+  expect(by('/devices/drive-right')).toMatchObject({result:'confirmed',observed:'SIM-FW 1.0.0'});
+  expect(by('/devices/controller')).toEqual({ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/controller',result:'not_measured',caseId:'KID02',observed:null});
+  expect(rec.closures.filter(c=>c.ruleId!=='UNVERIFIED_FIRMWARE').every(c=>c.result==='not_measured'&&c.caseId===null&&c.observed===null)).toBe(true);
+  expect(new Set(rec.closures.map(c=>c.ruleId))).toEqual(new Set(['UNVERIFIED_FIRMWARE','UNVERIFIED_ASSUMED_SOURCE','UNVERIFIED_PRICE']));
+  expect(rec.externalGates).toEqual({'G-SAFE1':{status:'blocked_external',accepted:false}});expect(rec.accepted).toBe(false);
+ },120_000);
+ it('a kit without a design: no checklist rows, no closures',async()=>{
+  const r=rig(),identity=fresh('identity');expect(await identify(r.l,identity,r.io)).toBe(0);
+  expect((JSON.parse(readFileSync(join(identity,'identity.json'),'utf8')) as {checks:unknown[]}).checks).toEqual([]);
+  expect((await assembleBenchRecord({identity},fresh('record'),{candidateId:'none',sourceCommit:'abc1234'})).closures).toEqual([]);
+ },60_000);
+ it('an identity part whose rows are not of the kit\'s design (or rows on a kit without one): ELECTRICAL_DESIGN_MISMATCH at assembly',async()=>{
+  const r=rig(hwA()),identity=fresh('identity');expect(await identify(r.l,identity,r.io)).toBe(0);
+  const f=join(identity,'identity.json'),x=JSON.parse(readFileSync(f,'utf8')) as {electrical:{design:{digest:string}}};
+  x.electrical.design.digest='0'.repeat(64);writeFileSync(f,JSON.stringify(x,null,1));await writeManifest(identity);
+  await expect(assembleBenchRecord({identity},fresh('record'),{candidateId:'x',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'ELECTRICAL_DESIGN_MISMATCH'});
+  const n=rig(),plain=fresh('identity');expect(await identify(n.l,plain,n.io)).toBe(0);
+  const g=join(plain,'identity.json'),y=JSON.parse(readFileSync(g,'utf8')) as {checks:unknown[]};
+  y.checks=[{ruleId:'UNVERIFIED_PRICE',path:'/bom/x',detail:'x'}];writeFileSync(g,JSON.stringify(y,null,1));await writeManifest(plain);
+  await expect(assembleBenchRecord({identity:plain},fresh('record'),{candidateId:'x',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'ELECTRICAL_DESIGN_MISMATCH'});
+ },120_000);
+});

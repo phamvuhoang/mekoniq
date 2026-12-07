@@ -39,16 +39,19 @@ export const BENCH_DEVIATIONS:BenchRecordV1['deviations']=[
 /** What every part keeps of its session (`<part>/<part>.json`): host and worker identity (node:os and the worker's describe), what `scan` read on every slave
  * (vendorId, productCode, revision, serial, name, axisId, default PDO maps, requested objects), and the R5 checklist rows of the kit for closuresFor. */
 export type SessionExtra={host:Omit<HostIdentity,'testLevel'>;worker:Omit<WorkerIdentity,'busBackend'>;checks:{ruleId:string;path:string;detail:string}[];
- slaves:{position:number;axisId:string;vendorId:string;productCode:string;revision:number|string;serial:string;name:string;rxPdo:string[];txPdo:string[];objects:Record<string,number>;
+ slaves:{position:number;axisId:string;vendorId:string;productCode:string;revision:number|string;serial:string;name:string;rxPdo:string[]|null;txPdo:string[]|null;objects:Record<string,number>;
   strings?:Record<string,string>;readErrors?:Record<string,string>}[];
  /** P7, identity part: axisId -> drive device id of the kit's electrical design (cli-flow electricalDeviceIds); absent when the kit names none. */
- deviceIds?:Record<string,string>};
+ deviceIds?:Record<string,string>;
+ /** P7 (review cbc3b36b r5.json), identity part: the design `checks` were compiled from (its ref, digest-checked against the catalog file) and the bundle digest. */
+ electrical?:{design:{id:string;revision:number;digest:string};bundleDigest:string}};
 const str=(x:unknown):x is string=>typeof x==='string';
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 /** The shape derive relies on; anything else in a stored `<part>.json` is RECORD_SCHEMA_INVALID. */
 const extraOk=(x:unknown):x is SessionExtra=>obj(x)&&obj(x.host)&&obj(x.worker)&&Array.isArray(x.checks)&&x.checks.every(c=>obj(c)&&str(c.ruleId)&&str(c.path)&&str(c.detail))
  &&Array.isArray(x.slaves)&&x.slaves.every(v=>obj(v)&&str(v.serial)&&str(v.axisId)&&str(v.vendorId)&&str(v.productCode)&&(str(v.revision)||typeof v.revision==='number')
-  &&(v.strings===undefined||obj(v.strings)&&Object.values(v.strings).every(str)))&&(x.deviceIds===undefined||obj(x.deviceIds)&&Object.values(x.deviceIds).every(str));
+  &&(v.strings===undefined||obj(v.strings)&&Object.values(v.strings).every(str)))&&(x.deviceIds===undefined||obj(x.deviceIds)&&Object.values(x.deviceIds).every(str))
+  &&(x.electrical===undefined||obj(x.electrical)&&obj(x.electrical.design)&&str(x.electrical.design.id)&&typeof x.electrical.design.revision==='number'&&str(x.electrical.design.digest)&&str(x.electrical.bundleDigest));
 export function sessionExtra(describe:Record<string,unknown>,scan:Record<string,unknown>,checks:SessionExtra['checks']=[]):SessionExtra{
  const s=(x:unknown)=>typeof x==='string'&&x?x:null;   // nicDriver, nicMacSha256, pysoem: null on the simulated bus; lockDigest null until a lock file exists
  return {host:{os:platform(),kernel:`${release()} ${version()}`.slice(0,200),cpu:cpus()[0]?.model||'unknown',nicDriver:s(describe.nicDriver),nicMacSha256:s(describe.nicMacSha256),
@@ -161,6 +164,10 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
   }
  }
  if(!identity){add('SERIAL_SET_MISMATCH','identity/identity.json');return {fields:null,issues,notes};}
+ // P7: checklist rows only from the kit's own design; a part with rows of another design, or rows without one, is refused. A part written before the rows: a note.
+ const el=identity.electrical,ref=kit.electricalDesign;
+ if(el?(!ref||el.design.id!==ref.id||el.design.revision!==ref.revision||el.design.digest!==ref.digest):identity.checks.length>0)add('ELECTRICAL_DESIGN_MISMATCH','identity/identity.json');
+ else if(ref&&!el)notes.push(`identity: written before its checklist rows were recorded; the rows of ${ref.id} r${ref.revision} are not in closures (closures [])`);
  for(const g of HARDWARE_GATES_BENCH)for(const id of GATES_BENCH[g]!)cases[id]??={status:'not_run',reason:'NOT_RECORDED',session:null,artifacts:[]};
  const testLevel=kit.bus.backend==='sim'?'protocol_double' as const:'hardware' as const;   // derived from the sealed kit, never declared
  return {issues,notes,fields:{host:{...identity.host,testLevel},worker:{...identity.worker,busBackend:kit.bus.backend},kit:{id:kit.id,revision:kit.revision,digest:kit.digest},parts,

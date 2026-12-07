@@ -134,3 +134,26 @@ describe('KID02 and the electrical design (P7)',()=>{
   expect((await runCase(byId('KID03'),ctx)).verdict).toMatchObject({status:'not_run',reason:expect.stringMatching(/^OBJECT_NOT_READ amr-1\/wheel-right 6502:00 \(BENCH_SDO_ABORT/) as string});
  },30_000);
 });
+
+// review cbc3b36b: KID02 judges each device on its own slaves; a failure of one device contradicts only its rows, a bus-wide failure (count, duplicate serial) judges none.
+// A PDO map scan could not read fails KID04 for that axis, naming the object and the abort.
+describe('per-device KID02 results and unread PDO maps (P7, review cbc3b36b)',()=>{
+ const HW_A=JSON.parse(readFileSync(new URL('../../robotics/catalog/electrical/serve-hw-a-v1.json',import.meta.url),'utf8')) as {id:string;revision:number;digest:string};
+ const MAP={'amr-1/wheel-left':'drive-left','amr-1/wheel-right':'drive-right'};
+ const design=(k:BenchKitV1)=>{k.electricalDesign={id:HW_A.id,revision:HW_A.revision,digest:HW_A.digest};};
+ it('every device confirmed when its slaves pass; a description mismatch on one axis contradicts that device only; a bus-wide failure judges none',async()=>{
+  const {ctx}=await identify(design,MAP),r=await runCase(byId('KID02'),ctx);
+  expect(r.verdict.observed).toMatchObject({'/devices/drive-left#result':'confirmed','/devices/drive-right#result':'confirmed'});
+  const one=again('KID02',r.trace,ctx.kit,t=>{t.descriptions!['amr-1/wheel-right']={...ESI,revision:'0x00000002'};});
+  expect(one).toMatchObject({status:'failed',observed:{'/devices/drive-left#result':'confirmed','/devices/drive-right#result':'contradicted'}});
+  const all=again('KID02',r.trace,ctx.kit,t=>{t.scan!.slaves[1]!.serial=t.scan!.slaves[0]!.serial;});
+  expect(all.status).toBe('failed');expect(Object.keys(all.observed??{}).filter(k=>k.endsWith('#result'))).toEqual([]);
+ },30_000);
+ it('KID04 fails the axis whose map scan could not read, naming the object and the abort; the other axis keeps its observation',async()=>{
+  const {ctx}=await identify(k=>{k.simSlave!.sdoAbort=[{position:2,object:'1600:00'}];});
+  expect(ctx.scan!.slaves[1]!.rxPdo).toBeNull();expect(ctx.scan!.slaves[1]!.readErrors?.['1600:00']).toMatch(/^BENCH_SDO_ABORT/);
+  const r=await runCase(byId('KID04'),ctx);
+  expect(r.verdict).toMatchObject({status:'failed',reason:expect.stringMatching(/^PDO_SNAPSHOT_MISSING amr-1\/wheel-right 1600:00 \(BENCH_SDO_ABORT/) as string});
+  expect(r.verdict.observed?.['/pdo/amr-1/wheel-left/default']).toBeDefined();
+ },30_000);
+});

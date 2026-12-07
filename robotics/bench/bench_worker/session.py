@@ -50,7 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.6.0"   # the bench record carries it (worker.version); bump on any change of behaviour
+WORKER_VERSION = "1.7.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF
@@ -84,6 +84,7 @@ class BenchSession:
         self.kit, self.bus, self.read_only, self.clock, self.on_event, self.on_fatal = kit, bus, read_only, clock, on_event, on_fatal
         self.kit_sha256 = kit_sha256                         # P5: the hash __main__ checked (None in-process, where no file was read)
         self.axes = kit["axes"]
+        self.unread_maps = {}                                # P7: position -> PDO map objects scan could not read; configure refuses them
         self.n = len(self.axes)
         if problems := kit_problems(kit):
             raise BenchError("BENCH_KIT_INVALID", "; ".join(problems))
@@ -135,9 +136,22 @@ class BenchSession:
         return {"interface": self.kit["bus"]["interface"]}
 
     # ponytail: reads one PDO (0x1600 / 0x1A00) and trusts that 0x1C12/0x1C13 assign it; read the assignment back when a drive with several PDOs reaches the bench
-    def _read_map(self, pos, idx):
-        n = self.bus.sdo_read(pos, f"{idx}:00", 1)
-        return [f"{v >> 16:04X}:{v >> 8 & 0xFF:02X}" for v in (self.bus.sdo_read(pos, f"{idx}:{k:02X}", 4) for k in range(1, n + 1))]
+    def _read_map(self, pos, idx, errors=None):
+        """The PDO map at idx, or None with the aborted object in `errors` (P7, review cbc3b36b pdo.json): a half-read map is never reported as the map."""
+        obj = f"{idx}:00"
+        try:
+            n = self.bus.sdo_read(pos, obj, 1)
+            out = []
+            for k in range(1, n + 1):
+                obj = f"{idx}:{k:02X}"
+                v = self.bus.sdo_read(pos, obj, 4)
+                out.append(f"{v >> 16:04X}:{v >> 8 & 0xFF:02X}")
+            return out
+        except BenchError as e:
+            if errors is None:                               # configure's read-back: a refusal ends the session as before
+                raise
+            errors[obj] = f"{e.code} {e.detail}"[:300]
+            return None
 
     def _reads(self, pos, objects, strings):
         """P7: every requested read on one slave; a read the slave aborts is that object's error (readErrors), the others are kept."""
@@ -158,6 +172,7 @@ class BenchSession:
             if not isinstance(objs, list) or not all(isinstance(o, str) and re.fullmatch(r"[0-9A-F]{4}:[0-9A-F]{2}", o) for o in objs):
                 raise BenchError("BENCH_ORDER_VIOLATION", f"scan {name} must be 'XXXX:XX' (upper-case hex), got {str(objs)[:200]}")
         slaves = self.bus.scan()
+        self.unread_maps = {}
         if len(slaves) != self.n:
             raise BenchError("BENCH_SLAVE_COUNT", f"{len(slaves)} slaves on the bus, the kit has {self.n} axes")
         by_pos = {a["slavePosition"]: a for a in self.axes}
@@ -167,9 +182,15 @@ class BenchSession:
             match = a is not None and _hex(s["vendorId"]) == a["expect"]["vendorId"].upper().replace("0X", "0x") and _hex(s["productCode"]) == a["expect"]["productCode"].upper().replace("0X", "0x") \
                 and _same_revision(a["expect"]["revision"], s["revision"])
             ok = ok and match
+            maps = {}
+            rx, tx = self._read_map(s["position"], "1600", maps), self._read_map(s["position"], "1A00", maps)
+            reads = self._reads(s["position"], objects, strings)
+            if errors := {**maps, **reads.get("readErrors", {})}:
+                reads["readErrors"] = errors
+            if maps:
+                self.unread_maps[s["position"]] = sorted(maps)
             out.append(s | {"vendorId": _hex(s["vendorId"]), "productCode": _hex(s["productCode"]), "axisId": a and a["axisId"], "identityMatches": match,
-                            "rxPdo": self._read_map(s["position"], "1600"), "txPdo": self._read_map(s["position"], "1A00"),
-                            **self._reads(s["position"], objects, strings)})
+                            "rxPdo": rx, "txPdo": tx, **reads})
         self.identity_ok, self.phase = ok, "scanned"
         return {"slaves": out}
 
@@ -196,6 +217,8 @@ class BenchSession:
             raise BenchError("BENCH_LIMIT_EXCEEDED", f"limits {lim['maxSpeedRadS']} rad/s, {lim['maxTorquePermille']} permille above the B1 ceiling {MAX_SPEED_RADS}, {MAX_TORQUE_PERMILLE}")
         if not self.identity_ok:
             raise BenchError("BENCH_IDENTITY_CHANGED", "the scanned slaves are not the kit's (vendor, product, position)")
+        if self.unread_maps:                                  # P7: a PDO map scan could not read is refused before the first write
+            raise BenchError("BENCH_PDO_MAP_REFUSED", "; ".join(f"slave {p}: {', '.join(o)} not read at scan" for p, o in sorted(self.unread_maps.items())))
         plans = [self._plan(a) for a in self.axes]
         self.allowed = {(a["slavePosition"], o) for a, p in zip(self.axes, plans) for o, _, _ in p}
         out = []

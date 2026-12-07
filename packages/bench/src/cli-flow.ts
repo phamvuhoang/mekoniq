@@ -9,6 +9,7 @@ import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
 import {electricalDigest,validateElectricalDesign,type ElectricalDesignV1} from '../../lab-runtime/src/engineering/electrical/contracts';
+import {compileDesignFile} from '../../lab-runtime/src/engineering/electrical/offline';
 import {ttyArming,type Arming} from './arming';
 import {exportCalibration} from './calibration-export';
 import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,identityScan,simDescriptions,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict,
@@ -16,7 +17,7 @@ import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
 import {checkManifest,readJsonFile,readManifest,readTrace,sha256,writeManifest} from './evidence';
-import {partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
+import {partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance,type SessionExtra} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
 import type {BenchOp,BenchWorker} from './worker';
 
@@ -188,6 +189,18 @@ export function electricalDeviceIds(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Recor
   throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f} is not ${ref.id} r${ref.revision} ${ref.digest}${v.ok?'':` (${v.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`}`);
  return Object.fromEntries(d.axes.map(a=>[a.axisId,a.driveDeviceId]));
 }
+/** P7 (review cbc3b36b r5.json): the R5 checklist rows still `unverified` in the kit's design, compiled from the file electricalDeviceIds checked; null without a design.
+ * A compile that does not give that design's bundle refuses ELECTRICAL_DESIGN_MISMATCH. */
+export async function electricalChecklist(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Promise<{checks:{ruleId:string;path:string;detail:string}[];electrical:NonNullable<SessionExtra['electrical']>}|null>{
+ const ref=kit.electricalDesign;
+ if(!ref)return null;
+ const r=await compileDesignFile({design:join(dir,`${ref.id}.json`),catalogRoot:join(SOURCE,'robotics/catalog'),root:SOURCE});
+ const got=r.bundle?.inputs.design;
+ if(!r.bundle||got?.id!==ref.id||got.revision!==ref.revision||got.digest!==ref.digest)
+  throw refused('ELECTRICAL_DESIGN_MISMATCH',`${ref.id} did not compile to its bundle${r.problems.length?` (${r.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`:''}`);
+ return {checks:r.bundle.checks.filter(c=>c.level==='unverified').map(c=>({ruleId:c.ruleId,path:c.path,detail:c.detail})),
+  electrical:{design:{id:ref.id,revision:ref.revision,digest:ref.digest},bundleDigest:r.bundle.digest}};
+}
 /** The worker re-reads the kit file: what it loaded must be the kit the CLI validated. */
 const describeOf=async(w:BenchWorker,l:Loaded)=>{
  const d=await call(w,'describe');
@@ -208,7 +221,7 @@ const protocolDouble=(l:Loaded,log:Log)=>{if(l.kit.bus.backend==='sim')log('This
 /** `identify` (BK-D09; spec B1 §6 "read-only first"): a read-only bus worker; describe, open, scan, then KID02-KID05 judged on what scan read. Never configure,
  * start or a step. A refused scan is recorded (identity.json `refusal`) and KID02 is failed with its code. */
 export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'|'source'>):Promise<number>{
- const deviceIds=electricalDeviceIds(l.kit);   // P7: before any worker; a missing or other design throws
+ const deviceIds=electricalDeviceIds(l.kit),checklist=await electricalChecklist(l.kit);   // P7: before any worker; a missing or other design throws
  let w:BenchWorker|undefined,describe:Record<string,unknown>={},scan:{slaves:ScanSlave[]}|null=null,refusal:{code:string;detail:string}|null=null;
  const results:CaseResult[]=[];
  try{
@@ -226,7 +239,7 @@ export async function identify(l:Loaded,out:string,io:Pick<FlowIo,'spawn'|'log'|
  if(refusal)io.log(`REFUSED ${refusal.detail}`);
  for(const c of IDENTITY_CASES)if(!results.some(r=>r.caseId===c.id))results.push(decided(c,l,'failed',refusal!.code,refusal!.detail));
  for(const r of results)io.log(show(r));
- await writePart(out,'identity',{...l,results,extra:{...sessionExtra(describe,scan??{slaves:[]}),describe,...refusal?{refusal}:{},...deviceIds?{deviceIds}:{},provenance:partProvenance(io.source(),workersRan([describe]))}},false,io.log);
+ await writePart(out,'identity',{...l,results,extra:{...sessionExtra(describe,scan??{slaves:[]},checklist?.checks),describe,...refusal?{refusal}:{},...deviceIds?{deviceIds}:{},...checklist?{electrical:checklist.electrical}:{},provenance:partProvenance(io.source(),workersRan([describe]))}},false,io.log);
  for(const c of closing)io.log(c);
  protocolDouble(l,io.log);
  return results.every(r=>r.verdict.status==='tested')&&!closing.length?0:1;

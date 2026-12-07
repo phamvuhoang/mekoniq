@@ -20,7 +20,7 @@ export interface CaseTrace{ticks:BenchTickRecord[];cycles:BenchCycleRow[];prompt
  deviceIds?:Record<string,string>}
 /** One slave as `scan` read it (session.py _scan), before any write: identity, the PDO maps it booted with, the requested objects and visible strings. */
 export interface ScanSlave{position:number;vendorId:string;productCode:string;revision:number|string;serial:string;name:string;axisId:string|null;identityMatches:boolean;
- rxPdo:string[];txPdo:string[];objects:Record<string,number>;strings?:Record<string,string>;
+ rxPdo:string[]|null;txPdo:string[]|null;objects:Record<string,number>;strings?:Record<string,string>;
  /** P7: each object (or string) whose read the slave refused, with the worker's code and detail; its other reads are kept. */
  readErrors?:Record<string,string>}
 /** `observed`: what an identity case read, by checklist path (KID02: '/devices/drive-left' -> the firmware string); closuresFor copies it into the record. */

@@ -1376,3 +1376,22 @@ def test_an_aborted_read_is_that_objects_error_and_the_rest_of_the_scan_is_kept(
     assert right["objects"] == {"605A:00": 2} and right["strings"] == {"1009:00": "SIM-HW 1"}
     assert sorted(right["readErrors"]) == ["100A:00", "6502:00"] and right["readErrors"]["6502:00"].startswith("BENCH_SDO_ABORT")
     assert r.s.phase == "scanned" and r.bus.writes == []
+
+
+# ---- P7 (review cbc3b36b pdo.json): an aborted read in a PDO map is that slave's error; the rest of the scan is kept, and configure refuses the missing map --------
+@pytest.mark.parametrize("obj,field", [("1600:00", "rxPdo"), ("1600:01", "rxPdo"), ("1A00:00", "txPdo"), ("1A00:01", "txPdo")])
+def test_an_aborted_pdo_map_read_is_that_slaves_error_and_the_scan_goes_on(obj, field):
+    r = Rig(kit(sdoAbort=[{"position": 2, "object": obj}]), read_only=True, upto="open")
+    left, right = r.do("scan", {"objects": ["6502:00"], "strings": ["100A:00"]})["slaves"]
+    assert left["rxPdo"] and left["txPdo"] and "readErrors" not in left
+    other = "txPdo" if field == "rxPdo" else "rxPdo"
+    assert right[field] is None and right[other] == left[other]
+    assert list(right["readErrors"]) == [obj] and right["readErrors"][obj].startswith("BENCH_SDO_ABORT slave 2: " + obj)
+    assert right["objects"] == {"6502:00": 0x104} and right["strings"] == {"100A:00": "SIM-FW 1.0.0"} and r.bus.writes == []
+
+
+def test_configure_refuses_a_slave_whose_pdo_map_was_not_read_before_any_write():
+    r = Rig(kit(sdoAbort=[{"position": 2, "object": "1600:00"}]), upto="scan")
+    with pytest.raises(BenchError) as e:
+        r.do("configure")
+    assert e.value.code == "BENCH_PDO_MAP_REFUSED" and "slave 2" in e.value.detail and "1600:00" in e.value.detail and r.bus.writes == []
