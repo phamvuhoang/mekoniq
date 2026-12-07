@@ -15,6 +15,7 @@ import pytest
 from bench_worker import BenchError
 from bench_worker import imu_wit, lidar_ld19
 from bench_worker.sensor_session import SensorSession
+from bench_worker.kit_digest import verified_kit_digest
 
 BENCH = Path(__file__).resolve().parents[2] / 'robotics' / 'bench'
 FIX = BENCH / 'fixtures'
@@ -212,6 +213,9 @@ def test_arbitrary_bytes_never_raise_and_never_give_a_frame_with_a_bad_checksum(
 def kit(**sim):
     k = json.loads((FIX / 'kit-sim-v1.json').read_text())
     k['simSlave'].update({'sensorBytes': {'lidar': str(BYTES / 'ld19-synth.bin'), 'imu': str(BYTES / 'wit-synth.bin')}} | sim)
+    del k['digest']
+    # Fixture numbers use plain decimal spellings, matching the TS seal.
+    k['digest'] = hashlib.sha256(json.dumps(k, separators=(',', ':'), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return k
 
 
@@ -304,6 +308,35 @@ CODE = ("import sys, json; sys.path.insert(0, sys.argv.pop(1))\n"
         "from bench_worker.__main__ import main\n"
         "rc = main(sys.argv[1:])\n"
         "print(json.dumps([rc, sorted(m for m in sys.modules if m.startswith('bench_worker'))]))\n")
+
+
+def test_kit_digest_matches_shared_typescript_contract_vectors():
+    vectors = json.loads((BENCH.parents[1] / 'tests/fixtures/contracts/canonical.json').read_text())
+    for vector in vectors:
+        assert verified_kit_digest(vector['input'] | {'digest': vector['sha256']}) == vector['sha256']
+    # RFC 8785 sorts by UTF-16 code units. The astral key precedes the private-use BMP key.
+    canonical = '{"𐀀":0,"":9007199254740991}'
+    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    assert verified_kit_digest({'': 9007199254740991, '𐀀': -0.0, 'digest': digest}) == digest
+
+
+@pytest.mark.parametrize('bad', [9007199254740992, 10**400, {'\ud800': 1}, '\udfff'])
+def test_kit_digest_rejects_values_outside_the_contract_domain(bad):
+    with pytest.raises(BenchError) as e:
+        verified_kit_digest({'value': bad, 'digest': '0' * 64})
+    assert e.value.code == 'KIT_DIGEST_MISMATCH'
+
+
+def test_sensor_worker_rejects_stale_document_digest_even_when_file_hash_matches(tmp_path):
+    path = tmp_path / 'kit.json'
+    doc = json.loads((FIX / 'kit-sim-v1.json').read_text())
+    doc['id'] = 'edited-after-seal'
+    path.write_text(json.dumps(doc))
+    p = subprocess.run([sys.executable, '-I', '-B', '-c', CODE, str(BENCH), '--role', 'sensors', '--kit', str(path),
+                        '--bus', 'sim', '--session-id', 't', '--kit-sha256', hashlib.sha256(path.read_bytes()).hexdigest()],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+    assert json.loads(p.stdout.strip().splitlines()[-1])[0] == 2
+    assert 'KIT_DIGEST_MISMATCH' in p.stderr
 
 
 def run_role(role):

@@ -33,6 +33,7 @@ export interface BenchPolicy{
  schemaVersion:1;documentType:'bench-policy';digest:string;source:SourceRef;
  tickLatenessMaxMs:number;enableTimeoutTicks:number;trackingToleranceRadS:{relative:number;absolute:number};settleMs:number;revolutionCheck:{revolutions:number;toleranceDeg:number};
  velocityUnitTolerance:number;creepSpeedRadS:number;restSpeedRadS:number;lagLevels:number[];lagTrials:number;silenceMs:number;soakMinutes:number;
+ sensorAnalysis?:{scanCheckTicks:number;lidarAngleUncertaintyDeg:number;imuFramesPerSample:number;imuRateJitterUncertaintyHz:number};
  delaySplit:'even_command_first';validationTrialsPerCondition:number;lidarDistancesM:number[];badFrameFractionMax:number;shadowStaleAfterMs:number;
 }
 export interface BenchTickRecord{schemaVersion:1;tick:number;tMonoNs:number;latenessNs:number;armed:boolean;driveCommands:DriveCommandV1[];feedback:DriveFeedbackV1[];vendor:{axisId:string;statusword:number;errorCode:number|null}[]}

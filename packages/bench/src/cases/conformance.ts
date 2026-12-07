@@ -78,12 +78,15 @@ export function revolutionScript(kit:BenchKitV1,p:BenchPolicy,guard:boolean):Cas
 }
 /** The mark offset the encoder predicts is (travel - revolutions x 360) degrees; the operator's reading agrees within toleranceDeg, or the counts per revolution are wrong. */
 export function revolutionVerdict(caseId:string,t:CaseTrace,kit:BenchKitV1,p:BenchPolicy):CaseVerdict{
- const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),last=t.ticks.at(-1),N=p.revolutionCheck.revolutions,tol=p.revolutionCheck.toleranceDeg,ms:Measurement[]=[];
- if(e<0||e>=p.enableTimeoutTicks||!last)return failed('ENABLE_TIMEOUT');
+ const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),N=p.revolutionCheck.revolutions,tol=p.revolutionCheck.toleranceDeg,ms:Measurement[]=[];
+ if(e<0||e>=p.enableTimeoutTicks)return failed('ENABLE_TIMEOUT');
  for(const [i,a] of kit.axes.entries()){
-  const p0=t.ticks[e]!.feedback[i]!.positionRad,p1=last.feedback[i]!.positionRad;
+  const prompt=answerOf(t,`markOffsetDeg:${a.axisId}`),asked=prompt?.askedAt,answered=prompt?.answeredAt;
+  if(asked===undefined||answered===undefined)return failed(`PROMPT_TICK_MISSING ${a.axisId}`);
+  if(!Number.isSafeInteger(asked)||!Number.isSafeInteger(answered)||asked<=e||answered<asked||answered>t.ticks.length)return failed(`PROMPT_TICK_INVALID ${a.axisId}`);
+  const p0=t.ticks[e]!.feedback[i]!.positionRad,p1=t.ticks[asked-1]!.feedback[i]!.positionRad;
   if(p0===null||p1===null)return failed(`POSITION_UNKNOWN ${a.axisId}`);
-  const travelDeg=(p1-p0)*180/Math.PI,ans=answerOf(t,`markOffsetDeg:${a.axisId}`)?.answer??'';
+  const travelDeg=(p1-p0)*180/Math.PI,ans=prompt!.answer;
   if(travelDeg<N*360)return failed(`REVOLUTIONS_NOT_REACHED ${a.axisId} ${travelDeg.toFixed(1)} deg`);
   const x=/^\s*[+-]?(\d+\.?\d*|\.\d+)\s*$/.test(ans)?Number(ans):NaN;
   if(!Number.isFinite(x))return failed(`PROMPT_ANSWER_INVALID ${a.axisId}`);
@@ -148,17 +151,39 @@ const KCF01:BenchCase={...torqueCase('KCF01',{
  evaluate(t,kit,p){
   const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),press=answerOf(t,'estopPress'),release=answerOf(t,'estopRelease');
   if(e<0||e>=p.enableTimeoutTicks)return failed('ENABLE_TIMEOUT');
-  if(press?.askedAt===undefined||release?.answeredAt===undefined)return failed('PROMPT_NOT_ANSWERED');
+  if(press?.askedAt===undefined||release?.askedAt===undefined||release.answeredAt===undefined)return failed('PROMPT_NOT_ANSWERED');
+  if(![press.askedAt,release.askedAt,release.answeredAt].every(Number.isSafeInteger)
+   ||press.askedAt<0||release.askedAt<press.askedAt||release.answeredAt<release.askedAt||release.answeredAt>t.ticks.length)return failed('PROMPT_NOT_ANSWERED');
   if(t.ticks.slice(e,press.askedAt).some(x=>!allEnabled(x.feedback)))return failed('LEFT_ENABLED');
   const cut=t.ticks.findIndex((x,k)=>k>=press.askedAt!&&!allEnabled(x.feedback));
   if(cut<0)return failed('ESTOP_NOT_OBSERVED');
   if(t.ticks.slice(cut+1).some(x=>x.driveCommands.some(c=>c.enable)))return failed('ENABLE_SENT_AFTER_ESTOP');   // tick cut's command was decided on the feedback before it
-  if(t.ticks.slice(cut,release.answeredAt).some(x=>x.feedback.some(f=>f.fault==='FEEDBACK_LOSS')))
-   return answerOf(t,'estopStopped')?.answer.trim()==='đã dừng'?{status:'tested',reason:'REST_NOT_OBSERVABLE_LOGIC_POWER_CUT',measurements:[]}:failed('ESTOP_STOP_NOT_CONFIRMED');
+  if(t.ticks.length-release.answeredAt<RELEASE_WATCH_TICKS)return failed('RELEASE_WATCH_SHORT');
   const still=(x:BenchTickRecord)=>x.feedback.every(f=>f.velocityRadS!==null&&Math.abs(f.velocityRadS)<=p.restSpeedRadS);
+  if(t.ticks.slice(cut,release.answeredAt).some(x=>x.feedback.some(f=>f.fault==='FEEDBACK_LOSS'))){
+   // FEEDBACK_LOSS stays latched until reset. A good bus exchange updates velocity even while that latch is set.
+   // Conversely the worker retains the last velocity on a missing exchange, so it cannot establish rest for that tick.
+   const cyclesPerTick=TICK_MS/kit.bus.cycleMs;
+   let blind=false;
+   for(let k=release.askedAt*cyclesPerTick;k<t.ticks.length*cyclesPerTick;k++){
+    const row=t.cycles[k],tick=Math.floor(k/cyclesPerTick);
+    const watching=tick>=release.answeredAt;
+    if(row?.wkc!==kit.axes.length){blind||=watching;continue;}
+    for(const [i,a] of kit.axes.entries()){
+     const sample=row.axes[i];
+     if(sample?.axisId!==a.axisId||sample.velocityRaw===null){blind||=watching;continue;}
+     if(Math.abs(sample.velocityRaw)>p.restSpeedRadS*a.units.velocityRawPerRadS.value)return failed('AUTO_RESTART_OBSERVED');
+    }
+    if((k+1)%cyclesPerTick!==0)continue;
+    const x=t.ticks[tick]!;
+    if(x.feedback.some(f=>f.velocityRadS!==null&&Math.abs(f.velocityRadS)>p.restSpeedRadS))return failed('AUTO_RESTART_OBSERVED');
+    if(!still(x))blind||=watching;
+   }
+   if(blind)return failed('RELEASE_WATCH_UNOBSERVABLE');
+   return answerOf(t,'estopStopped')?.answer.trim()==='đã dừng'?{status:'tested',reason:'REST_NOT_OBSERVABLE_LOGIC_POWER_CUT',measurements:[]}:failed('ESTOP_STOP_NOT_CONFIRMED');
+  }
   const rest=t.ticks.findIndex((x,k)=>k>=cut&&still(x));
   if(rest<0||rest>=release.answeredAt)return failed('NOT_AT_REST');
-  if(t.ticks.length-release.answeredAt<RELEASE_WATCH_TICKS)return failed('RELEASE_WATCH_SHORT');
   if(!t.ticks.slice(rest).every(still))return failed('AUTO_RESTART_OBSERVED');
   return tested([m('KCF01','estopToRestMs',(rest-cut)*TICK_MS,'ms',TICK_MS)]);
  },

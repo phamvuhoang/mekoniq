@@ -101,13 +101,18 @@ const KMS02=measureCase('KMS02',{
  evaluate(t,kit,p){
   if(!aligned(t,kit))return failed('CYCLES_MISALIGNED');
   const on=(k:number)=>t.ticks[k]!.driveCommands.every(c=>c.enable&&!c.quickStop),edges=t.ticks.flatMap((_,k)=>on(k)&&!(k>0&&on(k-1))?[k]:[]),ms:Measurement[]=[];
+  const ns=cycleClock(t.cycles,kit);
+  if(!ns)return failed(`CYCLE_CLOCK_MISMATCH: the cycle rows' tMonoNs do not tick at ${kit.bus.cycleMs} ms`);
   if(edges.length<ENABLE_TRIALS)return failed(`ENABLE_TRIALS_SHORT ${edges.length} of ${ENABLE_TRIALS}`);
   for(const [i,a] of kit.axes.entries()){
    const d:number[]=[];
    for(const k of edges){
-    const j=t.cycles.slice(k*cpt(kit),(k+p.enableTimeoutTicks)*cpt(kit)).findIndex(r=>(r.axes[i]!.statusword&0x6f)===0x27);
+    const start=k*cpt(kit);
+    const j=t.cycles.slice(start,(k+p.enableTimeoutTicks)*cpt(kit)).findIndex(r=>(r.axes[i]!.statusword&0x6f)===0x27);
     if(j<0)return failed(`ENABLE_TIMEOUT ${a.axisId} at tick ${k}`);
-    d.push((j+1)*kit.bus.cycleMs);
+    // The feedback row closes its cycle. The first trace row has no preceding row, so use its first observed spacing.
+    const before=start===0?ns[0]!-(ns[1]!-ns[0]!):ns[start-1]!;
+    d.push((ns[start+j]!-before)/1e6);
    }
    ms.push(m('KMS02',`enableDelayMs:${a.axisId}`,median(d),'ms',Math.max(kit.bus.cycleMs,spread(d)),d.length));
   }

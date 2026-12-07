@@ -148,6 +148,30 @@ describe('arming and case order (KSW05)',()=>{
   const r=await runCase(holdCase({needsTorque:false}),ctx(w,kit));
   expect(r.verdict).toMatchObject({status:'failed',reason:'BENCH_NOT_ARMED'});expect(w.tick).toBe(0);
  },20_000);
+ it('hardware cannot borrow first-motion results from another run context',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);const arming=counting(true);
+  const c=ctx(w,{...kit,bus:{...kit.bus,backend:'soem'}},{arming,passed:new Set(['KCF02','KCF04','KCF01'])});
+  for(const id of ['KCF04','KCF01','KCF03']){
+   expect((await runCase(holdCase({id}),c)).verdict).toMatchObject({status:'not_run',reason:'BENCH_ORDER_VIOLATION'});
+  }
+  expect(arming.calls).toBe(0);expect(w.tick).toBe(0);
+ },20_000);
+ it('a failed evaluation revokes the arming before another case can use it',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);const c=ctx(w,kit);
+  const r=await runCase(holdCase({evaluate:()=>({status:'failed',reason:'MOVED_AT_ZERO_TARGET',measurements:[]})}),c);
+  expect(r.verdict.status).toBe('failed');expect(c.disarmed).toBe(true);
+  c.arming=no;const t=w.tick;
+  expect((await runCase(holdCase(),c)).verdict.reason).toBe('BENCH_NOT_ARMED');expect(w.tick).toBe(t);
+ },20_000);
+ it('a failed observation drops a preceding torque authorization but an unarmed observer can keep sampling',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);
+  const observation=holdCase({id:'observe',needsTorque:false,script:()=>({ticks:0,commandsAt:()=>[]}),
+   evaluate:()=>({status:'failed',reason:'OBSERVATION_FAILED',measurements:[]})});
+  const unarmed=ctx(w,kit);expect((await runCase(observation,unarmed)).verdict.status).toBe('failed');expect(unarmed.disarmed).toBeFalsy();
+  const c=ctx(w,kit);expect((await runCase(holdCase(),c)).verdict.status).toBe('tested');
+  expect((await runCase(observation,c)).verdict.status).toBe('failed');expect(c.disarmed).toBe(true);
+  c.arming=no;expect((await runCase(holdCase(),c)).verdict.reason).toBe('BENCH_NOT_ARMED');
+ },20_000);
  it('a tested case joins passed; arming is asked once per run until something disarms it',async()=>{
   const {w,kit}=await open();await startBenchSession(w);const arming=counting(true),c=ctx(w,kit,{arming});
   expect((await runCase(holdCase({id:'A'}),c)).verdict.status).toBe('tested');

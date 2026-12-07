@@ -9,12 +9,14 @@ import {cp,lstat,mkdir,readdir,readFile,rename,rm} from 'node:fs/promises';
 import {arch,cpus,hostname,platform,release,version} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {importCalibrationLog} from '../../lab-runtime/src/engineering/calibration-import';
 import {electricalDigest,validateElectricalDesign,type ElectricalDesignV1} from '../../lab-runtime/src/engineering/electrical/contracts';
 import {compileDesignFile} from '../../lab-runtime/src/engineering/electrical/offline';
 import {READ_LIMITS,writeDurable} from '../../lab-runtime/src/v2/navigation2d/evidence';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
 import {GATES_BENCH,HARDWARE_GATES_BENCH,gateStatus} from '../../../scripts/bench-qualification.mjs';
 import {BENCH_CASES,benchCase,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict} from './cases/index';
+import {exportCalibration} from './calibration-export';
 import {closuresFor} from './closures';
 import {sessionAllowsTorque,validateBenchKit,validateBenchPolicy,validateBenchRecord,validateBenchSession,type BenchKitV1,type BenchPolicy,type BenchRecordV1,type BenchSessionV1,
  type HostIdentity,type PartProvenance,type WorkerIdentity} from './contracts';
@@ -74,8 +76,8 @@ export const provenanceOk=(p:unknown):p is PartProvenance=>obj(p)&&str(p.sourceC
  &&HEX64.test(p.machineSha256)&&nstr(p.writtenAt)&&Array.isArray(p.workers)&&p.workers.length<=4&&p.workers.every(w=>obj(w)&&(w.role==='bus'||w.role==='sensors')
  &&w.protocol==='mekoniq-bench/1'&&nstr(w.version)&&(w.backend==='sim'||w.backend==='soem')&&nstr(w.python)&&(w.pysoem===null||nstr(w.pysoem))
  &&(w.lockSha256===null||str(w.lockSha256)&&HEX64.test(w.lockSha256))&&str(w.kitSha256)&&HEX64.test(w.kitSha256));
-/** The roles each part ran with (cli-flow): one bus worker, plus the sensors worker in a sensors part. */
-const ROLES:Record<PartKind,string>={identity:'bus',conformance:'bus',measure:'bus',sensors:'bus,sensors'};
+/** P15: sensor-only parts have no EtherCAT observations. Earlier sensor parts ran both roles. */
+const ROLES:Record<PartKind,string>={identity:'bus',conformance:'bus',measure:'bus',sensors:'sensors'};
 /** What a part written before P6 still proves, for readback notes. */
 const LEGACY_NOTE=(kind:string)=>`${kind}: written before P6, no provenance; still verified: its manifest, the kit and policy digests, the serials, its verdicts recomputed from its traces, `
  +`the host and worker it stored; not verifiable: the source commit and tree state it ran on, the machine, the worker that ran (version, lock, kit bytes, role)`;
@@ -179,17 +181,30 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
  const {kit}=k,{policy}=p,parts={} as BenchRecordV1['parts'],cases:BenchRecordV1['cases']={},verdicts=new Map<string,CaseVerdict>(),measurements:BenchRecordV1['measurements']=[];
  const loads:Partial<Record<string,BenchSessionV1['declarations']['shaftLoad']>>={};let identity:SessionExtra|null=null,first:{kind:string;p:PartProvenance;host:SessionExtra['host']}|null=null;
  let legacy=false,identityBus:string|undefined;   // an identity part written before P6/P7: its devices are derived as then (axis id, firmware null), so readback reports only what is missing
+ let calibration:ReturnType<typeof exportCalibration>|null=null;
  const roleRef=new Map<string,PartProvenance['workers'][number]>();   // per role: the worker of the first part that ran one (each role has its own version)
  for(const kind of PARTS){
   const d=join(root,kind);parts[kind]=null;
   if(!await isDir(d))continue;   // absent, or a link the walk reports as FILE_UNEXPECTED: never followed
-  let manifestSha='0'.repeat(64);
+  let manifestSha='0'.repeat(64),files:FileRef[]=[];
   try{
-   const files=await readManifest(d);manifestSha=sha256(await readRegular(join(d,'manifest.json'),READ_LIMITS.manifestBytes));
+   files=await readManifest(d);manifestSha=sha256(await readRegular(join(d,'manifest.json'),READ_LIMITS.manifestBytes));
    for(const i of await checkManifest(d,files))add('PART_MANIFEST_MISMATCH',`${kind}/${i.path}`);
   }catch(e){const c=codeOf(e);add(c==='FILE_MISSING'?'PART_MANIFEST_MISMATCH':c==='SIZE_MISMATCH'?c:'RECORD_SCHEMA_INVALID',`${kind}/manifest.json`);}
+  if(kind==='compare'){
+   // The import is offline. Its input is exactly the measure export reproduced below. It supplies no worker identity or case verdicts.
+   parts.compare={manifestSha256:manifestSha,kitDigest:kit.digest};
+   if(!calibration)add('COMPARE_MEASURE_REQUIRED','/parts/compare');
+   else{
+    const csv=new Map(calibration.files.map(f=>[f.name,f.csv]));
+    const expected=await importCalibrationLog(calibration.sidecar,async name=>csv.get(name)!);
+    if(!expected.ok||!same(await load('compare/dataset.json'),expected.dataset))add('CALIBRATION_DATASET_MISMATCH','compare/dataset.json');
+   }
+   for(const f of files)if(f.path!=='dataset.json')add('COMPARE_ARTIFACT_UNSUPPORTED',`compare/${f.path}`);   // K10 owns the model and residual evaluators
+   continue;
+  }
   const pk=await load(`${kind}/bench-kit.json`) as {digest?:unknown}|null,pp=await load(`${kind}/policy.json`) as {digest?:unknown}|null;
-  if(pk?.digest!==kit.digest)add('KIT_DIGEST_MISMATCH',`/parts/${kind}`);
+  if(pk?.digest!==kit.digest||!same(pk,kit))add('KIT_DIGEST_MISMATCH',`/parts/${kind}`);
   if(pp?.digest!==policy.digest)add('POLICY_DIGEST_MISMATCH',`/parts/${kind}`);
   const s=validateBenchSession(await load(`${kind}/session.json`));
   if(!s.ok||TORQUE.includes(kind)&&sessionAllowsTorque(s.session,kit).length)add('SESSION_DECLARATION_MISSING',`${kind}/session.json`);
@@ -200,27 +215,44 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
   // P6: the same rule at assembly and readback; the first part with provenance is the reference for the others
   const prov=extra?(raw as {provenance?:unknown}).provenance:undefined;let provenance:PartProvenance|undefined;
   if(kind==='identity'){legacy=!!extra&&prov===undefined;identityBus=provenanceOk(prov)?prov.workers.find(w=>w.role==='bus')?.version:undefined;}
+  const sensorOnly=kind==='sensors'&&provenanceOk(prov)&&prov.workers.length===1&&prov.workers[0]!.role==='sensors';
   if(extra&&prov===undefined){add('PART_PROVENANCE_MISSING',`/parts/${kind}`);notes.push(LEGACY_NOTE(kind));}
   else if(extra&&!provenanceOk(prov))add('PART_PROVENANCE_INCOMPLETE',`${kind}/${kind}.json`);
   else if(extra&&provenanceOk(prov)){
-   provenance=prov;const bus=prov.workers.find(w=>w.role==='bus');
+   provenance=prov;
+   const primary=prov.workers[0],roles=prov.workers.map(w=>w.role).join(',');
+   const legacySensors=kind==='sensors'&&roles==='bus,sensors'&&olderThan(prov.workers[1]!.version,'1.2.0');
    if(prov.sourceDirty)add('PART_SOURCE_DIRTY',`/parts/${kind}`);
    if(prov.sourceCommit!==sourceCommit||first&&first.p.sourceCommit!==prov.sourceCommit)add('PART_SOURCE_MISMATCH',`/parts/${kind}`);
-   if(first&&(first.p.machineSha256!==prov.machineSha256||!same(first.host,extra.host)))add('PART_HOST_MISMATCH',`/parts/${kind}`);
-   if(prov.workers.map(w=>w.role).join(',')!==ROLES[kind as PartKind])add('PART_WORKER_ROLE_MISMATCH',`/parts/${kind}`);
-   else if(bus!.version!==extra.worker.version||bus!.lockSha256!==extra.worker.lockSha256||bus!.python!==extra.host.python||bus!.backend!==kit.bus.backend
-    ||prov.workers.some(w=>w.kitSha256!==bus!.kitSha256||w.backend!==bus!.backend||roleRef.has(w.role)&&!same(roleRef.get(w.role),w)))add('PART_WORKER_MISMATCH',`/parts/${kind}`);
+   // A sensor-only part can observe this host and interpreter, but does not inspect an EtherCAT NIC or load pysoem.
+   const expectedHost=first&&sensorOnly?{...first.host,nicDriver:null,nicMacSha256:null,pysoem:null}:first?.host;
+   if(first&&(first.p.machineSha256!==prov.machineSha256||!same(expectedHost,extra.host)))add('PART_HOST_MISMATCH',`/parts/${kind}`);
+   if(!primary||roles!==ROLES[kind as PartKind]&&!legacySensors||sensorOnly&&olderThan(primary.version,'1.2.0'))add('PART_WORKER_ROLE_MISMATCH',`/parts/${kind}`);
+   else if(primary.version!==extra.worker.version||primary.lockSha256!==extra.worker.lockSha256||primary.python!==extra.host.python||primary.backend!==kit.bus.backend
+    ||prov.workers.some(w=>w.kitSha256!==primary.kitSha256||w.backend!==primary.backend||roleRef.has(w.role)&&!same(roleRef.get(w.role),w))
+    ||sensorOnly&&first&&(primary.kitSha256!==first.p.workers[0]?.kitSha256||primary.lockSha256!==first.p.workers[0]?.lockSha256||primary.pysoem!==null))
+    add('PART_WORKER_MISMATCH',`/parts/${kind}`);
    for(const w of prov.workers)if(!roleRef.has(w.role))roleRef.set(w.role,w);
    first??={kind,p:prov,host:extra.host};
   }
-  if(serials(extra)===null||serials(extra)!==serials(identity))add('SERIAL_SET_MISMATCH',`/parts/${kind}`);
+  if(sensorOnly?extra!.slaves.length!==0:serials(extra)===null||serials(extra)!==serials(identity))add('SERIAL_SET_MISMATCH',`/parts/${kind}`);
   parts[kind]={manifestSha256:manifestSha,kitDigest:kit.digest,...provenance?{provenance}:{}};   // a part on another kit is KIT_DIGEST_MISMATCH above
   const ids=await isDir(join(d,'cases'))?(await readdir(join(d,'cases'))).sort():[];
   for(const id of ids){
    const cd=join(d,'cases',id);
    if(!await isDir(cd))continue;
    let v:CaseVerdict;
-   try{const c=benchCase(id);if(!c)throw refused('CASE_UNKNOWN',id);v=verdictOf(c,await readTrace(cd),kit,policy);}
+   try{const c=benchCase(id);if(!c)throw refused('CASE_UNKNOWN',id);
+    const trace=await readTrace(cd);v=verdictOf(c,trace,kit,policy);
+    if(kind==='measure'&&id==='KMS01'&&v.status==='tested'&&s.ok){
+     const backend=obj(raw)&&obj(raw.describe)?raw.describe.backend:undefined;
+     if(backend!=='sim'&&backend!=='soem')add('CALIBRATION_BACKEND_UNKNOWN','measure/measure.json');
+     else try{
+      calibration=exportCalibration({kit,policy,session:s.session,backend,results:[{caseId:id,trace}]},
+       {sourceKind:backend==='sim'?'synthetic':'measured',configDigest:kit.digest});
+     }catch(e){add(codeOf(e)??'CALIBRATION_DATASET_MISMATCH','measure/calibration');}
+    }
+   }
    catch(e){   // spec §7: not recomputable is failed
     const c=codeOf(e);if(c==='RECORD_SCHEMA_INVALID'||c==='SIZE_MISMATCH'||c==='CASE_UNKNOWN')add(c,`${kind}/cases/${id}`);   // an id outside the production registry never assembles or verifies
     v={status:'failed',reason:`VERDICT_NOT_REPRODUCIBLE ${e instanceof Error?e.message:String(e)}`.slice(0,500),measurements:[]};
@@ -230,6 +262,15 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
    measurements.push(...v.measurements.map(m=>({...m,part:kind})));
    if(had&&RANK[had.status]>=RANK[v.status]){had.artifacts.push(...artifacts);continue;}
    verdicts.set(id,v);cases[id]={status:v.status,reason:v.reason,session:kind,artifacts:[...had?.artifacts??[],...artifacts]};
+  }
+  if(kind==='measure'){
+   const stored=new Map(files.filter(f=>f.path.startsWith('calibration/')).map(f=>[f.path,f.sha256]));
+   if(calibration)for(const {name,csv} of [...calibration.files,{name:'sidecar.json',csv:json(calibration.sidecar)}]){
+    const path=`calibration/${name}`;
+    if(stored.get(path)!==sha256(csv))add('CALIBRATION_DATASET_MISMATCH',`measure/${path}`);
+    stored.delete(path);
+   }
+   for(const path of stored.keys())add('CALIBRATION_DATASET_MISMATCH',`measure/${path}`);
   }
  }
  if(!identity){add('SERIAL_SET_MISMATCH','identity/identity.json');return {fields:null,issues,notes};}

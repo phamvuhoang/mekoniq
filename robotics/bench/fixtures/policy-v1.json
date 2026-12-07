@@ -39,5 +39,11 @@
   ],
   "badFrameFractionMax": 0.01,
   "shadowStaleAfterMs": 500,
-  "digest": "7c159b28549524b841d84585b718b0d472c51ee4d635e40bd7536ebf127c1497"
+  "sensorAnalysis": {
+    "scanCheckTicks": 250,
+    "lidarAngleUncertaintyDeg": 0.0142,
+    "imuFramesPerSample": 3,
+    "imuRateJitterUncertaintyHz": 1
+  },
+  "digest": "4b66e73a7872b0edbe0877dc09a6bee1c59755321484781896a697c0dcd29504"
 }

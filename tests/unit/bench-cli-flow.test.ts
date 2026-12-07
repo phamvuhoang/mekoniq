@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {afterAll,afterEach,describe,expect,it,vi} from 'vitest';
 import {sealBench,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from '../../packages/bench/src/contracts';
 import {fakeClock} from '../../packages/bench/src/clock';
-import {BenchWorkerError,spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker';
+import {BenchWorkerError,spawnBenchWorker,withSimEvents,type BenchWorker} from '../../packages/bench/src/worker';
 import {runCase,startBenchSession} from '../../packages/bench/src/session';
 import {BENCH_CASES,CONFORMANCE_CASES,FIRST_MOTION,MEASURE_CASES,SENSOR_CASES,benchCase,verdictOf,type BenchCase,type ScanSlave} from '../../packages/bench/src/cases/index';
 import {checkManifest,readJsonFile,readManifest,readTrace,writeManifest} from '../../packages/bench/src/evidence';
@@ -197,12 +197,11 @@ describe('run',()=>{
   expect(await run(r.l,{identity,suite:'conformance',out,only:'KCF02'},r.io)).toBe(1);
   expect(r.ops).toEqual([]);expect(await statuses(out)).toEqual({KCF02:{status:'not_run',reason:'BENCH_KIT_CHANGED'}});
  },120_000);
- it.each(['bus','sensors'] as const)('a %s worker whose describe reports another kit SHA-256 is BENCH_KIT_CHANGED before any scan',async role=>{
-  const r=rig(SENSOR_KIT,{kitSha256:{[role]:'0'.repeat(64)}}),out=fresh('sensors');
-  expect(await sensors(r.l,{out,only:SENSOR_CASES[0]!.id},r.io)).toBe(1);
-  expect(r.ops.filter(x=>!x.endsWith(':close'))).toEqual(role==='bus'?['bus:describe']:['bus:describe','sensors:describe']);
+ it.each(['bus','sensors'] as const)('a %s worker whose describe reports another kit SHA-256 is BENCH_KIT_CHANGED before open',async role=>{
+  const r=rig(SENSOR_KIT,{kitSha256:{[role]:'0'.repeat(64)}}),out=fresh(role);
+  const exit=role==='bus'?await identify(r.l,out,r.io):await sensors(r.l,{out,only:SENSOR_CASES[0]!.id},r.io);
+  expect(exit).toBe(1);expect(r.ops.filter(x=>!x.endsWith(':close'))).toEqual([`${role}:describe`]);
   expect(r.lines.join('\n')).toMatch(/BENCH_KIT_CHANGED/);
-  expect(await statuses(out)).toEqual({[SENSOR_CASES[0]!.id]:{status:'not_run',reason:'BENCH_KIT_CHANGED'}});
  },120_000);
  it('a worker whose close() rejects: the part is still written, then the close failure is reported, exit 1',async()=>{
   const identity=await identityOf(),r=rig(KIT,{closeFails:true}),out=fresh('conformance');
@@ -290,6 +289,39 @@ describe('run',()=>{
    expect(r.calls).toEqual([]);expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_SESSION_CHANGED/);
    expect(snap()).toBe(before);
   }
+ },180_000);
+ it('a selected hardware case and a new --from process each require fresh first motion before later torque',async()=>{
+  // Drive the hardware flow with a simulated worker and simulated operator throughout, including the E-stop button.
+  const identity=await identityOf(),out=fresh('conformance');
+  writeFileSync(join(identity,'bench-kit.json'),JSON.stringify(SOEM));await writeManifest(identity);
+  const hardwareFlow=()=>{
+   const r=rig(KIT,{kitDigest:SOEM.digest});
+   const sim=r.io.prompter as {simEvents:Record<string,unknown>[]},asked:string[]=[];
+   const io={...r.io,arming:{arm:async(prompt:string)=>{asked.push(prompt.split(':')[0]!);return true;}},
+    spawn:async(...args:Parameters<Spawn>)=>withSimEvents(await r.io.spawn(...args),sim.simEvents)};
+   return {l:{...r.l,kit:SOEM},io,asked,lines:r.lines};
+  };
+  const first=hardwareFlow();
+  expect(await run(first.l,{identity,suite:'conformance',out,only:'KCF03'},first.io)).toBe(0);
+  expect(first.asked).toEqual(['KCF02','KCF04','KCF01','KCF03']);
+  const tracking=readFileSync(join(out,'cases/KCF03/case.json'),'utf8');
+  const next=hardwareFlow();
+  next.io.arming.arm=async prompt=>{
+   const id=prompt.split(':')[0]!;next.asked.push(id);
+   if(id==='KCF02'){
+    expect(existsSync(join(out,'manifest.json'))).toBe(false);
+    expect(readdirSync(join(out,'cases'))).toEqual(['KCF03']);
+   }
+   return id!=='KCF04';
+  };
+  expect(await run(next.l,{identity,suite:'conformance',out,from:'KCF05'},next.io)).toBe(1);
+  expect(next.asked).toEqual(['KCF02','KCF04']);
+  expect((await readTrace(join(out,'cases/KCF04'))).meta?.runner).toEqual({status:'not_run',reason:'BENCH_NOT_ARMED'});
+  for(const id of ['KCF01','KCF05','KCF07b'])expect((await readTrace(join(out,'cases',id))).ticks).toEqual([]);
+  expect(readFileSync(join(out,'cases/KCF03/case.json'),'utf8')).toBe(tracking);expect(await clean(out)).toEqual([]);
+  const retry=hardwareFlow();
+  expect(await run(retry.l,{identity,suite:'conformance',out,from:'KCF05'},retry.io)).toBe(1);
+  expect(retry.asked).toEqual([]);expect(retry.lines.join(' ')).toMatch(/FROM_EARLIER_NOT_TESTED.*KCF04/);
  },180_000);
  it('the arming question says the code arms the whole run and how many torque cases follow without a pause',async()=>{
   const identity=await identityOf(),r=rig(KIT,{abortAt:3}),out=fresh('conformance'),asked:string[]=[];
@@ -407,10 +439,11 @@ describe('sensors',()=>{
  it('the sensors worker read-only, never armed even with an arming that would say yes, no enable sent; the sensors part written',async()=>{
   const r=rig(SENSOR_KIT,{arm:true}),out=fresh('sensors');
   expect(await sensors(r.l,{out,only:SENSOR_CASES[0]!.id},r.io)).toBe(0);
-  // a read-only bus worker refuses `start`, and `step` needs it: the bus worker is writable, the runner's torque gate keeps every enable false
-  expect(r.calls).toEqual([{role:'bus',readOnly:false},{role:'sensors',readOnly:true}]);
+  expect(r.calls).toEqual([{role:'sensors',readOnly:true}]);
   const t=await readTrace(join(out,'cases',SENSOR_CASES[0]!.id));
-  expect(t.ticks.length).toBeGreaterThan(0);expect(t.ticks.every(x=>!x.armed&&x.driveCommands.every(c=>!c.enable))).toBe(true);
+  expect(t.lidar!.length).toBeGreaterThan(0);expect(t.imu!.length).toBeGreaterThan(0);
+  expect(t.ticks.length).toBeGreaterThan(0);expect(t.ticks.every(x=>!x.armed&&!x.driveCommands.length&&!x.feedback.length&&!x.vendor.length)).toBe(true);
+  expect(t.cycles).toEqual([]);
   expect(await statuses(out)).toEqual({[SENSOR_CASES[0]!.id]:'evaluated'});expect(await clean(out)).toEqual([]);
  },120_000);
 });
@@ -420,14 +453,14 @@ describe('sensors',()=>{
 describe('part provenance through the CLI flow (P6)',()=>{
  const prov=(d:string,kind:string)=>(JSON.parse(readFileSync(join(d,`${kind}.json`),'utf8')) as {provenance?:{sourceCommit:string;sourceDirty:boolean;machineSha256:string;workers:{role:string;kitSha256:string}[]}}).provenance;
  it('identify, run and sensors write their parts with the source state of that moment and the workers of their roles; the three assemble and read back',async()=>{
-  const i=rig(),identity=fresh('identity');expect(await identify(i.l,identity,i.io)).toBe(0);
+  const i=rig(SENSOR_KIT),identity=fresh('identity');expect(await identify(i.l,identity,i.io)).toBe(0);
   expect(i.sourceAsked).toEqual([i.ops.length]);   // asked once, after the worker closed: when the part is written
   expect(prov(identity,'identity')).toMatchObject({sourceCommit:'abc1234',sourceDirty:false,workers:[{role:'bus',kitSha256:i.l.kitSha256}]});
-  const r=rig(),conformance=fresh('conformance');expect(await run(r.l,{identity,suite:'conformance',out:conformance,only:'KCF02'},r.io)).toBe(0);
+  const r=rig(SENSOR_KIT),conformance=fresh('conformance');expect(await run(r.l,{identity,suite:'conformance',out:conformance,only:'KCF02'},r.io)).toBe(0);
   expect(prov(conformance,'conformance')!.workers.map(w=>w.role)).toEqual(['bus']);
   const s=rig(SENSOR_KIT),sensorsOut=fresh('sensors');expect(await sensors(s.l,{out:sensorsOut,only:SENSOR_CASES[0]!.id},s.io)).toBe(0);
-  expect(prov(sensorsOut,'sensors')!.workers.map(w=>w.role)).toEqual(['bus','sensors']);
-  const out=fresh('record'),rec=await assembleBenchRecord({identity,conformance},out,{candidateId:'flow',sourceCommit:'abc1234'});
+  expect(prov(sensorsOut,'sensors')!.workers.map(w=>w.role)).toEqual(['sensors']);
+  const out=fresh('record'),rec=await assembleBenchRecord({identity,conformance,sensors:sensorsOut},out,{candidateId:'flow',sourceCommit:'abc1234'});
   expect(rec.parts.conformance!.provenance!.machineSha256).toBe(prov(identity,'identity')!.machineSha256);
   expect(await verifyBenchRecord(out)).toEqual({ok:true,issues:[]});
  },180_000);

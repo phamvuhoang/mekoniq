@@ -48,7 +48,7 @@ export async function spawnBenchWorker(o:{role:'bus'|'sensors';python:string;kit
  if(over.some(([op,ms])=>!Object.hasOwn(BENCH_DEADLINES_MS,op)||!(typeof ms==='number'&&ms>0&&Number.isFinite(ms))))throw new BenchWorkerError('WORKER_REQUEST_INVALID','not_sent',`deadlinesMs ${JSON.stringify(o.deadlinesMs)}`);
  const deadlines={...BENCH_DEADLINES_MS,...o.deadlinesMs};
  // P5: the bytes read here are the bytes validated and hashed; `kitSha256` is the hash of the bytes the caller validated (bench.mjs), so a file changed since is
- // refused before python starts, and the worker re-hashes what it reads (exit 2 on another hash). The worker does not check the digest: never start it on a kit TS refuses
+ // refused before python starts, and the worker re-hashes what it reads (exit 2 on another hash). The sensors worker also checks the document seal itself.
  const kitPath=resolve(o.kitPath),bytes=readFileSync(kitPath),sha=createHash('sha256').update(bytes).digest('hex');
  if(o.kitSha256!==undefined&&o.kitSha256!==sha)throw new BenchWorkerError('BENCH_KIT_CHANGED','not_sent',`${kitPath} is ${sha}, the caller validated ${o.kitSha256}`);
  let doc:unknown;

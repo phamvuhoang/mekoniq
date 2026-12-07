@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Assembles a bench record from session parts (K07b; contracts §2.5, §7): node scripts/record-bench.mjs --identity DIR [--conformance DIR] [--measure DIR] [--sensors DIR]
+// Assembles a bench record from session parts (K07b; contracts §2.5, §7): node scripts/record-bench.mjs --identity DIR [--conformance DIR] [--measure DIR] [--sensors DIR] [--compare DIR]
 // --out DIR --candidate-id ID. The source commit is the path-based one (repo-identity.mjs); a dirty source tree, an existing output or one inside a repository is refused.
 // It does not check the Lab pin (the record uses no pinned runtime) and re-runs no suite: every verdict is recomputed from the stored traces. The record is read back
 // before the script ends; any issue removes it. Exit 0 recorded, 1 refused, 2 bad usage. The record is accepted:false; acceptance is a human-written sidecar.
@@ -10,7 +10,7 @@ import {tsImport} from 'tsx/esm/api';
 import {sourceCommit,sourceDirty} from './repo-identity.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const refuse=(code,detail='')=>{console.error(`REFUSED ${code}${detail?` ${detail}`:''}`);process.exit(code==='MISSING_OPTION'||code==='INVALID_OPTION'?2:1);};
-const args=process.argv.slice(2),o={},PARTS=['identity','conformance','measure','sensors'];
+const args=process.argv.slice(2),o={},PARTS=['identity','conformance','measure','sensors','compare'];
 for(let i=0;i<args.length;i+=2){
  const a=args[i],k=a.startsWith('--')?a.slice(2):'';
  if(![...PARTS,'out','candidate-id'].includes(k)||o[k]!==undefined)refuse('INVALID_OPTION',a);
@@ -18,6 +18,7 @@ for(let i=0;i<args.length;i+=2){
  o[k]=args[i+1];
 }
 for(const k of ['identity','out','candidate-id'])if(o[k]===undefined)refuse('MISSING_OPTION',`--${k}`);
+if(o.compare&&!o.measure)refuse('MISSING_OPTION','--compare requires --measure');
 if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(o['candidate-id']))refuse('INVALID_OPTION','--candidate-id: a plain name (letters, digits, . _ -), at most 200 characters');   // record.ts CANDIDATE_ID
 const ts=(p)=>tsImport(join(root,'packages/bench/src',p),import.meta.url);
 const {outProblem}=await ts('cli-flow.ts'),out=resolve(o.out);

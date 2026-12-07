@@ -27,7 +27,7 @@ async function open(sim:Record<string,unknown>={},edit:(k:Omit<BenchKitV1,'diges
 }
 afterEach(async()=>{await Promise.all(workers.splice(0).map(w=>w.close()));});
 afterAll(()=>rmSync(dir,{recursive:true,force:true}));
-const ctxOf=async(cases:BenchCase[],sim:Record<string,unknown>={},policy=POLICY,edit?:(k:Omit<BenchKitV1,'digest'>)=>void):Promise<RunContext>=>{
+const ctxOf=async(cases:BenchCase[],sim:Record<string,unknown>={},policy=POLICY,edit?:(k:Omit<BenchKitV1,'digest'>)=>void):Promise<RunContext&{worker:BenchWorker}>=>{
  const {w,kit}=await open(sim,edit),{objects}=await startBenchSession(w,[...new Set(cases.flatMap(c=>c.reads??[]))]);
  return {worker:w,kit,policy,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set(['KCF02','KCF04','KCF01']),abort:new AbortController().signal,objects};
 };
@@ -180,7 +180,7 @@ describe('conformance cases on the simulated slave',()=>{
 // ---- K09: the operator-prompted cases on the simulated slave, with a simulated operator (answers, and the hand on the button through simEvent) ----
 type Answer=string|{answer:string;sim:Record<string,unknown>[]}|((ticks:BenchTickRecord[])=>string);
 /** The context with a simulated operator: each answer's sim events reach the slave before the next step (withSimEvents); a function reads the trace so far. */
-function operated(ctx:RunContext,answers:Record<string,Answer>):RunContext&{asked:string[];ticks:BenchTickRecord[]}{
+function operated(ctx:RunContext&{worker:BenchWorker},answers:Record<string,Answer>):RunContext&{asked:string[];ticks:BenchTickRecord[]}{
  const queue:Record<string,unknown>[]=[],asked:string[]=[],ticks:BenchTickRecord[]=[];
  const prompter:Prompter={ask:async q=>{asked.push(q.id);const a=answers[q.id];if(a===undefined)throw new Error(`no answer for ${q.id}`);
   if(typeof a==='function')return a(ticks);if(typeof a==='string')return a;queue.push(...a.sim);return a.answer;}};
@@ -237,6 +237,30 @@ describe('KCF01 emergency stop at low speed',()=>{
  it('AUTO_RESTART_OBSERVED: a wheel that turns again after the release fails',async()=>{
   const r=await prompted('KCF01',{...OPERATOR,estopRelease:{answer:'ok',sim:[{do:'restore_power'},{do:'force_velocity',position:1,rawVelocity:20000}]}});
   expect(r.verdict).toEqual({status:'failed',reason:'AUTO_RESTART_OBSERVED',measurements:[]});
+ },60_000);
+ it('logic power cut: returned velocity overrides the operator confirmation in the live and stored verdict',async()=>{
+  const r=await prompted('KCF01',{...OPERATOR,estopPress:{answer:'ok',sim:[{do:'cut_power',logic:true}]},
+   estopRelease:{answer:'ok',sim:[{do:'restore_power',logic:true},{do:'force_velocity',position:2,rawVelocity:20000}]}});
+  const expected={status:'failed',reason:'AUTO_RESTART_OBSERVED',measurements:[]};
+  expect(r.verdict).toEqual(expected);expect(r.ctx.disarmed).toBe(true);
+  const out=join(dir,`logic-cut-${++files}`);mkdirSync(out);await writeTrace(out,r.trace);
+  expect(verdictOf(byId('KCF01'),await readTrace(out),r.ctx.kit,r.ctx.policy)).toEqual(expected);
+ },60_000);
+ it('logic power cut: an operator confirmation cannot replace a complete post-release watch',async()=>{
+  const r=await prompted('KCF01',{...OPERATOR,estopPress:{answer:'ok',sim:[{do:'cut_power',logic:true}]},
+   estopRelease:{answer:'ok',sim:[{do:'restore_power',logic:true}]}});
+  const release=r.trace.prompts.find(q=>q.id==='estopRelease')!.answeredAt!;
+  const replay=(t:CaseTrace)=>verdictOf(byId('KCF01'),t,r.ctx.kit,r.ctx.policy);
+  const invalidPrompts=r.trace.prompts.map(q=>q.id==='estopRelease'?{...q,askedAt:release+1}:q);
+  expect(replay({...r.trace,prompts:invalidPrompts})).toEqual({status:'failed',reason:'PROMPT_NOT_ANSWERED',measurements:[]});
+  const short={...r.trace,ticks:r.trace.ticks.slice(0,release+99)};
+  expect(replay(short)).toEqual({status:'failed',reason:'RELEASE_WATCH_SHORT',measurements:[]});
+  const restored=r.trace.cycles[release*20/r.ctx.kit.bus.cycleMs]!;
+  restored.axes[1]!.velocityRaw=20000; // a brief movement between two host tick samples
+  expect(replay(r.trace)).toEqual({status:'failed',reason:'AUTO_RESTART_OBSERVED',measurements:[]});
+  restored.axes[1]!.velocityRaw=0;
+  r.trace.cycles[(release+100)*20/r.ctx.kit.bus.cycleMs-1]!.wkc=0;
+  expect(replay(r.trace)).toEqual({status:'failed',reason:'RELEASE_WATCH_UNOBSERVABLE',measurements:[]});
  },60_000);
  it('ESTOP_NOT_OBSERVED: an answer without a press ends the case with a quick stop before the release is asked',async()=>{
   const r=await prompted('KCF01',{...OPERATOR,estopPress:'ok'});

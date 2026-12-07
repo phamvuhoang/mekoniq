@@ -201,6 +201,10 @@ describe('assembly refuses parts that do not belong together',()=>{
  it('another kit digest: KIT_DIGEST_MISMATCH',async()=>{
   await expect(refused('conformance',{session:SESSION,kit:kitOf({}),policy:POLICY,results:[],extra:extra()})).rejects.toMatchObject({code:'KIT_DIGEST_MISMATCH'});
  });
+ it('a sensor part with an edited kit and the identity kit seal is refused at assembly',async()=>{
+  const kit={...kitOf(SIM),revision:17},x=extra();
+  await expect(refused('sensors',{session:SESSION,kit,policy:POLICY,results:[],extra:x})).rejects.toMatchObject({code:'KIT_DIGEST_MISMATCH'});
+ });
  it('another serial set: SERIAL_SET_MISMATCH',async()=>{
   const x=extra();(x.slaves as {serial:string}[])[0]!.serial='SIM-0009';
   await expect(refused('conformance',{session:SESSION,kit:kitOf(SIM),policy:POLICY,results:[],extra:x})).rejects.toMatchObject({code:'SERIAL_SET_MISMATCH'});
@@ -253,10 +257,20 @@ describe('part provenance (P6)',()=>{
  it('the record\'s source commit must be the parts\' commit: PART_SOURCE_MISMATCH',async()=>{
   await expect(assemble('conformance',base(),'def5678')).rejects.toMatchObject({code:'PART_SOURCE_MISMATCH'});
  });
- it('a sensors part keeps the bus and the sensors worker; with the bus worker alone: PART_WORKER_ROLE_MISMATCH',async()=>{
-  const sensorsWorker={...base().provenance.workers[0]!,role:'sensors' as const};
-  await expect(assemble('sensors',edit(x=>{x.provenance.workers.push(sensorsWorker);}))).resolves.toMatchObject({parts:{sensors:{provenance:{workers:[{role:'bus'},{role:'sensors'}]}}}});
+ it('sensor-only provenance requires matching kit bytes, no scanned slaves, and the same worker lock',async()=>{
+  const sensor=(x:SessionExtra&{provenance:PartProvenance})=>{
+   x.provenance.workers[0]!.role='sensors';x.provenance.workers[0]!.version='1.2.0';x.worker.version='1.2.0';x.slaves=[];
+  };
+  await expect(assemble('sensors',edit(sensor))).resolves.toMatchObject({parts:{sensors:{provenance:{workers:[{role:'sensors'}]}}}});
+  await expect(assemble('sensors',edit(x=>{sensor(x);x.provenance.workers[0]!.kitSha256='0'.repeat(64);}))).rejects.toMatchObject({code:'PART_WORKER_MISMATCH'});
+  await expect(assemble('sensors',edit(x=>{sensor(x);x.provenance.workers[0]!.lockSha256=x.worker.lockSha256='0'.repeat(64);}))).rejects.toMatchObject({code:'PART_WORKER_MISMATCH'});
+  await expect(assemble('sensors',edit(x=>{sensor(x);x.slaves=base().slaves;}))).rejects.toMatchObject({code:'SERIAL_SET_MISMATCH'});
   await expect(assemble('sensors',base())).rejects.toMatchObject({code:'PART_WORKER_ROLE_MISMATCH'});
+ });
+ it('reads legacy sensors parts with both workers and still checks their observed drive serials',async()=>{
+  const legacy=(x:SessionExtra&{provenance:PartProvenance})=>{x.provenance.workers.push({...x.provenance.workers[0]!,role:'sensors',version:'1.1.0'});};
+  await expect(assemble('sensors',edit(legacy))).resolves.toMatchObject({parts:{sensors:{provenance:{workers:[{role:'bus'},{role:'sensors'}]}}}});
+  await expect(assemble('sensors',edit(x=>{legacy(x);x.slaves=[];}))).rejects.toMatchObject({code:'SERIAL_SET_MISMATCH'});
  });
  /** The assembled record with the conformance part's `<part>.json` rewritten by `f`, every manifest and the record's artifacts recomputed (a consistent forgery). */
  const forged=async(f:(x:Record<string,unknown>)=>void,record_:(r:BenchRecordV1)=>void=()=>{})=>{

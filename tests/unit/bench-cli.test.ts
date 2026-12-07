@@ -232,7 +232,8 @@ describe('refusals of record-bench.mjs',()=>{
   let r=cli('record-bench',['--identity',identity,'--out',dir,'--candidate-id','t']);expect(r.status).toBe(1);expect(r.out).toMatch(/OUT_EXISTS/);
   r=cli('record-bench',['--identity',identity,'--out',join(ROOT,'.bench-record'),'--candidate-id','t']);expect(r.status).toBe(1);expect(r.out).toMatch(/OUTPUT_MUST_BE_OUTSIDE_REPOSITORIES/);
   r=cli('record-bench',['--identity',identity,'--out',fresh('record')]);expect(r.status).toBe(2);expect(r.out).toMatch(/MISSING_OPTION --candidate-id/);
-  r=cli('record-bench',['--identity',identity,'--compare',identity,'--out',fresh('record'),'--candidate-id','t']);expect(r.status).toBe(2);expect(r.out).toMatch(/INVALID_OPTION --compare/);
+  r=cli('record-bench',['--identity',identity,'--compare',identity,'--out',fresh('record'),'--candidate-id','t']);expect(r.status).toBe(2);expect(r.out).toMatch(/MISSING_OPTION --compare requires --measure/);
+  r=cli('record-bench',['--identity',identity,'--unknown',identity]);expect(r.status).toBe(2);expect(r.out).toMatch(/INVALID_OPTION --unknown/);
  },60_000);
  // P16: the candidate id names a directory and a record; it is checked before anything is read
  it('a candidate-id that is not a plain name: exit 2 INVALID_OPTION --candidate-id, nothing written',()=>{

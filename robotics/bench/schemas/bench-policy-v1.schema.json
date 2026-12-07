@@ -124,6 +124,35 @@
     "shadowStaleAfterMs": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "sensorAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scanCheckTicks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lidarAngleUncertaintyDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "imuFramesPerSample": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "imuRateJitterUncertaintyHz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "scanCheckTicks",
+        "lidarAngleUncertaintyDeg",
+        "imuFramesPerSample",
+        "imuRateJitterUncertaintyHz"
+      ]
     }
   },
   "required": [

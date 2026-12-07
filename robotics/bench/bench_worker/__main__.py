@@ -115,7 +115,12 @@ def main(argv=None):
         return 2
     if args.role == "sensors":
         from .sensor_session import SensorSession
-        return serve(SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only, kit_sha256=sha), args.session_id)
+        try:
+            session = SensorSession(kit, os.path.dirname(os.path.abspath(args.kit)), read_only=args.read_only, kit_sha256=sha)
+        except BenchError as e:
+            print(f"bench_worker: {e}", file=sys.stderr)
+            return 2
+        return serve(session, args.session_id)
     from .bus_sim import SimBus
     from .session import BenchSession
     ctl = {"fatal": False}

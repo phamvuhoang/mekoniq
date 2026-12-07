@@ -98,6 +98,10 @@ describe('bench policy',()=>{
  const policy=JSON.parse(readFileSync(new URL('../../robotics/bench/fixtures/policy-v1.json',import.meta.url),'utf8'));
  it('policy-v1.json is valid and sealed',()=>{expect(validateBenchPolicy(policy).ok).toBe(true);});
  it('carries the proposed values of spec 4',()=>{expect(policy).toMatchObject({tickLatenessMaxMs:5,trackingToleranceRadS:{relative:0.05,absolute:0.05},revolutionCheck:{revolutions:10,toleranceDeg:5},delaySplit:'even_command_first',lidarDistancesM:[0.5,1.5,3.0],lagLevels:[0.25,0.5,0.75],velocityUnitTolerance:0.02,badFrameFractionMax:0.01,source:{kind:'assumed',documentId:'bench-policy'}});});
+ it('refuses count settings beyond the three decoded IMU frames per sample',()=>{
+  const {digest:_,...body}=policy;void _;
+  expect(validateBenchPolicy(sealBench({...body,sensorAnalysis:{...policy.sensorAnalysis,imuFramesPerSample:4}})).ok).toBe(false);
+ });
  it('a missing key or an edited value is refused',()=>{const {settleMs:_,...rest}=policy;void _;expect(validateBenchPolicy(rest).ok).toBe(false);const r=validateBenchPolicy({...policy,settleMs:1});expect(r.ok).toBe(false);if(!r.ok)expect(r.problems[0].code).toBe('POLICY_DIGEST_MISMATCH');});
 });
 

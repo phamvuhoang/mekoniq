@@ -234,34 +234,34 @@ export async function identityNotClean(dir:string,l:{kit:BenchKitV1;policy:Bench
 }
 /** One case session (run, sensors): spawn, describe (the kit the worker loaded), scan, the serials (run: those of the identity part), configure and start, the suite,
  * close, the part. P9: the part opens before the first case and takes each case when it ends; its manifest is written last. With --from the stored part is
- * continued in place (reopenBenchPart: manifest off, the cases from --from on dropped, the earlier ones kept byte for byte), so a kill at any moment, the last
+ * continued in place (reopenBenchPart removes the manifest and drops every case about to run, including any repeated hardware first motion), so a kill at any moment, the last
  * step included, leaves an interrupted part that --from continues (review fdfc4f74). A continuation refused before its first case leaves the stored part as it was. */
 async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];stored:CaseDone[];serials?:string;replace:boolean;registry:Registry;storedWorkers?:PartProvenance['workers']},io:FlowIo):Promise<number>{
- const torque=kind!=='sensors',ctx:RunContext={worker:undefined as unknown as BenchWorker,kit:l.kit,policy:l.policy,clock:io.clock,arming:torque?io.arming:{arm:async()=>false},
-  prompter:io.prompter,abort:io.abort,torqueCases:o.cases.filter(c=>c.needsTorque).length,passed:new Set(o.stored.filter(r=>r.verdict.status==='tested').map(r=>r.caseId))};
- let bus:BenchWorker|undefined,sensors:BenchWorker|undefined,describe:Record<string,unknown>={},sensorsDescribe:Record<string,unknown>={},scan:Record<string,unknown>={slaves:[]},refusal:{code:string;detail:string}|null=null;
+ const torque=kind!=='sensors',ctx:RunContext={kit:l.kit,policy:l.policy,clock:io.clock,arming:torque?io.arming:{arm:async()=>false},
+  prompter:io.prompter,abort:io.abort,torqueCases:o.cases.filter(c=>c.needsTorque&&(l.kit.bus.backend==='sim'||!FIRST_MOTION.includes(c.id))).length,
+  passed:new Set(l.kit.bus.backend==='sim'?o.stored.filter(r=>r.verdict.status==='tested').map(r=>r.caseId):[])};
+ let bus:BenchWorker|undefined,sensors:BenchWorker|undefined,describe:Record<string,unknown>={},scan:Record<string,unknown>={slaves:[]},refusal:{code:string;detail:string}|null=null;
  let results:CaseDone[]=[],stoppedAfter:CaseDone|null=null,part:Awaited<ReturnType<typeof openBenchPart>>|undefined;
  const kept=o.stored.filter(r=>!o.cases.some(c=>c.id===r.caseId));
  const open=async()=>{
-  const extra={...sessionExtra(describe,scan),describe,provenance:partProvenance(io.source(),workersRan([describe,sensorsDescribe]))};
+  const extra={...sessionExtra(describe,scan),describe,provenance:partProvenance(io.source(),workersRan([describe]))};
   return part??=o.replace?await reopenBenchPart(o.out,kind,{...l,extra},kept.map(r=>r.caseId),o.registry):await openBenchPart(o.out,kind,{...l,extra},o.registry);
  };
  try{
-  // the bus worker is writable for sensors too: a read-only worker refuses `start`, and `step` needs it (session.py ORDER); no torque because arming always refuses.
-  // ponytail: accepted for the simulated backend only; before the first hardware sensors session the sensor cases must run with no bus worker at all (drive power is
-  // off in that session and nothing should be written to a drive)
-  bus=await io.spawn('bus',false);
-  const sim=(io.prompter as {simEvents?:Record<string,unknown>[]}|undefined)?.simEvents;
-  if(sim&&l.kit.bus.backend==='sim')bus=withSimEvents(bus,sim);   // the simulated operator's hand; never on a real bus (prompterFor gives simEvents only on the simulated slave)
-  if(!torque)sensors=await io.spawn('sensors',true);
-  describe=await describeOf(bus,l);
-  if(sensors)sensorsDescribe=await describeOf(sensors,l);   // the sensors worker read the same bytes (P5)
-  if(o.storedWorkers)sameWorkers(o.storedWorkers,partProvenance({sourceCommit:null,sourceDirty:false},workersRan([describe,sensorsDescribe])).workers);   // before scan, configure, start
-  const s=await startBenchSession(bus,[...new Set(o.cases.flatMap(c=>c.reads??[]))],{scanOnly:true});scan=s.scan;
-  if(o.serials!==undefined&&serialsOf(s.scan.slaves as ScanSlave[])!==o.serials)throw refused('BENCH_IDENTITY_CHANGED',`serials on the bus now ${serialsOf(s.scan.slaves as ScanSlave[])}; in the identity part ${o.serials}`);
-  await call(bus,'configure');await call(bus,'start');
-  if(sensors)await call(sensors,'open');
-  Object.assign(ctx,{worker:bus,sensors,objects:s.objects});
+  if(kind==='sensors'){
+   sensors=await io.spawn('sensors',true);describe=await describeOf(sensors,l);
+   await call(sensors,'open');ctx.sensors=sensors;
+  }else{
+   bus=await io.spawn('bus',false);
+   const sim=(io.prompter as {simEvents?:Record<string,unknown>[]}|undefined)?.simEvents;
+   if(sim&&l.kit.bus.backend==='sim')bus=withSimEvents(bus,sim);
+   describe=await describeOf(bus,l);
+   if(o.storedWorkers)sameWorkers(o.storedWorkers,partProvenance({sourceCommit:null,sourceDirty:false},[describe]).workers);
+   const s=await startBenchSession(bus,[...new Set(o.cases.flatMap(c=>c.reads??[]))],{scanOnly:true});scan=s.scan;
+   if(o.serials!==undefined&&serialsOf(s.scan.slaves as ScanSlave[])!==o.serials)throw refused('BENCH_IDENTITY_CHANGED',`serials on the bus now ${serialsOf(s.scan.slaves as ScanSlave[])}; in the identity part ${o.serials}`);
+   await call(bus,'configure');await call(bus,'start');
+   Object.assign(ctx,{worker:bus,objects:s.objects});
+  }
   const p=await open();
   ({results,stoppedAfter}=await runSuite(o.cases,ctx,io.log,torque,r=>p.add(r)));
  }catch(e){refusal={code:codeOf(e),detail:msg(e)};io.log(`REFUSED ${refusal.detail}`);}
@@ -312,13 +312,17 @@ export async function run(l:Loaded,o:{identity:string;suite:string;out:string;fr
   }
   if(diff.length){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${diff.join('; ')}. Run a new part.`);return 1;}
   storedWorkers=p.workers;
-  if(stored.interrupted)io.log(`${o.out} has no manifest: an interrupted session. Its ${stored.results.length} finished case(s) are on disk; those before ${o.from} are kept byte for byte, the rest run again; a case that was running when it stopped is not one of them.`);
+  if(stored.interrupted)io.log(`${o.out} has no manifest: an interrupted session. Its ${stored.results.length} finished case(s) are on disk.`);
  }
  if(stored.serials!==id.serials){io.log(`REFUSED BENCH_IDENTITY_CHANGED: serials in the stored part ${stored.serials}; in the identity part ${id.serials}. Run a new part.`);return 1;}
  const all=suiteOf(o.suite,cases),earlier=o.from?all.slice(0,all.indexOf(list[0]!)):[];
  const missing=earlier.filter(c=>stored.results.find(r=>r.caseId===c.id)?.verdict.status!=='tested');
  if(missing.length){io.log(`REFUSED FROM_EARLIER_NOT_TESTED: ${missing.map(c=>c.id).join(', ')} not tested in ${o.out}`);return 1;}
- return caseSession(o.suite,l,{out:o.out,cases:list,stored:stored.results,serials:id.serials,replace:!!o.from,registry:cases,storedWorkers},io);
+ // Every hardware invocation executes first motion here, including a continuation or a selected case. Reopen drops the old
+ // traces for everything scheduled, before the first case starts; intervening completed cases outside the selection are kept.
+ const prefix=l.kit.bus.backend==='soem'?all.filter(c=>FIRST_MOTION.includes(c.id)&&list[0]!.requires.includes(c.id)):[];
+ if(prefix.length)io.log(`New hardware run: repeating ${prefix.map(c=>c.id).join(' → ')} before ${list[0]!.id}.`);
+ return caseSession(o.suite,l,{out:o.out,cases:[...prefix,...list],stored:stored.results,serials:id.serials,replace:!!o.from,registry:cases,storedWorkers},io);
 }
 /** `sensors`: the sensors worker read-only, an arming that always refuses (the torque gate of runCase lets no enable leave), the sensor cases. */
 export const sensors=(l:Loaded,o:{out:string;only?:string},io:FlowIo,cases:Registry=BENCH_CASES)=>caseSession('sensors',l,{out:o.out,cases:casesOf('sensors',o,cases),stored:[],replace:false,registry:cases},io);

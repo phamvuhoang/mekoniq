@@ -91,6 +91,18 @@ describe('KMS01 time base on a real bus (fails closed)',()=>{
 });
 
 describe('KMS02 enable delay',()=>{
+ it('uses elapsed bus time for inclusive enable cycles and refuses a mismatched clock',async()=>{
+  const r=await run('KMS02'),real=soem();
+  for(const row of r.trace.cycles)row.tMonoNs=1e12+row.cycle*4_500_000;
+  const timed=byId('KMS02').evaluate(r.trace,real,POLICY);
+  expect(timed.status).toBe('tested');
+  for(const actual of timed.measurements){
+   const sim=m(r,actual.id);
+   expect(actual.value).toBeCloseTo(sim.value*4.5/4,9);
+  }
+  r.trace.cycles[100]!.tMonoNs=r.trace.cycles[99]!.tMonoNs;
+  expect(byId('KMS02').evaluate(r.trace,real,POLICY)).toMatchObject({status:'failed',reason:expect.stringMatching(/^CYCLE_CLOCK_MISMATCH/)});
+ });
  it('from the first cycle of the tick that asks for enable to the first Operation enabled statusword, per axis, over repeated enables',async()=>{
   const fast=await run('KMS02'),slow=await run('KMS02',{enableDelayCycles:10});
   expect(fast.verdict.status).toBe('tested');expect(slow.verdict.status).toBe('tested');
@@ -121,6 +133,25 @@ describe('KMS04 counts per revolution',()=>{
   expect(byId('KMS04').evaluate(off,r.ctx.kit,POLICY)).toMatchObject({status:'failed',reason:expect.stringMatching(/^MARK_OFFSET amr-1\/wheel-right/)});
   const bad=structuredClone(r.trace);bad.prompts[0]!.answer='about ten';
   expect(byId('KMS04').evaluate(bad,r.ctx.kit,POLICY)).toMatchObject({status:'failed',reason:'PROMPT_ANSWER_INVALID amr-1/wheel-left'});
+ },60_000);
+ it('uses the tick preceding each axis question, even when the wheel moves before the last answer',async()=>{
+  const ticks:BenchTickRecord[]=[],r=await run('KMS04',{},{onTick:t=>ticks.push(t),prompter:operator(ticks)});
+  const t=r.trace,first=t.prompts[0]!,second=t.prompts[1]!;
+  const drift=structuredClone(t.ticks.at(-1)!);for(const f of drift.feedback)f.positionRad!+=Math.PI/3;
+  t.ticks.push(drift);first.answeredAt=t.ticks.length;second.askedAt=t.ticks.length;second.answeredAt=t.ticks.length;
+  second.answer=String(Number(second.answer)+60);
+  expect(byId('KMS04').evaluate(t,r.ctx.kit,POLICY)).toMatchObject({status:'tested'});
+  for(const index of [0,0.5,t.ticks.length+1]){
+   first.askedAt=index;
+   expect(byId('KMS04').evaluate(t,r.ctx.kit,POLICY)).toMatchObject({status:'failed',reason:'PROMPT_TICK_INVALID amr-1/wheel-left'});
+  }
+  first.askedAt=t.ticks.length-1;
+  for(const index of [first.askedAt-1,t.ticks.length+1,first.askedAt+0.5]){
+   first.answeredAt=index;
+   expect(byId('KMS04').evaluate(t,r.ctx.kit,POLICY)).toMatchObject({status:'failed',reason:'PROMPT_TICK_INVALID amr-1/wheel-left'});
+  }
+  delete first.askedAt;delete first.answeredAt;
+  expect(byId('KMS04').evaluate(t,r.ctx.kit,POLICY)).toMatchObject({status:'failed',reason:'PROMPT_TICK_MISSING amr-1/wheel-left'});
  },60_000);
  it('an operator mark off by more than toleranceDeg fails; without a prompter the case does not run',async()=>{
   const ticks:BenchTickRecord[]=[],r=await run('KMS04',{},{onTick:t=>ticks.push(t),prompter:operator(ticks,-7)});
