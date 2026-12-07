@@ -198,6 +198,28 @@ describe('the CLI killed with SIGKILL (P9)',()=>{
  },300_000);
 });
 
+describe('the CLI killed twice (P9, review fdfc4f74 resume-twice)',()=>{
+ const snap=(out:string)=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{try{return `${f}:${readFileSync(join(out,f),'base64')}`;}catch{return f;}}).join('\n');
+ it('killed after KCF02, then --from KCF03 killed right after "KCF03 tested": --from KCF05 on the same --out continues with KCF02 and KCF03 byte for byte',async()=>{
+  const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1'} as unknown as NodeJS.ProcessEnv;
+  const kill=async(out:string,when:RegExp,from?:string)=>{
+   const child=spawn(process.execPath,['scripts/bench.mjs','run',...common(),'--identity',identity,'--suite','conformance','--out',out,...from?['--from',from]:[]],{cwd:ROOT,env,stdio:['pipe','pipe','pipe']});
+   let text='';child.stdout.on('data',(d:Buffer)=>{text+=String(d);if(when.test(text))child.kill('SIGKILL');});child.stderr.on('data',(d:Buffer)=>{text+=String(d);});
+   const bound=setTimeout(()=>child.kill('SIGKILL'),90_000);await new Promise(ok=>child.once('close',ok));clearTimeout(bound);
+   expect(text).toMatch(when);return text;
+  };
+  const out=fresh('conformance');await kill(out,/KCF02 tested/);
+  const kcf02=snap(join(out,'cases','KCF02'));
+  await kill(out,/KCF03 tested/,'KCF03');
+  expect(readdirSync(join(out,'..')).filter(f=>f.startsWith(`${out.split('/').at(-1)}.`))).toEqual([]);
+  expect(readdirSync(join(out,'cases')).filter(f=>!f.startsWith('.')).sort()).toEqual(['KCF02','KCF03']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
+  const kcf03=snap(join(out,'cases','KCF03'));
+  const r=cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--from','KCF05','--out',out],{BENCH_TEST_ARMING:'1'});
+  expect(r.out).toMatch(/Its 2 finished case/);expect(r.out).toMatch(/conformance part written/);
+  expect(snap(join(out,'cases','KCF02'))).toBe(kcf02);expect(snap(join(out,'cases','KCF03'))).toBe(kcf03);expect(await checkManifest(out,await readManifest(out))).toEqual([]);
+ },300_000);
+});
+
 describe('refusals of record-bench.mjs',()=>{
  it('an existing output, an output inside a repository, a missing or unknown option',()=>{
   let r=cli('record-bench',['--identity',identity,'--out',dir,'--candidate-id','t']);expect(r.status).toBe(1);expect(r.out).toMatch(/OUT_EXISTS/);

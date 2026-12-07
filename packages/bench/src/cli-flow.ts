@@ -4,7 +4,7 @@
 // and keeps only its verdict; the part's manifest is written when the session closes, after refusals, aborts, worker loss and handled exceptions too. A CLI killed
 // outright (kill -9) leaves the part without its manifest: the finished cases read back, the running case wrote nothing; --from continues it (run).
 import {existsSync,readFileSync,realpathSync} from 'node:fs';
-import {mkdir,readdir,rename,rm,writeFile} from 'node:fs/promises';
+import {mkdir,readdir,rm,writeFile} from 'node:fs/promises';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
@@ -15,7 +15,7 @@ import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
 import {checkManifest,readJsonFile,readManifest,readTrace,sha256} from './evidence';
-import {electricalChecklist,electricalDeviceIds,openBenchPart,partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
+import {electricalChecklist,electricalDeviceIds,openBenchPart,reopenBenchPart,partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
 import type {BenchOp,BenchWorker} from './worker';
 export {ELECTRICAL_CATALOG,electricalChecklist,electricalDeviceIds} from './record';
@@ -106,7 +106,8 @@ export async function runSuite(cases:readonly BenchCase[],ctx:RunContext,log:Log
   let x:CaseResult;
   try{x={caseId:c.id,...await runCase(c,ctx)};}catch(e){ctx.disarmed=true;x=decided(c,ctx,'failed',codeOf(e),msg(e));}
   const r=await sink(x);results.push(r);log(show(r));
-  if(ctx.disarmed||stopOnFailed&&r.verdict.status==='failed')stoppedAfter=r;
+  // review fdfc4f74: KCF07b ends the session by design (its silence disarms); after the last case, tested, nothing stopped
+  if(stopOnFailed&&r.verdict.status==='failed'||ctx.disarmed&&(r.verdict.status!=='tested'||c!==cases.at(-1)))stoppedAfter=r;
  }
  return {results,stoppedAfter};
 }
@@ -224,21 +225,18 @@ export async function identityNotClean(dir:string,l:{kit:BenchKitV1;policy:Bench
  return out.filter((x):x is string=>x!==null);
 }
 /** One case session (run, sensors): spawn, describe (the kit the worker loaded), scan, the serials (run: those of the identity part), configure and start, the suite,
- * close, the part. P9: the part opens before the first case (its session files, and the stored cases --from keeps, copied as they are) and takes each case when it
- * ends; its manifest is written last. With --from it is built beside the stored part (`<out>.new-<pid>`) and replaces it only once complete: a continuation refused
- * before its first case, or killed, leaves the stored part as it was. */
+ * close, the part. P9: the part opens before the first case and takes each case when it ends; its manifest is written last. With --from the stored part is
+ * continued in place (reopenBenchPart: manifest off, the cases from --from on dropped, the earlier ones kept byte for byte), so a kill at any moment, the last
+ * step included, leaves an interrupted part that --from continues (review fdfc4f74). A continuation refused before its first case leaves the stored part as it was. */
 async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];stored:CaseDone[];serials?:string;replace:boolean;registry:Registry;storedWorkers?:PartProvenance['workers']},io:FlowIo):Promise<number>{
  const torque=kind!=='sensors',ctx:RunContext={worker:undefined as unknown as BenchWorker,kit:l.kit,policy:l.policy,clock:io.clock,arming:torque?io.arming:{arm:async()=>false},
   prompter:io.prompter,abort:io.abort,torqueCases:o.cases.filter(c=>c.needsTorque).length,passed:new Set(o.stored.filter(r=>r.verdict.status==='tested').map(r=>r.caseId))};
  let bus:BenchWorker|undefined,sensors:BenchWorker|undefined,describe:Record<string,unknown>={},sensorsDescribe:Record<string,unknown>={},scan:Record<string,unknown>={slaves:[]},refusal:{code:string;detail:string}|null=null;
  let results:CaseDone[]=[],stoppedAfter:CaseDone|null=null,part:Awaited<ReturnType<typeof openBenchPart>>|undefined;
- const target=o.replace?`${o.out}.new-${process.pid}`:o.out,kept=o.stored.filter(r=>!o.cases.some(c=>c.id===r.caseId));
- if(existsSync(target))throw refused('OUT_EXISTS',target);
+ const kept=o.stored.filter(r=>!o.cases.some(c=>c.id===r.caseId));
  const open=async()=>{
-  if(part)return part;
-  part=await openBenchPart(target,kind,{...l,extra:{...sessionExtra(describe,scan),describe,provenance:partProvenance(io.source(),workersRan([describe,sensorsDescribe]))}},o.registry);
-  for(const r of kept)await part.copy(o.out,r.caseId);
-  return part;
+  const extra={...sessionExtra(describe,scan),describe,provenance:partProvenance(io.source(),workersRan([describe,sensorsDescribe]))};
+  return part??=o.replace?await reopenBenchPart(o.out,kind,{...l,extra},kept.map(r=>r.caseId),o.registry):await openBenchPart(o.out,kind,{...l,extra},o.registry);
  };
  try{
   // the bus worker is writable for sensors too: a read-only worker refuses `start`, and `step` needs it (session.py ORDER); no torque because arming always refuses.
@@ -258,21 +256,19 @@ async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];s
   ({results,stoppedAfter}=await runSuite(o.cases,ctx,io.log,torque,r=>p.add(r)));
  }catch(e){refusal={code:codeOf(e),detail:msg(e)};io.log(`REFUSED ${refusal.detail}`);}
  const closing=await closeAll([['bus',bus],['sensors',sensors]],io.log);
- if(o.replace&&refusal&&!results.length){
-  await rm(target,{recursive:true,force:true});
+ if(o.replace&&refusal&&!part){
   for(const c of closing)io.log(c);io.log(`Nothing ran; the stored part ${o.out} is left as it was.`);return 1;
  }
  const p=await open();
  for(const c of o.cases)if(!results.some(r=>r.caseId===c.id))results.push(await p.add(decided(c,l,'not_run',refusal?.code??'NOT_STARTED',refusal?.detail)));
  const all=[...kept,...results];
  let calibration:string|undefined;
- if(kind==='measure'){const c=await writeCalibration(target,{...l,results:all});io.log(c.line);calibration=c.error;}
+ if(kind==='measure'){const c=await writeCalibration(o.out,{...l,results:all});io.log(c.line);calibration=c.error;}
  await p.close();
- if(target!==o.out){const old=`${o.out}.old-${process.pid}`;await rename(o.out,old);await rename(target,o.out);await rm(old,{recursive:true,force:true});}
  io.log(`${kind} part written: ${o.out}`);
  for(const c of closing)io.log(c);
  io.log(`${all.filter(r=>r.verdict.status==='tested').length} of ${all.length} cases tested: ${all.map(show).join('; ')}`);
- if(stoppedAfter)io.log(`The suite stopped after ${stoppedAfter.caseId} (${stoppedAfter.verdict.reason}). Nothing was re-armed. Find the cause first; then continue in the same part with `
+ if(stoppedAfter)io.log(`The suite stopped after ${stoppedAfter.caseId} (${stoppedAfter.verdict.reason??'the run was disarmed'}). Nothing was re-armed. Find the cause first; then continue in the same part with `
   +`--from ${stoppedAfter.caseId} --out ${o.out}.`);
  protocolDouble(l,io.log);
  return all.every(r=>r.verdict.status==='tested')&&!closing.length&&!calibration?0:1;
@@ -306,7 +302,7 @@ export async function run(l:Loaded,o:{identity:string;suite:string;out:string;fr
   }
   if(diff.length){io.log(`REFUSED BENCH_PROVENANCE_CHANGED: ${diff.join('; ')}. Run a new part.`);return 1;}
   storedWorkers=p.workers;
-  if(stored.interrupted)io.log(`${o.out} has no manifest: an interrupted session. Its ${stored.results.length} finished case(s) are kept as they are; a case that was running when it stopped is not one of them.`);
+  if(stored.interrupted)io.log(`${o.out} has no manifest: an interrupted session. Its ${stored.results.length} finished case(s) are on disk; those before ${o.from} are kept byte for byte, the rest run again; a case that was running when it stopped is not one of them.`);
  }
  if(stored.serials!==id.serials){io.log(`REFUSED BENCH_IDENTITY_CHANGED: serials in the stored part ${stored.serials}; in the identity part ${id.serials}. Run a new part.`);return 1;}
  const all=suiteOf(o.suite,cases),earlier=o.from?all.slice(0,all.indexOf(list[0]!)):[];

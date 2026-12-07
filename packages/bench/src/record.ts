@@ -82,8 +82,7 @@ const LEGACY_NOTE=(kind:string)=>`${kind}: written before P6, no provenance; sti
 
 /** One session's directory: session.json, bench-kit.json, policy.json, `<kind>.json` (extra), cases/<id>/{case.json, ticks-*, cycles-*}, then its own manifest.json.
  * P9: written as the session runs. `openBenchPart` writes the session files and the extra; `add` writes one case when it ends (beside, as cases/.<id>.partial,
- * read back, then renamed into place) and returns it without its trace, so the caller holds no trace; `copy` takes a finished case of a stored part as it is;
- * `close` writes the manifest. A part without its manifest is an interrupted session: the cases in it finished and read back, the one running had written nothing.
+ * read back, then renamed into place) and returns it without its trace, so the caller holds no trace; `close` writes the manifest. A part without its manifest is an interrupted session: the cases in it finished and read back, the one running had written nothing.
  * Each stored trace must give the verdict the session saw (an impure evaluate is caught here). Case ids resolve against `cases`, the production registry unless a
  * test passes its own list; a part written with stand-ins is for that test only (readback and assembly know the production registry alone). */
 export async function openBenchPart(dir:string,kind:PartKind,data:{session:BenchSessionV1;kit:BenchKitV1;policy:BenchPolicy;extra?:Record<string,unknown>},cases:readonly BenchCase[]=BENCH_CASES){
@@ -92,7 +91,26 @@ export async function openBenchPart(dir:string,kind:PartKind,data:{session:Bench
  await writeDurable(dir,'session.json',json(data.session));await writeDurable(dir,'bench-kit.json',json(data.kit));await writeDurable(dir,'policy.json',json(data.policy));
  if(data.extra)await writeDurable(dir,`${kind}.json`,json(data.extra));
  await mkdir(join(dir,'cases'));
- const done=new Set<string>(),claim=(id:string)=>{if(done.has(id))throw refused('CASE_DUPLICATE',`${kind} ${id}`);done.add(id);};
+ return partWriter(dir,kind,data,cases,new Set());
+}
+/** --from (P9, review fdfc4f74): the stored part is continued where it is, so every kill leaves a part that --from continues. The manifest goes first (from here on
+ * it is an interrupted part), then the calibration dataset, every case not in `keep` (renamed aside, then removed: a kill never leaves half a case under its id)
+ * and every leftover `.`-entry of an earlier kill; `<kind>.json` is rewritten with this session's extra. session.json, bench-kit.json and policy.json stay as they
+ * are (the caller checked them equal). Only for a part the caller has checked (storedPart, provenance, session, serials). */
+export async function reopenBenchPart(dir:string,kind:PartKind,data:{kit:BenchKitV1;policy:BenchPolicy;extra:Record<string,unknown>},keep:readonly string[],cases:readonly BenchCase[]=BENCH_CASES){
+ await rm(join(dir,'manifest.json'),{force:true});await rm(join(dir,'calibration'),{recursive:true,force:true});
+ const cd=join(dir,'cases');await mkdir(cd,{recursive:true});
+ for(const id of await readdir(cd)){
+  if(keep.includes(id))continue;
+  const aside=id.startsWith('.')?id:`.${id}.dropped`;
+  if(aside!==id)await rename(join(cd,id),join(cd,aside));
+  await rm(join(cd,aside),{recursive:true,force:true});
+ }
+ await writeDurable(dir,`${kind}.json`,json(data.extra));
+ return partWriter(dir,kind,data,cases,new Set(keep));
+}
+function partWriter(dir:string,kind:PartKind,data:{kit:BenchKitV1;policy:BenchPolicy},cases:readonly BenchCase[],done:Set<string>){
+ const claim=(id:string)=>{if(done.has(id))throw refused('CASE_DUPLICATE',`${kind} ${id}`);done.add(id);};
  return {
   async add(r:{caseId:string;trace:CaseTrace;verdict:CaseVerdict}):Promise<{caseId:string;verdict:CaseVerdict}>{
    const c=cases.find(x=>x.id===r.caseId);
@@ -100,13 +118,12 @@ export async function openBenchPart(dir:string,kind:PartKind,data:{session:Bench
    claim(r.caseId);
    const tmp=join(dir,'cases',`.${r.caseId}.partial`);
    try{
-    await mkdir(tmp);await writeTrace(tmp,r.trace);
+    await rm(tmp,{recursive:true,force:true});await mkdir(tmp);await writeTrace(tmp,r.trace);
     if(!same(verdictOf(c,await readTrace(tmp),data.kit,data.policy),r.verdict))throw refused('VERDICT_NOT_REPRODUCED',r.caseId);
     await rename(tmp,join(dir,'cases',r.caseId));
    }catch(e){await rm(tmp,{recursive:true,force:true});throw e;}
    return {caseId:r.caseId,verdict:r.verdict};
   },
-  async copy(from:string,id:string){claim(id);await cp(join(from,'cases',id),join(dir,'cases',id),{recursive:true,errorOnExist:true,force:false});},
   close:()=>writeManifest(dir)};
 }
 export async function writeBenchPart(dir:string,kind:PartKind,data:{session:BenchSessionV1;kit:BenchKitV1;policy:BenchPolicy;

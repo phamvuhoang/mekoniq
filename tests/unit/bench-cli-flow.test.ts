@@ -357,7 +357,12 @@ describe('run',()=>{
    expect(s[c.id]).toEqual({status:'not_run',reason:'SUITE_STOPPED_AFTER_KCF03'});   // a code without spaces; the free-text reason is beside it
    expect((await readTrace(join(out,'cases',c.id))).meta?.stoppedBy).toEqual({caseId:'KCF03',reason:expect.stringMatching(/^trackingToleranceRadS exceeded/) as string});
   }
-  expect(r.lines.join('\n')).toMatch(/--from KCF03/);
+  expect(r.lines.join('\n')).toMatch(/The suite stopped after KCF03 \(trackingToleranceRadS exceeded/);expect(r.lines.join('\n')).toMatch(/--from KCF03/);
+ },180_000);
+ it('a suite whose every case is tested says no stop (review fdfc4f74: "stopped after KCF07b (null)")',async()=>{
+  const identity=await identityOf(),r=rig(),out=fresh('conformance');
+  expect(await run(r.l,{identity,suite:'conformance',out},r.io)).toBe(0);
+  expect(r.lines.join('\n')).toMatch(/cases tested/);expect(r.lines.join('\n')).not.toMatch(/The suite stopped after|null\)/);
  },180_000);
  it('torque needs a clean identity: a KID case failed or not_run refuses the run before any worker, listing them',async()=>{
   const failed=await identityOf(KIT,{summary:x=>{x.objects=x.objects.filter(o=>!/6064/i.test(o.index));},code:1});
@@ -631,6 +636,46 @@ describe('each case on disk when it ends; an interrupted part (P9)',()=>{
   expect(await clean(k)).toEqual([]);
   const rec=fresh('record');await assembleBenchRecord({identity,conformance:k},rec,{candidateId:'resumed',sourceCommit:'abc1234'});
   expect(await verifyBenchRecord(rec)).toEqual({ok:true,issues:[]});
+ },240_000);
+ /** A --from run whose output is copied at each `<id> ...` line: what a kill at that moment leaves. */
+ async function continued(out:string,from:string,identity:string){
+  const r=rig(),seen:Record<string,string>={},log=r.io.log;
+  r.io.log=x=>{log(x);const m=/^(KCF\w+) \.\.\.$|^(KCF07b) tested$/.exec(x);if(m){const c=fresh('killed');cpSync(out,c,{recursive:true});seen[m[1]??`${m[2]}-done`]=c;}};
+  const code=await run(r.l,{identity,suite:'conformance',out,from},r.io);
+  return {code,seen,r};
+ }
+ const siblings=(out:string)=>readdirSync(join(out,'..')).filter(f=>f.startsWith(`${out.split('/').at(-1)}.`));
+ it('killed twice (review fdfc4f74 resume-twice): --from KCF03 killed after KCF03 ended, then --from KCF05 on the same --out continues, KCF02 and KCF03 byte for byte',async()=>{
+  const {identity,seen}=await interrupted(),k=seen.find(s=>s.id==='KCF03')!.copy,kcf02=snap(join(k,'cases','KCF02'));
+  const second=await continued(k,'KCF03',identity),k2=second.seen.KCF05!;   // the part as a kill at KCF05's start leaves it
+  expect(siblings(k)).toEqual([]);
+  expect(caseDirs(k2)).toEqual(['KCF02','KCF03']);expect(existsSync(join(k2,'manifest.json'))).toBe(false);expect(snap(join(k2,'cases','KCF02'))).toBe(kcf02);
+  const kcf03=snap(join(k2,'cases','KCF03')),r=rig();
+  expect(await run(r.l,{identity,suite:'conformance',out:k2,from:'KCF05'},r.io)).toBe(0);
+  expect(r.lines.join('\n')).toMatch(/Its 2 finished case/);
+  expect(snap(join(k2,'cases','KCF02'))).toBe(kcf02);expect(snap(join(k2,'cases','KCF03'))).toBe(kcf03);expect(await clean(k2)).toEqual([]);
+  const rec=fresh('record');await assembleBenchRecord({identity,conformance:k2},rec,{candidateId:'twice',sourceCommit:'abc1234'});
+  expect(await verifyBenchRecord(rec)).toEqual({ok:true,issues:[]});
+ },300_000);
+ it('a --from on a complete part killed mid-way, or after its last case before the manifest: an interrupted part that --from continues; nothing beside the part',async()=>{
+  const {identity,out}=await interrupted(),kcf02=snap(join(out,'cases','KCF02'));
+  const {seen,code}=await continued(out,'KCF03',identity);expect(code).toBe(0);expect(siblings(out)).toEqual([]);
+  const mid=seen.KCF05!,end=seen['KCF07b-done']!;
+  expect(caseDirs(mid)).toEqual(['KCF02','KCF03']);expect(existsSync(join(mid,'manifest.json'))).toBe(false);   // the stored KCF05.. went with the continuation
+  expect(caseDirs(end)).toEqual(CONFORMANCE_CASES.map(c=>c.id).sort());expect(existsSync(join(end,'manifest.json'))).toBe(false);
+  await expect(assembleBenchRecord({identity,conformance:end},fresh('record'),{candidateId:'x',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'PART_MANIFEST_MISMATCH'});
+  for(const [k,from] of [[mid,'KCF05'],[end,'KCF07b']] as const){
+   const r=rig();expect(await run(r.l,{identity,suite:'conformance',out:k,from},r.io),from).toBe(0);
+   expect(snap(join(k,'cases','KCF02'))).toBe(kcf02);expect(await clean(k)).toEqual([]);
+  }
+ },300_000);
+ it('an interrupted part with a .partial case left by the kill: the case is not kept, the directory is gone after the continuation',async()=>{
+  const {identity,seen}=await interrupted(),k=seen.find(s=>s.id==='KCF05')!.copy;
+  cpSync(join(k,'cases','KCF03'),join(k,'cases','.KCF05.partial'),{recursive:true});
+  const before=snap(k),bad=rig(KIT,{describe:{bus:{version:'9.9.9'}}});
+  expect(await run(bad.l,{identity,suite:'conformance',out:k,from:'KCF05'},bad.io)).toBe(1);expect(snap(k)).toBe(before);   // refused: not even the .partial is touched
+  const r=rig();expect(await run(r.l,{identity,suite:'conformance',out:k,from:'KCF05'},r.io)).toBe(0);
+  expect(r.lines.join('\n')).toMatch(/Its 2 finished case/);expect(readdirSync(join(k,'cases')).filter(f=>f.startsWith('.'))).toEqual([]);expect(await clean(k)).toEqual([]);
  },240_000);
  it('a case whose trace does not give its verdict back leaves no case directory, not even a partial one',async()=>{
   const d=fresh('part'),trace={ticks:[],cycles:[],prompts:[],meta:{runner:{status:'not_run',reason:'X'}}};
