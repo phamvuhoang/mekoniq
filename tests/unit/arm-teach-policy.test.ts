@@ -25,7 +25,7 @@ test('teach policies validate both linked bytes and their two-segment stop bound
  const root=await mkdtemp(join(tmpdir(),'teach-policy-')),dir=join(root,'fixtures','arm-teach-v1');await mkdir(dir,{recursive:true});
  try{
   const original=readTeachPolicy(join(process.cwd(),'robotics/simulation-mujoco')),p={...original,jog:{...original.jog,stopWithinTicks:{...original.jog.stopWithinTicks,value:1}}};
-  const {digest:_,...fields}=p;p.digest=hashJson(fields);const f='arm-teach-policy-v1.json',bytes=JSON.stringify(p);
+  const {digest,...fields}=p;p.digest=hashJson(fields);expect(p.digest).not.toBe(digest);const f='arm-teach-policy-v1.json',bytes=JSON.stringify(p);
   const m=JSON.parse(await readFile(join(process.cwd(),'robotics/simulation-mujoco/fixtures/arm-teach-v1/manifest.json'),'utf8'));
   m.files[f]=createHash('sha256').update(bytes).digest('hex');await writeFile(join(dir,'manifest.json'),JSON.stringify(m));await writeFile(join(dir,f),bytes);
   expect(()=>readTeachPolicy(root)).toThrow('ARM_TEACH_POLICY_INVALID');await writeFile(join(dir,f),JSON.stringify(original));expect(()=>readTeachPolicy(root)).toThrow('ARM_TEACH_POLICY_INVALID');
