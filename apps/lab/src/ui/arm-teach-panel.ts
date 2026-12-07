@@ -32,6 +32,7 @@ export class ArmTeachPanel{
  private heldKey='';
  private projectKey='';
  private projectProgram:ArmProgramSetV1|null=null;
+ private importRevision=0;
  private imported:ArmProgramSetV1|null=null;
  private installed=false;
  private suspended=false;
@@ -75,7 +76,7 @@ export class ArmTeachPanel{
   ${b('teach-store',tr('Lưu chương trình vào dự án','プロジェクトに保存','Save program to project'),!this.steps.length)}
   ${this.projectProgram?b('teach-restore',tr('Nạp từ dự án','プロジェクトから読み込む','Load from project')+' · '+this.projectProgram.id):''}
   <label>${tr('Nạp chương trình đã niêm phong','封印済みプログラムを読み込む','Load a sealed program')} <input type="file" id="teach-import" accept="application/json,.json"></label>
-  ${b('teach-import-run',tr('Chạy chương trình đã nạp','読込済みのプログラムを実行','Run loaded program')+(this.imported?' · '+this.imported.id:''),!this.imported||!this.running||this.replaying)}
+  ${b('teach-import-run',tr('Chạy chương trình đã nạp','読込済みのプログラムを実行','Run loaded program')+(this.imported?' · '+this.imported.id:''),!this.imported||this.busy||!this.running||this.replaying)}
   </section>`;
  }
  html(){
@@ -141,8 +142,14 @@ export class ArmTeachPanel{
  }
  private sealed(){const source=this.draftView!;return this.rt.sealProgramSet!(composeProgramSet(source,source.armTask!.teach!.waypoints,{name:this.program,steps:this.steps},.5));}
  async file(file:File){
-  await this.command('teach-import-run',async()=>{this.imported=null;if(file.size>65536)throw Error('TAUGHT_LIMIT');const doc=JSON.parse(await file.text()) as ArmProgramSetV1;
-   if(!isArmProgramSet(doc))throw Error('TAUGHT_SCHEMA_INVALID');this.imported=doc;});
+  const revision=++this.importRevision;
+  this.imported=null;this.fault={action:'',code:''};this.render();
+  try{
+   if(file.size>65536)throw Error('TAUGHT_LIMIT');
+   const doc:unknown=JSON.parse(await file.text());
+   if(!isArmProgramSet(doc))throw Error('TAUGHT_SCHEMA_INVALID');
+   if(revision===this.importRevision){this.imported=doc;this.render();}
+  }catch(e){if(revision===this.importRevision)this.error('teach-import-run',e);}
  }
  key(e:KeyboardEvent,down:boolean){
   if(!down){if(this.heldKey===(e.code||e.key.toLowerCase()))this.stopHold();return;}

@@ -18,7 +18,7 @@ test('WEB23 seven keyboard-taught MuJoCo poses, contact delivery and exact repla
   if(name!=='home'){
    const guide=guides[name]!,program=guide.id;
    await page.locator('#teach-import').setInputFiles({name:'guide.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(guide))});
-   await expect(button('teach-import-run')).toContainText(program);await button('teach-import-run').click();
+   await expect(button('teach-import-run')).toHaveText('Run loaded program · '+program);await button('teach-import-run').click();
    await expect(jobs).toContainText(program+' · completed',{timeout:45000});
   }
   await button('teach-jog-plus').focus();const jog=page.waitForResponse(r=>r.url().endsWith('/actions')&&r.request().postDataJSON()?.kind==='jog');
