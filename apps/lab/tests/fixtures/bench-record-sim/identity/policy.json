@@ -1,0 +1,49 @@
+{
+ "schemaVersion": 1,
+ "documentType": "bench-policy",
+ "source": {
+  "kind": "assumed",
+  "documentId": "bench-policy",
+  "revision": "1",
+  "locator": "spec 04 section 4 proposed values",
+  "contentSha256": "1fc00709e847473b70f89d14aedeb0f7e582d61fccd8d699879f369ce35c9091"
+ },
+ "tickLatenessMaxMs": 200,
+ "enableTimeoutTicks": 100,
+ "trackingToleranceRadS": {
+  "relative": 0.05,
+  "absolute": 0.05
+ },
+ "settleMs": 500,
+ "revolutionCheck": {
+  "revolutions": 1,
+  "toleranceDeg": 5
+ },
+ "velocityUnitTolerance": 0.02,
+ "creepSpeedRadS": 0.5,
+ "restSpeedRadS": 0.05,
+ "lagLevels": [
+  0.25,
+  0.5,
+  0.75
+ ],
+ "lagTrials": 30,
+ "silenceMs": 1000,
+ "soakMinutes": 0.1,
+ "delaySplit": "even_command_first",
+ "validationTrialsPerCondition": 3,
+ "lidarDistancesM": [
+  0.5,
+  1.5,
+  3
+ ],
+ "badFrameFractionMax": 0.01,
+ "shadowStaleAfterMs": 500,
+ "sensorAnalysis": {
+  "scanCheckTicks": 250,
+  "lidarAngleUncertaintyDeg": 0.0142,
+  "imuFramesPerSample": 3,
+  "imuRateJitterUncertaintyHz": 1
+ },
+ "digest": "07d19371ddba961f46a5b58f11d346ab2718d43023805b12ed578a178040f6a6"
+}

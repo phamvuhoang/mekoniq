@@ -213,7 +213,7 @@ export class LabApp {
 <span class="nav-number" aria-hidden="true">0${i + 1}</span>
 </a>`,
       )
-      .join("")}</nav>
+      .join("")}<a class="nav-item" href="#bench">${icon("result")}<span>${tr("Bàn thử", "試験台", "Bench")}</span></a></nav>
 <div class="sidebar-bottom">
 <div class="workspace-stamp">${icon("robot", 27)}<span>MEKONIQ<br>
 <b>ENGINEERING LAB</b>

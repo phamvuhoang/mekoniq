@@ -1,0 +1,20 @@
+{
+ "schemaVersion": 1,
+ "documentType": "bench-session",
+ "operator": "review",
+ "observer": null,
+ "location": "sim",
+ "startedAt": "2026-12-07T09:00:00Z",
+ "declarations": {
+  "estopCutsMotorPower": true,
+  "estopTestedToday": true,
+  "motorsClamped": true,
+  "shaftLoad": "bare",
+  "powerWiredBy": "sim",
+  "mainsQualified": null,
+  "readManualSections": [
+   "sim"
+  ]
+ },
+ "instruments": []
+}

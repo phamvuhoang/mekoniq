@@ -47,7 +47,7 @@ const driveEvidence=closed(obj({testLevel:{const:'controller_in_the_loop'},compl
 const shape=obj({
  driveEvidence,
  physicsEvidence,
- manifest:obj({engineering:closed(obj({bundleDigest:digest,projectDigest:digest})),runId:str,sourceCommit:str,mode:{enum:['mock','simulation']},access:str,backendSetId:str,backends:arr(obj({id:str,version:str,model:str,dynamics:bool})),clock:obj({tickMs:{...integer,minimum:1,maximum:3600000},native:obj({provider:{const:'gazebo_nav2'},originNs:decimal,businessEpochMs:integer})},['tickMs']),seed:integer,scenario:identity,project:identity,world:identity,assets:arr(obj({id:str,revision:integer,contentHash:str,resolved:bool})),models:arr(obj({id:str,revision:{type:['string','number']},hash:str,provenance:str})),recipes:arr(identity),profiles:arr(obj({id:str,revision:integer,hash:str,provenance:str})),armCollisionScene:obj({hash:str,profile:nullable(obj({revision:integer},['revision'])),profileHash:nullable(str),world:obj({}),worldHash:str,robotGeometry:arr(obj({id:str,radiusM:nullable(num)}))})},['runId','sourceCommit','mode','access','backendSetId','backends','clock','seed','scenario','project','world','assets']),
+ manifest:obj({engineering:closed(obj({bundleDigest:digest,projectDigest:digest})),runId:str,sourceCommit:str,mode:{enum:['mock','simulation']},access:{const:'simulated'},backendSetId:str,backends:arr(obj({id:str,version:str,model:str,dynamics:bool})),clock:obj({tickMs:{...integer,minimum:1,maximum:3600000},native:obj({provider:{const:'gazebo_nav2'},originNs:decimal,businessEpochMs:integer})},['tickMs']),seed:integer,scenario:identity,project:identity,world:identity,assets:arr(obj({id:str,revision:integer,contentHash:str,resolved:bool})),models:arr(obj({id:str,revision:{type:['string','number']},hash:str,provenance:str})),recipes:arr(identity),profiles:arr(obj({id:str,revision:integer,hash:str,provenance:str})),armCollisionScene:obj({hash:str,profile:nullable(obj({revision:integer},['revision'])),profileHash:nullable(str),world:obj({}),worldHash:str,robotGeometry:arr(obj({id:str,radiusM:nullable(num)}))})},['runId','sourceCommit','mode','access','backendSetId','backends','clock','seed','scenario','project','world','assets']),
  engineeringEvidence,
  outcome:obj({status:str,served:decimal,tick:integer,simTimeNs:decimal}),
  metrics:obj({maxConcurrentMovers:integer,distanceM:record(num),collision:obj({available:bool,reason:str,contacts:nullable(integer),minSeparationM:nullable(num)},['available','contacts','minSeparationM']),navigation},['distanceM','collision']),
@@ -62,6 +62,6 @@ const ajv=new Ajv({strict:true,allowUnionTypes:true});addFormats(ajv);ajv.addSch
 const validShape=ajv.compile<RunReport>(shape);
 export function validReportShape(value:unknown):value is RunReport{
  if(!validShape(value))return false;
- if(value.manifest.backends.some(b=>b.id==='mujoco_3d')&&(value.manifest.mode!=='simulation'||value.manifest.access!=='simulated'||value.manifest.calibration?.status!=='not_calibrated'))return false;
+ if(value.manifest.backends.some(b=>b.id==='mujoco_3d')&&(value.manifest.mode!=='simulation'||value.manifest.calibration?.status!=='not_calibrated'))return false;
  return (value.telemetry?.samples??[]).every(s=>s.providerId==='mujoco_3d'?validMobileSample(s):s.observed?.payloadKind===undefined);
 }

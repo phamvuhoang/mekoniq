@@ -2851,3 +2851,30 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .arm-teach button { margin:3px 0 }
 #teach-jobs { max-height:9rem; overflow:auto; padding-inline-start:1.5rem }
 #teach-points,#teach-steps { line-height:1.6 }
+
+.bench-page { max-width: 76rem; min-width: 0; margin: auto; padding: clamp(1rem, 3vw, 3rem); overflow-wrap: anywhere; }
+.bench-page header, .bench-languages, .bench-scans { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.bench-page header { justify-content: space-between; }
+.bench-page input, .bench-page select, .bench-page svg { max-width: 100%; }
+.bench-page label { display: block; margin: .75rem 0 .4rem; }
+.bench-page .panel { padding: clamp(.8rem, 2vw, 1.6rem); margin: 1rem 0; }
+.bench-banner { font-weight: 650; }
+.bench-table-wrap { width: 100%; overflow: auto; }
+.bench-page .eng-table { width: 100%; }
+.bench-page .eng-table td, .bench-page .eng-table th { vertical-align: top; white-space: normal; padding: .45rem; text-align: start; }
+.bench-page figure { max-width: 13rem; margin: .5rem; }
+.bench-page .plot { display: block; width: 100%; max-height: 17rem; }
+.bench-page [tabindex="-1"]:focus { outline: 2px solid currentColor; }
+
+.bench-page .plot-line.plot-s3 { stroke: currentColor; }
+.bench-field { display: none; }
+.bench-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .bench-page .bench-data thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+  .bench-page .bench-data, .bench-page .bench-data tbody, .bench-page .bench-data tr { display: block; }
+  .bench-page .bench-data tr { border-top: 1px solid var(--line); padding: .6rem 0; }
+  .bench-page .bench-data tbody th { display: block; padding: .35rem 0; border: 0; }
+  .bench-page .bench-data td { border: 0; display: grid; grid-template-columns: minmax(6.7rem, 36%) minmax(0, 1fr); gap: .6rem; padding: .25rem 0; }
+  .bench-page .bench-field { display: block; color: var(--muted); font-family: var(--font); }
+}
+.bench-page button[data-case], .bench-page th[scope="col"] { white-space: nowrap; }

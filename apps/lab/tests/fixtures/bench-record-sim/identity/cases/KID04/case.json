@@ -1,0 +1,371 @@
+{
+ "prompts": [],
+ "scan": {
+  "slaves": [
+   {
+    "position": 1,
+    "vendorId": "0x53494D00",
+    "productCode": "0x00000001",
+    "revision": 1,
+    "serial": "SIM-0001",
+    "name": "MEKONIQ simulated CiA 402 slave",
+    "axisId": "amr-1/wheel-left",
+    "identityMatches": true,
+    "rxPdo": [
+     "6040:00",
+     "60FF:00"
+    ],
+    "txPdo": [
+     "6041:00",
+     "6064:00",
+     "606C:00"
+    ],
+    "objects": {
+     "603F:00": 0,
+     "6040:00": 0,
+     "6041:00": 576,
+     "605A:00": 2,
+     "6064:00": 0,
+     "606C:00": 0,
+     "60FF:00": 0,
+     "6502:00": 260
+    },
+    "strings": {
+     "100A:00": "SIM-FW 1.0.0",
+     "1009:00": "SIM-HW 1",
+     "1008:00": "MEKONIQ simulated CiA 402 slave"
+    }
+   },
+   {
+    "position": 2,
+    "vendorId": "0x53494D00",
+    "productCode": "0x00000001",
+    "revision": 1,
+    "serial": "SIM-0002",
+    "name": "MEKONIQ simulated CiA 402 slave",
+    "axisId": "amr-1/wheel-right",
+    "identityMatches": true,
+    "rxPdo": [
+     "6040:00",
+     "60FF:00"
+    ],
+    "txPdo": [
+     "6041:00",
+     "6064:00",
+     "606C:00"
+    ],
+    "objects": {
+     "603F:00": 0,
+     "6040:00": 0,
+     "6041:00": 576,
+     "605A:00": 2,
+     "6064:00": 0,
+     "606C:00": 0,
+     "60FF:00": 0,
+     "6502:00": 260
+    },
+    "strings": {
+     "100A:00": "SIM-FW 1.0.0",
+     "1009:00": "SIM-HW 1",
+     "1008:00": "MEKONIQ simulated CiA 402 slave"
+    }
+   }
+  ]
+ },
+ "descriptions": {
+  "amr-1/wheel-left": {
+   "fileSha256": "1fc00709e847473b70f89d14aedeb0f7e582d61fccd8d699879f369ce35c9091",
+   "kind": "esi",
+   "objects": [
+    {
+     "access": "ro",
+     "index": "1008",
+     "name": "Manufacturer device name",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "1009",
+     "name": "Manufacturer hardware version",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "100A",
+     "name": "Manufacturer software version",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1600",
+     "name": "RxPDO map 1 / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1A00",
+     "name": "TxPDO map 1 / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1C12",
+     "name": "Sync manager 2 PDO assignment / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1C13",
+     "name": "Sync manager 3 PDO assignment / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "603F",
+     "name": "Error code",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "6040",
+     "name": "Controlword",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6041",
+     "name": "Statusword",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "605A",
+     "name": "Quick stop option code",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "6060",
+     "name": "Modes of operation",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6064",
+     "name": "Position actual value",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "606C",
+     "name": "Velocity actual value",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "6072",
+     "name": "Max torque",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6077",
+     "name": "Torque actual value",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "607F",
+     "name": "Max profile velocity",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "60FF",
+     "name": "Target velocity",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6502",
+     "name": "Supported drive modes",
+     "pdoMappable": false,
+     "subindex": 0
+    }
+   ],
+   "productCode": "0x00000001",
+   "revision": "0x00000001",
+   "supportedModes": [
+    "pv",
+    "csv"
+   ],
+   "vendorId": "0x53494D00"
+  },
+  "amr-1/wheel-right": {
+   "fileSha256": "1fc00709e847473b70f89d14aedeb0f7e582d61fccd8d699879f369ce35c9091",
+   "kind": "esi",
+   "objects": [
+    {
+     "access": "ro",
+     "index": "1008",
+     "name": "Manufacturer device name",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "1009",
+     "name": "Manufacturer hardware version",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "100A",
+     "name": "Manufacturer software version",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1600",
+     "name": "RxPDO map 1 / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1A00",
+     "name": "TxPDO map 1 / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1C12",
+     "name": "Sync manager 2 PDO assignment / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "1C13",
+     "name": "Sync manager 3 PDO assignment / number of entries",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "603F",
+     "name": "Error code",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "6040",
+     "name": "Controlword",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6041",
+     "name": "Statusword",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "605A",
+     "name": "Quick stop option code",
+     "pdoMappable": false,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "6060",
+     "name": "Modes of operation",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6064",
+     "name": "Position actual value",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "606C",
+     "name": "Velocity actual value",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "6072",
+     "name": "Max torque",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6077",
+     "name": "Torque actual value",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "607F",
+     "name": "Max profile velocity",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "rw",
+     "index": "60FF",
+     "name": "Target velocity",
+     "pdoMappable": true,
+     "subindex": 0
+    },
+    {
+     "access": "ro",
+     "index": "6502",
+     "name": "Supported drive modes",
+     "pdoMappable": false,
+     "subindex": 0
+    }
+   ],
+   "productCode": "0x00000001",
+   "revision": "0x00000001",
+   "supportedModes": [
+    "pv",
+    "csv"
+   ],
+   "vendorId": "0x53494D00"
+  }
+ },
+ "ticks": [],
+ "cycles": []
+}

@@ -1,0 +1,694 @@
+{
+ "schemaVersion": 1,
+ "documentType": "bench-record",
+ "accepted": false,
+ "hardwareValidated": false,
+ "controlAuthority": false,
+ "candidateId": "closeout-sim",
+ "sourceCommit": "c5465293111191d090bd56b86ee61dd8c225fb7d",
+ "host": {
+  "os": "darwin",
+  "kernel": "25.5.0 Darwin Kernel Version 25.5.0: Mon Apr 27 20:39:09 PDT 2026; root:xnu-12377.121.6~2/RELEASE_ARM64_T6020",
+  "cpu": "Apple M2 Pro",
+  "nicDriver": null,
+  "nicMacSha256": null,
+  "python": "3.13.3",
+  "pysoem": null,
+  "node": "v24.22.2",
+  "testLevel": "protocol_double"
+ },
+ "worker": {
+  "protocol": "mekoniq-bench/1",
+  "version": "1.9.0",
+  "lockSha256": "8fceda46b35684c5bc5c9f840f39004d8a69f989cb007b640a5428f41d96e026",
+  "busBackend": "sim"
+ },
+ "kit": {
+  "id": "kit-sim-v1",
+  "revision": 1,
+  "digest": "52e815740f970d2da27ab3e3af33d790877bb20460547f9289e79f9edb5925a6"
+ },
+ "parts": {
+  "identity": {
+   "manifestSha256": "384f17c8a484b8745a3480120276ebea2b91b54b4cfd5b2657e50a0a81bd1066",
+   "kitDigest": "52e815740f970d2da27ab3e3af33d790877bb20460547f9289e79f9edb5925a6",
+   "provenance": {
+    "sourceCommit": "c5465293111191d090bd56b86ee61dd8c225fb7d",
+    "sourceDirty": false,
+    "machineSha256": "66f6153c463115561af708d43dcd8cae135dccb9062365c5ad954c9082c41c30",
+    "writtenAt": "2026-12-07T06:03:04.418Z",
+    "workers": [
+     {
+      "role": "bus",
+      "protocol": "mekoniq-bench/1",
+      "version": "1.9.0",
+      "backend": "sim",
+      "python": "3.13.3",
+      "pysoem": null,
+      "lockSha256": "8fceda46b35684c5bc5c9f840f39004d8a69f989cb007b640a5428f41d96e026",
+      "kitSha256": "f192685c80a635ff2b72c768a062ac2928d82e30772a96297edd31380c16d8b6"
+     }
+    ]
+   }
+  },
+  "conformance": null,
+  "measure": null,
+  "sensors": {
+   "manifestSha256": "a67ec19385d0d798af03c60da02bf56b044fdd119447ba64dad71e8d97aa69ae",
+   "kitDigest": "52e815740f970d2da27ab3e3af33d790877bb20460547f9289e79f9edb5925a6",
+   "provenance": {
+    "sourceCommit": "c5465293111191d090bd56b86ee61dd8c225fb7d",
+    "sourceDirty": false,
+    "machineSha256": "66f6153c463115561af708d43dcd8cae135dccb9062365c5ad954c9082c41c30",
+    "writtenAt": "2026-12-07T06:03:05.362Z",
+    "workers": [
+     {
+      "role": "sensors",
+      "protocol": "mekoniq-bench/1",
+      "version": "1.2.0",
+      "backend": "sim",
+      "python": "3.13.3",
+      "pysoem": null,
+      "lockSha256": "8fceda46b35684c5bc5c9f840f39004d8a69f989cb007b640a5428f41d96e026",
+      "kitSha256": "f192685c80a635ff2b72c768a062ac2928d82e30772a96297edd31380c16d8b6"
+     }
+    ]
+   }
+  },
+  "compare": null
+ },
+ "policyDigest": "07d19371ddba961f46a5b58f11d346ab2718d43023805b12ed578a178040f6a6",
+ "conditions": {
+  "shaftLoad": "bare",
+  "busMode": "csv",
+  "cycleMs": 4,
+  "sync": "sm_sync"
+ },
+ "devices": [
+  {
+   "deviceId": "amr-1/wheel-left",
+   "profileId": "bench-sim-drive",
+   "vendorId": "0x53494D00",
+   "productCode": "0x00000001",
+   "revision": "1",
+   "serial": "SIM-0001",
+   "firmware": "SIM-FW 1.0.0"
+  },
+  {
+   "deviceId": "amr-1/wheel-right",
+   "profileId": "bench-sim-drive",
+   "vendorId": "0x53494D00",
+   "productCode": "0x00000001",
+   "revision": "1",
+   "serial": "SIM-0002",
+   "firmware": "SIM-FW 1.0.0"
+  }
+ ],
+ "deviations": [
+  {
+   "id": "clock",
+   "text": "Timeouts run on the host monotonic clock, not on simulated time; every tick records its real time and its lateness against the 20 ms grid."
+  },
+  {
+   "id": "no_truth",
+   "text": "There is no actual* ground truth from an engine: the drive feedback is the only data."
+  },
+  {
+   "id": "velocity",
+   "text": "Velocity is the drive's own estimate (606Ch), not the virtual drive's windowed difference; the position is recorded as well."
+  },
+  {
+   "id": "command_seq",
+   "text": "commandSeq is the last seq the worker wrote to the bus; a real drive does not know seq."
+  },
+  {
+   "id": "stop_and_disable",
+   "text": "The quick-stop ramp and coasting or braking on disable are set by the drive's parameters, not by the model's quickStopSubsteps or onDisable."
+  }
+ ],
+ "cases": {
+  "KID02": {
+   "status": "tested",
+   "reason": null,
+   "session": "identity",
+   "artifacts": [
+    "identity/cases/KID02/case.json"
+   ]
+  },
+  "KID03": {
+   "status": "tested",
+   "reason": null,
+   "session": "identity",
+   "artifacts": [
+    "identity/cases/KID03/case.json"
+   ]
+  },
+  "KID04": {
+   "status": "tested",
+   "reason": null,
+   "session": "identity",
+   "artifacts": [
+    "identity/cases/KID04/case.json"
+   ]
+  },
+  "KID05": {
+   "status": "tested",
+   "reason": null,
+   "session": "identity",
+   "artifacts": [
+    "identity/cases/KID05/case.json"
+   ]
+  },
+  "KSN01": {
+   "status": "tested",
+   "reason": null,
+   "session": "sensors",
+   "artifacts": [
+    "sensors/cases/KSN01/case.json",
+    "sensors/cases/KSN01/imu-000000-042e6781.ndjson.gz",
+    "sensors/cases/KSN01/lidar-000000-caed48ba.ndjson.gz",
+    "sensors/cases/KSN01/ticks-000000-d8844ca5.ndjson.gz"
+   ]
+  },
+  "KSN03": {
+   "status": "tested",
+   "reason": null,
+   "session": "sensors",
+   "artifacts": [
+    "sensors/cases/KSN03/case.json",
+    "sensors/cases/KSN03/imu-000000-3c1d6268.ndjson.gz",
+    "sensors/cases/KSN03/lidar-000000-f232c6a4.ndjson.gz",
+    "sensors/cases/KSN03/ticks-000000-de6d12aa.ndjson.gz"
+   ]
+  },
+  "KSN04": {
+   "status": "tested",
+   "reason": null,
+   "session": "sensors",
+   "artifacts": [
+    "sensors/cases/KSN04/case.json",
+    "sensors/cases/KSN04/imu-000000-2f8042d2.ndjson.gz",
+    "sensors/cases/KSN04/lidar-000000-2d93f649.ndjson.gz",
+    "sensors/cases/KSN04/ticks-000000-9a1951fc.ndjson.gz"
+   ]
+  },
+  "KSN05": {
+   "status": "tested",
+   "reason": null,
+   "session": "sensors",
+   "artifacts": [
+    "sensors/cases/KSN05/case.json",
+    "sensors/cases/KSN05/imu-000000-4edf7964.ndjson.gz",
+    "sensors/cases/KSN05/lidar-000000-320d9ff0.ndjson.gz",
+    "sensors/cases/KSN05/ticks-000000-829055fb.ndjson.gz"
+   ]
+  },
+  "KID01": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KID06": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KID07": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF01": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF02": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF03": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF04": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF05": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF06": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF07a": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF07b": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF08": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF09": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCF10": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KMS01": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KMS02": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KMS03": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KMS04": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KMS05": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KMS06": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCL01": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCL02": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCL03": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCL04": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KCL05": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KSN02": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KSN06": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  },
+  "KSN07": {
+   "status": "not_run",
+   "reason": "NOT_RECORDED",
+   "session": null,
+   "artifacts": []
+  }
+ },
+ "gates": {
+  "G-KID1": {
+   "status": "blocked_external",
+   "accepted": false
+  },
+  "G-KCF1": {
+   "status": "blocked_external",
+   "accepted": false
+  },
+  "G-KMS1": {
+   "status": "blocked_external",
+   "accepted": false
+  },
+  "G-KCL1": {
+   "status": "blocked_external",
+   "accepted": false
+  },
+  "G-KSN1": {
+   "status": "blocked_external",
+   "accepted": false
+  }
+ },
+ "closures": [],
+ "measurements": [
+  {
+   "id": "scanRateHz",
+   "value": 10.002552131331758,
+   "unit": "Hz",
+   "uncertaintyAbs": 0.004459452577499669,
+   "caseId": "KSN01",
+   "n": 2250,
+   "part": "sensors"
+  },
+  {
+   "id": "pointsPerScan",
+   "value": 449.99999999999943,
+   "unit": "point",
+   "uncertaintyAbs": 0.7261363636363618,
+   "caseId": "KSN01",
+   "n": 2250,
+   "part": "sensors"
+  },
+  {
+   "id": "badFrameFraction",
+   "value": 0,
+   "unit": "ratio",
+   "uncertaintyAbs": 0,
+   "caseId": "KSN01",
+   "n": 2250,
+   "part": "sensors"
+  },
+  {
+   "id": "scansValid",
+   "value": 56,
+   "unit": "scan",
+   "uncertaintyAbs": 0,
+   "caseId": "KSN03",
+   "n": 56,
+   "part": "sensors"
+  },
+  {
+   "id": "gyroBiasXRadS",
+   "value": -0.00005326322180158482,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.0010652644360316954,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "gyroBiasYRadS",
+   "value": 0.0001278317323238034,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.0010652644360316954,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "gyroBiasZRadS",
+   "value": -0.000010652644360316954,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.0010652644360316954,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "gyroNoiseXRadS",
+   "value": 0.0016611133232570605,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.0010652644360316954,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "gyroNoiseYRadS",
+   "value": 0.0015543915010073751,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.0010652644360316954,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "gyroNoiseZRadS",
+   "value": 0.0015705056465993878,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.0010652644360316954,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "yawDriftRadS",
+   "value": -2.320904492783637e-26,
+   "unit": "rad/s",
+   "uncertaintyAbs": 0.000016029860567746253,
+   "caseId": "KSN04",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "imuSampleRateHz",
+   "value": 100.01397143334216,
+   "unit": "Hz",
+   "uncertaintyAbs": 0.16724744386846516,
+   "caseId": "KSN05",
+   "n": 600,
+   "part": "sensors"
+  },
+  {
+   "id": "imuRateJitterHz",
+   "value": 1.4142135623730951,
+   "unit": "Hz",
+   "uncertaintyAbs": 1,
+   "caseId": "KSN05",
+   "n": 5,
+   "part": "sensors"
+  },
+  {
+   "id": "imuBadFrameFraction",
+   "value": 0,
+   "unit": "ratio",
+   "uncertaintyAbs": 0,
+   "caseId": "KSN05",
+   "n": 600,
+   "part": "sensors"
+  }
+ ],
+ "externalGates": {
+  "G-SAFE1": {
+   "status": "blocked_external",
+   "accepted": false
+  }
+ },
+ "artifacts": [
+  {
+   "path": "identity/bench-kit.json",
+   "sha256": "68006379cc1bcd2b2d58fb94952a60e5da20949767d8623cfc05b485a4bbfce3",
+   "bytes": 4212
+  },
+  {
+   "path": "identity/cases/KID02/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "identity/cases/KID03/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "identity/cases/KID04/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "identity/cases/KID05/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "identity/identity.json",
+   "sha256": "7c6f864fa83c61d5ec33f8aaabf5283fe79ecaa32b6161f7e90faccda6a1046e",
+   "bytes": 2817
+  },
+  {
+   "path": "identity/manifest.json",
+   "sha256": "384f17c8a484b8745a3480120276ebea2b91b54b4cfd5b2657e50a0a81bd1066",
+   "bytes": 1154
+  },
+  {
+   "path": "identity/policy.json",
+   "sha256": "38f825eaf5f7b34e237789381c363aa0c68a4dacb4d8334a13986479765cd83c",
+   "bytes": 1075
+  },
+  {
+   "path": "identity/session.json",
+   "sha256": "33af64447bdf70dd71788bce6a4edd28bb9775a4f3bb4793c62f999621ca33d7",
+   "bytes": 397
+  },
+  {
+   "path": "kit/bench-kit.json",
+   "sha256": "68006379cc1bcd2b2d58fb94952a60e5da20949767d8623cfc05b485a4bbfce3",
+   "bytes": 4212
+  },
+  {
+   "path": "kit/policy.json",
+   "sha256": "38f825eaf5f7b34e237789381c363aa0c68a4dacb4d8334a13986479765cd83c",
+   "bytes": 1075
+  },
+  {
+   "path": "sensors/bench-kit.json",
+   "sha256": "68006379cc1bcd2b2d58fb94952a60e5da20949767d8623cfc05b485a4bbfce3",
+   "bytes": 4212
+  },
+  {
+   "path": "sensors/cases/KSN01/case.json",
+   "sha256": "84872a5894de9d6075b001c58f7be62563e3340ff97be087a9151bf5e7c519e9",
+   "bytes": 593
+  },
+  {
+   "path": "sensors/cases/KSN01/imu-000000-042e6781.ndjson.gz",
+   "sha256": "042e67816905720f369182e0135fcdf4a82a03e37354d92d71ed5747bc431872",
+   "bytes": 6609
+  },
+  {
+   "path": "sensors/cases/KSN01/lidar-000000-caed48ba.ndjson.gz",
+   "sha256": "caed48ba356995b57935c3a457db975a62bd554e3a827c54103f712b92889ecb",
+   "bytes": 16696
+  },
+  {
+   "path": "sensors/cases/KSN01/ticks-000000-d8844ca5.ndjson.gz",
+   "sha256": "d8844ca55e0e43a2992824bdc2523818f9310d4220eda31f49dd2498d7c86716",
+   "bytes": 4074
+  },
+  {
+   "path": "sensors/cases/KSN03/case.json",
+   "sha256": "ff103f5f044f55e5ceb95472ad8d2a08c5cb6b894c82a497dae94fbdc9e6bdf2",
+   "bytes": 593
+  },
+  {
+   "path": "sensors/cases/KSN03/imu-000000-3c1d6268.ndjson.gz",
+   "sha256": "3c1d62685f23df7ebaf58004f9932bd5e24f80a790aa8d256bcdcdc5b16e9bf7",
+   "bytes": 5587
+  },
+  {
+   "path": "sensors/cases/KSN03/lidar-000000-f232c6a4.ndjson.gz",
+   "sha256": "f232c6a4f5de1df526d568508941aee13ca2078973effce2fc42906cc799bb3d",
+   "bytes": 14147
+  },
+  {
+   "path": "sensors/cases/KSN03/ticks-000000-de6d12aa.ndjson.gz",
+   "sha256": "de6d12aa0ffb29e9dc3d249d1a3aa337a36604bdbfdb419ae4189a252051de51",
+   "bytes": 3394
+  },
+  {
+   "path": "sensors/cases/KSN04/case.json",
+   "sha256": "fca6f4948c1eedeeb8d3f0aa567e442e34e4013f20524acd1e27fe90f9bd80ba",
+   "bytes": 593
+  },
+  {
+   "path": "sensors/cases/KSN04/imu-000000-2f8042d2.ndjson.gz",
+   "sha256": "2f8042d276f00f65a3f5ea22410cba0902f2c023d9363f02da95fb02ea4c88a3",
+   "bytes": 6637
+  },
+  {
+   "path": "sensors/cases/KSN04/lidar-000000-2d93f649.ndjson.gz",
+   "sha256": "2d93f64929397293eea862fadce025b8ccf62b682f45a080e6f86791f9ccc7a6",
+   "bytes": 16765
+  },
+  {
+   "path": "sensors/cases/KSN04/ticks-000000-9a1951fc.ndjson.gz",
+   "sha256": "9a1951fc71dbf83d60395b819a54d83165a9804ce83fff3e4e11e439b506c10e",
+   "bytes": 4059
+  },
+  {
+   "path": "sensors/cases/KSN05/case.json",
+   "sha256": "7ff35af281f139e0fc7f20791c18e4be6d1d4aba15a31539f496a97a17675f40",
+   "bytes": 593
+  },
+  {
+   "path": "sensors/cases/KSN05/imu-000000-4edf7964.ndjson.gz",
+   "sha256": "4edf7964d551a6a302b28e34fa0348f207a53152f1ff7bb144d3c2d49366ff20",
+   "bytes": 6579
+  },
+  {
+   "path": "sensors/cases/KSN05/lidar-000000-320d9ff0.ndjson.gz",
+   "sha256": "320d9ff000aa01839dcdf0c498352e73e35c228415f9f345c49de87de13ae42b",
+   "bytes": 16967
+  },
+  {
+   "path": "sensors/cases/KSN05/ticks-000000-829055fb.ndjson.gz",
+   "sha256": "829055fbfb4ba82c1a653a2824f95dd5f3cc8cbf803de09f8edcb690dadea3cf",
+   "bytes": 4092
+  },
+  {
+   "path": "sensors/manifest.json",
+   "sha256": "a67ec19385d0d798af03c60da02bf56b044fdd119447ba64dad71e8d97aa69ae",
+   "bytes": 3125
+  },
+  {
+   "path": "sensors/policy.json",
+   "sha256": "38f825eaf5f7b34e237789381c363aa0c68a4dacb4d8334a13986479765cd83c",
+   "bytes": 1075
+  },
+  {
+   "path": "sensors/sensors.json",
+   "sha256": "d5f8a4ab8f848544d5af9a0b3d780f8a9745abdb14df51dade4ac3a01c3ac685",
+   "bytes": 1580
+  },
+  {
+   "path": "sensors/session.json",
+   "sha256": "33af64447bdf70dd71788bce6a4edd28bb9775a4f3bb4793c62f999621ca33d7",
+   "bytes": 397
+  }
+ ]
+}

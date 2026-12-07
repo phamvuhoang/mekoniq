@@ -1,0 +1,45 @@
+{
+ "hashAlgorithm": "sha256",
+ "files": [
+  {
+   "path": "bench-kit.json",
+   "sha256": "68006379cc1bcd2b2d58fb94952a60e5da20949767d8623cfc05b485a4bbfce3",
+   "bytes": 4212
+  },
+  {
+   "path": "cases/KID02/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "cases/KID03/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "cases/KID04/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "cases/KID05/case.json",
+   "sha256": "be4c231e3aa1ebc966f0074ad037993e119453f7034fbd43a227c0e6160cf17d",
+   "bytes": 7431
+  },
+  {
+   "path": "identity.json",
+   "sha256": "7c6f864fa83c61d5ec33f8aaabf5283fe79ecaa32b6161f7e90faccda6a1046e",
+   "bytes": 2817
+  },
+  {
+   "path": "policy.json",
+   "sha256": "38f825eaf5f7b34e237789381c363aa0c68a4dacb4d8334a13986479765cd83c",
+   "bytes": 1075
+  },
+  {
+   "path": "session.json",
+   "sha256": "33af64447bdf70dd71788bce6a4edd28bb9775a4f3bb4793c62f999621ca33d7",
+   "bytes": 397
+  }
+ ]
+}
