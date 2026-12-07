@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-cell-layout",
+  "id": "coffee-bar-cell-v1",
+  "revision": 1,
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "arm": {
+    "modelId": "xarm6-reference",
+    "modelRevision": "e60fd6ca4431e6b1a37282f7e88a79931b47a0cc3ac52c76e9cc8c219bac057c",
+    "baseInMap": {
+      "positionM": [
+        0,
+        0,
+        0
+      ],
+      "yawRad": 0
+    },
+    "homeJointsRad": [
+      -4.93613604879e-10,
+      -1.14779631171,
+      -0.324460234973,
+      -3.14159266066,
+      0.098539780113,
+      7.05694566235e-9
+    ],
+    "basis": "assumed"
+  },
+  "payload": {
+    "massKg": 0.32,
+    "comInToolM": [
+      0,
+      0,
+      0
+    ],
+    "heldCup": {
+      "radiusM": 0.04,
+      "heightM": 0.1
+    },
+    "basis": "assumed"
+  },
+  "stations": [
+    {
+      "id": "nozzle-stand",
+      "role": "pick",
+      "tcp": {
+        "position": [
+          0.512,
+          0,
+          0.15
+        ],
+        "quaternionXyzw": [
+          0,
+          0.7071067811865475,
+          0,
+          0.7071067811865475
+        ]
+      },
+      "approachM": 0.12,
+      "liftM": 0.15,
+      "toleranceM": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "supportId": "nozzle-stand",
+      "basis": "assumed"
+    },
+    {
+      "id": "handoff",
+      "role": "place",
+      "interfaceRef": {
+        "id": "coffee-bar-handoff-v1",
+        "digest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2"
+      },
+      "mount": {
+        "originM": [
+          0.35,
+          0.35,
+          0
+        ],
+        "yawRad": 1.5707963267948966,
+        "basis": "assumed"
+      },
+      "tcp": {
+        "position": [
+          0.015556349186000022,
+          -0.015556349186000015,
+          0.56984259075616
+        ],
+        "quaternionXyzw": [
+          0.27059805007303495,
+          0.6532814824379856,
+          -0.27059805007303495,
+          0.6532814824379856
+        ]
+      },
+      "approachM": 0.12,
+      "supportId": "tray",
+      "basis": "assumed"
+    }
+  ],
+  "via": [
+    {
+      "id": "high",
+      "tcp": {
+        "position": [
+          0.3799999999821528,
+          2.121944824365313e-16,
+          0.5698425906803221
+        ],
+        "quaternionXyzw": [
+          3.423466109232545e-16,
+          -0.7071067811761135,
+          9.279703554002064e-18,
+          -0.7071067811969814
+        ]
+      },
+      "basis": "assumed"
+    }
+  ],
+  "statics": [
+    {
+      "id": "nozzle-stand",
+      "min": [
+        0.44,
+        -0.05,
+        0
+      ],
+      "max": [
+        0.54,
+        0.05,
+        0.1
+      ],
+      "basis": "assumed"
+    },
+    {
+      "id": "tray",
+      "min": [
+        0.24999999999999997,
+        0.24999999999999997,
+        0.4978425907561599
+      ],
+      "max": [
+        0.44999999999999996,
+        0.44999999999999996,
+        0.5178425907561599
+      ],
+      "basis": "assumed"
+    },
+    {
+      "id": "upper-tray",
+      "min": [
+        0.11999999999999988,
+        0.08056691977242653,
+        0.7956851815123196
+      ],
+      "max": [
+        0.5800000000000001,
+        0.5140863378133242,
+        1.0936715995514024
+      ],
+      "basis": "assumed"
+    },
+    {
+      "id": "support-left",
+      "min": [
+        0.08499999999999996,
+        0.26328054608884033,
+        0.2082043168906662
+      ],
+      "max": [
+        0.11500000000000005,
+        0.4008057917244838,
+        1.1053234553778135
+      ],
+      "basis": "assumed"
+    },
+    {
+      "id": "support-right",
+      "min": [
+        0.585,
+        0.26328054608884033,
+        0.2082043168906662
+      ],
+      "max": [
+        0.615,
+        0.4008057917244837,
+        1.1053234553778135
+      ],
+      "basis": "assumed"
+    },
+    {
+      "id": "lower-body",
+      "min": [
+        0.07999999999999985,
+        0.18591366218667565,
+        -2.7755575615628914e-17
+      ],
+      "max": [
+        0.6200000000000001,
+        0.7859136621866758,
+        0.24999999999999997
+      ],
+      "basis": "assumed"
+    }
+  ],
+  "motion": {
+    "speedFraction": 0.5,
+    "maxAccelerationRadS2": [
+      6,
+      6,
+      6,
+      8,
+      8,
+      8
+    ],
+    "gripWaitTicks": 25,
+    "releaseWaitTicks": 25,
+    "basis": "assumed"
+  },
+  "sequence": [
+    "home",
+    "nozzle-stand",
+    "high",
+    "handoff",
+    "high",
+    "home"
+  ],
+  "derivedFrom": {
+    "fixture": {
+      "id": "arm-cell-v1",
+      "revision": 1,
+      "manifestSha256": "0749602607e9f9048623f218721c4ccb0c2d08438d4688f22f551e8a98cd67a8"
+    }
+  },
+  "digest": "e5ac529b8dda5d4c06998234fc0a022a915c8409c2e4e23683a9d419073f5d51"
+}

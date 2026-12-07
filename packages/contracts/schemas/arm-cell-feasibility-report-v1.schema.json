@@ -1,0 +1,164 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.arm-cell-feasibility-report.v1",
+  "title": "ArmCellFeasibilityReportV1",
+  "description": "The arm cell feasibility report (A1 spec §4.5): computed from a layout, a policy and the arm model, with no simulation. No field is typed by hand; it concludes nothing about human safety.",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "FeaId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "FeaTargetId": { "type": "string", "pattern": "^[0-9]{1,3}/[a-z][a-z0-9-]{0,31}(/(approach|lift|retreat))?$" },
+    "FeaCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$" },
+    "FeaPath": { "type": "string", "pattern": "^(/[A-Za-z0-9]{1,32}){1,4}$" },
+    "FeaPair": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}:[a-z][a-z0-9-]{0,31}$" },
+    "FeaJoint": { "type": "string", "pattern": "^J[1-6]$" },
+    "FeaDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "FeaBasis": { "enum": ["assumed", "nominal"] },
+    "FeaNumbers": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "type": "number" } },
+    "FeaReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/definitions/FeaCode" },
+        "targetId": { "$ref": "#/definitions/FeaTargetId" },
+        "segment": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/definitions/FeaTargetId" } },
+        "joint": { "$ref": "#/definitions/FeaJoint" },
+        "value": { "type": "number" },
+        "limit": { "type": "number" },
+        "pair": { "$ref": "#/definitions/FeaPair" },
+        "fraction": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["code"]
+    },
+    "FeaDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "path": { "$ref": "#/definitions/FeaPath" }, "basis": { "$ref": "#/definitions/FeaBasis" } },
+      "required": ["path", "basis"]
+    }
+  },
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "documentType": { "const": "arm-cell-feasibility-report" },
+    "accepted": { "const": false },
+    "calibration": { "const": "not_calibrated" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "layout": { "type": "object", "additionalProperties": false, "properties": { "id": { "$ref": "#/definitions/FeaId" }, "revision": { "type": "integer", "minimum": 1 }, "digest": { "$ref": "#/definitions/FeaDigest" } }, "required": ["id", "revision", "digest"] },
+        "policy": { "type": "object", "additionalProperties": false, "properties": { "id": { "$ref": "#/definitions/FeaId" }, "revision": { "type": "integer", "minimum": 1 }, "digest": { "$ref": "#/definitions/FeaDigest" } }, "required": ["id", "revision", "digest"] },
+        "armModel": { "type": "object", "additionalProperties": false, "properties": { "id": { "const": "xarm6-reference" }, "revision": { "$ref": "#/definitions/FeaDigest" }, "componentSha256": { "$ref": "#/definitions/FeaDigest" } }, "required": ["id", "revision", "componentSha256"] },
+        "handoffInterfaceDigest": { "oneOf": [{ "$ref": "#/definitions/FeaDigest" }, { "type": "null" }] }
+      },
+      "required": ["layout", "policy", "armModel", "handoffInterfaceDigest"]
+    },
+    "stations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stationId": { "$ref": "#/definitions/FeaId" },
+          "verdict": { "enum": ["reachable", "marginal", "unreachable", "collision", "needs_measurement"] },
+          "reasons": { "type": "array", "items": { "$ref": "#/definitions/FeaReason" } },
+          "corners": { "type": "object", "additionalProperties": false, "properties": { "tested": { "type": "integer", "minimum": 0 }, "reached": { "type": "integer", "minimum": 0 } }, "required": ["tested", "reached"] },
+          "minJointMarginRad": { "type": ["number", "null"] },
+          "maxCondition": { "type": ["number", "null"] },
+          "maxStaticLoadFraction": { "type": ["number", "null"] },
+          "dependsOn": { "type": "array", "items": { "$ref": "#/definitions/FeaDependency" } }
+        },
+        "required": ["stationId", "verdict", "reasons", "corners", "minJointMarginRad", "maxCondition", "maxStaticLoadFraction", "dependsOn"]
+      }
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "targetId": { "$ref": "#/definitions/FeaTargetId" },
+          "q": { "oneOf": [{ "$ref": "#/definitions/FeaNumbers" }, { "type": "null" }] },
+          "ikReason": { "oneOf": [{ "$ref": "#/definitions/FeaCode" }, { "type": "null" }] },
+          "residual": { "oneOf": [{ "type": "object", "additionalProperties": false, "properties": { "positionM": { "type": "number" }, "orientationRad": { "type": "number" } }, "required": ["positionM", "orientationRad"] }, { "type": "null" }] },
+          "condition": { "type": ["number", "null"] },
+          "maxJointDeltaRad": { "type": ["number", "null"] },
+          "jointMarginRad": { "oneOf": [{ "$ref": "#/definitions/FeaNumbers" }, { "type": "null" }] },
+          "staticLoadFraction": { "oneOf": [{ "$ref": "#/definitions/FeaNumbers" }, { "type": "null" }] }
+        },
+        "required": ["targetId", "q", "ikReason", "residual", "condition", "maxJointDeltaRad", "jointMarginRad", "staticLoadFraction"]
+      }
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": { "$ref": "#/definitions/FeaTargetId" },
+          "to": { "$ref": "#/definitions/FeaTargetId" },
+          "ticks": { "type": "integer", "minimum": 0 },
+          "seconds": { "type": "number", "minimum": 0 },
+          "held": { "type": "boolean" },
+          "sweep": { "enum": ["clear", "COLLISION", "SWEEP_UNCERTAIN", "not_run"] },
+          "pair": { "oneOf": [{ "$ref": "#/definitions/FeaPair" }, { "type": "null" }] },
+          "fraction": { "type": ["number", "null"] },
+          "minClearanceM": { "type": ["number", "null"] }
+        },
+        "required": ["from", "to", "ticks", "seconds", "held", "sweep", "pair", "fraction", "minClearanceM"]
+      }
+    },
+    "cycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ticks": { "type": "integer", "minimum": 0 },
+        "seconds": { "type": "number", "minimum": 0 },
+        "perHour": { "type": "number", "minimum": 0 },
+        "gripWaitTicks": { "type": "integer", "minimum": 0 },
+        "releaseWaitTicks": { "type": "integer", "minimum": 0 },
+        "complete": { "type": "boolean" }
+      },
+      "required": ["ticks", "seconds", "perHour", "gripWaitTicks", "releaseWaitTicks", "complete"]
+    },
+    "needsMeasurement": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "path": { "$ref": "#/definitions/FeaPath" }, "basis": { "$ref": "#/definitions/FeaBasis" }, "affects": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/FeaId" } } },
+        "required": ["path", "basis", "affects"]
+      }
+    },
+    "comparison": {
+      "description": "Predicted cycle against the mean measured cycle of an MJ-ARM-PP01 run. The threshold is a fraction of the simulated cycle, chosen after the first measurements (spec §4.5); null until chosen, and then `within` is null.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scenarioId": { "const": "MJ-ARM-PP01" },
+            "runId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+            "reportSha256": { "$ref": "#/definitions/FeaDigest", "description": "sha256 of the RFC 8785 canonical JSON of the run's arm task report: the same for the route and the CLI, whatever the file's formatting" },
+            "predictedCycleTicks": { "type": "integer", "minimum": 0 },
+            "simulatedCycleTicks": { "type": "number", "exclusiveMinimum": 0 },
+            "differenceTicks": { "type": "number" },
+            "differenceFraction": { "type": "number" },
+            "threshold": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "value": { "type": ["number", "null"] }, "chosenAfterData": { "const": true } },
+              "required": ["value", "chosenAfterData"]
+            },
+            "within": { "type": ["boolean", "null"] }
+          },
+          "required": ["scenarioId", "runId", "reportSha256", "predictedCycleTicks", "simulatedCycleTicks", "differenceTicks", "differenceFraction", "threshold", "within"]
+        },
+        { "type": "null" }
+      ]
+    },
+    "notes": { "type": "array", "items": { "enum": ["INERTIAL_TORQUE_NOT_COMPUTED", "NO_HUMAN_SAFETY_CONCLUSION", "STATIC_BOX_INFLATED", "CYCLE_INCOMPLETE"] } },
+    "digest": { "$ref": "#/definitions/FeaDigest" }
+  },
+  "required": ["schemaVersion", "documentType", "accepted", "calibration", "identity", "stations", "targets", "segments", "cycle", "needsMeasurement", "comparison", "notes", "digest"]
+}

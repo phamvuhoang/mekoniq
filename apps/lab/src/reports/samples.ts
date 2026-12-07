@@ -2,7 +2,7 @@
 // A0 WEB19: the arm task report of one MJ-ARM-PP01 run (source scripts/lab-armtask.mjs sample).
 import type {DeviceProfileV1,ElectricalBundleV1,ElectricalDesignV1,HardwareCandidateV1} from '../shared/engineering';
 import type {ArmTaskReportV1,StopReportV1} from '../shared/navigation2d';
-const KINDS={'hardware-candidate':'hardware_candidate','stop-report':'stop_report','arm-task':'arm_task'} as const;
+const KINDS={'hardware-candidate':'hardware_candidate','stop-report':'stop_report','arm-task':'arm_task','arm-cell-report':'arm_cell_report'} as const;
 export interface SampleEntry {id:keyof typeof KINDS;kind:(typeof KINDS)[keyof typeof KINDS];manifest:string;sha256:string;calibration:'not_calibrated';accepted:false}
 const hex=async(b:Uint8Array)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b as BufferSource))].map(x=>x.toString(16).padStart(2,'0')).join('');
 /** A catalog entry is usable only when it says it is not calibrated and not accepted. */

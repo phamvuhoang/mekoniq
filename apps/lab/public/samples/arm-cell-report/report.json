@@ -1,0 +1,602 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-cell-feasibility-report",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "identity": {
+    "layout": {
+      "id": "coffee-bar-cell-v1",
+      "revision": 1,
+      "digest": "e5ac529b8dda5d4c06998234fc0a022a915c8409c2e4e23683a9d419073f5d51"
+    },
+    "policy": {
+      "id": "coffee-bar-cell-policy",
+      "revision": 1,
+      "digest": "e74907214db3f356b9eba388971a1736e498744783c35090ab8fa5f5d2cae3fd"
+    },
+    "armModel": {
+      "id": "xarm6-reference",
+      "revision": "e60fd6ca4431e6b1a37282f7e88a79931b47a0cc3ac52c76e9cc8c219bac057c",
+      "componentSha256": "0e2f40ef5a4569ea3e76879ed078fffd55d514b42c25c60072ebd7d27af3445a"
+    },
+    "handoffInterfaceDigest": "40bdb40d24de1447b46f782bf2e273f845590096ef445bcf3b0d0c0cbc61efa2"
+  },
+  "stations": [
+    {
+      "stationId": "nozzle-stand",
+      "verdict": "reachable",
+      "reasons": [],
+      "corners": {
+        "tested": 8,
+        "reached": 8
+      },
+      "minJointMarginRad": 0.14320321195155336,
+      "maxCondition": 32.895895993010676,
+      "maxStaticLoadFraction": 0.17925311717965492,
+      "dependsOn": [
+        {
+          "path": "/arm",
+          "basis": "assumed"
+        },
+        {
+          "path": "/payload",
+          "basis": "assumed"
+        },
+        {
+          "path": "/stations/0",
+          "basis": "assumed"
+        }
+      ]
+    },
+    {
+      "stationId": "handoff",
+      "verdict": "needs_measurement",
+      "reasons": [
+        {
+          "code": "CLEARANCE_LOW",
+          "segment": [
+            "3/handoff/approach",
+            "3/handoff"
+          ],
+          "pair": "link-6:tray",
+          "value": 0.013702875906487742,
+          "limit": 0.02
+        }
+      ],
+      "corners": {
+        "tested": 8,
+        "reached": 8
+      },
+      "minJointMarginRad": 0.516440234973,
+      "maxCondition": 66.56833880210083,
+      "maxStaticLoadFraction": 0.18657014162371952,
+      "dependsOn": [
+        {
+          "path": "/arm",
+          "basis": "assumed"
+        },
+        {
+          "path": "/payload",
+          "basis": "assumed"
+        },
+        {
+          "path": "/statics/1",
+          "basis": "assumed"
+        },
+        {
+          "path": "/stations/1",
+          "basis": "assumed"
+        },
+        {
+          "path": "/stations/1/mount",
+          "basis": "assumed"
+        },
+        {
+          "path": "/via/0",
+          "basis": "assumed"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "targetId": "0/home",
+      "q": [
+        -4.93613604879e-10,
+        -1.14779631171,
+        -0.324460234973,
+        -3.14159266066,
+        0.098539780113,
+        7.05694566235e-9
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 0,
+        "orientationRad": 0
+      },
+      "condition": 32.895895993010676,
+      "maxJointDeltaRad": null,
+      "jointMarginRad": [
+        6.283185306685972,
+        0.9112036882900001,
+        0.516440234973,
+        3.141592646519586,
+        1.791509780113,
+        6.283185300122641
+      ],
+      "staticLoadFraction": [
+        0,
+        0.005782643008408159,
+        0.1732034965456803,
+        0.0020766665483472804,
+        0.05679795805169808,
+        0.0006901125543629908
+      ]
+    },
+    {
+      "targetId": "1/nozzle-stand/approach",
+      "q": [
+        -8.135829849153463e-16,
+        -0.17133863013390402,
+        0.048776788048446644,
+        -3.141592653589794,
+        1.4482344866981487,
+        -2.5825911200545565e-16
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 6.7235382714876985e-9,
+        "orientationRad": 1.9887091973203637e-9
+      },
+      "condition": 24.657555318314976,
+      "maxJointDeltaRad": 1.3496947065851488,
+      "jointMarginRad": [
+        6.283185307179585,
+        1.8876613698660962,
+        0.14320321195155336,
+        3.1415926535897922,
+        1.6933581668916444,
+        6.283185307179586
+      ],
+      "staticLoadFraction": [
+        0,
+        0.0425409837214022,
+        0.08067361154201971,
+        0.0002552681424471781,
+        0.05679795814760273,
+        0.0006901118076579159
+      ]
+    },
+    {
+      "targetId": "1/nozzle-stand",
+      "q": [
+        -3.138223862890283e-16,
+        0.13055079459683125,
+        -0.3585807308758805,
+        -3.1415926535897936,
+        1.342766389889434,
+        -3.6642534782039366e-16
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 2.1357876509588485e-9,
+        "orientationRad": 6.264131435785984e-10
+      },
+      "condition": 12.302987780191899,
+      "maxJointDeltaRad": 0.40735751892432714,
+      "jointMarginRad": [
+        6.283185307179586,
+        1.9638492054031687,
+        0.5505607308758805,
+        3.1415926535897927,
+        1.7988262637003591,
+        6.283185307179586
+      ],
+      "staticLoadFraction": [
+        0,
+        0.08427795754032981,
+        0.09551853487444599,
+        0.00047187239433920547,
+        0.05679795801649274,
+        0.0006901118230120826
+      ]
+    },
+    {
+      "targetId": "1/nozzle-stand/lift",
+      "q": [
+        -4.827248126894029e-16,
+        -0.4023303934326593,
+        -0.4284026274694322,
+        -3.141592653589793,
+        0.7400633055984296,
+        -8.38978965387692e-17
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 2.7295415826796475e-9,
+        "orientationRad": 2.9437585702488537e-10
+      },
+      "condition": 13.466193637204574,
+      "maxJointDeltaRad": 0.6027030842910044,
+      "jointMarginRad": [
+        6.283185307179585,
+        1.6566696065673407,
+        0.6203826274694322,
+        3.141592653589793,
+        2.4015293479913637,
+        6.283185307179586
+      ],
+      "staticLoadFraction": [
+        0,
+        0.06564453591586292,
+        0.17925311717965492,
+        0.0015409992932386843,
+        0.08439419332641047,
+        0.0006901120733688269
+      ]
+    },
+    {
+      "targetId": "2/high",
+      "q": [
+        -1.9623914791915283e-16,
+        -0.9376558721591777,
+        -0.9074495033466197,
+        -3.1415926535897913,
+        -0.2743090486518774,
+        -2.623450037856347e-15
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 7.790966004701559e-11,
+        "orientationRad": 2.951183741882368e-11
+      },
+      "condition": 66.24322030171027,
+      "maxJointDeltaRad": 1.014372354250307,
+      "jointMarginRad": [
+        6.283185307179586,
+        1.1213441278408225,
+        1.0994295033466197,
+        3.141592653589795,
+        1.4186609513481228,
+        6.283185307179584
+      ],
+      "staticLoadFraction": [
+        0,
+        0.005793274532081484,
+        0.17188147724373862,
+        0.002008774209639808,
+        0.08439419334911549,
+        0.0006901128627329437
+      ]
+    },
+    {
+      "targetId": "3/handoff/approach",
+      "q": [
+        0.7853981633951153,
+        -0.8840508790483614,
+        -0.9280145829500891,
+        -3.1415926535807808,
+        -0.2412691351886903,
+        -8.758260299415065e-12
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 4.299541245267646e-11,
+        "orientationRad": 1.486369668767711e-11
+      },
+      "condition": 66.56833880210083,
+      "maxJointDeltaRad": 0.7853981633951155,
+      "jointMarginRad": [
+        5.497787143784471,
+        1.1749491209516387,
+        1.119994582950089,
+        3.1415926535988055,
+        1.4517008648113099,
+        6.283185307170828
+      ],
+      "staticLoadFraction": [
+        0,
+        0.012051369649886099,
+        0.17472955680000712,
+        0.002026347222421116,
+        0.08439419334657376,
+        0.0006901128360543396
+      ]
+    },
+    {
+      "targetId": "3/handoff",
+      "q": [
+        0.7853981574160535,
+        -0.4938334275176966,
+        -1.152049848467759,
+        -3.1415925928309965,
+        -0.07508694919054629,
+        -6.066565659108367e-8
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 2.7385043174792434e-9,
+        "orientationRad": 1.4255729644131916e-9
+      },
+      "condition": 53.47685143638862,
+      "maxJointDeltaRad": 0.39021745153066484,
+      "jointMarginRad": [
+        5.497787149763533,
+        1.5651665724823036,
+        1.344029848467759,
+        3.1415927143485898,
+        1.6178830508094537,
+        6.28318524651393
+      ],
+      "staticLoadFraction": [
+        0,
+        0.05880391644251738,
+        0.18657014162371952,
+        0.002080895999015632,
+        0.08439419334574459,
+        0.0006901126991566936
+      ]
+    },
+    {
+      "targetId": "3/handoff/retreat",
+      "q": [
+        0.7853981633951153,
+        -0.8840508790483614,
+        -0.9280145829500891,
+        -3.1415926535807808,
+        -0.2412691351886903,
+        -8.758260299415065e-12
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 4.299541245267646e-11,
+        "orientationRad": 1.486369668767711e-11
+      },
+      "condition": 66.56833880210083,
+      "maxJointDeltaRad": 0.39021745153066484,
+      "jointMarginRad": [
+        5.497787143784471,
+        1.1749491209516387,
+        1.119994582950089,
+        3.1415926535988055,
+        1.4517008648113099,
+        6.283185307170828
+      ],
+      "staticLoadFraction": [
+        0,
+        0.005106698037332183,
+        0.15483446096991368,
+        0.0020263718334303823,
+        0.05679795805235452,
+        0.0006901128360543411
+      ]
+    },
+    {
+      "targetId": "4/high",
+      "q": [
+        1.298567593851287e-8,
+        -0.9376558719535731,
+        -0.9074495036919523,
+        -3.1415926990910403,
+        -0.2743090488211,
+        4.3835480075999623e-8
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 1.7097985569952917e-9,
+        "orientationRad": 6.6116093767952e-10
+      },
+      "condition": 66.24322034306557,
+      "maxJointDeltaRad": 0.7853981504094393,
+      "jointMarginRad": [
+        6.283185294193911,
+        1.121344128046427,
+        1.0994295036919524,
+        3.141592608088546,
+        1.4186609511789001,
+        6.283185263344106
+      ],
+      "staticLoadFraction": [
+        0,
+        0.0008544410334457347,
+        0.15216929849037839,
+        0.0020087972448092806,
+        0.056797958053070606,
+        0.0006901128627369687
+      ]
+    },
+    {
+      "targetId": "5/home",
+      "q": [
+        -4.93613604879e-10,
+        -1.14779631171,
+        -0.324460234973,
+        -3.14159266066,
+        0.098539780113,
+        7.05694566235e-9
+      ],
+      "ikReason": null,
+      "residual": {
+        "positionM": 0,
+        "orientationRad": 0
+      },
+      "condition": 32.895895993010676,
+      "maxJointDeltaRad": null,
+      "jointMarginRad": [
+        6.283185306685972,
+        0.9112036882900001,
+        0.516440234973,
+        3.141592646519586,
+        1.791509780113,
+        6.283185300122641
+      ],
+      "staticLoadFraction": [
+        0,
+        0.005782643008408159,
+        0.1732034965456803,
+        0.0020766665483472804,
+        0.05679795805169808,
+        0.0006901125543629908
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": "0/home",
+      "to": "1/nozzle-stand/approach",
+      "ticks": 81,
+      "seconds": 1.62,
+      "held": false,
+      "sweep": "clear",
+      "pair": "gripper:lower-body",
+      "fraction": null,
+      "minClearanceM": 0.12261081821388554
+    },
+    {
+      "from": "1/nozzle-stand/approach",
+      "to": "1/nozzle-stand",
+      "ticks": 45,
+      "seconds": 0.9,
+      "held": false,
+      "sweep": "clear",
+      "pair": "link-6:nozzle-stand",
+      "fraction": null,
+      "minClearanceM": 0.07280340055735413
+    },
+    {
+      "from": "1/nozzle-stand",
+      "to": "1/nozzle-stand/lift",
+      "ticks": 51,
+      "seconds": 1.02,
+      "held": true,
+      "sweep": "clear",
+      "pair": "link-6:nozzle-stand",
+      "fraction": null,
+      "minClearanceM": 0.07280340055735413
+    },
+    {
+      "from": "1/nozzle-stand/lift",
+      "to": "2/high",
+      "ticks": 61,
+      "seconds": 1.22,
+      "held": true,
+      "sweep": "clear",
+      "pair": "link-4:upper-tray",
+      "fraction": null,
+      "minClearanceM": 0.12536675326210517
+    },
+    {
+      "from": "2/high",
+      "to": "3/handoff/approach",
+      "ticks": 62,
+      "seconds": 1.24,
+      "held": true,
+      "sweep": "clear",
+      "pair": "gripper:support-left",
+      "fraction": null,
+      "minClearanceM": 0.04154733611909421
+    },
+    {
+      "from": "3/handoff/approach",
+      "to": "3/handoff",
+      "ticks": 44,
+      "seconds": 0.88,
+      "held": true,
+      "sweep": "clear",
+      "pair": "link-6:tray",
+      "fraction": null,
+      "minClearanceM": 0.013702875906487742
+    },
+    {
+      "from": "3/handoff",
+      "to": "3/handoff/retreat",
+      "ticks": 44,
+      "seconds": 0.88,
+      "held": false,
+      "sweep": "clear",
+      "pair": "link-6:tray",
+      "fraction": null,
+      "minClearanceM": 0.013702875906487742
+    },
+    {
+      "from": "3/handoff/retreat",
+      "to": "4/high",
+      "ticks": 62,
+      "seconds": 1.24,
+      "held": false,
+      "sweep": "clear",
+      "pair": "gripper:support-left",
+      "fraction": null,
+      "minClearanceM": 0.04154733611909421
+    },
+    {
+      "from": "4/high",
+      "to": "5/home",
+      "ticks": 53,
+      "seconds": 1.06,
+      "held": false,
+      "sweep": "clear",
+      "pair": "link-4:upper-tray",
+      "fraction": null,
+      "minClearanceM": 0.12536675250570778
+    }
+  ],
+  "cycle": {
+    "ticks": 553,
+    "seconds": 11.06,
+    "perHour": 325.497287522604,
+    "gripWaitTicks": 25,
+    "releaseWaitTicks": 25,
+    "complete": true
+  },
+  "needsMeasurement": [
+    {
+      "path": "/arm",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/payload",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/statics/1",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/stations/1",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/stations/1/mount",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    },
+    {
+      "path": "/via/0",
+      "basis": "assumed",
+      "affects": [
+        "handoff"
+      ]
+    }
+  ],
+  "comparison": null,
+  "notes": [
+    "INERTIAL_TORQUE_NOT_COMPUTED",
+    "NO_HUMAN_SAFETY_CONCLUSION"
+  ],
+  "digest": "22c21e74add4839079eea9e4236110341a6cefa4f6fd291bce8edd0a81d63478"
+}

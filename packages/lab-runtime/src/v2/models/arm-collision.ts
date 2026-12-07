@@ -52,7 +52,7 @@ function bodies(model:ArmModelSI,q:readonly number[],geometry:ArmGeometry,heldCu
  else if(heldCup)out.push({id:'held-cup',a:add(fk.tcp.position,qrotate(fk.tcp.quaternionXyzw,[0,0,geometry.gripperLengthM])),b:add(fk.tcp.position,qrotate(fk.tcp.quaternionXyzw,[0,0,geometry.gripperLengthM+geometry.cupHeightM])),radius:geometry.cupRadiusM,link,kind:'cup'});
  return out;
 }
-function clearance(capsules:Capsule[],world:readonly ArmObstacle[],allowed:readonly (readonly [string,string])[]=[],touched?:Set<number>){
+function clearance(capsules:Capsule[],world:readonly ArmObstacle[],allowed:readonly (readonly [string,string])[]=[],touched?:Set<number>,worldOnly=false){
  let clearanceM=Infinity,pair:[string,string]|undefined;
  // phase-scoped allowed contact (gripper/held cup only; the caller validates). A skipped pair still counts as touched when it is in contact.
  const allowedIndex=(a:string,b:string)=>allowed.findIndex(([x,y])=>x===a&&y===b||x===b&&y===a);
@@ -61,7 +61,7 @@ function clearance(capsules:Capsule[],world:readonly ArmObstacle[],allowed:reado
  for(let i=0;i<capsules.length;i++){
   const c=capsules[i]!;
   for(const o of world){const d=()=>(o.kind==='sphere'?segmentDistance(c.a,c.b,o.center,o.center)-o.radiusM:boxDistance(c.a,c.b,o.min,o.max))-c.radius;if(!skip(c.id,o.id,d))keep(d(),c.id,o.id);}
-  for(let j=i+1;j<capsules.length;j++){
+  if(!worldOnly)for(let j=i+1;j<capsules.length;j++){
    const b=capsules[j]!;
    // Adjacent bodies meet intentionally at a joint; gripper/cup attach to the last link.
    if(Math.abs(c.link-b.link)<=1||skip(c.id,b.id,()=>segmentDistance(c.a,c.b,b.a,b.b)-c.radius-b.radius))continue;
@@ -97,4 +97,9 @@ export function checkArmSweep(model:ArmModelSI,from:readonly number[],to:readonl
   visit(lo,mid,depth+1);visit(mid,hi,depth+1);
  };
  visit(0,1,0);return done();
+}
+/** The clearance (m) of one configuration to the world, allowed pairs skipped (the arm's own bodies are not compared: that is checkArmSweep's job). `pair` names the nearest. */
+export function armClearance(model:ArmModelSI,q:readonly number[],options:{world:readonly ArmObstacle[];heldCup?:boolean;geometry?:ArmGeometry;allowedPairs?:readonly (readonly [string,string])[]}):{clearanceM:number;pair:[string,string]|null}{
+ const c=clearance(bodies(model,q,options.geometry??DEFAULT_ARM_GEOMETRY,options.heldCup??false),options.world,options.allowedPairs??[],undefined,true);
+ return {clearanceM:c.clearanceM,pair:c.pair??null};
 }

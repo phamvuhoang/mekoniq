@@ -9,8 +9,8 @@ const bytes=async(p:string)=>new Uint8Array(await readFile(join(root,p)));
 const catalog=async()=>JSON.parse(await readFile(join(root,'samples/catalog.json'),'utf8')) as SampleEntry[];
 
 describe('shipped samples',()=>{
- test('the catalog has the three samples, each not calibrated and not accepted',async()=>{
-  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task']]);expect(c.every(validEntry)).toBe(true);
+ test('the catalog has the four samples, each not calibrated and not accepted',async()=>{
+  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task'],['arm-cell-report','arm_cell_report']]);expect(c.every(validEntry)).toBe(true);
  });
  test('all read back byte for byte',async()=>{for(const e of await catalog())expect(await verifySample(e,bytes)).toEqual({ok:true,mismatched:[]});});
  test('one changed byte names its file; a changed manifest is the manifest',async()=>{
@@ -52,6 +52,13 @@ describe('shipped samples',()=>{
   const resealed=async()=>{const {createHash}=await import('node:crypto');return {...arm,sha256:createHash('sha256').update(await unlisted(arm.manifest)).digest('hex')};};
   await expect(loadArmTaskSample(await resealed(),unlisted)).rejects.toThrow('SAMPLE_HASH_MISMATCH: arm-task-report.json');
   expect(validEntry({...arm,kind:'stop_report'})).toBe(false);
+ });
+ test('A1 WEB22: the arm cell sample is what the product builds, and says what it is',async()=>{
+  const {spawnSync}=await import('node:child_process');const r=spawnSync('pnpm',['exec','tsx','scripts/build-arm-cell-sample.mts','--check'],{cwd:join(__dirname,'../..'),encoding:'utf8',timeout:120000});expect(r.status,r.stdout+r.stderr).toBe(0);
+  const m=JSON.parse(await readFile(join(root,'samples/arm-cell-report/manifest.json'),'utf8'));
+  expect(m).toMatchObject({documentType:'arm-cell-report-sample',accepted:false,calibration:'not_calibrated',provenance:'assumed'});expect(m.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
+  expect(m.files.map((f:{path:string})=>f.path)).toEqual(['layout.json','report.json']);
+  const report=JSON.parse(await readFile(join(root,'samples/arm-cell-report/report.json'),'utf8'));expect(report.stations.map((s:{verdict:string})=>s.verdict)).toEqual(['reachable','needs_measurement']); // the handoff under the plan policyexpect(report.accepted).toBe(false);
  });
 });
 

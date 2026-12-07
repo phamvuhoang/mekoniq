@@ -1,0 +1,154 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.arm-cell-layout.v1",
+  "title": "ArmCellLayoutV1",
+  "description": "An arm cell for analysis (A1 spec §4.2, plan P8/P9): the arm base in the map frame, the stations, via points, static boxes, motion limits and the sequence. Not a scene a worker runs.",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "ArmCellId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+    "ArmCellBasis": { "enum": ["measured", "derived", "nominal", "assumed"] },
+    "ArmCellVec3": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+    "ArmCellTcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "position": { "$ref": "#/definitions/ArmCellVec3" },
+        "quaternionXyzw": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }
+      },
+      "required": ["position", "quaternionXyzw"]
+    },
+    "ArmCellStation": {
+      "description": "A pick or place station, its TCP in the map frame. Approach and retreat back off along the tool z by approachM; a pick then lifts straight up by liftM.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/definitions/ArmCellId" },
+        "role": { "enum": ["pick", "place"] },
+        "tcp": { "$ref": "#/definitions/ArmCellTcp" },
+        "approachM": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "liftM": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "toleranceM": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 0.1 } },
+        "supportId": { "$ref": "#/definitions/ArmCellId" },
+        "basis": { "$ref": "#/definitions/ArmCellBasis" }
+      },
+      "required": ["id", "role", "tcp", "approachM", "toleranceM", "supportId", "basis"],
+      "if": { "properties": { "role": { "const": "pick" } } },
+      "then": { "properties": { "liftM": { "type": "number" } }, "required": ["liftM"] }
+    },
+    "ArmCellHandoffStation": {
+      "description": "A place station on a handoff interface: the station frame (mount) in the map frame, the nominal TCP in the station frame; the tolerance is the interface's envelope.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/definitions/ArmCellId" },
+        "role": { "const": "place" },
+        "interfaceRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 64 }, "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+          "required": ["id", "digest"]
+        },
+        "mount": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "originM": { "$ref": "#/definitions/ArmCellVec3" }, "yawRad": { "type": "number" }, "basis": { "$ref": "#/definitions/ArmCellBasis" } },
+          "required": ["originM", "yawRad", "basis"]
+        },
+        "tcp": { "$ref": "#/definitions/ArmCellTcp" },
+        "approachM": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "supportId": { "$ref": "#/definitions/ArmCellId" },
+        "basis": { "$ref": "#/definitions/ArmCellBasis" }
+      },
+      "required": ["id", "role", "interfaceRef", "mount", "tcp", "approachM", "supportId", "basis"]
+    }
+  },
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "documentType": { "const": "arm-cell-layout" },
+    "id": { "$ref": "#/definitions/ArmCellId" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "accepted": { "const": false },
+    "calibration": { "const": "not_calibrated" },
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelRevision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "baseInMap": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "positionM": { "$ref": "#/definitions/ArmCellVec3" }, "yawRad": { "type": "number" } },
+          "required": ["positionM", "yawRad"]
+        },
+        "homeJointsRad": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "type": "number" } },
+        "basis": { "$ref": "#/definitions/ArmCellBasis" }
+      },
+      "required": ["modelId", "modelRevision", "baseInMap", "homeJointsRad", "basis"]
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "massKg": { "type": "number", "minimum": 0, "maximum": 10 },
+        "comInToolM": { "$ref": "#/definitions/ArmCellVec3" },
+        "heldCup": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "radiusM": { "type": "number", "exclusiveMinimum": 0 }, "heightM": { "type": "number", "exclusiveMinimum": 0 } },
+          "required": ["radiusM", "heightM"]
+        },
+        "basis": { "$ref": "#/definitions/ArmCellBasis" }
+      },
+      "required": ["massKg", "comInToolM", "heldCup", "basis"]
+    },
+    "stations": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/definitions/ArmCellStation" }, { "$ref": "#/definitions/ArmCellHandoffStation" }] } },
+    "via": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "id": { "$ref": "#/definitions/ArmCellId" }, "tcp": { "$ref": "#/definitions/ArmCellTcp" }, "basis": { "$ref": "#/definitions/ArmCellBasis" } },
+        "required": ["id", "tcp", "basis"]
+      }
+    },
+    "statics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "id": { "$ref": "#/definitions/ArmCellId" }, "min": { "$ref": "#/definitions/ArmCellVec3" }, "max": { "$ref": "#/definitions/ArmCellVec3" }, "basis": { "$ref": "#/definitions/ArmCellBasis" } },
+        "required": ["id", "min", "max", "basis"]
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "speedFraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "maxAccelerationRadS2": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "gripWaitTicks": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "releaseWaitTicks": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "basis": { "$ref": "#/definitions/ArmCellBasis" }
+      },
+      "required": ["speedFraction", "maxAccelerationRadS2", "gripWaitTicks", "releaseWaitTicks", "basis"]
+    },
+    "sequence": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" } },
+    "derivedFrom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fixture": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 64 }, "revision": { "type": "integer", "minimum": 1 }, "manifestSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+          "required": ["id", "revision", "manifestSha256"]
+        }
+      },
+      "required": ["fixture"]
+    },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  },
+  "required": ["schemaVersion", "documentType", "id", "revision", "accepted", "calibration", "arm", "payload", "stations", "via", "statics", "motion", "sequence", "digest"]
+}
