@@ -60,6 +60,14 @@ describe('identity cases on the simulated slave, read-only',()=>{
   expect(closuresFor([{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/amr-1/wheel-left',detail:'x'}],new Map([['KID02',r.KID02!.verdict]]),ctx.kit))
    .toEqual([{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/amr-1/wheel-left',result:'not_measured',caseId:'KID02',observed:null}]);
  },30_000);
+ it('retains the initial statusword and error code on every drive during read-only identification',async()=>{
+  const {ctx,w}=await identify(k=>{k.simSlave!.initialErrorCode=0x7500;});
+  for(const slave of ctx.scan!.slaves){
+   expect(slave.objects['603F:00']).toBe(0x7500);
+   expect(slave.objects['6041:00']! & 0x4f).toBe(0x08);
+  }
+  expect(w.tick).toBe(0);
+ });
  it('reads the configured drive watchdog as raw identity evidence and retains a failed read',async()=>{
   const {ctx,kit}=await identify(k=>{
    k.axes[0]!.watchdogRead={object:'2fff:01',source:k.axes[0]!.units.positionCountsPerRev.source};
@@ -107,7 +115,7 @@ describe('identity cases on the simulated slave, read-only',()=>{
   // a kit SDO write needs a writable object
   const sdo=reseal(k=>{k.axes[0]!.sdoWrites=[{object:'605A:00',value:2,bytes:2,why:'t',source:k.limits.source}];});
   expect(again('KID03',r.trace,sdo,t=>{t.descriptions!['amr-1/wheel-left']=edit('605A',{access:'ro'});})).toMatchObject({status:'failed',reason:'SDO_NOT_WRITABLE amr-1/wheel-left 605A:00'});
-  expect(identityScan(sdo).objects).toEqual(['6040:00','6041:00','605A:00','6064:00','606C:00','60FF:00','6502:00']);
+  expect(identityScan(sdo).objects).toEqual(['603F:00','6040:00','6041:00','605A:00','6064:00','606C:00','60FF:00','6502:00']);
  },30_000);
  it('simDescriptions reads the summary beside the kit, for every axis, and refuses a path that leaves the kit directory',()=>{
   const d=join(dir,'desc');mkdirSync(d);copyFileSync(new URL('sim-esi.summary.json',FIX),join(d,'sim-esi.summary.json'));

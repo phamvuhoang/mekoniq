@@ -98,7 +98,13 @@ class SimBus:
 
     def sdo_read(self, position, obj, size):
         self._abort(position, obj)
-        v = self.slaves[position - 1].od.get(obj, 0)
+        slave = self.slaves[position - 1]
+        if obj == "603F:00":
+            v = slave.error
+        elif obj == "6041:00":
+            v = (SW[slave.state] | REMOTE) if self.logic else 0
+        else:
+            v = slave.od.get(obj, 0)
         return v + 0x100 if obj == self.corrupt_readback else v
 
     def sdo_read_string(self, position, obj):

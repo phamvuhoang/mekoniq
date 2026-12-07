@@ -15,7 +15,7 @@ const ALWAYS=['6502:00','605A:00','6041:00','6064:00'];
 const up=(o:string)=>o.toUpperCase();
 export const reliedObjects=(a:Axis)=>[...new Set([...a.pdo.rx,...a.pdo.tx,...a.sdoWrites.map(w=>w.object),...(a.watchdogRead?[a.watchdogRead.object]:[]),...ALWAYS].map(up))];
 /** What `scan` must read for the identity cases on this kit (startBenchSession(w, objects, {strings, scanOnly: true})). */
-export const identityScan=(kit:BenchKitV1)=>({objects:[...new Set(kit.axes.flatMap(reliedObjects))].sort(),strings:IDENTITY_STRINGS});
+export const identityScan=(kit:BenchKitV1)=>({objects:[...new Set(['603F:00',...kit.axes.flatMap(reliedObjects)])].sort(),strings:IDENTITY_STRINGS});
 /** 6502h bits, the table of scripts/describe-device.py. */
 const MODE_BIT:Record<string,number>={pp:0,pv:2,pt:3,hm:5,csp:7,csv:8,cst:9};
 const num=(x:string|number)=>typeof x==='number'?x:x.trim()?Number(x):NaN;   // '0x53494D00', '1' or 1; anything else is NaN and never equal
