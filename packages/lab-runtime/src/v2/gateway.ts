@@ -16,6 +16,7 @@ import {classifyField,validateProjectV2,validateRunRequestV2,validateActionV2,ty
 import {collectReadiness,type ReadinessProbe,type NativeReadinessChecks} from './readiness';
 import {offeredScenarios,requirementsByBackendSet,resolveBackends,scenarioGroups,scenarioOffered} from './scenario-matrix';
 import {createArmTaskRun} from './armtask/runner';
+import {sealProgramDraft} from './armtask/taught';
 import {readArmCellFixture} from './armtask/fixture';
 import {admitArmTaskProject} from './armtask/admission';
 import type {ArmTaskReportV1} from './armtask/report';
@@ -95,6 +96,11 @@ export function createV2Gateway(deps:V2Deps){
  const armTask={fixtureReasons:armCell?[]:['ARM_CELL_FIXTURE_UNAVAILABLE'],admit:(project:unknown)=>{try{admitArmTaskProject(project,armCell!);return [];}catch(e){return [leadingCode(e)];}}};
  // A1: read once; a root that does not read leaves the capability off and the route answers 501
  const armCellContext=(()=>{if(!deps.armCell)return null;try{return readArmCellContext(deps.armCell.workerRoot);}catch{return null;}})();
+ const armTeachAvailable=offeredScenarios(catalog).some(([,scenario])=>scenario.armTask?.teach&&Object.entries(catalog.sets).some(([setId,set])=>{
+  if(set.mode==='hardware'||(set.mode==='mock'?!armCell:!deps.simulationFactory))return false;
+  const match=resolveBackends(scenario,set.mode,setId,catalog);
+  return match.ok&&match.required.every(id=>enabled.has(id))&&admitBackend(set.mode,match.required,catalog,set.access).ok;
+ }));
  const sessions=new Map<string,{publicId:string;csrf:string;expiresAt:number}>();
  // Runs are owned by the v2 pairing session that created them; another session sees 404, exactly as for an unknown id.
  const replayReads=new Set<{abort:AbortController;response:ServerResponse;done:Promise<void>}>();let replayReadBytes=0;
@@ -165,7 +171,7 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    ...deps.modelMaturity?{modelMaturity:structuredClone(deps.modelMaturity),...deps.calibrationConfigDigests?{calibrationConfigDigests:{...deps.calibrationConfigDigests}}:{}}:{},
    ...deps.driveFaultContext?{faultCatalog:Object.entries(DRIVE_FAULTS).filter(([,f])=>!f.campaignOnly).map(([id,f])=>({id,layer:f.layer,target:f.target,appliedBy:f.appliedBy,params:structuredClone(f.params)}))}:{},
    // a capability is advertised only when the server can execute it now: irsim_navigation_v1 needs the live portable provider and engineering bundles
-   capabilities:[...deps.worldExperiments?['web_replay_package_v1','sim3d_world_experiments_v1','sim3d_belief_grasp_v1']:[],...deps.engineering?[ENGINEERING_CAPABILITY,VENUE_CAPABILITY]:[],...deps.engineering?.electrical?[ELECTRICAL_CAPABILITY]:[],...deps.engineering&&enabled.has('irsim_2d')&&catalog.backends.some(b=>b.id==='irsim_2d'&&b.installed&&b.reachable)?['irsim_navigation_v1']:[],...deps.engineering&&enabled.has('webots_3d')&&catalog.backends.some(b=>b.id==='webots_3d'&&b.installed&&b.reachable)?['sim3d_navigation_v1']:[],
+   capabilities:[...armTeachAvailable?['arm_teach_v1']:[],...deps.worldExperiments?['web_replay_package_v1','sim3d_world_experiments_v1','sim3d_belief_grasp_v1']:[],...deps.engineering?[ENGINEERING_CAPABILITY,VENUE_CAPABILITY]:[],...deps.engineering?.electrical?[ELECTRICAL_CAPABILITY]:[],...deps.engineering&&enabled.has('irsim_2d')&&catalog.backends.some(b=>b.id==='irsim_2d'&&b.installed&&b.reachable)?['irsim_navigation_v1']:[],...deps.engineering&&enabled.has('webots_3d')&&catalog.backends.some(b=>b.id==='webots_3d'&&b.installed&&b.reachable)?['sim3d_navigation_v1']:[],
     // the arm plant needs no engineering bundle: its scene is built from the run's project
     ...enabled.has('webots_arm')&&catalog.backends.some(b=>b.id==='webots_arm'&&b.installed&&b.reachable)?['sim3d_arm_v1']:[],
     ...deps.engineering&&enabled.has('mujoco_3d')&&catalog.backends.some(b=>b.id==='mujoco_3d'&&b.installed&&b.reachable)?['sim3d_mujoco_mobile_v1','sim3d_payload_experiments_v1']:[],
@@ -218,6 +224,14 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    }
    try{return send(response,200,{layout:admitted.layout,report:buildFeasibilityReport({layout:admitted.layout,...armCellContext,...simulated?{simulated}:{}})});}
    catch(e){const code=leadingCode(e);if(code==='SIMULATED_RUN_MISMATCH')return deny(response,409,code,[code]);throw e;}
+  }
+  if(sub==='/arm-cell/seal-program-set'){
+   if(method!=='POST')return deny(response,405,'METHOD_NOT_ALLOWED',[]);
+   if(!csrfValid())return deny(response,403,'CSRF_INVALID',[]);
+   if(!armTeachAvailable)return deny(response,400,'ARM_TEACH_CAPABILITY_REQUIRED',['ARM_TEACH_CAPABILITY_REQUIRED']);
+   const sealed=sealProgramDraft(await deps.readBody(request,64*1024));
+   if(!sealed)return deny(response,400,'INVALID_SEAL_REQUEST',[]);
+   return send(response,200,sealed);
   }
   // R6: venue admission (pure: issues and the projected world) and the readiness report of a compiled venue bundle, with the fleet comparison of two (or four) runs this session may read
   const venueRoute=/^\/venue\/(admit|report)$/.exec(sub);

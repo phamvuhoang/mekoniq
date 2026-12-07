@@ -8,8 +8,16 @@ import {checkArmSweep} from '../models/arm-collision';
 import type {JogContext} from './teach';
 export type {ArmProgramSetV1};
 const valid=new Ajv().compile<ArmProgramSetV1>(programSchema);
+const validDraft=new Ajv().compile<Omit<ArmProgramSetV1,'digest'>>({
+ ...programSchema,required:programSchema.required.filter(key=>key!=='digest'),
+});
 export const RESERVED_WAYPOINTS=['home','lift','constructor','prototype'];
 export const sealProgramSet=(doc:Omit<ArmProgramSetV1,'digest'>):ArmProgramSetV1=>({...structuredClone(doc),digest:hashJson(doc)});
+export function sealProgramDraft(draft:Record<string,unknown>):ArmProgramSetV1|null{
+ if(Object.hasOwn(draft,'digest')||!validDraft(draft))return null;
+ const sealed=sealProgramSet(draft);
+ return Buffer.byteLength(JSON.stringify(sealed))<=64*1024?sealed:null;
+}
 export function toArmProgramSet(doc:ArmProgramSetV1,base:ArmProgramSet):ArmProgramSet{
  if(base.motion.profile!=='quintic-sync-v1')throw Error('TAUGHT_PROGRAM_INVALID');
  const points=Object.fromEntries(Object.entries(doc.waypoints).map(([k,w])=>[k,[...w.q]]));
