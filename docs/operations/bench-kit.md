@@ -17,7 +17,7 @@ Công cụ là `scripts/bench.mjs` (bench agent) và `scripts/record-bench.mjs` 
 
 ## 3. Chuẩn bị máy (làm ở buổi phần cứng đầu tiên, chưa làm)
 
-Máy bàn thử: Ubuntu 24.04, checkout đúng commit của nhánh. Các bước dưới đây **chưa chạy và chưa kiểm**; lock `robotics/bench/requirements.lock` (P7, 2026-12-07) sinh từ `robotics/bench/requirements.in` (`pysoem==1.1.14`, `pyserial==3.5`) bằng `uv pip compile requirements.in --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes -o requirements.lock`; phân giải giống hệt cho x86_64 và aarch64 Linux và aarch64 macOS; mới cài và import thử trên macOS arm64 / Python 3.12.12, **chưa cài trên Ubuntu 24.04**. Worker báo SHA-256 của file này (`lockDigest`) ở cả hai vai trò; CLI so với file và từ chối `BENCH_LOCK_CHANGED`.
+Máy bàn thử dùng Ubuntu 24.04 và checkout đúng commit dự kiến chạy. Lock `robotics/bench/requirements.lock` ghim pysoem 1.1.14 và pyserial 3.5 bằng hash. Ngày 07/12/2026, lệnh cài với `--require-hashes --no-deps` và phép import cả hai module đã đạt trong container Ubuntu 24.04 x86-64 với Python 3.12. Lock cũng đã được cài trên macOS arm64 với Python 3.12.12. Việc cấp quyền, kiểm NIC, cổng nối tiếp và chạy `doctor` bên dưới cần thực hiện trên PC tại bàn. Cả hai worker báo SHA-256 của lock. CLI trả `BENCH_LOCK_CHANGED` nếu giá trị khác file đã chọn.
 
 - [ ] `python3.12 -m venv --copies .venv-bench && .venv-bench/bin/pip install --require-hashes --no-deps -r robotics/bench/requirements.lock`
 - [ ] `sudo setcap cap_net_raw,cap_net_admin,cap_sys_nice+ep "$(readlink -f .venv-bench/bin/python3)"` (quyền trên bản python của venv, không trên python hệ thống)
