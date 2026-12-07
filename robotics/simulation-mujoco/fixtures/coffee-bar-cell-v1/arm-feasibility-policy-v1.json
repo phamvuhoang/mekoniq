@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-feasibility-policy",
+  "id": "coffee-bar-cell-policy",
+  "revision": 1,
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "ik": {
+    "positionM": {
+      "value": 0.001,
+      "basis": "assumed",
+      "reason": "The IK position threshold the xarm6-g2-v1 fixture was generated with."
+    },
+    "angleRad": {
+      "value": 0.0087266463,
+      "basis": "assumed",
+      "reason": "The IK orientation threshold the xarm6-g2-v1 fixture was generated with."
+    },
+    "maxCondition": {
+      "value": 1000,
+      "basis": "assumed",
+      "reason": "The condition number above which solvePose refuses (MAX_CONDITION)."
+    },
+    "maxBranchJumpRad": {
+      "value": 1,
+      "basis": "assumed",
+      "reason": "Plan 02 proposal: along a straight move at a station (approach, station, lift, retreat) no joint steps more than 1 rad between neighbouring IK solutions; a larger step is a change of IK branch. Joint moves between targets are not judged by it."
+    }
+  },
+  "marginal": {
+    "jointMarginRad": {
+      "value": 0.0873,
+      "basis": "assumed",
+      "reason": "5 degrees: below it a base mounting error of a few millimetres can push a joint onto its limit."
+    },
+    "condition": {
+      "value": 100,
+      "basis": "assumed",
+      "reason": "One decade below the refusal ceiling of 1000."
+    },
+    "clearanceM": {
+      "value": 0.02,
+      "basis": "assumed",
+      "reason": "The radius of the default gripper capsule (plan 02 proposal)."
+    },
+    "staticLoadFraction": {
+      "value": 0.5,
+      "basis": "assumed",
+      "reason": "Half of the torque limit, leaving the other half for the inertial torque the report does not compute."
+    }
+  },
+  "comparison": {
+    "scenarioId": "MJ-ARM-PP01",
+    "chosenAfterData": true,
+    "cycleFraction": {
+      "value": 0.15,
+      "basis": "derived",
+      "reason": "Five MJ-ARM-PP01 seed-7 runs measured 645 ticks each against 553 predicted (-14.26 %, grip and release settling the prediction counts as 25/25 ticks). Fixed by the user after seeing the data."
+    }
+  },
+  "digest": "e74907214db3f356b9eba388971a1736e498744783c35090ab8fa5f5d2cae3fd"
+}

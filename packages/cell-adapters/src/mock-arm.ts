@@ -40,7 +40,7 @@ export interface FailedGripContext {tick:number;propId:string;declaredSupportId:
  * `slipFromM` the cup's position in the TCP frame (m) on the first tick, at or after the take, the held cup's position was seen, `elapsed` ticks since the release command, `receiver` the receiver the release started for. */
 export interface ArmGripState {phase:'closing'|'rejecting'|'opening';ticks:number;lost:number;liftFromM:number|null;maxSlipM:number|null;openingM:number|null;slipFromM:number[]|null;elapsed:number;receiver?:{robotId:string;slot:number}}
 /** Refuses a program set the machine cannot run (ARM_PROGRAM_INVALID: what), before any state is touched. The joint-limit check applies to every set: PUMA_PROGRAMS lies inside the limits of every model the tests use. */
-function validatePrograms(set:ArmProgramSet,model:ArmModelSI){
+export function validatePrograms(set:ArmProgramSet,model:ArmModelSI){
  const bad=(what:string)=>{throw new Error(`ARM_PROGRAM_INVALID: ${what}`);},pos=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>0,tick=(v:unknown)=>Number.isInteger(v)&&(v as number)>=1,n=model.links.length;
  for(const [name,q] of Object.entries(set.waypoints??{})){
   if(!Array.isArray(q)||q.length!==n||!q.every(Number.isFinite))bad(`waypoint ${name} needs ${n} finite values`);
@@ -74,7 +74,7 @@ export interface ArmTrackingState {gen:number[];settled:number;followCount:numbe
  /** One sample per tick of a running program. Contact mode also records the gripper opening it commanded that tick (m). */trace:{tick:number;actualRad:number[];commandedRad:number[];gripperCommandM?:number}[];
  /** Contact plants only (written by their ports): the cups of the cell at the ticks of `trace`, in the map frame. */props?:ArmPropSample[]}
 export interface ArmPropSample {tick:number;props:{propId:string;positionM:[number,number,number];quaternionXyzw:[number,number,number,number];restingOn:string|null;held:boolean}[]}
-export interface ArmStopState {latched:boolean;reconcileRequired:boolean;reason:string;/** Set only by halt(reason, detail): what the plant's caller knows beyond the code (e.g. the message of an unexpected error). */detail?:string;events:{tick:number;stage:'requested'|'acknowledged'|'observed'|'reset';reason:string;provenance:'modelled'}[]}
+export interface ArmStopState {latched:boolean;reconcileRequired:boolean;reason:string;/** Set only by halt(reason, detail): what the plant's caller knows beyond the code (e.g. the message of an unexpected error). */detail?:string;events:{tick:number;stage:'requested'|'acknowledged'|'observed'|'reset'|'reconciled';reason:string;provenance:'modelled'}[]}
 export const ARM_COLLISION_TRACE_LIMIT=4096;
 const TRACKED_REST_RAD=2e-4;
 export interface ArmCollisionInterval {firstTick:number;lastTick:number;fromQ:number[];toQ:number[];heldCupId:string|null;worldRevision:string;sceneRevision:string|null;result:SweepResult}
@@ -82,7 +82,9 @@ export interface ArmCollisionEvidence {intervals:ArmCollisionInterval[];worlds:R
  /** A collision latches the arm, so this is the immutable triggering failure even if later scene snapshots change. */
  firstFailure?:{tick:number;fromQ:number[];toQ:number[];heldCupId:string|null;worldRevision:string;world:ArmObstacle[];scene:ArmSceneSnapshot|null;result:SweepResult}}
 interface Program {commandId:string;payloadHash:string;controlEpoch:number;program:string;index:number;state:'running'|'completed'|'failed'|'unknown';waiting:number;evidence:TransferEvidence;accepted:CellAcceptance}
+export type JogRefusal='ARM_STOP_LATCHED'|'ARM_RECONCILE_REQUIRED'|'ARM_BUSY'|'ARM_JOG_TARGET_INVALID';
 export interface ArmPlantState {
+ jog?:{goal:number[];speedFraction:number};
  /** Source shared-world derived caches only; full observations remain in the durable world stream. */historyRetention?:{mode:'world_durable_v1';limit:16;droppedTraceSamples:number;droppedPropsSamples:number;droppedDebugSamples:number};
  deviceId:string;q:number[];gripper:'open'|'closed';holding:string|null;bootId:string;seq:number;tick:number;programs:Program[];modifiers:ArmFault[];
  trace:{tick:number;q:number[];tcp:[number,number,number]}[];limitsOk:boolean;commandedQ?:number[];stop?:ArmStopState;tracking?:ArmTrackingState;
@@ -110,13 +112,41 @@ export class MockArmPlant {
  tcp(q:readonly number[]){const p=forwardKinematics(this.model,q).tcp.position;return [p[0],p[1],p[2]] as [number,number,number];}
  /** A point of the arm base frame in the TCP frame of the current joints (slip is measured there: a cup that turns with the TCP has not slipped). */
  private inTcp(at:readonly number[]){const t=forwardKinematics(this.model,this.state.q).tcp;return [...qrotate(qconj(t.quaternionXyzw),[at[0]!-t.position[0]!,at[1]!-t.position[1]!,at[2]!-t.position[2]!])];}
+ private manualRefusal():JogRefusal|null{
+  if(this.state.stop?.latched)return 'ARM_STOP_LATCHED';
+  if(this.state.stop?.reconcileRequired)return 'ARM_RECONCILE_REQUIRED';
+  if(this.state.jog||this.state.programs.some(p=>p.state==='running'))return 'ARM_BUSY';
+  return null;
+ }
+ jogTo(q:readonly number[],speedFraction:number):JogRefusal|null{
+  const blocked=this.manualRefusal();if(blocked)return blocked;
+  if(this.programs.motion.profile!=='quintic-sync-v1'||q.length!==this.model.links.length||!q.every(Number.isFinite)||!Number.isFinite(speedFraction)||speedFraction<=0||speedFraction>1)return 'ARM_JOG_TARGET_INVALID';
+  this.state.jog={goal:[...q],speedFraction};delete this.state.segment;return null;
+ }
+ loadPrograms(programs:ArmProgramSet){
+  const blocked=this.manualRefusal();if(blocked)throw Error(blocked);
+  if(this.state.programs.some(p=>p.state==='unknown'))throw Error('ARM_RECONCILE_REQUIRED');
+  if(programs.modelId!==this.model.id)throw Error('ARM_PROGRAM_MODEL_MISMATCH');
+  validatePrograms(programs,this.model);this.programs=programs;delete this.state.segment;
+ }
+ jogActive(){return this.state.jog!==undefined;}
+ setGripperCommand(openingM:number):JogRefusal|null{
+  const blocked=this.manualRefusal();if(blocked)return blocked;
+  if(!Number.isFinite(openingM)||openingM<0)return 'ARM_JOG_TARGET_INVALID';
+  this.state.gripperCommandM=openingM;return null;
+ }
+ reconcileStop(){
+  const stop=this.state.stop;
+  if(!stop||stop.latched||!stop.reconcileRequired||this.state.programs.some(p=>p.state==='running'))return false;
+  stop.reconcileRequired=false;stop.events.push({tick:this.state.tick,stage:'reconciled',reason:'TEACH_OPERATOR_RECONCILE',provenance:'modelled'});return true;
+ }
  execute(command:CellCommand):CellAcceptance {
   const old=this.state.programs.find(p=>p.commandId===command.commandId);if(old)return old.accepted;
   if(this.state.stop?.latched)return {accepted:false,unknown:false,reason:'ARM_STOP_LATCHED'};
   if(this.state.stop?.reconcileRequired||this.state.programs.some(p=>p.state==='unknown'))return {accepted:false,unknown:false,reason:'ARM_RECONCILE_REQUIRED'};
   const program=command.programRef?.id;
   if(command.capability!=='start_job'||!program||!this.programs.choreography[program])return {accepted:false,unknown:false,reason:'PROGRAM_NOT_APPROVED'};
-  if(this.state.programs.some(p=>p.state==='running'))return {accepted:false,unknown:false,reason:'ARM_BUSY'};
+  if(this.state.jog||this.state.programs.some(p=>p.state==='running'))return {accepted:false,unknown:false,reason:'ARM_BUSY'};
   const p:Program={commandId:command.commandId,payloadHash:command.payloadHash,controlEpoch:command.controlEpoch,program,index:0,state:'running',waiting:0,evidence:{source:this.programs.contact&&this.state.plantId?this.state.plantId:MOCK_ARM.id,grip:this.programs.contact?'contact':'commanded_mock',forceModel:'none'},accepted:{accepted:true,unknown:false}};
   this.state.programs.push(p);if(this.programs.beliefGrasp&&program==='cup-pick')this.state.grasp={commandId:p.commandId,status:'pending'};this.emit(p,'accepted');return p.accepted;
  }
@@ -197,6 +227,7 @@ export class MockArmPlant {
  halt(reason:string,detail?:string,observedTick=this.state.tick){if(!Number.isSafeInteger(observedTick)||observedTick<this.state.tick||observedTick>this.state.tick+1)throw Error('ARM_STOP_TICK_INVALID');this.stop(reason,observedTick);if(detail!==undefined)this.state.stop!.detail=detail;}
  private stop(reason:string,observedTick=this.state.tick){
   const s=this.state,events=s.stop?.events??[];
+  if(s.jog){delete s.jog;delete s.segment;}
   for(const stage of ['requested','acknowledged','observed'] as const)events.push({tick:observedTick,stage,reason,provenance:'modelled'});
   s.stop={latched:true,reconcileRequired:true,reason,events};
   for(const p of s.programs.filter(x=>x.state==='running')){p.state='unknown';Object.assign(p.evidence,{stopReason:reason,stopProvenance:'modelled',actualJointsRad:[...s.q],commandedJointsRad:s.commandedQ??[...s.q]});this.emit(p,'outcome_unknown',[reason],{...p.evidence});}
@@ -227,9 +258,9 @@ export class MockArmPlant {
   if(p&&g?.status==='refused'){p.state='failed';this.emit(p,'failed',[g.code!],{...p.evidence});return;}
   if(g?.status==='pending'||g?.status==='grip_failed'||g?.status==='commit_pending')return;
   const scene=s.collision!.scene;
-  if(scene?.scope==='self_scene_robot'&&!scene.available){if(p)this.stop('ARM_SCENE_GEOMETRY_UNAVAILABLE');return;}
-  if(!p&&!scene?.available)return;
-  const t=this.tracking?s.tracking!:undefined,steps=p?this.programs.choreography[p.program]!:[],stage=p?steps[p.index]!:undefined,goal=stage?this.goalOf(p,stage.waypoint):t?t.gen:s.q;
+  if(scene?.scope==='self_scene_robot'&&!scene.available){if(p||s.jog)this.stop('ARM_SCENE_GEOMETRY_UNAVAILABLE');return;}
+  if(!p&&!s.jog&&!scene?.available)return;
+  const t=this.tracking?s.tracking!:undefined,steps=p?this.programs.choreography[p.program]!:[],stage=p?steps[p.index]!:undefined,goal=s.jog?.goal??(stage?this.goalOf(p,stage.waypoint):t?t.gen:s.q);
   const maxStep=this.model.limits.map(l=>l.maxVelocity*MOCK_ARM_PARAMS.speedFraction*MOCK_ARM_PARAMS.dtS);
   const from=t?t.gen:s.q,next=this.programs.motion.profile==='quintic-sync-v1'?this.quintic(from,goal):from.map((q,i)=>{const d=goal[i]!-q;return Math.abs(d)<=maxStep[i]!?goal[i]!:q+Math.sign(d)*maxStep[i]!;});
   s.commandedQ=next;
@@ -238,18 +269,18 @@ export class MockArmPlant {
   this.recordCollision(next,world,collision);
   s.collision!.checks++;s.collision!.last=collision;
   if(!collision.ok){this.stop(collision.reason==='COLLISION'?'ARM_COLLISION':'ARM_SWEEP_UNCERTAIN');return;}
-  if(!p||!stage)return; // stationary arm/cup still participates when an AMR moves nearby
+  if(!p&&!s.jog)return; // stationary arm/cup still participates when an AMR moves nearby
   s.q=next;
   if(!s.q.every((q,i)=>q>=this.model.limits[i]!.min&&q<=this.model.limits[i]!.max))s.limitsOk=false;
   if(s.tick%MOCK_ARM_PARAMS.traceEvery===0&&s.trace.length<MOCK_ARM_PARAMS.traceCap)s.trace.push({tick:s.tick,q:[...s.q],tcp:this.tcp(s.q)});
   if(!s.q.every((q,i)=>q===goal[i]))return;
-  this.complete(p,stage,steps);
+  if(s.jog){delete s.jog;delete s.segment;}else if(p&&stage)this.complete(p,stage,steps);
  }
  /** quintic-sync-v1: one segment per goal, from where the command was when the goal changed. The segment is in the state (JSON, survives a checkpoint); a command that is not
   * where the segment says (a hold, a reset, another goal) starts a new one. */
  private quintic(from:readonly number[],goal:readonly number[]){
   const s=this.state,m=this.programs.motion as Extract<ArmProgramSet['motion'],{profile:'quintic-sync-v1'}>,same=(a:readonly number[],b:readonly number[])=>a.every((v,i)=>v===b[i]);
-  const lim={maxVelocity:this.model.limits.map(l=>l.maxVelocity),maxAcceleration:m.maxAccelerationRadS2,speedFraction:m.speedFraction,dtS:MOCK_ARM_PARAMS.dtS};
+  const lim={maxVelocity:this.model.limits.map(l=>l.maxVelocity),maxAcceleration:m.maxAccelerationRadS2,speedFraction:s.jog?.speedFraction??m.speedFraction,dtS:MOCK_ARM_PARAMS.dtS};
   let g=s.segment,seg=g&&quinticSegment(g.from,g.to,lim);
   if(!g||!seg||!same(g.to,goal)||!same(seg.at(g.k),from)){g=s.segment={from:[...from],to:[...goal],k:0};seg=quinticSegment(g.from,g.to,lim);}
   g.k=Math.min(g.k+1,seg.ticks);return seg.at(g.k);
@@ -345,7 +376,7 @@ export class MockArmPlant {
   if(!finite){this.stop('PLANT_UNSTABLE');return;}
   const p=s.programs.find(x=>x.state==='running'),scene=s.collision!.scene;
   let swept:SweepResult|undefined;
-  if(p||scene?.available){
+  if(p||s.jog||scene?.available){
    const world=[...s.collision!.world,...scene?.world??[]];swept=checkArmSweep(this.model,s.q,actualQ,{world,heldCup:s.holding!==null,...this.programs.collision});
    this.recordCollision([...actualQ],world,swept);
    s.collision!.checks++;s.collision!.last=swept;
@@ -363,6 +394,10 @@ export class MockArmPlant {
   if(Math.max(...error)>this.tracking.followTolRad){if(++t.followCount>=this.tracking.followTicks){this.stop('ARM_FOLLOWING_ERROR');return;}}else t.followCount=0;
   if(this.programs.recovery&&extras?.gripper&&Number.isFinite(extras.gripper.openingM)&&extras.gripper.openingM>=0&&Array.isArray(extras.gripper.heldPropIds))this.recoveryObservation={tick:s.tick,extras:structuredClone(extras)};
   if(this.programs.contact&&this.watchContact(p,extras))return;
+  if(s.jog){
+   const goal=s.jog.goal;
+   if(t.gen.every((v,i)=>v===goal[i])&&s.q.every((q,i)=>Math.abs(q-goal[i]!)<=this.tracking!.reachTolRad)){delete s.jog;delete s.segment;}
+  }
   if(!p)return;
   // a belief pick that waits for a decision (the plan, the commit, the recovery) owns the program: the choreography, the grip and the take are not driven by an observation (the checks above still ran)
   const g=s.grasp;if(g?.commandId===p.commandId&&(g.status==='pending'||g.status==='commit_pending'||g.status==='grip_failed'||g.status==='refused'))return;

@@ -74,7 +74,13 @@ presets.push({...armTask,project:structuredClone(armCell) as LabProjectV2,id:'ar
  summary:()=>tr('ARM-PP01 · tay máy gắp hai cốc và đặt lên bên nhận giả, không có AMR · tay máy mock động học, kẹp theo lệnh, chưa hiệu chuẩn','ARM-PP01 · アームがカップ2個をつかみ、仮の受け取り側に置く。AMRなし · 運動学モックのアーム、把持は指令どおり、未校正','ARM-PP01 · the arm picks two cups and places them on a stand-in receiver, no AMR · kinematic mock arm, commanded grip, not calibrated')});
 presets.push({...armTask,project:structuredClone(armCell) as LabProjectV2,id:'arm-mujoco',mode:'simulation',scenarioId:'MJ-ARM-PP01',backendSetId:ARM_ONLY_SET,seed:7,speed:1,view:'arm_cell',title:()=>`MuJoCo · ${armCellTitle()}`,
  summary:()=>tr('MJ-ARM-PP01 · xArm 6 với kẹp G2 là plant MuJoCo, gắp hai cốc và đặt lên bên nhận giả, không có AMR · gắp bằng tiếp xúc mô phỏng, tham số giả định, chưa hiệu chuẩn · không phải phần cứng','MJ-ARM-PP01 · グリッパーG2付きxArm 6はMuJoCoのプラント。カップ2個をつかみ、仮の受け取り側に置く。AMRなし · 把持は模擬接触、仮定パラメータで未校正 · 実機ではない','MJ-ARM-PP01 · the xArm 6 with its G2 gripper as a MuJoCo plant picks two cups and places them on a stand-in receiver, no AMR · grip by simulated contact, assumed parameters, not calibrated · not hardware')});
-export const presetById=(id:string)=>presets.find(p=>p.id===id);
+// Manual teaching uses the Arm cell controls and never enters the general Twin transport.
+export const teachPresets:TwinPreset[]=[];
+for(const [id,scenarioId,backendSetId] of [['mock','ARM-TEACH01',ARM_MOCK_SET],['mujoco','MJ-ARM-TEACH01',ARM_ONLY_SET]] as const){
+ teachPresets.push({...armTask,id:'arm-teach-'+id,scenarioId,backendSetId,seed:7,mode:id==='mock'?'mock':'simulation',project:structuredClone(armCell) as LabProjectV2,
+  title:()=>tr('Dạy tay máy','アームの教示','Teach arm')+' · '+id,summary:()=>tr('Dạy và phát lại trong mô phỏng','シミュレーションで教示と再生','Teach and replay in simulation')});
+}
+export const presetById=(id:string)=>presets.find(p=>p.id===id)??teachPresets.find(p=>p.id===id);
 /** Display name of an entity, point, cup or job; unknown ids are shown as-is, never invented. */
 export function nameOf(preset:TwinPreset|undefined,id:string):string {
  const name=preset?.names[id]??preset?.project.world.points.find(p=>p.id===id)?.name??id;

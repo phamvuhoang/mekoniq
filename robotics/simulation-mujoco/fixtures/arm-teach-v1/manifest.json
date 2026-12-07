@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "arm-teach-v1",
+  "revision": 1,
+  "files": {
+    "arm-teach-policy-v1.json": "3fc3a269e98896ad1f9748925d5a559242948784ecdc8a09dc9d10a1866656b3"
+  }
+}

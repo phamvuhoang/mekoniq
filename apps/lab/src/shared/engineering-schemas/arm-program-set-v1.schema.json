@@ -1,0 +1,229 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArmProgramSetV1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "arm-program-set"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "modelId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "modelRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "accepted": {
+      "const": false
+    },
+    "calibration": {
+      "const": "not_calibrated"
+    },
+    "provenance": {
+      "const": "taught_in_simulation"
+    },
+    "taughtIn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "scenarioId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "fixture": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "runId",
+        "scenarioId",
+        "fixture"
+      ]
+    },
+    "waypoints": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-zA-Z0-9-]{0,31}$"
+      },
+      "minProperties": 1,
+      "maxProperties": 32,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "type": "number"
+            }
+          },
+          "measuredQ": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "type": "number"
+            }
+          },
+          "tcp": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "position": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "quaternionXyzw": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "position",
+              "quaternionXyzw"
+            ]
+          },
+          "gripperOpeningM": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "q",
+          "measuredQ",
+          "tcp",
+          "gripperOpeningM"
+        ]
+      }
+    },
+    "programs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-zA-Z0-9-]{0,31}$"
+      },
+      "minProperties": 1,
+      "maxProperties": 4,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "waypoint": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9-]{0,31}$"
+                },
+                "action": {
+                  "enum": [
+                    "grip",
+                    "release"
+                  ]
+                }
+              },
+              "required": [
+                "waypoint"
+              ]
+            }
+          }
+        },
+        "required": [
+          "steps"
+        ]
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "const": "quintic-sync-v1"
+        },
+        "speedFraction": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "profile",
+        "speedFraction"
+      ]
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "id",
+    "revision",
+    "modelId",
+    "modelRevision",
+    "accepted",
+    "calibration",
+    "provenance",
+    "taughtIn",
+    "waypoints",
+    "programs",
+    "motion",
+    "digest"
+  ]
+}

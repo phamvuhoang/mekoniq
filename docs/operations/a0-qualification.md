@@ -57,9 +57,21 @@ Báo cáo và bằng chứng: báo cáo liệt kê từng bước đã chạy l�
 ## Record tuyến (sau A0)
 
 ```sh
-node scripts/track-record.mjs record --track arm|serve --stage <id> --release-record $OUT/a0 --out <dir> --suites <id,…>
+node scripts/track-record.mjs record --track arm|serve --stage a0|a1 --release-record $OUT/a0 --out <dir> --suites <id,…>
 node scripts/track-record.mjs verify <dir>
 ```
+
+`--stage` nhận `a0` hoặc `a1` (stage khác: `UNKNOWN_STAGE`).
+
+Stage `a1`:
+- `--suites` phải là đủ chín suite của bảng A1 (`scripts/sim-extension-a1.mjs`); thiếu suite nào thì báo `A1_SUITES_INCOMPLETE`.
+- Sau các suite, recorder chạy theo thứ tự, ghi vào `a1/`:
+  - oracle động học (`lab-arm.mjs oracle`);
+  - một run MuJoCo thật `MJ-ARM-PP01` seed 7 (`lab-armtask.mjs run`), nên cần slot MuJoCo;
+  - báo cáo khả thi của `coffee-bar-cell-v1` so với run đó (`lab-arm.mjs feasibility --simulated-report`).
+- Reader kiểm lại oracle với cây hiện tại, sinh lại báo cáo, kiểm run theo manifest của nó và kiểm báo cáo đã so là của run đó.
+- Reader tính lại KIN01, KIN02, FEA03, FEA04 và các gate A1 từ bằng chứng. Record khai khác bằng chứng thì bị từ chối (`A1_EVIDENCE_MISMATCH`, `ARTIFACT_DISPOSITION_MISMATCH`, `A1_GATE_MISMATCH`).
+- Một gate mà bằng chứng làm hỏng (ví dụ G-FEA1 khi FEA03 không đạt) được record ghi là `failed`; đó không phải lỗi đọc lại.
 
 Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong listing đã commit (`SENTINEL_TOLERANCE_UNSET:…`), khi listing đang dùng khác listing đã commit (`SENTINEL_LISTING_NOT_COMMITTED`) và khi record vào là record tuyến. Dung sai đã được người dùng chốt: `arm.mujoco.endTick` 1 tick, `arm.mujoco.maxPlaceOffsetM` 0,0001 m, `joint.endTick` 1 tick. Giá trị canh chỉ so trên **cùng nền tảng** (TQ-04): `sentinels.json` của record phát hành và record tuyến ghi `platform` (`process.platform-process.arch`, ví dụ `darwin-arm64`); recorder tuyến từ chối trước khi chạy suite nào khi nền tảng khác baseline hoặc baseline không ghi (`SENTINEL_PLATFORM_MISMATCH`), reader kiểm lại (record phát hành thiếu `platform`: `SENTINEL_PLATFORM_MISSING`; reader không so với máy đang đọc). Record tuyến không bao giờ được ký.
 

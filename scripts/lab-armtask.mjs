@@ -20,8 +20,8 @@ import {fileURLToPath} from 'node:url';
 import {tsImport} from 'tsx/esm/api';
 import {sourceCommit} from './repo-identity.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),workerRoot=join(root,'robotics/simulation-mujoco'),python=join(root,'.venv-mujoco/bin/python');
-const usage=(m)=>{console.error(`${m}\nusage: lab-armtask.mjs run --scenario MJ-ARM-PP01 --seed N --out DIR | campaign --id handoff-standin-v1 --out DIR [--only run-01,run-12] | sample --run DIR --out DIR`);process.exit(2);};
-const SCHEMA={run:{scenario:true,seed:true,out:true},campaign:{id:true,out:true,only:false},sample:{run:true,out:true}};
+const usage=(m)=>{console.error(`${m}\nusage: lab-armtask.mjs run --scenario MJ-ARM-PP01 --seed N --out DIR | campaign --id handoff-standin-v1 --out DIR [--only run-01,run-12] | sample --run DIR --out DIR | replay --record DIR --out DIR [--tolerance FILE]`);process.exit(2);};
+const SCHEMA={run:{scenario:true,seed:true,out:true},campaign:{id:true,out:true,only:false},sample:{run:true,out:true},replay:{record:true,out:true,tolerance:false}};
 const [command,...argv]=process.argv.slice(2),schema=SCHEMA[command],o={};
 if(!schema)usage(`UNKNOWN_COMMAND:${command??''}`);
 for(let i=0;i<argv.length;i++){const a=argv[i],k=a.startsWith('--')?a.slice(2):'';if(!Object.hasOwn(schema,k))usage(`UNKNOWN_OPTION:${a}`);if(Object.hasOwn(o,k))usage(`DUPLICATE_OPTION:${a}`);
@@ -29,6 +29,24 @@ for(let i=0;i<argv.length;i++){const a=argv[i],k=a.startsWith('--')?a.slice(2):'
 for(const [k,required] of Object.entries(schema))if(required&&!o[k])usage(`MISSING_OPTION:--${k}`);
 const out=resolve(o.out);if((()=>{try{lstatSync(out);return true;}catch{return false;}})())usage(`OUT_EXISTS: ${out}`);
 const sha=b=>createHash('sha256').update(b).digest('hex'),json=v=>JSON.stringify(v,null,2)+'\n';
+if(command==='replay'){
+ let run,temp;
+ try{
+  const rt=p=>tsImport(join(root,'packages/lab-runtime/src/v2',p),import.meta.url);
+  const [{readTeachRecord},{readArmCellFixture},{createArmTaskRun},{defaultCatalog,ARM_ONLY_SET_ID},{mujocoFromOptions}]=await Promise.all(['armtask/teach-record.ts','armtask/fixture.ts','armtask/runner.ts','capabilities.ts','simulation3d/mujoco.ts'].map(rt));
+  const record=await readTeachRecord(resolve(o.record)),identity=record.manifest.identity,simulation=identity.plant.id==='mujoco_arm';
+  let tolerance;if(o.tolerance){const f=resolve(o.tolerance),st=lstatSync(f);if(!st.isFile()||st.size>1024)throw Error('REPLAY_TOLERANCE_INVALID');tolerance=JSON.parse(readFileSync(f,'utf8'));}
+  temp=await mkdtemp(join(tmpdir(),'arm-replay-'));const cell=readArmCellFixture(workerRoot);
+  let runtime,catalog=defaultCatalog;if(simulation){const probe=await mujocoFromOptions({enabled:true,python,workerRoot,lockPath:join(workerRoot,'requirements.lock'),directory:join(temp,'probe')});runtime=probe.arm.runtime;catalog={...defaultCatalog,backends:defaultCatalog.backends.map(b=>b.id===probe.arm.capability.id?probe.arm.capability:b)};if(!runtime)throw Error('MUJOCO_PREREQUISITE_MISSING');}
+  const input={project:cell.project,scenarioId:identity.scenario.id,scenarioRevision:identity.scenario.revision,seed:identity.seed,mode:simulation?'simulation':'mock',backendSetId:simulation?ARM_ONLY_SET_ID:'mock-arm',access:'simulated',sourceCommit:sourceCommit(root),armTask:{replayOf:{runId:identity.runId}}};
+  run=await createArmTaskRun(input,{runtime,catalog,directory:join(temp,'run'),enabledBackends:[identity.plant.id],teachReplay:{record,tolerance}});
+  let v=await run.start();while(v.run.status==='running')v=await run.action({kind:'step',actionId:'replay-'+v.run.runRevision,expectedRevision:v.run.runRevision,payload:{ticks:1000}});
+  const result=(await run.report()).armTask.replay;if(!result)throw Error('REPLAY_RESULT_MISSING');
+  await mkdir(out,{recursive:false});await writeFile(join(out,'replay-result.json'),json(result),{flag:'wx'});console.log(json(result));process.exitCode=result.match?0:1;
+ }catch(e){console.error(e.message);process.exitCode=2;}
+ finally{await run?.close();if(temp)await rm(temp,{recursive:true,force:true});}
+ process.exit(process.exitCode);
+}
 if(command==='sample'){
  const run=resolve(o.run),refuse=m=>{console.error(m);process.exit(1);};let m;
  try{m=JSON.parse(readFileSync(join(run,'manifest.json'),'utf8'));}catch{usage(`RUN_UNREADABLE: ${run}`);}

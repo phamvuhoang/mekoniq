@@ -2843,3 +2843,11 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .replay-stage-wrap { position: relative; min-width: 0; }
 .replay-stage-wrap > .motion-source { position: absolute; left: 8px; bottom: 8px; z-index: 2; max-width: calc(100% - 16px); }
 .motion-source { justify-self: start; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: 12px; overflow-wrap: anywhere; pointer-events: none; }
+
+.arm-teach { padding:clamp(16px,3vw,32px); min-width:0; overflow-wrap:anywhere }
+.arm-teach > section { margin:24px 0; padding-top:16px; border-top:1px solid var(--line) }
+.arm-teach label { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; margin:4px 8px 4px 0; max-width:100% }
+.arm-teach input,.arm-teach select { max-width:100%; min-width:0 }
+.arm-teach button { margin:3px 0 }
+#teach-jobs { max-height:9rem; overflow:auto; padding-inline-start:1.5rem }
+#teach-points,#teach-steps { line-height:1.6 }

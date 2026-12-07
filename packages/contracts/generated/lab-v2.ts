@@ -641,7 +641,120 @@ export type LabActionV2 =
       payload: {
         subjectId: string;
       };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'jog';
+      payload:
+        | {
+            mode: 'joint';
+            joint: number;
+            deltaRad: number;
+          }
+        | {
+            mode: 'tcp';
+            /**
+             * @minItems 3
+             * @maxItems 3
+             */
+            linearM: number[];
+            /**
+             * @minItems 3
+             * @maxItems 3
+             */
+            angularRad: number[];
+          };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'gripper';
+      payload: {
+        openingM: number;
+      };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'saveWaypoint';
+      payload: {
+        name: string;
+      };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'runTaught';
+      payload: {
+        programSet: ArmProgramSetV1;
+        program: string;
+      };
     };
+
+export interface ArmProgramSetV1 {
+  schemaVersion: 1;
+  documentType: 'arm-program-set';
+  id: string;
+  revision: number;
+  modelId: string;
+  modelRevision: string;
+  accepted: false;
+  calibration: 'not_calibrated';
+  provenance: 'taught_in_simulation';
+  taughtIn: {
+    runId: string;
+    scenarioId: string;
+    fixture: {
+      id: string;
+      revision: number;
+    };
+  };
+  waypoints: {
+    [k: string]: {
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      q: number[];
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      measuredQ: number[];
+      tcp: {
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        position: number[];
+        /**
+         * @minItems 4
+         * @maxItems 4
+         */
+        quaternionXyzw: number[];
+      };
+      gripperOpeningM: number;
+    };
+  };
+  programs: {
+    [k: string]: {
+      /**
+       * @minItems 1
+       * @maxItems 32
+       */
+      steps: {
+        waypoint: string;
+        action?: 'grip' | 'release';
+      }[];
+    };
+  };
+  motion: {
+    profile: 'quintic-sync-v1';
+    speedFraction: number;
+  };
+  digest: string;
+}
 
 export interface ArmCollisionEvidenceRecord {
   id: 'ARM03';
@@ -989,11 +1102,14 @@ export interface CreateRunRequest {
    * A0 arm-only runs (a scenario with armTask) only: the receiver stand-in's offset from nominal, station frame (m), x, y, z. Admitted by the server against the handoff interface's envelope; outside it the run is refused, never clipped. Absent: nominal.
    */
   armTask?: {
+    replayOf?: {
+      runId: string;
+    };
     /**
      * @minItems 3
      * @maxItems 3
      */
-    receiverOffsetM: number[];
+    receiverOffsetM?: number[];
   };
 }
 /**

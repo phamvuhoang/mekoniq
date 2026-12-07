@@ -19,7 +19,7 @@ export function stopSampleHtml(reports:readonly StopReportV1[]):string{
 <p data-testid="sample-calibration"><b>not_calibrated</b> · accepted: false</p><ul>${[...new Set(reports.flatMap(r=>r.limits))].map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;
 }
 export function samplesPanel(s:SamplesState):string{
- const names:Record<string,string>={'hardware-candidate':tr('Gói ứng viên phần cứng','ハードウェア候補パッケージ','Hardware candidate package'),'stop-report':tr('Báo cáo dừng','停止レポート','Stop report'),'arm-task':tr('Báo cáo việc tay máy','アーム作業レポート','Arm task report')};
+ const names:Record<string,string>={'hardware-candidate':tr('Gói ứng viên phần cứng','ハードウェア候補パッケージ','Hardware candidate package'),'stop-report':tr('Báo cáo dừng','停止レポート','Stop report'),'arm-task':tr('Báo cáo việc tay máy','アーム作業レポート','Arm task report'),'arm-teach-replay':tr('Bản ghi dạy tay máy','アーム教示記録','Arm teaching record'),'arm-cell-report':tr('Báo cáo khả thi cell tay máy','アームセル実現性レポート','Arm cell feasibility report')};
  const buttons=(s.entries??[]).map(e=>`<button class="button ${s.open===e.id?'primary':'quiet'}" data-action="el-sample" data-value="${e.id}" aria-pressed="${s.open===e.id}">${names[e.id]}</button>`).join('');
  let body='';
  if(s.open&&s.verify&&!s.verify.ok)body=`<p role="alert" data-testid="sample-verify" data-ok="false">${tr('Mẫu không khớp checksum, không hiển thị:','サンプルがチェックサム不一致のため表示しません:','The sample does not match its checksum and is not shown:')} <code>${s.verify.mismatched.map(esc).join(', ')}</code></p>`;
@@ -29,6 +29,8 @@ export function samplesPanel(s:SamplesState):string{
    electricalPanel({view:electricalView({capabilities:[ELECTRICAL_CAPABILITY],bundle:h.bundle,design:h.design,rejection:null,busy:false,profiles:h.profiles}),options:[],optionId:h.design.id,bundle:h.bundle,design:h.design,filter:'all',selectedWire:null,compare:null,compareError:'',busy:false,packaging:false,readOnly:true})+
    `<h4>${tr('Danh sách kiểm','チェックリスト','Checklist')}</h4><pre data-testid="sample-checklist">${esc(h.checklist)}</pre><ul>${h.manifest.readiness.map(r=>`<li data-readiness="${esc(r.id)}">${esc(r.id)}: ${esc(r.status)}</li>`).join('')}</ul>`;}
   else if(s.open==='stop-report'&&s.stop)body=ok+stopSampleHtml(s.stop);
+  else if(s.open==='arm-teach-replay')body=ok+`<p><a href="#arm-cell">${tr('Mở trang Cell tay máy, chọn Dạy rồi mở mẫu offline','アームセルで教示を選び、オフラインサンプルを開く','Open Arm cell, select Teach, then open the offline sample')}</a></p>`;
+  else if(s.open==='arm-cell-report')body=ok+`<p data-testid="sample-arm-cell"><a href="#arm-cell">${tr('Mở trên trang Cell tay máy (nút Mẫu)','アームセルページで開く（サンプル）','Open it on the Arm cell page (Sample)')}</a></p>`;
   else if(s.open==='arm-task'&&s.armTask){const m=s.armTask.manifest;body=ok+`<p data-testid="sample-arm-source"><small>${tr('Từ một run thật trên runtime, nguồn','ランタイムの実際の実行から、ソース','From a real runtime run, source')} <code>${esc(m.sourceCommit.slice(0,12))}</code> · ${esc(m.scenarioId)} · seed ${esc(m.seed)} · accepted: false</small></p>`+ladderStripHtml(evidenceLadder('arm_task',{report:s.armTask.report,maturity:null,view:null}),{testid:'arm-ladder'})+armTaskReportHtml(s.armTask.report);}
  }
  return `<section class="panel samples" data-testid="samples" aria-labelledby="samples-title"><h3 id="samples-title">${tr('Mẫu có sẵn (không cần runtime)','同梱サンプル(ランタイム不要)','Shipped samples (no runtime needed)')}</h3>

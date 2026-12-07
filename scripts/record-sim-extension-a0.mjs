@@ -20,14 +20,20 @@ import {PORTABLE_TOOL_PATHS} from './native-sim/tool-identity.mjs';
 import {sourceCommit as srcCommit,sourceDirty as srcDirty,labIdentity} from './repo-identity.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),sha=b=>createHash('sha256').update(b).digest('hex');
 /** Runs `list` in order, each with LAB_A0_ARTIFACT_DIR = <out>/suites/<id>/artifacts; returns the suite entries of qualification.json. Shared with scripts/track-record.mjs. */
+/** What a suite runs: vitest and playwright under node in their repo; pytest (A1 kin-py) under its pinned interpreter in its own directory, no bytecode, no cache, JUnit XML. */
+export function suiteInvocation(suite,{root,lab,abs}){
+ const cwd=suite.repo==='lab'?lab:root;
+ if(suite.kind==='pytest')return {executable:join(root,suite.python),args:['-B','-m','pytest',...suite.files,'-q','-p','no:cacheprovider','--junitxml='+abs],cwd:join(root,suite.cwd??'')};
+ return {executable:process.execPath,args:suite.kind==='vitest'?[join(cwd,'node_modules/vitest/vitest.mjs'),'run',...suite.files,'--reporter=default','--reporter=json','--outputFile='+abs]:suite.command,cwd};
+}
 export async function runA0Suites(list,{out,root,lab,env,signal}){
  const suites=[];
- for(const suite of list){const directory=join(out,'suites',suite.id);await mkdir(directory);const cwd=suite.repo==='lab'?lab:root,resultFile=`suites/${suite.id}/result.json`,abs=join(out,resultFile);
+ for(const suite of list){const directory=join(out,'suites',suite.id);await mkdir(directory);const resultFile=`suites/${suite.id}/result.${suite.kind==='pytest'?'xml':'json'}`,abs=join(out,resultFile);
   const artifacts=join(directory,'artifacts'),shots=join(directory,'screens');await mkdir(artifacts);if(suite.kind==='playwright')await mkdir(shots);
-  const cmd=suite.kind==='vitest'?[join(cwd,'node_modules/vitest/vitest.mjs'),'run',...suite.files,'--reporter=default','--reporter=json','--outputFile='+abs]:suite.command;
+  const {executable,args:cmd,cwd}=suiteInvocation(suite,{root,lab,abs});
   const suiteEnv={...env,LAB_A0_ARTIFACT_DIR:artifacts,...suite.kind==='playwright'?{LAB_PW_JSON:abs,LAB_IRSIM_SCREENSHOTS:shots,LAB_EVIDENCE_DIR:shots,PLAYWRIGHT_JSON_OUTPUT_NAME:abs}:{}};
   if(suite.kind==='playwright'){delete suiteEnv.NO_COLOR;suiteEnv.FORCE_COLOR='1';}
-  const p=await runR2bCaseCommand(process.execPath,cmd,{out:directory,cwd,env:suiteEnv,timeoutMs:6100000,signal});let result=null;
+  const p=await runR2bCaseCommand(executable,cmd,{out:directory,cwd,env:suiteEnv,timeoutMs:6100000,signal});let result=null;
   const spec=(suite.command??[]).find(a=>a.endsWith('.spec.ts')),perSpec=spec&&abs.replace(/\.json$/,`-${spec.split('/').at(-1).replace(/\.spec\.ts$/,'')}.json`);if(perSpec&&!existsSync(abs)&&existsSync(perSpec))await cp(perSpec,abs);
   try{const b=await readFile(abs);result={file:resultFile,sha256:sha(b),summary:summarizeResult(suite.kind,b.toString())};}catch{/* an explicit missing result stays not_run */}
   suites.push({id:suite.id,repo:suite.repo,kind:suite.kind,exitCode:p.exitCode??1,process:`suites/${suite.id}/process.json`,result});

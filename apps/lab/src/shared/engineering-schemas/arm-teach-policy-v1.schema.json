@@ -1,0 +1,470 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArmTeachPolicyV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "calibration",
+    "accepted",
+    "jog",
+    "waypoints",
+    "programs",
+    "taught",
+    "record",
+    "idleLeaseMs",
+    "digest"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "arm-teach-policy"
+    },
+    "calibration": {
+      "const": "not_calibrated"
+    },
+    "accepted": {
+      "const": false
+    },
+    "jog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxJointStepRad",
+        "maxLinearStepM",
+        "maxAngularStepRad",
+        "speedFraction",
+        "maxSegmentTicks",
+        "holdTicks",
+        "stopWithinTicks",
+        "maxCondition",
+        "maxBranchJumpRad"
+      ],
+      "properties": {
+        "maxJointStepRad": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "maxLinearStepM": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "maxAngularStepRad": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "speedFraction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "maxSegmentTicks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "holdTicks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "stopWithinTicks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "maxCondition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "maxBranchJumpRad": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "waypoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max"
+      ],
+      "properties": {
+        "max": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "programs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max",
+        "maxSteps"
+      ],
+      "properties": {
+        "max": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "maxSteps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "taught": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxSpeedFraction",
+        "mockGripRadiusM"
+      ],
+      "properties": {
+        "maxSpeedFraction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "mockGripRadiusM": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxBytes",
+        "chunkTicks"
+      ],
+      "properties": {
+        "maxBytes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "chunkTicks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "basis": {
+              "const": "assumed"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "idleLeaseMs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "basis",
+        "reason"
+      ],
+      "properties": {
+        "value": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "basis": {
+          "const": "assumed"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

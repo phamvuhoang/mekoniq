@@ -558,6 +558,72 @@ export type HandoffSourceV1 =
       kind: 'derived';
       locator: string;
     };
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellId".
+ */
+export type ArmCellId = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellBasis".
+ */
+export type ArmCellBasis = 'measured' | 'derived' | 'nominal' | 'assumed';
+/**
+ * @minItems 3
+ * @maxItems 3
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellVec3".
+ */
+export type ArmCellVec3 = number[];
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaId".
+ */
+export type FeaId = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaTargetId".
+ */
+export type FeaTargetId = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaCode".
+ */
+export type FeaCode = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaPath".
+ */
+export type FeaPath = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaPair".
+ */
+export type FeaPair = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaJoint".
+ */
+export type FeaJoint = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaDigest".
+ */
+export type FeaDigest = string;
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaBasis".
+ */
+export type FeaBasis = 'assumed' | 'nominal';
+/**
+ * @minItems 6
+ * @maxItems 6
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaNumbers".
+ */
+export type FeaNumbers = number[];
 
 export interface Navigation2DContracts {}
 /**
@@ -4013,7 +4079,7 @@ export interface HandoffInterfaceV1 {
  */
 export interface ArmJobRecord {
   jobId: EngineeringId;
-  program: 'cup-pick' | 'cup-place';
+  program: string;
   programHash: Digest;
   propId: EngineeringId;
   commandId: string | null;
@@ -4093,6 +4159,40 @@ export interface ArmTaskHandoffClause {
  * via the `definition` "ArmTaskReportV1".
  */
 export interface ArmTaskReportV1 {
+  replay?: {
+    of: {
+      runId: string;
+      manifestSha256: string;
+      platform: string;
+    };
+    mode: 'exact' | 'tolerance';
+    tolerance: {
+      qRad: number;
+      dqRadS: number;
+      gripperM: number;
+      propM: number;
+    } | null;
+    ticks: number;
+    stateDigest: string;
+    recordedStateDigest: string;
+    match: boolean;
+    firstDivergence: {
+      tick: number;
+      quantity: 'q' | 'dq' | 'gripperOpeningM' | 'heldPropIds' | 'collisionIds' | 'props';
+      index: number | null;
+      recorded: any;
+      replayed: any;
+    } | null;
+  };
+  teach?: {
+    record: {
+      manifestSha256: string;
+      ticks: number;
+      stateDigest: string;
+      complete: boolean;
+    };
+    policyDigest: string;
+  };
   schemaVersion: 1;
   documentType: 'arm-task-report';
   runId: string;
@@ -4126,7 +4226,7 @@ export interface ArmTaskReportV1 {
     readyTick: number | null;
   };
   /**
-   * @minItems 1
+   * @minItems 0
    * @maxItems 16
    */
   jobs: ArmJobRecord[];
@@ -4169,4 +4269,612 @@ export interface ArmTaskReportV1 {
   calibration: 'not_calibrated';
   provenance: 'assumed';
   accepted: false;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTeachPolicyV1".
+ */
+export interface ArmTeachPolicyV1 {
+  schemaVersion: 1;
+  documentType: 'arm-teach-policy';
+  calibration: 'not_calibrated';
+  accepted: false;
+  jog: {
+    maxJointStepRad: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxLinearStepM: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxAngularStepRad: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    speedFraction: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxSegmentTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    holdTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    stopWithinTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxCondition: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxBranchJumpRad: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  waypoints: {
+    max: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  programs: {
+    max: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxSteps: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  taught: {
+    maxSpeedFraction: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    mockGripRadiusM: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  record: {
+    maxBytes: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    chunkTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  idleLeaseMs: {
+    value: number;
+    basis: 'assumed';
+    reason: string;
+  };
+  digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmProgramSetV1".
+ */
+export interface ArmProgramSetV1 {
+  schemaVersion: 1;
+  documentType: 'arm-program-set';
+  id: string;
+  revision: number;
+  modelId: string;
+  modelRevision: string;
+  accepted: false;
+  calibration: 'not_calibrated';
+  provenance: 'taught_in_simulation';
+  taughtIn: {
+    runId: string;
+    scenarioId: string;
+    fixture: {
+      id: string;
+      revision: number;
+    };
+  };
+  waypoints: {
+    [k: string]: {
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      q: number[];
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      measuredQ: number[];
+      tcp: {
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        position: number[];
+        /**
+         * @minItems 4
+         * @maxItems 4
+         */
+        quaternionXyzw: number[];
+      };
+      gripperOpeningM: number;
+    };
+  };
+  programs: {
+    [k: string]: {
+      /**
+       * @minItems 1
+       * @maxItems 32
+       */
+      steps: {
+        waypoint: string;
+        action?: 'grip' | 'release';
+      }[];
+    };
+  };
+  motion: {
+    profile: 'quintic-sync-v1';
+    speedFraction: number;
+  };
+  digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "TeachTick".
+ */
+export interface TeachTick {
+  tick: number;
+  targets: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    q: number[];
+    gripperOpeningM: number;
+    /**
+     * Discrete input of the event-based mock plant. Null for a manual aperture command, even at the pick pose.
+     */
+    mockGripperAction?: 'grip' | 'release' | null;
+  };
+  /**
+   * @maxItems 32
+   */
+  placements: {
+    propId: string;
+    xyzStationM: number[] | null;
+  }[];
+  command: {
+    actionId: string;
+    kind: string;
+  } | null;
+  state: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    q: number[];
+    gripperOpeningM: number;
+    /**
+     * @maxItems 32
+     */
+    props: {
+      propId: string;
+      /**
+       * @minItems 3
+       * @maxItems 3
+       */
+      xyzStationM: number[];
+      restingOn: string | null;
+    }[];
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    dq: number[];
+    dqBasis: 'engine' | 'derived';
+    /**
+     * @maxItems 32
+     */
+    heldPropIds: string[];
+    /**
+     * @maxItems 32
+     */
+    collisionIds: string[];
+  };
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTeachRecordV1".
+ */
+export interface ArmTeachRecordV1 {
+  schemaVersion: 1;
+  documentType: 'arm-teach-record';
+  accepted: false;
+  identity: {
+    runId: string;
+    scenario: {
+      id: 'ARM-TEACH01' | 'MJ-ARM-TEACH01';
+      revision: number;
+      hash: string;
+    };
+    seed: number;
+    fixture: {
+      id: string;
+      revision: number;
+    };
+    sceneDigest: string;
+    policyDigest: string;
+    plant: {
+      id: 'mock_arm' | 'mujoco_arm';
+      engineVersion: string | null;
+    };
+    platform: string;
+  };
+  initial: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    q: number[];
+    gripperOpeningM: number;
+    /**
+     * @maxItems 32
+     */
+    props: {
+      propId: string;
+      /**
+       * @minItems 3
+       * @maxItems 3
+       */
+      xyzStationM: number[];
+      restingOn: string | null;
+    }[];
+  };
+  /**
+   * @maxItems 2000
+   */
+  chunks: {
+    path: string;
+    sha256: string;
+    bytes: number;
+    firstTick: number;
+    lastTick: number;
+  }[];
+  coverage: {
+    firstTick: number;
+    lastTick: number;
+    complete: boolean;
+  };
+  stateDigest: string;
+  terminalReason: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellTcp".
+ */
+export interface ArmCellTcp {
+  position: ArmCellVec3;
+  /**
+   * @minItems 4
+   * @maxItems 4
+   */
+  quaternionXyzw: number[];
+}
+/**
+ * A pick or place station, its TCP in the map frame. Approach and retreat back off along the tool z by approachM; a pick then lifts straight up by liftM.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellStation".
+ */
+export interface ArmCellStation {
+  id: ArmCellId;
+  role: 'pick' | 'place';
+  tcp: ArmCellTcp;
+  approachM: number;
+  liftM?: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  toleranceM: number[];
+  supportId: ArmCellId;
+  basis: ArmCellBasis;
+}
+/**
+ * A place station on a handoff interface: the station frame (mount) in the map frame, the nominal TCP in the station frame; the tolerance is the interface's envelope.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellHandoffStation".
+ */
+export interface ArmCellHandoffStation {
+  id: ArmCellId;
+  role: 'place';
+  interfaceRef: {
+    id: string;
+    digest: string;
+  };
+  mount: {
+    originM: ArmCellVec3;
+    yawRad: number;
+    basis: ArmCellBasis;
+  };
+  tcp: ArmCellTcp;
+  approachM: number;
+  supportId: ArmCellId;
+  basis: ArmCellBasis;
+}
+/**
+ * An arm cell for analysis (A1 spec §4.2, plan P8/P9): the arm base in the map frame, the stations, via points, static boxes, motion limits and the sequence. Not a scene a worker runs.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellLayoutV1".
+ */
+export interface ArmCellLayoutV1 {
+  schemaVersion: 1;
+  documentType: 'arm-cell-layout';
+  id: ArmCellId;
+  revision: number;
+  accepted: false;
+  calibration: 'not_calibrated';
+  arm: {
+    modelId: string;
+    modelRevision: string;
+    baseInMap: {
+      positionM: ArmCellVec3;
+      yawRad: number;
+    };
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    homeJointsRad: number[];
+    basis: ArmCellBasis;
+  };
+  payload: {
+    massKg: number;
+    comInToolM: ArmCellVec3;
+    heldCup: {
+      radiusM: number;
+      heightM: number;
+    };
+    basis: ArmCellBasis;
+  };
+  /**
+   * @minItems 1
+   */
+  stations: (ArmCellStation | ArmCellHandoffStation)[];
+  via: {
+    id: ArmCellId;
+    tcp: ArmCellTcp;
+    basis: ArmCellBasis;
+  }[];
+  statics: {
+    id: ArmCellId;
+    min: ArmCellVec3;
+    max: ArmCellVec3;
+    basis: ArmCellBasis;
+  }[];
+  motion: {
+    speedFraction: number;
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    maxAccelerationRadS2: number[];
+    gripWaitTicks: number;
+    releaseWaitTicks: number;
+    basis: ArmCellBasis;
+  };
+  /**
+   * @minItems 1
+   */
+  sequence: string[];
+  derivedFrom?: {
+    fixture: {
+      id: string;
+      revision: number;
+      manifestSha256: string;
+    };
+  };
+  digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmFeasibilityThreshold".
+ */
+export interface ArmFeasibilityThreshold {
+  value: number;
+  basis: 'measured' | 'derived' | 'nominal' | 'assumed';
+  reason: string;
+}
+/**
+ * Thresholds of the arm cell feasibility report (A1 spec §4.4, T-D15). Every value carries its basis and the reason it was chosen.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmFeasibilityPolicyV1".
+ */
+export interface ArmFeasibilityPolicyV1 {
+  schemaVersion: 1;
+  documentType: 'arm-feasibility-policy';
+  id: string;
+  revision: number;
+  accepted: false;
+  calibration: 'not_calibrated';
+  ik: {
+    positionM: ArmFeasibilityThreshold;
+    angleRad: ArmFeasibilityThreshold;
+    maxCondition: ArmFeasibilityThreshold;
+    maxBranchJumpRad: ArmFeasibilityThreshold;
+  };
+  marginal: {
+    jointMarginRad: ArmFeasibilityThreshold;
+    condition: ArmFeasibilityThreshold;
+    clearanceM: ArmFeasibilityThreshold;
+    staticLoadFraction: ArmFeasibilityThreshold;
+  };
+  /**
+   * The allowed difference between the predicted cycle and the mean cycle of a simulated run of scenarioId, as a fraction of the simulated cycle. Absent: the comparison is reported without a verdict.
+   */
+  comparison?: {
+    scenarioId: 'MJ-ARM-PP01';
+    chosenAfterData: true;
+    cycleFraction: ArmFeasibilityThreshold;
+  };
+  digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaReason".
+ */
+export interface FeaReason {
+  code: FeaCode;
+  targetId?: FeaTargetId;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  segment?: FeaTargetId[];
+  joint?: FeaJoint;
+  value?: number;
+  limit?: number;
+  pair?: FeaPair;
+  fraction?: number;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "FeaDependency".
+ */
+export interface FeaDependency {
+  path: FeaPath;
+  basis: FeaBasis;
+}
+/**
+ * The arm cell feasibility report (A1 spec §4.5): computed from a layout, a policy and the arm model, with no simulation. No field is typed by hand; it concludes nothing about human safety.
+ *
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmCellFeasibilityReportV1".
+ */
+export interface ArmCellFeasibilityReportV1 {
+  schemaVersion: 1;
+  documentType: 'arm-cell-feasibility-report';
+  accepted: false;
+  calibration: 'not_calibrated';
+  identity: {
+    layout: {
+      id: FeaId;
+      revision: number;
+      digest: FeaDigest;
+    };
+    policy: {
+      id: FeaId;
+      revision: number;
+      digest: FeaDigest;
+    };
+    armModel: {
+      id: 'xarm6-reference';
+      revision: FeaDigest;
+      componentSha256: FeaDigest;
+    };
+    handoffInterfaceDigest: FeaDigest | null;
+  };
+  stations: {
+    stationId: FeaId;
+    verdict: 'reachable' | 'marginal' | 'unreachable' | 'collision' | 'needs_measurement';
+    reasons: FeaReason[];
+    corners: {
+      tested: number;
+      reached: number;
+    };
+    minJointMarginRad: number | null;
+    maxCondition: number | null;
+    maxStaticLoadFraction: number | null;
+    dependsOn: FeaDependency[];
+  }[];
+  targets: {
+    targetId: FeaTargetId;
+    q: FeaNumbers | null;
+    ikReason: FeaCode | null;
+    residual: {
+      positionM: number;
+      orientationRad: number;
+    } | null;
+    condition: number | null;
+    maxJointDeltaRad: number | null;
+    jointMarginRad: FeaNumbers | null;
+    staticLoadFraction: FeaNumbers | null;
+  }[];
+  segments: {
+    from: FeaTargetId;
+    to: FeaTargetId;
+    ticks: number;
+    seconds: number;
+    held: boolean;
+    sweep: 'clear' | 'COLLISION' | 'SWEEP_UNCERTAIN' | 'not_run';
+    pair: FeaPair | null;
+    fraction: number | null;
+    minClearanceM: number | null;
+  }[];
+  cycle: {
+    ticks: number;
+    seconds: number;
+    perHour: number;
+    gripWaitTicks: number;
+    releaseWaitTicks: number;
+    complete: boolean;
+  };
+  needsMeasurement: {
+    path: FeaPath;
+    basis: FeaBasis;
+    /**
+     * @minItems 1
+     */
+    affects: FeaId[];
+  }[];
+  /**
+   * Predicted cycle against the mean measured cycle of an MJ-ARM-PP01 run. The threshold is a fraction of the simulated cycle, chosen after the first measurements (spec §4.5); null until chosen, and then `within` is null.
+   */
+  comparison: {
+    scenarioId: 'MJ-ARM-PP01';
+    runId: string;
+    /**
+     * sha256 of the RFC 8785 canonical JSON of the run's arm task report: the same for the route and the CLI, whatever the file's formatting
+     */
+    reportSha256: string;
+    predictedCycleTicks: number;
+    simulatedCycleTicks: number;
+    differenceTicks: number;
+    differenceFraction: number;
+    threshold: {
+      value: number | null;
+      chosenAfterData: true;
+    };
+    within: boolean | null;
+  } | null;
+  notes: ('INERTIAL_TORQUE_NOT_COMPUTED' | 'NO_HUMAN_SAFETY_CONCLUSION' | 'STATIC_BOX_INFLATED' | 'CYCLE_INCOMPLETE')[];
+  digest: FeaDigest;
 }

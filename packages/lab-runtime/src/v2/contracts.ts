@@ -7,6 +7,7 @@ import faultScheduleSchema from '../../../contracts/schemas/lab-fault-schedule.s
 import driveIoSchema from '../../../contracts/schemas/drive-io-v1.schema.json';
 import projectSchema from '../../../contracts/schemas/lab-project-v2.schema.json';
 import runSchema from '../../../contracts/schemas/lab-run-v2.schema.json';
+import programSetSchema from '../../../contracts/schemas/arm-program-set-v1.schema.json';
 import actionSchema from '../../../contracts/schemas/lab-action-v2.schema.json';
 import sampleSchema from '../../../contracts/schemas/twin-sample-v2.schema.json';
 import assetSchema from '../../../contracts/schemas/asset-revision.schema.json';
@@ -25,6 +26,7 @@ export interface Issue {path:string;code:string;message:string;}
 export type Validated<T>={ok:true;value:T}|{ok:false;issues:Issue[]};
 const ajv=new Ajv({allErrors:true,strict:true,discriminator:true});addFormats(ajv);
 // The arm bridge schemas $ref the cell schemas by file name (the generator resolves files); Ajv resolves them under the same key.
+ajv.addSchema(programSetSchema,'arm-program-set-v1.schema.json');
 ajv.addSchema(faultScheduleSchema,'lab-fault-schedule.schema.json');ajv.addSchema(driveIoSchema,'drive-io-v1.schema.json');
 ajv.addSchema(commandSchema,'cell-command.schema.json');ajv.addSchema(observationSchema,'cell-observation.schema.json');
 // Property names a caller must never supply: authority comes from the server session and catalog, never the body.
@@ -104,6 +106,14 @@ const checkAction=compile<LabActionV2>(actionSchema);
 const MODE_KIND=/^(set|update|change)(Mode|Backend|Access)/;
 export function validateActionV2(value:unknown):Validated<LabActionV2>{
  const kind=(value as {kind?:unknown}|null)?.kind;
+ if(kind==='runTaught'){
+  const doc=(value as {payload?:{programSet?:{programs?:Record<string,{steps?:unknown[]}>;waypoints?:object}}}).payload?.programSet;
+  const limits=programSetSchema.properties;
+  if(doc&&(Object.keys(doc.waypoints??{}).length>limits.waypoints.maxProperties||Object.keys(doc.programs??{}).length>limits.programs.maxProperties||
+   Object.values(doc.programs??{}).some(p=>Array.isArray(p?.steps)&&p.steps.length>limits.programs.additionalProperties.properties.steps.maxItems))){
+   return {ok:false,issues:[{path:'/payload/programSet',code:'TAUGHT_LIMIT',message:'Program set exceeds the bounded library size'}]};
+  }
+ }
  if(typeof kind==='string'&&MODE_KIND.test(kind))return {ok:false,issues:[{path:'/kind',code:'MODE_IMMUTABLE',message:'Mode, backend and access are fixed for the life of a run; create a new run'}]};
  const allowed=(actionSchema.oneOf as {properties:{kind:{const:string}}}[]).map(b=>b.properties.kind.const);
  if(typeof kind!=='string'||!allowed.includes(kind))return {ok:false,issues:[{path:'/kind',code:'ACTION_KIND_FORBIDDEN',message:'Action kind is not in the allowlist'}]};

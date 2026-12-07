@@ -113,3 +113,32 @@ test('BV01 on mock-default and FD01 on mock-amr still run as before', async () =
   const endTick = completionTick(fd01.report); expect(endTick).toBeLessThan(fd01.report.outcome.tick);
   writeArtifact('serve-mock.json', { scenarioId: 'FD01', backendSetId: 'mock-amr', status: fd01.report.outcome.status, served: fd01.report.outcome.served, endTick });
 });
+
+test('only the writer can move a mock teach session through the Lab gateway',async()=>{
+ const {g,owner}=await gateway(),created=await post(g.url+'/lab/v2/runs',owner,request({scenarioId:'ARM-TEACH01'}));
+ expect(created.status).toBe(201);const {run}=await created.json() as {run:{id:string}},url=g.url+'/lab/v2/runs/'+run.id+'/actions';
+ const start=await post(url,owner,{actionId:'start',expectedRevision:0,kind:'start',payload:{}});
+ expect(start.status).toBe(200);
+ const other=await post(g.url+'/lab/v2/sessions',{Origin:origin,'Content-Type':'application/json'},{token:g.issuePairingToken()});
+ const headers={...owner,Cookie:other.headers.get('set-cookie')!.split(';')[0]!,'X-CSRF-Token':(await other.json() as {csrfToken:string}).csrfToken};
+ const jog={actionId:'jog-one',expectedRevision:1,kind:'jog',payload:{mode:'joint',joint:0,deltaRad:.002}};
+ expect([404,409]).toContain((await post(url,headers,jog)).status);const admitted=await post(url,owner,jog);
+ expect(admitted.status).toBe(200);expect(await admitted.json()).toMatchObject({armTask:{teach:{jog:{active:true,pending:false}}}});
+});
+
+test('a sealed teach record is replayable by the owning session; another session cannot discover it',async()=>{
+ const {g,owner}=await gateway(),base=g.url+'/lab/v2/runs',open=async(payload:object,headers=owner)=>post(base,headers,request({scenarioId:'ARM-TEACH01',...payload}));
+ const created=await open({}),first=(await created.json()).run.id,source=base+'/'+first,body={armTask:{replayOf:{runId:first}}};
+ const action=(url:string,revision:number,kind:string,payload:object={})=>post(url+'/actions',owner,{actionId:kind+'-'+revision,expectedRevision:revision,kind,payload});
+ expect((await action(source,0,'start')).status).toBe(200);expect((await open(body)).status).toBe(409);
+ expect((await action(source,1,'jog',{mode:'joint',joint:0,deltaRad:.005})).status).toBe(200);expect((await action(source,2,'step',{ticks:70})).status).toBe(200);expect((await action(source,3,'cancel')).status).toBe(200);
+ const trace=await (await fetch(source+'/trace',{headers:owner})).json();expect(trace.manifest.coverage).toEqual({firstTick:1,lastTick:70,complete:true});expect(trace.ticks[0].command).toMatchObject({kind:'jog'});
+ const second=await post(g.url+'/lab/v2/sessions',{Origin:origin,'Content-Type':'application/json'},{token:g.issuePairingToken()});
+ const stranger={...owner,Cookie:second.headers.get('set-cookie')!.split(';')[0]!,'X-CSRF-Token':(await second.json()).csrfToken};
+ expect((await open(body,stranger)).status).toBe(404);
+ const replay=await open(body);expect(replay.status).toBe(201);const url=base+'/'+(await replay.json()).run.id;
+ expect((await action(url,0,'start')).status).toBe(200);const denied=await action(url,1,'jog',{mode:'joint',joint:0,deltaRad:.005});
+ expect(denied.status).toBeGreaterThanOrEqual(400);expect(JSON.stringify(await denied.json())).toContain('TEACH_REPLAY_READ_ONLY');
+ expect((await action(url,1,'step',{ticks:70})).status).toBe(200);const report=await (await fetch(url+'/report',{headers:owner})).json();
+ expect(report.armTask.replay).toMatchObject({match:true,mode:'exact',ticks:70,stateDigest:trace.manifest.stateDigest});expect(report.outcome.status).toBe('completed');
+});

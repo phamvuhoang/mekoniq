@@ -89,7 +89,7 @@ async function trackRecord(release:string,platform?:string){
  const compared=filled.sentinels.filter((s:Row)=>s.track!=='arm'),stage=['ars-unit'];
  const suites=(tableA0().suites as Suite[]).filter(s=>['ars-unit','ars-gateway','cell-contracts','cell-runtime','joint','hif-unit'].includes(s.id)).map(s=>suite(t,s));
  const baseline=JSON.parse(readFileSync(join(release,'sentinels.json'),'utf8')),current=collectSentinels(t,{...filled,sentinels:compared},platform);
- const m:Record<string,unknown>={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a1',accepted:false,acceptedBy:null,acceptedAt:null,identity,lab,
+ const m:Record<string,unknown>={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a0',accepted:false,acceptedBy:null,acceptedAt:null,identity,lab,
   baseline:{file:'inputs/release/qualification.json',sha256:sha(readFileSync(join(t,'inputs/release/qualification.json')))},stageSuites:stage,suites,...jointGate(t,suites,HEAD),
   sentinelComparison:{listingSha256:at.sha256,compared:compared.map((s:Row)=>s.id),baseline:baseline.values,current:current.values,mismatches:[]}};
  put(t,'sentinels.json',JSON.stringify(current)+'\n');

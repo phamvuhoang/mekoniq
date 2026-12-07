@@ -5,6 +5,7 @@ import {hashJson} from './hash';
 export const ARM_TASK_PROGRAMS=['cup-pick','cup-place'] as const;
 export const ARM_TASK_LIMITS={feeds:8,jobs:16,maxTicks:30000} as const;
 export interface ArmTaskDefinition {
+ teach?:true;
  /** Props entering the cell: spawned on a named support at a tick. */
  feeds:readonly {propId:string;supportId:string;atTick:number}[];
  /** Jobs given to the arm, in order; each is one approved program on a fed prop. */
@@ -62,6 +63,7 @@ const armPP01={robots:0,orders:[],confirm:{mode:'scripted' as const,delayTicks:0
  jobs:[{jobId:'pick-1',program:'cup-pick' as const,propId:'cup-1',notBeforeTick:25},{jobId:'place-1',program:'cup-place' as const,propId:'cup-1',notBeforeTick:25},
   {jobId:'pick-2',program:'cup-pick' as const,propId:'cup-2',notBeforeTick:25},{jobId:'place-2',program:'cup-place' as const,propId:'cup-2',notBeforeTick:25}],
  receiver:{presentFromTick:0,waitTicks:500,collect:true}}};
+const armTeach={...armPP01,maxTicks:ARM_TASK_LIMITS.maxTicks,armTask:{...armPP01.armTask,teach:true as const,jobs:[]}};
 const corridorGap={x:4.5,y:2.5,width:1,height:1};
 const irOrder={...fixedOrder,maxTicks:30000};
 const VEN4={orders:[0,1,2,3].map(k=>({actor:`guest-${k+1}`,table:k,quantity:1,atTick:[10+2*k,10+2*k] as const})),confirm:{mode:'scripted' as const,delayTicks:50},park:true};
@@ -112,6 +114,8 @@ export const scenarioRegistry:ReadonlyMap<string,ScenarioDefinition>=new Map<str
  ['MJ-BENCH-WHEEL',{id:'MJ-BENCH-WHEEL',revision:1,title:'Bench: both wheels of the payload AMR on one test signal (straight line)',robots:1,orders:[],confirm:{mode:'scripted',delayTicks:0},park:false,maxTicks:500,bench:'amr'}],
  ['MJ-BENCH-ARM',{id:'MJ-BENCH-ARM',revision:1,title:'Bench: one xArm 6 axis (J1-J6 or the gripper) on one test signal, the others holding',robots:1,orders:[],confirm:{mode:'scripted',delayTicks:0},park:false,maxTicks:500,bench:'arm'}],
  // Arm only (A0): the same arm task on the kinematic mock (gripping is an event) and on the MuJoCo xArm 6.
+ ['ARM-TEACH01',{id:'ARM-TEACH01',revision:1,title:'Arm cell: teach session (mock)',...armTeach}],
+ ['MJ-ARM-TEACH01',{id:'MJ-ARM-TEACH01',revision:1,title:'Arm cell: teach session (MuJoCo)',...armTeach,basedOn:{id:'ARM-TEACH01',revision:1}}],
  ['ARM-PP01',{id:'ARM-PP01',revision:1,title:'Arm cell: two pick-and-place cycles onto a receiver stand-in (mock)',...armPP01}],
  ['MJ-ARM-PP01',{id:'MJ-ARM-PP01',revision:1,title:'Arm cell: two pick-and-place cycles onto a receiver stand-in on the MuJoCo xArm 6, contact grip',...armPP01,basedOn:{id:'ARM-PP01',revision:1}}],
 ]);
@@ -122,7 +126,7 @@ function armTaskOk(d:ScenarioDefinition,t:ArmTaskDefinition){
  const fed=new Set(t.feeds.map(f=>f.propId));
  return d.robots===0&&!d.orders.length&&!d.coffee&&!d.rig&&!d.bench&&!d.fleet&&!d.batch&&d.maxTicks<=ARM_TASK_LIMITS.maxTicks
   &&t.feeds.length<=ARM_TASK_LIMITS.feeds&&fed.size===t.feeds.length&&t.feeds.every(f=>ID.test(f.propId)&&ID.test(f.supportId)&&int(f.atTick,0,d.maxTicks))
-  &&t.jobs.length>=1&&t.jobs.length<=ARM_TASK_LIMITS.jobs&&new Set(t.jobs.map(j=>j.jobId)).size===t.jobs.length
+  &&(t.teach===true?t.jobs.length===0:t.teach===undefined&&t.jobs.length>=1)&&t.jobs.length<=ARM_TASK_LIMITS.jobs&&new Set(t.jobs.map(j=>j.jobId)).size===t.jobs.length
   &&t.jobs.every(j=>ID.test(j.jobId)&&ARM_TASK_PROGRAMS.includes(j.program)&&fed.has(j.propId)&&int(j.notBeforeTick,0,d.maxTicks))
   &&int(t.receiver.presentFromTick,0,d.maxTicks)&&int(t.receiver.waitTicks,0,d.maxTicks)&&typeof t.receiver.collect==='boolean'
   &&(t.receiver.collect||t.jobs.filter(j=>j.program==='cup-place').length<=1);

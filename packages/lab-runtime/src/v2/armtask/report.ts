@@ -13,9 +13,14 @@ const text=(v:unknown)=>typeof v==='string'&&v.length?v:null;
  * the handoff reached `receipt` and no clause failed; else RECEIPT_NOT_OBSERVED. A failed program: the plant's first reason code. Unknown, not_found (or a lost plant, which leaves the program
  * unknown with its stop reason): unknown with that code. */
 export function jobOutcome(program:'cup-pick'|'cup-place',state:CellExecutionState,reasonCodes:readonly string[],receipt:HandoffResult|null):{status:Exclude<ArmJobStatus,'skipped'>;reasonCode:string|null}{
+ return programOutcome(program==='cup-pick'?[{action:'grip'},{lift:true}]:[{action:'release'}],state,reasonCodes,receipt);
+}
+export function programOutcome(steps:readonly {action?:'grip'|'release';lift?:boolean}[],state:CellExecutionState,reasonCodes:readonly string[],receipt:HandoffResult|null):ReturnType<typeof jobOutcome>{
  const e=state.evidence as Record<string,unknown>,failed=(reasonCode:string)=>({status:'failed' as const,reasonCode});
  if(state.status==='completed'){
-  if(program==='cup-pick')return e.objectPresent!==true?failed('GRIP_NOT_FORMED'):e.liftPoseReached!==true?failed('LIFT_NOT_REACHED'):{status:'completed',reasonCode:null};
+  if(steps.some(s=>s.action==='grip')&&e.objectPresent!==true)return failed('GRIP_NOT_FORMED');
+  if(steps.some(s=>s.lift)&&e.liftPoseReached!==true)return failed('LIFT_NOT_REACHED');
+  if(!steps.some(s=>s.action==='release'))return {status:'completed',reasonCode:null};
   const ok=e.released===true&&text(e.cupId)!==null&&!!receipt&&receipt.propId===e.cupId&&receipt.steps.receipt!==null&&!receipt.clauses.some(c=>c.status==='fail');
   return ok?{status:'completed',reasonCode:null}:failed('RECEIPT_NOT_OBSERVED');
  }
@@ -32,7 +37,7 @@ export function buildArmTaskReport(i:ArmTaskReportInput):ArmTaskReportV1{
   if(!pick||pick.acceptedTick===null||place.endedTick===null)return [];
   const ticks=place.endedTick-pick.acceptedTick;return [{propId:place.propId,pickJobId:pick.jobId,placeJobId:place.jobId,ticks,seconds:ticks*TICK_MS/1000}];
  });
- const report:ArmTaskReportV1={schemaVersion:1,documentType:'arm-task-report',runId:i.runId,scenario:i.scenario,seed:i.seed,plant:i.plant,identity:i.identity,receiver:i.receiver,jobs:i.jobs,cycles,
+ const report:ArmTaskReportV1={schemaVersion:1,documentType:'arm-task-report',...i.teach?{teach:i.teach}:{},...i.replay?{replay:i.replay}:{},runId:i.runId,scenario:i.scenario,seed:i.seed,plant:i.plant,identity:i.identity,receiver:i.receiver,jobs:i.jobs,cycles,
   tracking:i.tracking,collisions:i.collisions,handoffs:structuredClone(i.handoffs) as ArmTaskReportV1['handoffs'],calibration:'not_calibrated',provenance:'assumed',accepted:false};
  const checked=validateArmTaskReport(report);
  if(!checked.ok)throw new Error(`ARM_TASK_REPORT_INVALID: ${checked.issues.slice(0,3).map(x=>`${x.path} ${x.code}`).join('; ')}`);
