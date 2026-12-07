@@ -33,3 +33,30 @@ test('a lost client lease latches the mock and ends the session',async()=>{
  expect(await r.snapshot()).toMatchObject({run:{status:'needs_attention'},armTask:{armLatched:true},attention:[{reason:'TEACH_IDLE_EXPIRED'}]});
 });
 test('ordinary arm jobs refuse teach actions',async()=>{const r=await open('ARM-PP01');await expect(act(r,'jog',j)).rejects.toThrow('TEACH_NOT_TEACH_RUN');});
+
+test('a stationary point can be saved and run as a named, sealed program',async()=>{
+ const {sealProgramSet}=await import('../../packages/lab-runtime/src/v2/armtask/taught');
+ const {XARM6_SI}=await import('../../packages/lab-runtime/src/v2/models/arm-kinematics');
+ const r=await open();await expect(act(r,'saveWaypoint',{name:'home'})).rejects.toThrow('WAYPOINT_NAME_RESERVED');
+ await act(r,'jog',j);await expect(act(r,'saveWaypoint',{name:'above'})).rejects.toThrow('WAYPOINT_NOT_AT_REST');
+ await act(r,'step',{ticks:50});const v=await act(r,'saveWaypoint',{name:'above'});await expect(act(r,'saveWaypoint',{name:'above'})).rejects.toThrow('WAYPOINT_NAME_DUPLICATE');
+ const {name,...pt}=v.armTask!.teach!.waypoints[0]!;
+ const doc=sealProgramSet({schemaVersion:1,documentType:'arm-program-set',id:'example',revision:1,modelId:XARM6_SI.id,modelRevision:XARM6_SI.revision,
+  taughtIn:{runId:r.id,scenarioId:'ARM-TEACH01',fixture:{id:cell.cell.id,revision:cell.cell.revision}},provenance:'taught_in_simulation',accepted:false,calibration:'not_calibrated',
+  waypoints:{[name]:pt},programs:{demo:{steps:[{waypoint:name}]}},motion:{profile:'quintic-sync-v1',speedFraction:.5}});
+ await expect(act(r,'runTaught',{program:'demo',programSet:{...doc,digest:'0'.repeat(64)}})).rejects.toThrow('TAUGHT_DIGEST_MISMATCH');
+ await act(r,'gripper',{openingM:.03});await act(r,'runTaught',{program:'demo',programSet:doc});const result=await act(r,'step',{ticks:20});
+ expect(result.armTask!.teach!.gripperOpeningM).toBe(.03);expect(result.armTask!.jobs[0]).toMatchObject({jobId:'taught-1',program:'demo',status:'completed'});
+ expect((await r.report() as unknown as {armTask:{jobs:{program:string}[]}}).armTask.jobs[0]?.program).toBe('demo');
+});
+
+test('an empty teach session has a readable A0 report',async()=>{
+ const r=await open();expect(await r.report()).toMatchObject({armTask:{accepted:false,jobs:[]}});
+});
+
+test('the 33rd saved point and repeated names leave the point library unchanged',async()=>{
+ const r=await open();for(let i=0;i<32;i++)await act(r,'saveWaypoint',{name:'point-'+i});
+ await expect(act(r,'saveWaypoint',{name:'point-32'})).rejects.toThrow('WAYPOINT_LIMIT');
+ await expect(act(r,'saveWaypoint',{name:'point-7'})).rejects.toThrow('WAYPOINT_NAME_DUPLICATE');
+ expect((await r.snapshot()).armTask!.teach!.waypoints).toHaveLength(32);
+});

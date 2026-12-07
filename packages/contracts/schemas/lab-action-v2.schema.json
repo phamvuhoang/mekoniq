@@ -572,7 +572,7 @@
           "additionalProperties": false,
           "properties": {
             "programSet": {
-              "type": "object"
+              "$ref": "arm-program-set-v1.schema.json"
             },
             "program": {
               "type": "string",

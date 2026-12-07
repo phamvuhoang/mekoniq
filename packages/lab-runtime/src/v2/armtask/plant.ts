@@ -45,7 +45,7 @@ export interface ArmTaskPlant {readonly id:'mock_arm'|'mujoco_arm';readonly engi
  /** Tay máy bị chốt, không gửi gì thêm. Gọi nhiều lần vẫn an toàn. */
  close(reason:string):Promise<void>}
 export interface ArmTaskPlantContext {runId:string;armId:string;directory:string;seed:number;receiverPresent:()=>boolean;
- /** Runner cấp mỗi tick: vật nào đang nằm hợp lệ trên bên nhận (Task 7 restingInsideMargin). */releaseObservation:(o:ArmTaskObservation)=>{propId:string;valid:boolean}|undefined}
+ /** Runner cấp mỗi tick: vật nào đang nằm hợp lệ trên bên nhận (Task 7 restingInsideMargin). */teachGripRadiusM?:number;releaseObservation:(o:ArmTaskObservation)=>{propId:string;valid:boolean}|undefined}
 
 /** The receiver the arm's evidence names (receiverId, slot): the stand-in has no robot. */
 const STANDIN_RECEIVER={robotId:'receiver-standin',slot:1};
@@ -65,8 +65,9 @@ export function mockArmTaskPlant(cell:ArmCellFixture,standin:ReceiverStandin,ctx
  const programs=armTaskProgramSet(cell,oracleOf()),world=sweptWorld(cell,standin),supports=world.slice(0,2),m=standin.mount,h=cell.layout.cup.heightM;
  const props=new Map<string,V3>(); // props not held, station frame
  const restingOn=(p:readonly number[])=>{const b=fromStation(m,p);return supports.find(s=>s.kind==='box'&&[0,1].every(i=>b[i]!>=s.min[i]!&&b[i]!<=s.max[i]!)&&Math.abs(b[2]-h/2-s.max[2]!)<=MOCK_REST_GAP_M)?.id??null;};
- const cups:ArmCupWorld={take:id=>{const hit=[...props].find(([k,p])=>(id===undefined||k===id)&&![null,standin.support.id as string].includes(restingOn(p)));if(!hit)return null;props.delete(hit[0]);return hit[0];},
-  put:id=>{const at=cell.handoff.giver.placeInStation.position,s=standin.support;props.set(id,[at[0],at[1],s.centerM[2]+s.sizeM[2]/2+h/2]);}};
+ const cups:ArmCupWorld={take:id=>{if(ctx.teachGripRadiusM!==undefined&&Math.hypot(...arm.tcp(state.q).map((v,i)=>v-cell.layout.grasp.pick.position[i]!))>ctx.teachGripRadiusM)return null;
+   const hit=[...props].find(([k,p])=>(id===undefined||k===id)&&![null,standin.support.id as string].includes(restingOn(p)));if(!hit)return null;props.delete(hit[0]);return hit[0];},
+  put:id=>{const at=ctx.teachGripRadiusM!==undefined?toStation(m,arm.tcp(state.q)):cell.handoff.giver.placeInStation.position,s=standin.support;props.set(id,[at[0],at[1],s.centerM[2]+s.sizeM[2]/2+h/2]);}};
  delete programs.contact; // grip is an event: no contact block
  const state=MockArmPlant.initial(ctx.armId,undefined,programs);let boots=0,closed=false,refused=false;
  const arm=new MockArmPlant(state,()=>state.tick*TICK_MS,()=>`boot-${++boots}:arm`,cups,()=>ctx.receiverPresent()?STANDIN_RECEIVER:null,XARM6_SI,undefined,programs);
@@ -76,7 +77,8 @@ export function mockArmTaskPlant(cell:ArmCellFixture,standin:ReceiverStandin,ctx
   async step(placements){
    if(closed)throw new ArmTaskPlantLost('PLANT_CLOSED');
    if(!refused){if(placements.some(p=>p.propId===state.holding)){refused=true;arm.halt('PROP_HELD');}else for(const p of placements)if(p.xyzStationM)props.set(p.propId,[...p.xyzStationM]);else props.delete(p.propId);}
-   arm.advance();
+   const previousGrip=state.gripper;arm.advance();
+   if(ctx.teachGripRadiusM!==undefined&&previousGrip!==state.gripper)state.gripperCommandM=state.gripper==='open'?openM:0;
    const all=[...props].map(([propId,p])=>({propId,xyzStationM:[...p] as V3,restingOn:restingOn(p)}));
    if(state.holding)all.push({propId:state.holding,xyzStationM:toStation(m,arm.tcp(state.q)),restingOn:null}); // the cup centre is the TCP (grasp frames of the layout)
    return {tick:state.tick,q:[...state.q],gripperOpeningM:state.gripperCommandM??(state.gripper==='open'?openM:0),heldPropIds:state.holding?[state.holding]:[],collisionIds:[],props:all.sort((a,b)=>a.propId<b.propId?-1:1)};

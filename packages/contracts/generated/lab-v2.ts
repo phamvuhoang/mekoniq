@@ -687,12 +687,74 @@ export type LabActionV2 =
       expectedRevision: number;
       kind: 'runTaught';
       payload: {
-        programSet: {
-          [k: string]: any;
-        };
+        programSet: ArmProgramSetV1;
         program: string;
       };
     };
+
+export interface ArmProgramSetV1 {
+  schemaVersion: 1;
+  documentType: 'arm-program-set';
+  id: string;
+  revision: number;
+  modelId: string;
+  modelRevision: string;
+  accepted: false;
+  calibration: 'not_calibrated';
+  provenance: 'taught_in_simulation';
+  taughtIn: {
+    runId: string;
+    scenarioId: string;
+    fixture: {
+      id: string;
+      revision: number;
+    };
+  };
+  waypoints: {
+    [k: string]: {
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      q: number[];
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      measuredQ: number[];
+      tcp: {
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        position: number[];
+        /**
+         * @minItems 4
+         * @maxItems 4
+         */
+        quaternionXyzw: number[];
+      };
+      gripperOpeningM: number;
+    };
+  };
+  programs: {
+    [k: string]: {
+      /**
+       * @minItems 1
+       * @maxItems 32
+       */
+      steps: {
+        waypoint: string;
+        action?: 'grip' | 'release';
+      }[];
+    };
+  };
+  motion: {
+    profile: 'quintic-sync-v1';
+    speedFraction: number;
+  };
+  digest: string;
+}
 
 export interface ArmCollisionEvidenceRecord {
   id: 'ARM03';

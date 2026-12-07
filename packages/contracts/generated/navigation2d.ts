@@ -4013,7 +4013,7 @@ export interface HandoffInterfaceV1 {
  */
 export interface ArmJobRecord {
   jobId: EngineeringId;
-  program: 'cup-pick' | 'cup-place';
+  program: string;
   programHash: Digest;
   propId: EngineeringId;
   commandId: string | null;
@@ -4126,7 +4126,7 @@ export interface ArmTaskReportV1 {
     readyTick: number | null;
   };
   /**
-   * @minItems 1
+   * @minItems 0
    * @maxItems 16
    */
   jobs: ArmJobRecord[];
@@ -4273,6 +4273,73 @@ export interface ArmTeachPolicyV1 {
     value: number;
     basis: 'assumed';
     reason: string;
+  };
+  digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmProgramSetV1".
+ */
+export interface ArmProgramSetV1 {
+  schemaVersion: 1;
+  documentType: 'arm-program-set';
+  id: string;
+  revision: number;
+  modelId: string;
+  modelRevision: string;
+  accepted: false;
+  calibration: 'not_calibrated';
+  provenance: 'taught_in_simulation';
+  taughtIn: {
+    runId: string;
+    scenarioId: string;
+    fixture: {
+      id: string;
+      revision: number;
+    };
+  };
+  waypoints: {
+    [k: string]: {
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      q: number[];
+      /**
+       * @minItems 6
+       * @maxItems 6
+       */
+      measuredQ: number[];
+      tcp: {
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        position: number[];
+        /**
+         * @minItems 4
+         * @maxItems 4
+         */
+        quaternionXyzw: number[];
+      };
+      gripperOpeningM: number;
+    };
+  };
+  programs: {
+    [k: string]: {
+      /**
+       * @minItems 1
+       * @maxItems 32
+       */
+      steps: {
+        waypoint: string;
+        action?: 'grip' | 'release';
+      }[];
+    };
+  };
+  motion: {
+    profile: 'quintic-sync-v1';
+    speedFraction: number;
   };
   digest: string;
 }

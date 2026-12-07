@@ -13,9 +13,14 @@ const text=(v:unknown)=>typeof v==='string'&&v.length?v:null;
  * the handoff reached `receipt` and no clause failed; else RECEIPT_NOT_OBSERVED. A failed program: the plant's first reason code. Unknown, not_found (or a lost plant, which leaves the program
  * unknown with its stop reason): unknown with that code. */
 export function jobOutcome(program:'cup-pick'|'cup-place',state:CellExecutionState,reasonCodes:readonly string[],receipt:HandoffResult|null):{status:Exclude<ArmJobStatus,'skipped'>;reasonCode:string|null}{
+ return programOutcome(program==='cup-pick'?[{action:'grip'},{lift:true}]:[{action:'release'}],state,reasonCodes,receipt);
+}
+export function programOutcome(steps:readonly {action?:'grip'|'release';lift?:boolean}[],state:CellExecutionState,reasonCodes:readonly string[],receipt:HandoffResult|null):ReturnType<typeof jobOutcome>{
  const e=state.evidence as Record<string,unknown>,failed=(reasonCode:string)=>({status:'failed' as const,reasonCode});
  if(state.status==='completed'){
-  if(program==='cup-pick')return e.objectPresent!==true?failed('GRIP_NOT_FORMED'):e.liftPoseReached!==true?failed('LIFT_NOT_REACHED'):{status:'completed',reasonCode:null};
+  if(steps.some(s=>s.action==='grip')&&e.objectPresent!==true)return failed('GRIP_NOT_FORMED');
+  if(steps.some(s=>s.lift)&&e.liftPoseReached!==true)return failed('LIFT_NOT_REACHED');
+  if(!steps.some(s=>s.action==='release'))return {status:'completed',reasonCode:null};
   const ok=e.released===true&&text(e.cupId)!==null&&!!receipt&&receipt.propId===e.cupId&&receipt.steps.receipt!==null&&!receipt.clauses.some(c=>c.status==='fail');
   return ok?{status:'completed',reasonCode:null}:failed('RECEIPT_NOT_OBSERVED');
  }

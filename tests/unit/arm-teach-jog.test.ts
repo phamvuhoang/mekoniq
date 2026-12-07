@@ -27,3 +27,14 @@ test('all teach actions have closed shapes and a joint jog rejects a mixed paylo
  expect(valid('jog',{mode:'joint',joint:2,deltaRad:.02})).toBe(true);expect(valid('gripper',{openingM:.02})).toBe(true);
  expect(valid('saveWaypoint',{name:'pick1'})).toBe(true);expect(valid('jog',{mode:'joint',joint:2,deltaRad:.02,linearM:[0,0,1]})).toBe(false);
 });
+test('a TCP jog checks both IK condition and branch continuity before motion',()=>{
+ const c=ctx(),cart={mode:'tcp' as const,linearM:[.001,0,0],angularRad:[0,0,0]};
+ c.policy.jog.maxCondition.value=1;expect(admitJog(cart,c)).toMatchObject({ok:false,code:'JOG_CONDITION_HIGH'});
+ c.policy.jog.maxCondition.value=1000;c.policy.jog.maxBranchJumpRad.value=1e-7;
+ expect(admitJog(cart,c)).toMatchObject({ok:false,code:'JOG_BRANCH_JUMP'});
+});
+test('unresolved clearance at the swept base link refuses a jog',()=>{
+ const c=ctx(),r=c.geometry.linkRadiiM![0]!+.002+.0001;
+ const d=admitJog({mode:'joint',joint:0,deltaRad:.03},{...c,world:[{kind:'sphere',id:'near-base',center:[r,0,.05],radiusM:.002}]});
+ expect(d).toMatchObject({ok:false,code:'JOG_SWEEP_UNCERTAIN'});
+});

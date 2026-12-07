@@ -123,6 +123,12 @@ export class MockArmPlant {
   if(this.programs.motion.profile!=='quintic-sync-v1'||q.length!==this.model.links.length||!q.every(Number.isFinite)||!Number.isFinite(speedFraction)||speedFraction<=0||speedFraction>1)return 'ARM_JOG_TARGET_INVALID';
   this.state.jog={goal:[...q],speedFraction};delete this.state.segment;return null;
  }
+ loadPrograms(programs:ArmProgramSet){
+  const blocked=this.manualRefusal();if(blocked)throw Error(blocked);
+  if(this.state.programs.some(p=>p.state==='unknown'))throw Error('ARM_RECONCILE_REQUIRED');
+  if(programs.modelId!==this.model.id)throw Error('ARM_PROGRAM_MODEL_MISMATCH');
+  validatePrograms(programs,this.model);this.programs=programs;delete this.state.segment;
+ }
  jogActive(){return this.state.jog!==undefined;}
  setGripperCommand(openingM:number):JogRefusal|null{
   const blocked=this.manualRefusal();if(blocked)return blocked;

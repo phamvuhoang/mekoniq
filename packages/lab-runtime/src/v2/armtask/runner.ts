@@ -22,7 +22,7 @@ import {awaitTick,realWall,type PaceAnchor} from '../pace';
 import {PRNG} from '../random';
 import type {Attention,RunReport} from '../report';
 import {resolveBackends} from '../scenario-matrix';
-import {checkScenario,scenarioHash,scenarioRegistry,type ArmTaskDefinition,type ScenarioDefinition} from '../scenario-registry';
+import {ARM_TASK_LIMITS,checkScenario,scenarioHash,scenarioRegistry,type ArmTaskDefinition,type ScenarioDefinition} from '../scenario-registry';
 import type {RunManifestInput,RunProviders,RunView,ScenarioRun} from '../scenario-runner';
 import {fromStation,toStation} from '../simulation3d/handoff-interface';
 import {restingInsideMargin,scoreHandoff,type HandoffTickSample} from '../simulation3d/handoff-score';
@@ -33,7 +33,8 @@ import {projectSamples} from '../twin-projection';
 import {admitArmTaskProject,admitReceiverOffset,buildArmTaskScene,type ArmTaskRoles} from './admission';
 import {readArmCellFixture,type ArmCellFixture,type ReceiverStandin} from './fixture';
 import {ArmTaskPlantLost,armProgramHash,armTaskProgramSet,mockArmTaskPlant,mujocoArmTaskPlant,type ArmTaskObservation,type ArmTaskPlant} from './plant';
-import {buildArmTaskReport,jobOutcome,pendingJob,type ArmJobRecord,type ArmJobStatus,type ArmTaskReportV1} from './report';
+import {checkProgramSet,toArmProgramSet,type ArmProgramSetV1} from './taught';
+import {buildArmTaskReport,programOutcome,jobOutcome,pendingJob,type ArmJobRecord,type ArmJobStatus,type ArmTaskReportV1} from './report';
 
 import {TeachSession,readTeachPolicy,isTeachAction,type TeachView} from './teach';
 import {hostLeaseClock} from '../control/bench-runner';
@@ -87,6 +88,7 @@ class ArmTaskRun implements ScenarioRun {
  private async checkLease(){
   if(this.teach&&this.live()&&hostLeaseClock.now()>=this.deadline){this.st.revision++;await this.end('TEACH_IDLE_EXPIRED',{subjectId:this.id,tick:this.st.tick});}
  }
+ private taughtSteps=new Map<string,ArmProgramSetV1['programs'][string]['steps']>();
  private jobs:Job[];private props:Prop[];private stream:HandoffTickSample[]=[];private codes=new Map<string,string[]>();
  private programs;private programsDigest:string;private oracle;private readyAt:number;
  constructor(readonly id:string,private x:Setup){
@@ -129,7 +131,7 @@ class ArmTaskRun implements ScenarioRun {
  }
  private async execute(raw:unknown,beforeExecute?:()=>Promise<void>):Promise<RunView>{
   const s=this.st;if(s.closed)throw new Error('RUN_CLOSED');await this.checkLease();
-  const checked=validateActionV2(raw);if(!checked.ok)throw new Error('INVALID_ACTION');
+  const checked=validateActionV2(raw);if(!checked.ok){if(this.teach&&checked.issues[0]?.code==='TAUGHT_LIMIT')this.teach.reject(String((raw as {actionId?:unknown}).actionId??''),s.tick,'TAUGHT_LIMIT');throw new Error('INVALID_ACTION');}
   const a=checked.value,hash=hashJson(a),old=s.receipts[a.actionId],p=a.payload as {ticks?:number;pace?:{factor:number}};
   if(old){if(old.hash!==hash)throw new Error('ACTION_CONFLICT');return structuredClone(old.view);}
   if(Object.keys(s.receipts).length>=10000)throw new Error('ACTION_LIMIT');
@@ -147,7 +149,8 @@ class ArmTaskRun implements ScenarioRun {
    // a plant that did not come up is not retried: the run needs a person (no second worker for this run)
    try{await this.openPlant();}catch(e){s.done=true;s.attention.push({reason:'PLANT_START_FAILED',subjectId:(e as Error).message.slice(0,200),tick:s.tick});s.revision++;await this.plant?.close('START_FAILED').catch(()=>{});throw e;}
    s.started=true;this.record();
-  }else if(teachCommand){this.teach!.action(a,s.tick);}
+  }else if(a.kind==='runTaught'){await this.runTaught(a.actionId,a.payload.programSet,a.payload.program);}
+  else if(teachCommand){this.teach!.action(a,s.tick);}
   else if(a.kind==='pause'){s.paused=true;this.pace=null;}
   else if(a.kind==='resume'){s.paused=false;this.pace=null;}
   else if(a.kind==='cancel'){s.cancelled=true;await this.end('RUN_CANCELLED');this.record();}
@@ -158,7 +161,7 @@ class ArmTaskRun implements ScenarioRun {
   const x=this.x,s=this.st,iface=x.cell.handoff,c=x.standin.support;
   const teachPolicy=x.task.teach?readTeachPolicy(x.providers.runtime?.workerRoot??x.providers.worldWorkerRoot??join(REPO_ROOT,'robotics/simulation-mujoco')):undefined;
   if(teachPolicy&&x.plantId!=='mock_arm')throw Error('MUJOCO_TEACH_NOT_IMPLEMENTED');
-  const ctx={runId:this.id,armId:x.roles.armId,directory:x.providers.directory,seed:x.input.seed,receiverPresent:()=>this.present(s.tick+1),
+  const ctx={...teachPolicy?{teachGripRadiusM:teachPolicy.taught.mockGripRadiusM.value}:{},runId:this.id,armId:x.roles.armId,directory:x.providers.directory,seed:x.input.seed,receiverPresent:()=>this.present(s.tick+1),
    // the plant recognises the release itself: the held prop rests on the stand-in inside the margin, the pads no longer holding it (spec §6.3)
    releaseObservation:(o:ArmTaskObservation)=>{const id=this.plant?.arm.state.holding,p=id?o.props.find(q=>q.propId===id):undefined;if(!id||!p)return undefined;
     return {propId:id,valid:this.present(o.tick)&&restingInsideMargin(iface,[c.centerM[0],c.centerM[1]],{xyzM:p.xyzStationM,onReceiver:p.restingOn===c.id,held:o.heldPropIds.includes(id)})};}};
@@ -173,11 +176,11 @@ class ArmTaskRun implements ScenarioRun {
  private async tick():Promise<boolean>{
   const s=this.st,T=s.tick,x=this.x,task=x.task,plant=this.plant!;
   if(T>=x.scenario.maxTicks){await this.end('ARM_TASK_MAX_TICKS',{subjectId:(this.running()??this.jobs.find(j=>j.status==='pending'))?.jobId??this.id,tick:T});return false;}
-  this.teach?.beforeTick(T);
+  if(this.teach){await this.checkLease();if(s.done)return false;this.teach.beforeTick(T);}
   if(!await this.dispatch(T))return false;
   const placements:{propId:string;xyzStationM:V3|null}[]=[];
   // collect: the tick right after the prop's place completed (the stand-in leaves with it, the tray is empty for the next cycle)
-  for(const p of this.props)if(task.receiver.collect&&p.at==='receiver'&&this.jobs.some(j=>j.program==='cup-place'&&j.propId===p.propId&&j.status==='completed')){placements.push({propId:p.propId,xyzStationM:null});p.at='collected';}
+  for(const p of this.props)if(task.receiver.collect&&p.at==='receiver'&&this.jobs.some(j=>(j.program==='cup-place'||this.taughtSteps.get(j.jobId)?.some(s=>s.action==='release'))&&j.propId===p.propId&&j.status==='completed')){placements.push({propId:p.propId,xyzStationM:null});p.at='collected';}
   // P12: a prop is fed only onto a free support, with the gripper empty and no job running
   for(const p of this.props)if(p.at==='absent'&&T+1>=p.atTick&&this.feedable(p.supportId)){placements.push({propId:p.propId,xyzStationM:this.feedAt(p.supportId)});p.at='support';}
   const contact=!!plant.programs.contact,openM=plant.programs.contact?.openM??x.cell.physics.gripper.openingMaxM,commanded=plant.arm.state.gripperCommandM??openM;
@@ -212,6 +215,25 @@ class ArmTaskRun implements ScenarioRun {
    if(!this.ready(T)){j.waitFrom??=T;if(T-j.waitFrom<x.task.receiver.waitTicks)return true;
     Object.assign(j,{status:'failed',reasonCode:'RECEIVER_NOT_READY',endedTick:T});await this.end('RECEIVER_NOT_READY',{subjectId:j.jobId,tick:T});return false;}
   }else if(prop.at!=='support'||!s.obs?.props.some(p=>p.propId===j.propId&&p.restingOn===prop.supportId))return true;
+  return this.sendJob(j,T);
+ }
+ private async runTaught(actionId:string,doc:ArmProgramSetV1,program:string){
+  const t=this.teach!,arm=t.plant.arm,st=arm.state,x=this.x,tick=this.st.tick;
+  const reject=(code:string,detail?:string)=>t.reject(actionId,tick,code,detail);
+  if(arm.jogActive()||this.running()||st.stop?.latched||st.stop?.reconcileRequired)return reject('TAUGHT_START_NOT_AT_REST');
+  if(st.programs.some(p=>p.state==='unknown'))return reject('ARM_RECONCILE_REQUIRED');
+  if(st.holding!==null||this.st.obs?.heldPropIds.length)return reject('TAUGHT_GRIPPER_NOT_EMPTY');
+  if(this.jobs.length>=ARM_TASK_LIMITS.jobs)return reject('TAUGHT_LIMIT','jobs');
+  const c=x.standin.support,inside=(q:readonly number[])=>restingInsideMargin(x.cell.handoff,c.centerM,{xyzM:toStation(x.standin.mount,q),onReceiver:true,held:false});
+  const problems=checkProgramSet(doc,t.context(),this.programs,program,x.cell.cell,inside);if(problems[0])return reject(problems[0].code,problems[0].path+' '+problems[0].detail);
+  const set=toArmProgramSet(doc,this.programs);arm.loadPrograms(set);
+  const jobId='taught-'+(this.jobs.length+1),propId=this.props.find(p=>p.at==='support')?.propId??this.props[0]!.propId;
+  const j={...pendingJob({jobId,program,propId},armProgramHash(set,program)),notBeforeTick:tick,waitFrom:null,liftFromZ:null};
+  this.jobs.push(j);this.taughtSteps.set(jobId,doc.programs[program]!.steps);
+  await this.sendJob(j,tick);t.markProgram(actionId,tick);
+ }
+ private async sendJob(j:Job,T:number){
+  const x=this.x,s=this.st;
   const payload={jobId:j.jobId},cmd:CellCommand={commandId:`${this.id}:${j.jobId}`,runId:this.id,deviceId:x.roles.armId,controlEpoch:1,expiresAt:new Date(x.scenario.maxTicks*TICK_MS).toISOString(),
    recipeRevision:null,programRef:{id:j.program,hash:j.programHash},capability:'start_job',payloadHash:hashJson(payload),payload};
   j.commandId=cmd.commandId;j.liftFromZ=s.obs?.props.find(p=>p.propId===j.propId)?.xyzStationM[2]??null;
@@ -222,11 +244,12 @@ class ArmTaskRun implements ScenarioRun {
  /** The running job's outcome from its plant state (and, for a place, the receipt scored on the stream so far), with its evidence; true when it completed. */
  private settle(j:Job,r:CellExecutionState):boolean{
   const s=this.st,x=this.x,o=s.obs,e=r.evidence as Record<string,unknown>,c=x.standin.support;
-  const receipt=j.program==='cup-place'?scoreHandoff(x.cell.handoff,this.stream).handoffs.filter(h=>h.propId===j.propId).at(-1)??null:null;
-  const out=jobOutcome(j.program,r,this.codes.get(j.commandId!)??[],receipt),end=o?.tick??s.tick,p=o?.props.find(q=>q.propId===j.propId);
+  const steps=this.taughtSteps.get(j.jobId),grip=steps?.some(s=>s.action==='grip')??(j.program==='cup-pick'),release=steps?.some(s=>s.action==='release')??(j.program==='cup-place');
+  const receipt=release?scoreHandoff(x.cell.handoff,this.stream).handoffs.filter(h=>h.propId===j.propId&&(!steps||(h.steps.place??-1)>=(j.acceptedTick??0))).at(-1)??null:null;
+  const reasons=this.codes.get(j.commandId!)??[],out=steps?programOutcome(steps,r,reasons,receipt):jobOutcome(j.program as 'cup-pick'|'cup-place',r,reasons,receipt),end=o?.tick??s.tick,p=o?.props.find(q=>q.propId===j.propId);
   Object.assign(j,out,{endedTick:end,ticks:j.acceptedTick===null?null:end-j.acceptedTick,seconds:j.acceptedTick===null?null:(end-j.acceptedTick)*TICK_MS/1000});
-  if(j.program==='cup-pick'&&e.objectPresent!==undefined)j.grip={openingM:o?.gripperOpeningM??null,objectPresent:e.objectPresent===true,liftM:p&&j.liftFromZ!==null?p.xyzStationM[2]-j.liftFromZ:null,maxSlipM:typeof e.maxSlipM==='number'?e.maxSlipM:null};
-  if(j.program==='cup-place'&&e.released===true){
+  if(grip&&e.objectPresent!==undefined)j.grip={openingM:o?.gripperOpeningM??null,objectPresent:e.objectPresent===true,liftM:p&&j.liftFromZ!==null?p.xyzStationM[2]-j.liftFromZ:null,maxSlipM:typeof e.maxSlipM==='number'?e.maxSlipM:null};
+  if(release&&e.released===true){
    const measured=(clause:string)=>receipt?.clauses.find(q=>q.clause===clause&&q.status==='pass')?.measured??null,rel=receipt?.steps.release_observed??null;
    j.place={restingOn:p?.restingOn??null,insideMargin:!!p&&restingInsideMargin(x.cell.handoff,[c.centerM[0],c.centerM[1]],{xyzM:p.xyzStationM,onReceiver:p.restingOn===c.id,held:!!o?.heldPropIds.includes(j.propId)}),
     relativeMps:measured('giver.relativeSpeed'),holdTicks:rel===null||rel>end?null:end-rel+1,offsetFromStationM:p?Math.hypot(p.xyzStationM[0],p.xyzStationM[1]):null};

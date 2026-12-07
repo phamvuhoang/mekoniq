@@ -19,3 +19,15 @@ test('teach scenarios are arm-only and all earlier scenario bytes keep their has
  }
  expect(hashJson([...scenarioRegistry].filter(([id])=>!['ARM-TEACH01','MJ-ARM-TEACH01'].includes(id)).map(([id,s])=>[id,scenarioHash(s)]))).toBe('8313cce7d1633da5568d44f337f0d13e8e6d15ab31589657f780dba44c05ded6');
 });
+
+test('teach policies validate both linked bytes and their two-segment stop bound',async()=>{
+ const {mkdtemp,mkdir,readFile,writeFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {createHash}=await import('node:crypto');
+ const root=await mkdtemp(join(tmpdir(),'teach-policy-')),dir=join(root,'fixtures','arm-teach-v1');await mkdir(dir,{recursive:true});
+ try{
+  const original=readTeachPolicy(join(process.cwd(),'robotics/simulation-mujoco')),p={...original,jog:{...original.jog,stopWithinTicks:{...original.jog.stopWithinTicks,value:1}}};
+  const {digest:_,...fields}=p;p.digest=hashJson(fields);const f='arm-teach-policy-v1.json',bytes=JSON.stringify(p);
+  const m=JSON.parse(await readFile(join(process.cwd(),'robotics/simulation-mujoco/fixtures/arm-teach-v1/manifest.json'),'utf8'));
+  m.files[f]=createHash('sha256').update(bytes).digest('hex');await writeFile(join(dir,'manifest.json'),JSON.stringify(m));await writeFile(join(dir,f),bytes);
+  expect(()=>readTeachPolicy(root)).toThrow('ARM_TEACH_POLICY_INVALID');await writeFile(join(dir,f),JSON.stringify(original));expect(()=>readTeachPolicy(root)).toThrow('ARM_TEACH_POLICY_INVALID');
+ }finally{await rm(root,{recursive:true,force:true});}
+});

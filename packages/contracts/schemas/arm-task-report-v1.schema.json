@@ -57,7 +57,7 @@
       },
       "required": ["offsetM", "envelope", "presentFromTick", "readyTick"]
     },
-    "jobs": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/definitions/ArmJobRecord" } },
+    "jobs": { "type": "array", "minItems": 0, "maxItems": 16, "items": { "$ref": "#/definitions/ArmJobRecord" } },
     "cycles": {
       "type": "array",
       "maxItems": 8,
@@ -102,6 +102,9 @@
     "provenance": { "const": "assumed" },
     "accepted": { "const": false }
   },
+  "if": { "properties": { "scenario": { "type": "object", "properties": { "id": { "enum": ["ARM-TEACH01", "MJ-ARM-TEACH01"] } } } } },
+  "then": {},
+  "else": { "properties": { "jobs": { "type": "array", "minItems": 1, "items": { "type": "object", "properties": { "program": { "enum": ["cup-pick", "cup-place"] } } } } } },
   "required": ["schemaVersion", "documentType", "runId", "scenario", "seed", "plant", "identity", "receiver", "jobs", "cycles", "tracking", "collisions", "handoffs", "calibration", "provenance", "accepted"],
   "definitions": {
     "ArmJobRecord": {
@@ -111,7 +114,7 @@
       "additionalProperties": false,
       "properties": {
         "jobId": { "$ref": "engineering-component.schema.json#/definitions/EngineeringId" },
-        "program": { "enum": ["cup-pick", "cup-place"] },
+        "program": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9-]{0,31}$" },
         "programHash": { "$ref": "engineering-component.schema.json#/definitions/Digest" },
         "propId": { "$ref": "engineering-component.schema.json#/definitions/EngineeringId" },
         "commandId": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 200 }, { "type": "null" }] },
