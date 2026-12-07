@@ -4093,6 +4093,15 @@ export interface ArmTaskHandoffClause {
  * via the `definition` "ArmTaskReportV1".
  */
 export interface ArmTaskReportV1 {
+  teach?: {
+    record: {
+      manifestSha256: string;
+      ticks: number;
+      stateDigest: string;
+      complete: boolean;
+    };
+    policyDigest: string;
+  };
   schemaVersion: 1;
   documentType: 'arm-task-report';
   runId: string;
@@ -4342,4 +4351,130 @@ export interface ArmProgramSetV1 {
     speedFraction: number;
   };
   digest: string;
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "TeachTick".
+ */
+export interface TeachTick {
+  tick: number;
+  targets: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    q: number[];
+    gripperOpeningM: number;
+  };
+  /**
+   * @maxItems 32
+   */
+  placements: {
+    propId: string;
+    xyzStationM: number[] | null;
+  }[];
+  command: {
+    actionId: string;
+    kind: string;
+  } | null;
+  state: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    q: number[];
+    gripperOpeningM: number;
+    /**
+     * @maxItems 32
+     */
+    props: {
+      propId: string;
+      /**
+       * @minItems 3
+       * @maxItems 3
+       */
+      xyzStationM: number[];
+      restingOn: string | null;
+    }[];
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    dq: number[];
+    dqBasis: 'engine' | 'derived';
+    /**
+     * @maxItems 32
+     */
+    heldPropIds: string[];
+    /**
+     * @maxItems 32
+     */
+    collisionIds: string[];
+  };
+}
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTeachRecordV1".
+ */
+export interface ArmTeachRecordV1 {
+  schemaVersion: 1;
+  documentType: 'arm-teach-record';
+  accepted: false;
+  identity: {
+    runId: string;
+    scenario: {
+      id: 'ARM-TEACH01' | 'MJ-ARM-TEACH01';
+      revision: number;
+      hash: string;
+    };
+    seed: number;
+    fixture: {
+      id: string;
+      revision: number;
+    };
+    sceneDigest: string;
+    policyDigest: string;
+    plant: {
+      id: 'mock_arm' | 'mujoco_arm';
+      engineVersion: string | null;
+    };
+    platform: string;
+  };
+  initial: {
+    /**
+     * @minItems 6
+     * @maxItems 6
+     */
+    q: number[];
+    gripperOpeningM: number;
+    /**
+     * @maxItems 32
+     */
+    props: {
+      propId: string;
+      /**
+       * @minItems 3
+       * @maxItems 3
+       */
+      xyzStationM: number[];
+      restingOn: string | null;
+    }[];
+  };
+  /**
+   * @maxItems 2000
+   */
+  chunks: {
+    path: string;
+    sha256: string;
+    bytes: number;
+    firstTick: number;
+    lastTick: number;
+  }[];
+  coverage: {
+    firstTick: number;
+    lastTick: number;
+    complete: boolean;
+  };
+  stateDigest: string;
+  terminalReason: string;
 }

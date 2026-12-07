@@ -531,8 +531,8 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    }catch(e){entry.archiving=false;return failed(response,e);}});
   }
   if(kind==='events'||kind==='telemetry'){streams.add(response);return serveRunStream(kind,entry.run,request,response,streamOptions,new URL(request.url??'/','http://127.0.0.1'),()=>streams.delete(response),()=>sessions.get(sessionId)===session&&deps.now()<session.expiresAt&&runs.get(entry.run.id)===entry&&readable(entry,sessionId)&&!entry.archiving);}
-  if(kind==='trace'&&!entry.run.trace)return deny(response,409,'TRACE_UNSUPPORTED',[]);
-  try{const snap=kind?null:await entry.run.snapshot(),value=snap?{...snap,writer:writerView(entry),...entry.readOnly?{controlAccess:snap.controlAccess??'view_reconcile'}:{}}:kind==='trace'?await entry.run.trace!():{...await entry.run.report(),schemaHash:deps.schemaHash,protocolMajor:2};if(runs.get(entry.run.id)!==entry||!readable(entry,sessionId)||sessions.get(sessionId)!==session||deps.now()>=session.expiresAt)return deny(response,404,'RUN_NOT_FOUND',[]);return send(response,200,value);}catch(e){return failed(response,e);}
+  if(kind==='trace'&&!entry.run.trace&&!entry.run.teachTrace)return deny(response,409,'TRACE_UNSUPPORTED',[]);
+  try{const snap=kind?null:await entry.run.snapshot(),value=snap?{...snap,writer:writerView(entry),...entry.readOnly?{controlAccess:snap.controlAccess??'view_reconcile'}:{}}:kind==='trace'?await (entry.run.teachTrace?entry.run.teachTrace():entry.run.trace!()):{...await entry.run.report(),schemaHash:deps.schemaHash,protocolMajor:2};if(runs.get(entry.run.id)!==entry||!readable(entry,sessionId)||sessions.get(sessionId)!==session||deps.now()>=session.expiresAt)return deny(response,404,'RUN_NOT_FOUND',[]);return send(response,200,value);}catch(e){return failed(response,e);}
  };
  return Object.assign(handle,{
   /** Ends open SSE connections so the HTTP server can close. */

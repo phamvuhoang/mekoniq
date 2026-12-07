@@ -37,7 +37,7 @@ export function buildArmTaskReport(i:ArmTaskReportInput):ArmTaskReportV1{
   if(!pick||pick.acceptedTick===null||place.endedTick===null)return [];
   const ticks=place.endedTick-pick.acceptedTick;return [{propId:place.propId,pickJobId:pick.jobId,placeJobId:place.jobId,ticks,seconds:ticks*TICK_MS/1000}];
  });
- const report:ArmTaskReportV1={schemaVersion:1,documentType:'arm-task-report',runId:i.runId,scenario:i.scenario,seed:i.seed,plant:i.plant,identity:i.identity,receiver:i.receiver,jobs:i.jobs,cycles,
+ const report:ArmTaskReportV1={schemaVersion:1,documentType:'arm-task-report',...i.teach?{teach:i.teach}:{},runId:i.runId,scenario:i.scenario,seed:i.seed,plant:i.plant,identity:i.identity,receiver:i.receiver,jobs:i.jobs,cycles,
   tracking:i.tracking,collisions:i.collisions,handoffs:structuredClone(i.handoffs) as ArmTaskReportV1['handoffs'],calibration:'not_calibrated',provenance:'assumed',accepted:false};
  const checked=validateArmTaskReport(report);
  if(!checked.ok)throw new Error(`ARM_TASK_REPORT_INVALID: ${checked.issues.slice(0,3).map(x=>`${x.path} ${x.code}`).join('; ')}`);

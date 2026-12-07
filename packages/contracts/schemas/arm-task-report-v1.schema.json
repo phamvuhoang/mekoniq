@@ -6,6 +6,7 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "teach": {"type": "object", "properties": {"record": {"type": "object", "properties": {"manifestSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "ticks": {"type": "integer", "minimum": 0, "maximum": 10000000}, "stateDigest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "complete": {"type": "boolean"}}, "required": ["manifestSha256", "ticks", "stateDigest", "complete"], "additionalProperties": false}, "policyDigest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}, "required": ["record", "policyDigest"], "additionalProperties": false},
     "schemaVersion": { "const": 1 },
     "documentType": { "const": "arm-task-report" },
     "runId": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[A-Za-z0-9_.:-]+$" },

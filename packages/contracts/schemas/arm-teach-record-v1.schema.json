@@ -1,0 +1,462 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "documentType": {
+      "const": "arm-teach-record"
+    },
+    "accepted": {
+      "const": false
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "scenario": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "enum": [
+                "ARM-TEACH01",
+                "MJ-ARM-TEACH01"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "revision",
+            "hash"
+          ],
+          "additionalProperties": false
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "fixture": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        "sceneDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policyDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "plant": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "enum": [
+                "mock_arm",
+                "mujoco_arm"
+              ]
+            },
+            "engineVersion": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "id",
+            "engineVersion"
+          ],
+          "additionalProperties": false
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "runId",
+        "scenario",
+        "seed",
+        "fixture",
+        "sceneDigest",
+        "policyDigest",
+        "plant",
+        "platform"
+      ],
+      "additionalProperties": false
+    },
+    "initial": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "number"
+          }
+        },
+        "gripperOpeningM": {
+          "type": "number"
+        },
+        "props": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "propId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "xyzStationM": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "restingOn": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "propId",
+              "xyzStationM",
+              "restingOn"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "q",
+        "gripperOpeningM",
+        "props"
+      ],
+      "additionalProperties": false
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^ticks-[0-9]{6}\\.ndjson\\.gz$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "firstTick": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "lastTick": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "bytes",
+          "firstTick",
+          "lastTick"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 2000
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "firstTick": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "lastTick": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "firstTick",
+        "lastTick",
+        "complete"
+      ],
+      "additionalProperties": false
+    },
+    "stateDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "terminalReason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "documentType",
+    "accepted",
+    "identity",
+    "initial",
+    "chunks",
+    "coverage",
+    "stateDigest",
+    "terminalReason"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArmTeachRecordV1",
+  "definitions": {
+    "TeachTick": {
+      "type": "object",
+      "properties": {
+        "tick": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "targets": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "array",
+              "minItems": 6,
+              "maxItems": 6,
+              "items": {
+                "type": "number"
+              }
+            },
+            "gripperOpeningM": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "q",
+            "gripperOpeningM"
+          ],
+          "additionalProperties": false
+        },
+        "placements": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "properties": {
+              "propId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "xyzStationM": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "propId",
+              "xyzStationM"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "actionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "actionId",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "array",
+              "minItems": 6,
+              "maxItems": 6,
+              "items": {
+                "type": "number"
+              }
+            },
+            "gripperOpeningM": {
+              "type": "number",
+              "minimum": 0
+            },
+            "props": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "propId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "xyzStationM": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "restingOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "propId",
+                  "xyzStationM",
+                  "restingOn"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32
+            },
+            "dq": {
+              "type": "array",
+              "minItems": 6,
+              "maxItems": 6,
+              "items": {
+                "type": "number"
+              }
+            },
+            "dqBasis": {
+              "enum": [
+                "engine",
+                "derived"
+              ]
+            },
+            "heldPropIds": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "collisionIds": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          },
+          "required": [
+            "q",
+            "gripperOpeningM",
+            "props",
+            "dq",
+            "dqBasis",
+            "heldPropIds",
+            "collisionIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "tick",
+        "targets",
+        "placements",
+        "command",
+        "state"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

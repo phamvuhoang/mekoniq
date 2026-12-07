@@ -3,7 +3,7 @@
 // collects, and reads the plant's observation of T+1 into the ledger, the station-frame handoff stream, the running job's outcome (jobOutcome on the plant's evidence and the live receipt) and the
 // telemetry. The first failed, unknown or never-sendable job ends the run (needs_attention) and skips the rest. No resend, no reset, no execution checkpoint. Actions, receipts by actionId,
 // expectedRevision, pace and the serialized queue follow control/bench-runner.ts. Time is the tick (TICK_MS); nothing reads the wall clock except a paced step's own delay.
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import type {CellCommand,CellExecutionState} from '../../../../cell-adapters/src/contract';
@@ -36,6 +36,7 @@ import {ArmTaskPlantLost,armProgramHash,armTaskProgramSet,mockArmTaskPlant,mujoc
 import {checkProgramSet,toArmProgramSet,type ArmProgramSetV1} from './taught';
 import {buildArmTaskReport,programOutcome,jobOutcome,pendingJob,type ArmJobRecord,type ArmJobStatus,type ArmTaskReportV1} from './report';
 
+import {openTeachRecord,readTeachRecord,teachState} from './teach-record';
 import {TeachSession,readTeachPolicy,isTeachAction,type TeachView} from './teach';
 import {hostLeaseClock} from '../control/bench-runner';
 
@@ -80,6 +81,9 @@ class ArmTaskRun implements ScenarioRun {
  private st={tick:0,started:false,paused:false,cancelled:false,reclaimed:false,closed:false,done:false,completed:false,revision:0,seq:0,contacts:0,attention:[] as Attention[],
   receipts:{} as Record<string,{hash:string;view:RunView}>,obs:null as ArmTaskObservation|null};
  private teach?:TeachSession;private releaseLease?:()=>void;private deadline=0;
+ private recorder?:Awaited<ReturnType<typeof openTeachRecord>>;
+ private sealed?:NonNullable<ArmTaskReportV1['teach']>;
+ teachTrace?:()=>ReturnType<typeof readTeachRecord>;
  private renewLease(){
   if(!this.teach||!this.live())return;
   this.releaseLease?.();const ms=this.teach.policy.idleLeaseMs.value;this.deadline=hostLeaseClock.now()+ms;
@@ -165,7 +169,13 @@ class ArmTaskRun implements ScenarioRun {
    releaseObservation:(o:ArmTaskObservation)=>{const id=this.plant?.arm.state.holding,p=id?o.props.find(q=>q.propId===id):undefined;if(!id||!p)return undefined;
     return {propId:id,valid:this.present(o.tick)&&restingInsideMargin(iface,[c.centerM[0],c.centerM[1]],{xyzM:p.xyzStationM,onReceiver:p.restingOn===c.id,held:o.heldPropIds.includes(id)})};}};
   this.plant=x.plantId==='mujoco_arm'?await mujocoArmTaskPlant(x.cell,x.scene,x.standin,x.providers.runtime!,ctx,x.providers.spawn):(x.providers.mockPlant??mockArmTaskPlant)(x.cell,x.standin,ctx);
-  if(teachPolicy)this.teach=new TeachSession(this.plant,teachPolicy,[0,x.cell.physics.gripper.openingMaxM],x.roles.armId);
+  if(teachPolicy){
+   this.teach=new TeachSession(this.plant,teachPolicy,[0,x.cell.physics.gripper.openingMaxM],x.roles.armId);
+   const dir=join(x.providers.directory,'teach-record');
+   const identity={runId:this.id,scenario:{id:x.scenario.id as 'ARM-TEACH01'|'MJ-ARM-TEACH01',revision:x.scenario.revision,hash:scenarioHash(x.scenario)},seed:x.input.seed,fixture:{id:x.cell.cell.id,revision:x.cell.cell.revision},policyDigest:teachPolicy.digest,sceneDigest:x.scene.sceneDigest,plant:{id:this.plant.id,engineVersion:this.plant.engineVersion},platform:process.platform+'-'+process.arch};
+   this.recorder=await openTeachRecord(dir,identity,{q:[...this.plant.arm.state.q],gripperOpeningM:x.cell.physics.gripper.openingMaxM,props:[]},{maxBytes:teachPolicy.record.maxBytes.value,chunkTicks:teachPolicy.record.chunkTicks.value});
+   this.teachTrace=async()=>{if(!this.sealed)throw Error('TEACH_RECORD_INCOMPLETE');return readTeachRecord(dir,{allowIncomplete:true});};
+  }
   if(hashJson(this.plant.programs)!==this.programsDigest)throw new Error('PLANT_START_FAILED:ARM_PROGRAMS_MISMATCH');
   this.plant.adapter.observe(r=>{if(r.observation)this.codes.set(r.observation.commandId,[...r.observation.reasonCodes]);});
  }
@@ -186,7 +196,14 @@ class ArmTaskRun implements ScenarioRun {
   let o:ArmTaskObservation;
   try{o=await plant.step(placements);}
   catch(e){const code=e instanceof ArmTaskPlantLost?e.code:'PLANT_STEP_FAILED';await this.end(code,{subjectId:this.running()?.jobId??this.id,tick:T+1});return false;}
-  s.tick=o.tick;s.obs=o;s.contacts+=o.collisionIds.length;
+  const previous=s.obs?.q??plant.programs.waypoints.home!;
+  s.tick=o.tick;s.obs=o;
+  if(this.recorder&&this.teach){
+   const targets=o.applied??{q:[...o.q],gripperOpeningM:o.gripperOpeningM??openM},last=this.teach.view(o).lastCommand;
+   try{await this.recorder.append({tick:o.tick,targets,placements,command:last?{actionId:last.actionId,kind:last.kind}:null,state:teachState(o,previous,openM)});}
+   catch(e){await this.end((e as Error).message,{subjectId:this.id,tick:o.tick});return false;}
+  }
+  s.contacts+=o.collisionIds.length;
   for(const p of o.props){const q=this.props.find(x=>x.propId===p.propId);if(!q||q.at==='collected')continue;q.at=o.heldPropIds.includes(p.propId)?'held':p.restingOn===x.standin.support.id?'receiver':p.restingOn!==null?'support':q.at;}
   // the contact plant sent `commanded` to make this tick (a world record carries the command that produced it); the mock's opening is its commanded state after the tick
   this.stream.push(this.sample(o,contact?commanded>=openM-1e-9:o.gripperOpeningM!==null&&o.gripperOpeningM>=openM-1e-9));
@@ -260,6 +277,7 @@ class ArmTaskRun implements ScenarioRun {
   const s=this.st;if(s.done||!this.plant&&!s.started){s.done=true;return;}
   this.releaseLease?.();this.teach?.close();s.done=true;if(attention)s.attention.push({reason,...attention});
   await this.plant?.close(reason).catch(()=>{});
+  if(this.recorder&&this.teach){const m=await this.recorder.close(reason);this.sealed={policyDigest:this.teach.policy.digest,record:{manifestSha256:createHash('sha256').update(JSON.stringify(m)).digest('hex'),ticks:m.coverage.lastTick,stateDigest:m.stateDigest,complete:m.coverage.complete}};}
   const j=this.running();if(j)this.settle(j,await this.plant!.adapter.reconcile(j.commandId!).catch(():CellExecutionState=>({status:'unknown',evidence:{stopReason:reason}})));
   for(const x of this.jobs)if(x.status==='pending')x.status='skipped';
  }
@@ -280,7 +298,7 @@ class ArmTaskRun implements ScenarioRun {
  // ---- report ---------------------------------------------------------------------------------------------------------------------------------------------
  private armTaskReport():ArmTaskReportV1{
   const s=this.st,x=this.x,t=this.plant?.arm.state.tracking,iface=x.cell.handoff;
-  return buildArmTaskReport({runId:this.id,scenario:{id:x.scenario.id,revision:x.scenario.revision,hash:scenarioHash(x.scenario)},seed:x.input.seed,
+  return buildArmTaskReport({...this.sealed?{teach:this.sealed}:{},runId:this.id,scenario:{id:x.scenario.id,revision:x.scenario.revision,hash:scenarioHash(x.scenario)},seed:x.input.seed,
    plant:{id:x.plantId,engineVersion:x.plantId==='mujoco_arm'?x.providers.runtime!.engineVersion:null,grip:x.plantId==='mujoco_arm'?'contact':'commanded_mock'},
    identity:{sceneDigest:x.scene.sceneDigest,programsDigest:this.programsDigest,handoffInterfaceDigest:iface.digest,fixture:{id:x.cell.cell.id,revision:x.cell.cell.revision}},
    receiver:{offsetM:[...x.offset.offsetM],envelope:x.offset.envelope,presentFromTick:x.task.receiver.presentFromTick,readyTick:s.tick>=this.readyAt?this.readyAt:null},
