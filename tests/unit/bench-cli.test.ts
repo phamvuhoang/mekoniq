@@ -1,7 +1,7 @@
 // K07b: scripts/bench.mjs and scripts/record-bench.mjs as child processes (stdin is a pipe, never a TTY), on the simulated slave with the real clock. Kept few and short
 // (one torque case, KCF02); every other flow rule is tested through cli-flow.ts in bench-cli-flow.test.ts. Temp directories live under os.tmpdir().
 import {spawn,spawnSync} from 'node:child_process';
-import {cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -165,6 +165,31 @@ describe('refusals of record-bench.mjs',()=>{
   r=cli('record-bench',['--identity',identity,'--out',fresh('record')]);expect(r.status).toBe(2);expect(r.out).toMatch(/MISSING_OPTION --candidate-id/);
   r=cli('record-bench',['--identity',identity,'--compare',identity,'--out',fresh('record'),'--candidate-id','t']);expect(r.status).toBe(2);expect(r.out).toMatch(/INVALID_OPTION --compare/);
  },60_000);
+ // P16: the candidate id names a directory and a record; it is checked before anything is read
+ it('a candidate-id that is not a plain name: exit 2 INVALID_OPTION --candidate-id, nothing written',()=>{
+  for(const id of ['../x','a/b','.x','with space']){
+   const o=fresh('record'),r=cli('record-bench',['--identity',identity,'--out',o,'--candidate-id',id]);
+   expect(r.status,r.out).toBe(2);expect(r.out).toMatch(/INVALID_OPTION --candidate-id/);expect(readdirSync(dir)).not.toContain(o.split('/').at(-1));
+  }
+ },60_000);
+ // P16: a dirty tree, made on purpose in a throwaway checkout of this commit (scripts, packages, robotics; node_modules linked), so the test does not depend on this tree
+ it('in a checkout of this commit with one untracked file: exit 1 SOURCE_DIRTY, nothing written; clean, the same parts record',()=>{
+  const wt=fresh('checkout'),git=(...a:string[])=>{const r=spawnSync('git',a,{cwd:ROOT,encoding:'utf8'});expect(r.status,r.stderr).toBe(0);return r.stdout;};
+  git('worktree','add','--no-checkout','--detach',wt,'HEAD');
+  try{
+   git('-C',wt,'sparse-checkout','set','--no-cone','/scripts/','/packages/','/robotics/','/package.json','/tsconfig.json');git('-C',wt,'checkout');
+   symlinkSync(join(ROOT,'node_modules'),join(wt,'node_modules'));
+   for(const p of readdirSync(join(ROOT,'packages')))if(existsSync(join(ROOT,'packages',p,'node_modules')))symlinkSync(join(ROOT,'packages',p,'node_modules'),join(wt,'packages',p,'node_modules'));
+   writeFileSync(join(wt,'packages/bench/src/untracked.ts'),'export {};\n');
+   const run=(o:string)=>{const x=spawnSync(process.execPath,[join(wt,'scripts/record-bench.mjs'),'--identity',identity,'--out',o,'--candidate-id','dirty'],{cwd:wt,encoding:'utf8',input:''});return {status:x.status,out:`${x.stdout}${x.stderr}`};};
+   const o=fresh('record'),r=run(o);
+   expect(r.status,r.out).toBe(1);expect(r.out).toMatch(/REFUSED SOURCE_DIRTY/);expect(existsSync(o)).toBe(false);
+   rmSync(join(wt,'packages/bench/src/untracked.ts'));
+   const c=fresh('record'),k=run(c);
+   if(sourceDirty(ROOT))expect(k.out).toMatch(/PART_SOURCE_DIRTY/);   // the identity part was written from this tree
+   else{expect(k.status,k.out).toBe(0);expect(existsSync(join(c,'bench-record.json'))).toBe(true);}
+  }finally{spawnSync('git',['worktree','remove','--force',wt],{cwd:ROOT});}
+ },180_000);
 });
 
 describe('doctor',()=>{

@@ -182,7 +182,10 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
 
 /** Copies the parts into `out` (which must not exist), refuses parts that do not belong together (the first issue's code is thrown), writes bench-record.json and
  * the record manifest. On any refusal `out` is removed. */
+/** P16: a candidate id names a record and its directory: a plain name (letters, digits, . _ -, not starting with . _ -), at most 200 characters. */
+export const CANDIDATE_ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
 export async function assembleBenchRecord(parts:Partial<Record<PartKind|'compare',string>>&{identity:string},out:string,o:{candidateId:string;sourceCommit:string}):Promise<BenchRecordV1>{
+ if(!CANDIDATE_ID.test(o.candidateId))throw refused('CANDIDATE_ID_INVALID',JSON.stringify(o.candidateId).slice(0,220));
  if(existsSync(out))throw refused('OUTPUT_EXISTS',out);
  await mkdir(out,{recursive:true,mode:0o700});
  try{
@@ -205,6 +208,13 @@ const FIELD_CODES:[keyof Derived,string][]=[['kit','KIT_DIGEST_MISMATCH'],['poli
  ['host','RECORD_SCHEMA_INVALID'],['worker','RECORD_SCHEMA_INVALID'],['conditions','RECORD_SCHEMA_INVALID']];
 /** Readback: the manifest against the files, the record against its schema, then every recomputable field against `derive`. Nothing is trusted because it is stored.
  * It never throws about the directory's contents: anything unforeseen is RECORD_SCHEMA_INVALID at '/'. */
+/** record-bench.mjs: assemble, then read the record back; any readback issue removes the output and refuses RECORD_READBACK_FAILED (the issues in the message). */
+export async function recordBench(parts:Parameters<typeof assembleBenchRecord>[0],out:string,o:{candidateId:string;sourceCommit:string},verify=verifyBenchRecord):Promise<BenchRecordV1>{
+ const record=await assembleBenchRecord(parts,out,o),v=await verify(out);
+ if(v.ok)return record;
+ await rm(out,{recursive:true,force:true});
+ throw refused('RECORD_READBACK_FAILED',`${v.issues.map(i=>`${i.code} ${i.path}`).join('; ')}; the output was removed`);
+}
 export async function verifyBenchRecord(dir:string):Promise<{ok:boolean;issues:Issue[];notes?:string[]}>{
  try{return await verify(dir);}catch{return {ok:false,issues:[{code:'RECORD_SCHEMA_INVALID',path:'/'}]};}
 }

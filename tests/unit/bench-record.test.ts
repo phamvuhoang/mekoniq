@@ -1,6 +1,6 @@
 // K05 (KSW06): a bench record from the simulated slave, written in parts, assembled, read back fail-closed. Every verdict in the record is recomputed from the
 // stored traces; editing a status, a chunk or the file set is caught. Temp directories live under os.tmpdir() (run with TMPDIR outside any repository).
-import {appendFileSync,cpSync,mkdtempSync,readdirSync,readFileSync,rmSync,symlinkSync,truncateSync,unlinkSync,writeFileSync} from 'node:fs';
+import {appendFileSync,cpSync,existsSync,mkdtempSync,readdirSync,readFileSync,rmSync,symlinkSync,truncateSync,unlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterAll,afterEach,beforeAll,describe,expect,it} from 'vitest';
@@ -11,7 +11,7 @@ import {runCase,startBenchSession} from '../../packages/bench/src/session';
 import {benchCase,trackingCase,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict} from '../../packages/bench/src/cases/index';
 import {fileRefs,readTrace,sha256,writeManifest} from '../../packages/bench/src/evidence';
 import {READ_LIMITS} from '../../packages/lab-runtime/src/v2/navigation2d/evidence';
-import {assembleBenchRecord,BENCH_DEVIATIONS,partProvenance,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind,type PartProvenance,type SessionExtra} from '../../packages/bench/src/record';
+import {assembleBenchRecord,BENCH_DEVIATIONS,partProvenance,recordBench,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind,type PartProvenance,type SessionExtra} from '../../packages/bench/src/record';
 import {closuresFor} from '../../packages/bench/src/closures';
 import {benchEvidence} from '../../packages/bench/src/bench-evidence';
 import {deviceEvidenceLevel} from '../../packages/lab-runtime/src/engineering/electrical/profiles';
@@ -341,5 +341,52 @@ describe('the bench case and gate table (contracts §6)',()=>{
   expect(gateStatus('G-KID1',{...kid,KID02:{status:'failed',reason:'x'}},{testLevel:'hardware'})).toBe('failed');
   expect(gateStatus('G-KID1',kid,{testLevel:'protocol_double'})).toBe('blocked_external');
   expect(gateStatus('G-KSW1',all(GATES_BENCH['G-KSW1']!),{testLevel:'protocol_double'})).toBe('tested');
+ });
+});
+
+// P16 (plan 02): readback field by field, each tamper with every manifest recomputed so only that field is wrong; candidate-id; the assembler's own readback.
+describe('readback of every recomputed field (P16)',()=>{
+ const reseal_=async(d:string,edit:(r:BenchRecordV1)=>void=()=>{})=>{
+  const r=JSON.parse(readFileSync(join(d,'bench-record.json'),'utf8')) as BenchRecordV1;edit(r);
+  for(const kind of ['identity','conformance'] as const){await writeManifest(join(d,kind));r.parts[kind]!.manifestSha256=sha256(readFileSync(join(d,kind,'manifest.json')));}
+  writeFileSync(join(d,'bench-record.json'),'{}');r.artifacts=(await fileRefs(d)).filter(x=>x.path!=='bench-record.json'&&x.path!=='manifest.json');
+  writeFileSync(join(d,'bench-record.json'),JSON.stringify(r,null,1));await writeManifest(d);return d;
+ };
+ const other=()=>conformance.results[1]!.caseId;
+ it('a ticks chunk swapped between two cases, names kept: CHECKSUM_MISMATCH (or SIZE_MISMATCH) at both; every checksum recomputed: VERDICT_NOT_REPRODUCED for both cases',async()=>{
+  const d=copy(),a=join(d,'conformance/cases/KCF02',chunk(d,'KCF02')),b=join(d,'conformance/cases',other(),chunk(d,other()));
+  const x=readFileSync(a),y=readFileSync(b);writeFileSync(a,y);writeFileSync(b,x);
+  const plain=(await verifyBenchRecord(d)).issues;
+  const bad=expect.stringMatching(/^(CHECKSUM|SIZE)_MISMATCH$/) as string;   // SIZE_MISMATCH when the two chunks differ in size
+  expect(plain).toContainEqual({code:bad,path:`conformance/cases/KCF02/${chunk(d,'KCF02')}`});
+  expect(plain).toContainEqual({code:bad,path:`conformance/cases/${other()}/${chunk(d,other())}`});
+  const v=await verifyBenchRecord(await reseal_(d));
+  expect(v.ok).toBe(false);expect(v.issues).toContainEqual({code:'VERDICT_NOT_REPRODUCED',path:'/cases/KCF02'});expect(v.issues).toContainEqual({code:'VERDICT_NOT_REPRODUCED',path:`/cases/${other()}`});
+ });
+ it.each<[string,(r:BenchRecordV1)=>void,string,string]>([
+  ['closures (a row added)',r=>{r.closures=[{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/drive-left',result:'confirmed',caseId:'KID02',observed:'SIM-FW 1.0.0'}];},'GATE_TABLE_MISMATCH','/closures'],
+  ['externalGates (G-SAFE1 tested)',r=>{(r.externalGates as Record<string,{status:string;accepted:boolean}>)['G-SAFE1']={status:'tested',accepted:false};},'EXTERNAL_GATES_MISMATCH','/externalGates'],
+  ['externalGates (G-SAFE1 accepted)',r=>{(r.externalGates as Record<string,{status:string;accepted:boolean}>)['G-SAFE1']={status:'blocked_external',accepted:true};},'EXTERNAL_GATES_MISMATCH','/externalGates'],
+  ['kit (another digest)',r=>{r.kit={...r.kit,digest:'0'.repeat(64)};},'KIT_DIGEST_MISMATCH','/kit'],
+  ['kit (another revision)',r=>{r.kit={...r.kit,revision:r.kit.revision+1};},'KIT_DIGEST_MISMATCH','/kit'],
+  ['policyDigest',r=>{r.policyDigest='0'.repeat(64);},'POLICY_DIGEST_MISMATCH','/policyDigest'],
+  ['accepted:true',r=>{(r as {accepted:boolean}).accepted=true;},'RECORD_SCHEMA_INVALID','/accepted'],
+  ['candidateId a path',r=>{r.candidateId='../t-1';},'RECORD_SCHEMA_INVALID','/candidateId'],
+ ])('%s, every checksum recomputed: %s',async(_name,edit,code,path)=>{
+  const issues=(await verifyBenchRecord(await reseal_(copy(),edit))).issues;
+  expect(issues.map(i=>i.code)).toEqual(issues.map(()=>code));expect(issues.length).toBeGreaterThan(0);expect(issues.some(i=>i.path.startsWith(path))).toBe(true);
+ });
+ it.each(['../x','a/b','','.hidden','with space','x'.repeat(201)])('assembly refuses candidate-id %j before writing anything',async id=>{
+  const o=fresh('record');
+  await expect(assembleBenchRecord({identity:identity.d,conformance:conformance.d},o,{candidateId:id,sourceCommit:'abc1234'})).rejects.toMatchObject({code:'CANDIDATE_ID_INVALID'});
+  expect(existsSync(o)).toBe(false);
+ });
+ it('the assembler reads its record back; a readback issue removes the output and refuses RECORD_READBACK_FAILED',async()=>{
+  const o=fresh('record');
+  await expect(recordBench({identity:identity.d,conformance:conformance.d},o,{candidateId:'t-2',sourceCommit:'abc1234'},async()=>({ok:false,issues:[{code:'CHECKSUM_MISMATCH',path:'x'}]})))
+   .rejects.toMatchObject({code:'RECORD_READBACK_FAILED',message:expect.stringMatching(/CHECKSUM_MISMATCH x/) as string});
+  expect(existsSync(o)).toBe(false);
+  const ok=fresh('record');expect((await recordBench({identity:identity.d,conformance:conformance.d},ok,{candidateId:'t-3',sourceCommit:'abc1234'})).candidateId).toBe('t-3');
+  expect(await verifyBenchRecord(ok)).toEqual({ok:true,issues:[]});
  });
 });
