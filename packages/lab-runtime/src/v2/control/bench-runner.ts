@@ -330,7 +330,7 @@ export function benchIdleLease(durationMs=BENCH_IDLE_LEASE_MS){
  return {durationMs,expiryReason:IDLE_REASON};
 }
 interface LeaseClock {now():number;schedule(fn:()=>void,delayMs:number):()=>void}
-const hostLeaseClock:LeaseClock={now:()=>performance.now(),schedule(fn,delayMs){const timer=setTimeout(fn,delayMs);timer.unref();return ()=>clearTimeout(timer);}};
+export const hostLeaseClock:LeaseClock={now:()=>performance.now(),schedule(fn,delayMs){const timer=setTimeout(fn,delayMs);timer.unref();return ()=>clearTimeout(timer);}};
 /** `offline` (V14): inputs of the offline calibration tools, never request fields: a sealed drive model in place of the experiment's, and an arm physics profile in place of the fixture's. */
 export interface BenchProviders extends RunProviders {idleLeaseMs?:number;leaseClock?:LeaseClock;runtime:MujocoRuntimeOptions;spawn?:(o:SpawnOptions)=>Promise<IRSimWorkerClient>;offline?:{driveModel?:DriveModelV1;physics?:XArmPhysics}}
 export async function createBenchRun(input:RunManifestInput&{bench?:unknown},providers:BenchProviders):Promise<ScenarioRun>{

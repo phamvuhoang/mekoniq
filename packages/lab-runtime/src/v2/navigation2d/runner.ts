@@ -1,3 +1,4 @@
+import {isTeachAction} from '../armtask/teach';
 import {buildDriveEvidence} from '../control/drive-report';
 import {experimentOfMobileModel} from '../control/drive-experiments';
 import {DRIVE_FAULTS,applyCommandLoss,faultEventsAt,receiptsMatch,runtimeFaultsAt,validateDriveFaultSchedule,type FaultInjection,type FaultReceipt} from '../control/drive-faults';
@@ -619,6 +620,7 @@ class FixedStepRun implements ScenarioRun {
   if(old){if(old.hash!==hash)throw new Error('ACTION_CONFLICT');if(onControlBegin)await beforeExecute?.();return structuredClone(old.view);}
   if(Object.keys(c.receipts).length>=10000)throw new Error('ACTION_LIMIT');
   if(a.expectedRevision!==c.revision)throw new Error('REVISION_CONFLICT');
+  if(isTeachAction(a.kind))throw Error('INVALID_STATE:TEACH_NOT_TEACH_RUN');
   const view=await this.view(),status=view.run.status;
   if(a.kind==='start'&&this.plant.startupPolicy&&c.plant.startupAttempt)throw new Error('INVALID_STATE:STARTUP_UNKNOWN');
   if(a.kind==='start'&&c.started||a.kind!=='start'&&!c.started)throw new Error('INVALID_STATE');

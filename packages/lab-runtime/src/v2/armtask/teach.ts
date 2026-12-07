@@ -59,3 +59,57 @@ export function admitJog(p:JogPayload,c:JogContext):{ok:true;goal:number[];ticks
 export function admitGripper(openingM:number,c:JogContext){
  return Number.isFinite(openingM)&&openingM>=c.gripperRangeM[0]&&openingM<=c.gripperRangeM[1]?{ok:true as const}:refuse('GRIPPER_OUT_OF_RANGE',String(openingM));
 }
+
+import type {LabActionV2} from '../contracts';
+import type {ArmTaskObservation,ArmTaskPlant} from './plant';
+import {XARM6_SI} from '../models/arm-kinematics';
+export const TEACH_ACTIONS=['jog','gripper','saveWaypoint','runTaught'] as const;
+export const isTeachAction=(kind:string)=>TEACH_ACTIONS.some(a=>a===kind);
+export class TeachSession {
+ private pending?:{goal:number[];expires:number};
+ private refusal:{actionId:string;code:string;detail:string;tick:number}|null=null;
+ private last:{actionId:string;kind:string;tick:number}|null=null;
+ constructor(readonly plant:ArmTaskPlant,readonly policy:ArmTeachPolicyV1,private range:[number,number],private armId:string){}
+ context():JogContext{
+  const {state}=this.plant.arm,{motion,collision}=this.plant.programs;
+  if(motion.profile!=='quintic-sync-v1'||!collision)throw Error('ARM_TEACH_FIXTURE_INVALID');
+  return {commandedQ:state.commandedQ??state.q,model:XARM6_SI,policy:this.policy,world:[...state.collision!.world,...state.collision?.scene?.world??[]],...collision,maxAcceleration:motion.maxAccelerationRadS2,gripperRangeM:this.range,heldCup:state.holding!==null};
+ }
+ reject(id:string,tick:number,code:string,detail=code):never{this.refusal={actionId:id,code,detail,tick};throw Error('INVALID_STATE:'+code);}
+ action(a:LabActionV2,tick:number){
+  const arm=this.plant.arm,s=arm.state,reject=(code:string,detail?:string)=>this.reject(a.actionId,tick,code,detail);
+  if(a.kind==='injectFault'){
+   const {faultId,entityId}=a.payload;
+   if(entityId&&entityId!==this.armId)return reject('TEACH_SUBJECT_UNKNOWN');
+   if(faultId!=='arm-stop'&&faultId!=='arm-estop'&&faultId!=='arm-reset')return reject('ARM_TASK_ACTION_UNSUPPORTED');
+   arm.fault(faultId);this.pending=undefined;
+  }else if(a.kind==='reconcile'){
+   if(a.payload.subjectId!==this.armId)return reject('TEACH_SUBJECT_UNKNOWN');
+   if(!arm.reconcileStop())return reject('ARM_RECONCILE_REQUIRED');
+  }else{
+   if(s.stop?.latched)return reject('ARM_STOP_LATCHED');if(s.stop?.reconcileRequired)return reject('ARM_RECONCILE_REQUIRED');
+   const c=this.context();
+   if(a.kind==='jog'){
+    if(this.pending)return reject('JOG_QUEUE_FULL');
+    const d=admitJog(a.payload,{...c,commandedQ:s.jog?.goal??c.commandedQ});if(!d.ok)return reject(d.code,d.detail);
+    if(s.jog)this.pending={goal:d.goal,expires:tick+this.policy.jog.holdTicks.value};
+    else{const code=arm.jogTo(d.goal,this.policy.jog.speedFraction.value);if(code)return reject(code);}
+   }else if(a.kind==='gripper'){
+    const d=admitGripper(a.payload.openingM,c);if(!d.ok)return reject(d.code,d.detail);
+    const code=arm.setGripperCommand(a.payload.openingM);if(code)return reject(code);
+   }else return reject('ARM_TASK_ACTION_UNSUPPORTED');
+  }
+  this.last={actionId:a.actionId,kind:a.kind,tick};
+ }
+ beforeTick(tick:number){
+  const p=this.pending;if(!p)return;const arm=this.plant.arm;
+  if(tick>p.expires||arm.state.stop?.latched||arm.state.stop?.reconcileRequired){this.pending=undefined;return;}
+  if(!arm.jogActive()){this.pending=undefined;arm.jogTo(p.goal,this.policy.jog.speedFraction.value);}
+ }
+ close(){this.pending=undefined;}
+ view(o:ArmTaskObservation|null){const s=this.plant.arm.state,q=s.commandedQ??s.q,tcp=forwardKinematics(XARM6_SI,s.q).tcp;
+  return structuredClone({policyDigest:this.policy.digest,commandedQ:q,measuredQ:o?.q??s.q,tcp,gripperOpeningM:o?.gripperOpeningM??this.range[1],gripperCommandM:s.gripperCommandM??this.range[1],
+   jog:{active:this.plant.arm.jogActive(),pending:!!this.pending},stop:s.stop??null,lastRefusal:this.refusal,lastCommand:this.last});
+ }
+}
+export type TeachView=ReturnType<TeachSession['view']>;

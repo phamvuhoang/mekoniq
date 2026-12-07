@@ -113,3 +113,15 @@ test('BV01 on mock-default and FD01 on mock-amr still run as before', async () =
   const endTick = completionTick(fd01.report); expect(endTick).toBeLessThan(fd01.report.outcome.tick);
   writeArtifact('serve-mock.json', { scenarioId: 'FD01', backendSetId: 'mock-amr', status: fd01.report.outcome.status, served: fd01.report.outcome.served, endTick });
 });
+
+test('only the writer can move a mock teach session through the Lab gateway',async()=>{
+ const {g,owner}=await gateway(),created=await post(g.url+'/lab/v2/runs',owner,request({scenarioId:'ARM-TEACH01'}));
+ expect(created.status).toBe(201);const {run}=await created.json() as {run:{id:string}},url=g.url+'/lab/v2/runs/'+run.id+'/actions';
+ const start=await post(url,owner,{actionId:'start',expectedRevision:0,kind:'start',payload:{}});
+ expect(start.status).toBe(200);
+ const other=await post(g.url+'/lab/v2/sessions',{Origin:origin,'Content-Type':'application/json'},{token:g.issuePairingToken()});
+ const headers={...owner,Cookie:other.headers.get('set-cookie')!.split(';')[0]!,'X-CSRF-Token':(await other.json() as {csrfToken:string}).csrfToken};
+ const jog={actionId:'jog-one',expectedRevision:1,kind:'jog',payload:{mode:'joint',joint:0,deltaRad:.002}};
+ expect([404,409]).toContain((await post(url,headers,jog)).status);const admitted=await post(url,owner,jog);
+ expect(admitted.status).toBe(200);expect(await admitted.json()).toMatchObject({armTask:{teach:{jog:{active:true,pending:false}}}});
+});

@@ -79,7 +79,7 @@ export function mockArmTaskPlant(cell:ArmCellFixture,standin:ReceiverStandin,ctx
    arm.advance();
    const all=[...props].map(([propId,p])=>({propId,xyzStationM:[...p] as V3,restingOn:restingOn(p)}));
    if(state.holding)all.push({propId:state.holding,xyzStationM:toStation(m,arm.tcp(state.q)),restingOn:null}); // the cup centre is the TCP (grasp frames of the layout)
-   return {tick:state.tick,q:[...state.q],gripperOpeningM:state.gripper==='open'?openM:0,heldPropIds:state.holding?[state.holding]:[],collisionIds:[],props:all.sort((a,b)=>a.propId<b.propId?-1:1)};
+   return {tick:state.tick,q:[...state.q],gripperOpeningM:state.gripperCommandM??(state.gripper==='open'?openM:0),heldPropIds:state.holding?[state.holding]:[],collisionIds:[],props:all.sort((a,b)=>a.propId<b.propId?-1:1)};
   },
   async close(reason){if(closed)return;closed=true;if(!state.stop?.latched)arm.halt(reason);}};
 }

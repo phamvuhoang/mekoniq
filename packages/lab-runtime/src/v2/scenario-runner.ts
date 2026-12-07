@@ -1,3 +1,4 @@
+import {isTeachAction} from './armtask/teach';
 import {MEASURED_CUP_NUDGE,worldExperiment,type WorldExperimentId} from './simulation3d/world-disturbance';
 import type {RobotAdapter} from '../../../robot-adapters/src/contract';
 import {validateSim3DSnapshot,type Sim3DSnapshotV1} from './navigation2d/contracts';
@@ -542,6 +543,7 @@ class Run implements ScenarioRun {
   if(old){if(old.hash!==hash)throw new Error('ACTION_CONFLICT');if(onControlBegin)await beforeExecute?.();return structuredClone(old.view);}
   if(Object.keys(c.receipts).length>=10000)throw new Error('ACTION_LIMIT');
   if(a.expectedRevision!==c.revision)throw new Error('REVISION_CONFLICT');
+  if(isTeachAction(a.kind))throw Error('INVALID_STATE:TEACH_NOT_TEACH_RUN');
   const view=await this.view(),status=view.run.status;
   if(a.kind==='start'&&c.started||a.kind!=='start'&&!c.started)throw new Error('INVALID_STATE');
   if(a.kind==='pause'&&c.paused||a.kind==='resume'&&!c.paused)throw new Error('INVALID_STATE');

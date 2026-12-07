@@ -35,8 +35,11 @@ import {readArmCellFixture,type ArmCellFixture,type ReceiverStandin} from './fix
 import {ArmTaskPlantLost,armProgramHash,armTaskProgramSet,mockArmTaskPlant,mujocoArmTaskPlant,type ArmTaskObservation,type ArmTaskPlant} from './plant';
 import {buildArmTaskReport,jobOutcome,pendingJob,type ArmJobRecord,type ArmJobStatus,type ArmTaskReportV1} from './report';
 
+import {TeachSession,readTeachPolicy,isTeachAction,type TeachView} from './teach';
+import {hostLeaseClock} from '../control/bench-runner';
+
 type V3=[number,number,number];
-export interface ArmTaskView {jobs:{jobId:string;program:string;propId:string;status:'pending'|'running'|ArmJobStatus;reasonCode:string|null}[];
+export interface ArmTaskView {teach?:TeachView;jobs:{jobId:string;program:string;propId:string;status:'pending'|'running'|ArmJobStatus;reasonCode:string|null}[];
  receiver:{present:boolean;ready:boolean;offsetM:V3;envelope:'inside'|'outside_envelope'};props:{propId:string;at:'absent'|'support'|'held'|'receiver'|'collected'}[];armLatched:boolean}
 /** `runtime`, `spawn`: the operator's MuJoCo options and a protocol double (never request fields). `outsideEnvelope`: campaign only, lets an offset outside the envelope through.
  * `mockPlant`: test only (as RunProviders.coffeePorts), the mock plant factory; the gateway never sets it. */
@@ -48,6 +51,7 @@ interface Setup {input:RunManifestInput;providers:ArmTaskProviders;scenario:Scen
 
 export async function createArmTaskRun(input:RunManifestInput,providers:ArmTaskProviders):Promise<ScenarioRun>{
  const registered=(providers.scenarios??scenarioRegistry).get(input.scenarioId);if(!registered)throw new Error('SCENARIO_UNSUPPORTED');
+ if(registered.armTask?.teach&&(input.access!=='simulated'||!['mock','simulation'].includes(input.mode)))throw Error('TEACH_SIMULATION_ONLY');
  if(!registered.armTask||[input.bench,input.graspProgramId,input.graspMode,input.worldExperimentId,input.driveExperimentId,input.driveFaultSchedule,input.stopSchedule,input.engineering].some(x=>x!==undefined))throw new Error('ARM_TASK_SCOPE_INVALID');
  const catalog=providers.catalog??defaultCatalog,resolved=resolveBackends(registered,input.mode as 'mock'|'simulation',input.backendSetId,catalog);
  if(!resolved.ok)throw new Error(resolved.reasonCodes[0]);
@@ -74,6 +78,15 @@ class ArmTaskRun implements ScenarioRun {
  private pace:PaceAnchor|null=null;
  private st={tick:0,started:false,paused:false,cancelled:false,reclaimed:false,closed:false,done:false,completed:false,revision:0,seq:0,contacts:0,attention:[] as Attention[],
   receipts:{} as Record<string,{hash:string;view:RunView}>,obs:null as ArmTaskObservation|null};
+ private teach?:TeachSession;private releaseLease?:()=>void;private deadline=0;
+ private renewLease(){
+  if(!this.teach||!this.live())return;
+  this.releaseLease?.();const ms=this.teach.policy.idleLeaseMs.value;this.deadline=hostLeaseClock.now()+ms;
+  this.releaseLease=hostLeaseClock.schedule(()=>{void this.serial(()=>this.checkLease());},ms);
+ }
+ private async checkLease(){
+  if(this.teach&&this.live()&&hostLeaseClock.now()>=this.deadline){this.st.revision++;await this.end('TEACH_IDLE_EXPIRED',{subjectId:this.id,tick:this.st.tick});}
+ }
  private jobs:Job[];private props:Prop[];private stream:HandoffTickSample[]=[];private codes=new Map<string,string[]>();
  private programs;private programsDigest:string;private oracle;private readyAt:number;
  constructor(readonly id:string,private x:Setup){
@@ -112,17 +125,19 @@ class ArmTaskRun implements ScenarioRun {
    tick:s.tick,simTimeNs:String(BigInt(s.tick)*BigInt(TICK_MS)*1_000_000n),model:x.plantId==='mujoco_arm'?'mujoco_arm_contact':'mock_kinematic',entities:[],workload:[],awaiting:[],attention:structuredClone(s.attention),served:'0',coffee:null,
    armTask:{jobs:this.jobs.map(j=>({jobId:j.jobId,program:j.program,propId:j.propId,status:j.status,reasonCode:j.reasonCode})),
     receiver:{present:this.present(s.tick),ready:this.ready(s.tick),offsetM:[...x.offset.offsetM],envelope:x.offset.envelope},props:this.props.map(p=>({propId:p.propId,at:p.at})),
-    armLatched:this.plant?.arm.state.stop?.latched===true},...s.reclaimed?{controlAccess:'view_reconcile' as const}:{}};
+    ...this.teach?{teach:this.teach.view(s.obs)}:{},armLatched:this.plant?.arm.state.stop?.latched===true},...s.reclaimed?{controlAccess:'view_reconcile' as const}:{}};
  }
  private async execute(raw:unknown,beforeExecute?:()=>Promise<void>):Promise<RunView>{
-  const s=this.st;if(s.closed)throw new Error('RUN_CLOSED');
+  const s=this.st;if(s.closed)throw new Error('RUN_CLOSED');await this.checkLease();
   const checked=validateActionV2(raw);if(!checked.ok)throw new Error('INVALID_ACTION');
   const a=checked.value,hash=hashJson(a),old=s.receipts[a.actionId],p=a.payload as {ticks?:number;pace?:{factor:number}};
   if(old){if(old.hash!==hash)throw new Error('ACTION_CONFLICT');return structuredClone(old.view);}
   if(Object.keys(s.receipts).length>=10000)throw new Error('ACTION_LIMIT');
   if(a.expectedRevision!==s.revision)throw new Error('REVISION_CONFLICT');
   if(s.reclaimed)throw new Error('INVALID_STATE:RECLAIM_READ_ONLY');
-  if(!['start','step','pause','resume','cancel'].includes(a.kind))throw new Error('INVALID_STATE:ARM_TASK_ACTION_UNSUPPORTED');
+  const teachCommand=isTeachAction(a.kind)||['injectFault','reconcile'].includes(a.kind);
+  if(isTeachAction(a.kind)&&!this.x.task.teach)throw Error('INVALID_STATE:TEACH_NOT_TEACH_RUN');
+  if(!(teachCommand&&this.x.task.teach)&&!['start','step','pause','resume','cancel'].includes(a.kind))throw new Error('INVALID_STATE:ARM_TASK_ACTION_UNSUPPORTED');
   if(a.kind==='start'&&(s.started||s.done)||a.kind!=='start'&&!s.started)throw new Error('INVALID_STATE');
   if(a.kind!=='start'&&!this.live())throw new Error('INVALID_STATE:RUN_FINISHED');
   if(a.kind==='pause'&&s.paused||a.kind==='resume'&&!s.paused)throw new Error('INVALID_STATE');
@@ -132,19 +147,23 @@ class ArmTaskRun implements ScenarioRun {
    // a plant that did not come up is not retried: the run needs a person (no second worker for this run)
    try{await this.openPlant();}catch(e){s.done=true;s.attention.push({reason:'PLANT_START_FAILED',subjectId:(e as Error).message.slice(0,200),tick:s.tick});s.revision++;await this.plant?.close('START_FAILED').catch(()=>{});throw e;}
    s.started=true;this.record();
-  }else if(a.kind==='pause'){s.paused=true;this.pace=null;}
+  }else if(teachCommand){this.teach!.action(a,s.tick);}
+  else if(a.kind==='pause'){s.paused=true;this.pace=null;}
   else if(a.kind==='resume'){s.paused=false;this.pace=null;}
   else if(a.kind==='cancel'){s.cancelled=true;await this.end('RUN_CANCELLED');this.record();}
   else{if(!p.pace)this.pace=null;for(let i=0;i<p.ticks!;i++){if(p.pace)this.pace=await awaitTick(this.x.providers.wall??realWall,this.pace,s.tick,p.pace.factor);if(!await this.tick())break;}}
-  s.revision++;const view=this.view();s.receipts[a.actionId]={hash,view};return structuredClone(view);
+  this.renewLease();s.revision++;const view=this.view();s.receipts[a.actionId]={hash,view};return structuredClone(view);
  }
  private async openPlant(){
   const x=this.x,s=this.st,iface=x.cell.handoff,c=x.standin.support;
+  const teachPolicy=x.task.teach?readTeachPolicy(x.providers.runtime?.workerRoot??x.providers.worldWorkerRoot??join(REPO_ROOT,'robotics/simulation-mujoco')):undefined;
+  if(teachPolicy&&x.plantId!=='mock_arm')throw Error('MUJOCO_TEACH_NOT_IMPLEMENTED');
   const ctx={runId:this.id,armId:x.roles.armId,directory:x.providers.directory,seed:x.input.seed,receiverPresent:()=>this.present(s.tick+1),
    // the plant recognises the release itself: the held prop rests on the stand-in inside the margin, the pads no longer holding it (spec §6.3)
    releaseObservation:(o:ArmTaskObservation)=>{const id=this.plant?.arm.state.holding,p=id?o.props.find(q=>q.propId===id):undefined;if(!id||!p)return undefined;
     return {propId:id,valid:this.present(o.tick)&&restingInsideMargin(iface,[c.centerM[0],c.centerM[1]],{xyzM:p.xyzStationM,onReceiver:p.restingOn===c.id,held:o.heldPropIds.includes(id)})};}};
   this.plant=x.plantId==='mujoco_arm'?await mujocoArmTaskPlant(x.cell,x.scene,x.standin,x.providers.runtime!,ctx,x.providers.spawn):(x.providers.mockPlant??mockArmTaskPlant)(x.cell,x.standin,ctx);
+  if(teachPolicy)this.teach=new TeachSession(this.plant,teachPolicy,[0,x.cell.physics.gripper.openingMaxM],x.roles.armId);
   if(hashJson(this.plant.programs)!==this.programsDigest)throw new Error('PLANT_START_FAILED:ARM_PROGRAMS_MISMATCH');
   this.plant.adapter.observe(r=>{if(r.observation)this.codes.set(r.observation.commandId,[...r.observation.reasonCodes]);});
  }
@@ -154,6 +173,7 @@ class ArmTaskRun implements ScenarioRun {
  private async tick():Promise<boolean>{
   const s=this.st,T=s.tick,x=this.x,task=x.task,plant=this.plant!;
   if(T>=x.scenario.maxTicks){await this.end('ARM_TASK_MAX_TICKS',{subjectId:(this.running()??this.jobs.find(j=>j.status==='pending'))?.jobId??this.id,tick:T});return false;}
+  this.teach?.beforeTick(T);
   if(!await this.dispatch(T))return false;
   const placements:{propId:string;xyzStationM:V3|null}[]=[];
   // collect: the tick right after the prop's place completed (the stand-in leaves with it, the tray is empty for the next cycle)
@@ -170,7 +190,7 @@ class ArmTaskRun implements ScenarioRun {
   this.stream.push(this.sample(o,contact?commanded>=openM-1e-9:o.gripperOpeningM!==null&&o.gripperOpeningM>=openM-1e-9));
   const j=this.running();
   if(j){const r=await plant.adapter.reconcile(j.commandId!);if(r.status!=='running'&&r.status!=='accepted'&&!this.settle(j,r)){await this.end(j.reasonCode!,{subjectId:j.jobId,tick:j.endedTick!});this.record();return false;}}
-  if(this.jobs.every(j=>j.status==='completed')&&!this.props.some(p=>task.receiver.collect&&p.at==='receiver')){s.completed=true;await this.end('RUN_COMPLETED');this.record();return false;}
+  if(!this.teach&&this.jobs.every(j=>j.status==='completed')&&!this.props.some(p=>task.receiver.collect&&p.at==='receiver')){s.completed=true;await this.end('RUN_COMPLETED');this.record();return false;}
   this.record();return true;
  }
  private feedable(supportId:string){
@@ -216,7 +236,7 @@ class ArmTaskRun implements ScenarioRun {
  /** The run ends once: the plant is closed with `reason` (a running program becomes unknown with it: nothing is released), the running job takes that outcome, every job never sent is skipped. */
  private async end(reason:string,attention?:{subjectId:string;tick:number}){
   const s=this.st;if(s.done||!this.plant&&!s.started){s.done=true;return;}
-  s.done=true;if(attention)s.attention.push({reason,...attention});
+  this.releaseLease?.();this.teach?.close();s.done=true;if(attention)s.attention.push({reason,...attention});
   await this.plant?.close(reason).catch(()=>{});
   const j=this.running();if(j)this.settle(j,await this.plant!.adapter.reconcile(j.commandId!).catch(():CellExecutionState=>({status:'unknown',evidence:{stopReason:reason}})));
   for(const x of this.jobs)if(x.status==='pending')x.status='skipped';

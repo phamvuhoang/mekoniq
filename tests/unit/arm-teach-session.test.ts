@@ -1,0 +1,35 @@
+import {afterEach,expect,test,vi} from 'vitest';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {readArmCellFixture} from '../../packages/lab-runtime/src/v2/armtask/fixture';
+import {createArmTaskRun} from '../../packages/lab-runtime/src/v2/armtask/runner';
+import type {ScenarioRun} from '../../packages/lab-runtime/src/v2/scenario-runner';
+const cell=readArmCellFixture(resolve('robotics/simulation-mujoco')),dirs:string[]=[],runs:ScenarioRun[]=[];
+afterEach(async()=>{vi.useRealTimers();for(const run of runs.splice(0))await run.close();for(const dir of dirs.splice(0))rmSync(dir,{recursive:true,force:true});});
+async function open(scenarioId='ARM-TEACH01'){
+ const dir=mkdtempSync(join(tmpdir(),'teach-session-'));dirs.push(dir);
+ const r=await createArmTaskRun({project:cell.project,scenarioId,scenarioRevision:1,seed:42,mode:'mock',access:'simulated',backendSetId:'mock-arm',sourceCommit:'test'},{directory:dir,enabledBackends:['mock_arm']});
+ runs.push(r);await r.start();return r;
+}
+const act=async(r:ScenarioRun,kind:string,payload:object)=>{const rev=(await r.snapshot()).run.runRevision;return r.action({kind,payload,actionId:kind+'-'+rev,expectedRevision:rev});};
+const j={mode:'joint',joint:0,deltaRad:.002};
+test('a jog executes once with at most one queued command, then rests until another command',async()=>{
+ const r=await open(),q=(await r.snapshot()).armTask!.teach!.commandedQ[0]!;
+ await act(r,'jog',j);await act(r,'jog',j);
+ await expect(act(r,'jog',j)).rejects.toThrow('JOG_QUEUE_FULL');
+ const v=await act(r,'step',{ticks:70});expect(v.run.status).toBe('running');expect(v.armTask!.teach!.commandedQ[0]).toBeCloseTo(q+.004,10);
+ expect(v.armTask!.teach!.jog).toEqual({active:false,pending:false});expect(v.armTask!.jobs).toEqual([]);
+});
+test('an expired queued jog is dropped and stop/reset/reconcile cannot cause movement',async()=>{
+ const r=await open(),q=(await r.snapshot()).armTask!.teach!.commandedQ[0]!;
+ await act(r,'jog',{...j,deltaRad:.05});await act(r,'jog',j);expect((await act(r,'step',{ticks:70})).armTask!.teach!.commandedQ[0]).toBeCloseTo(q+.05,9);
+ await act(r,'injectFault',{faultId:'arm-stop'});await expect(act(r,'jog',j)).rejects.toThrow('ARM_STOP_LATCHED');
+ await act(r,'injectFault',{faultId:'arm-reset'});await expect(act(r,'jog',j)).rejects.toThrow('ARM_RECONCILE_REQUIRED');
+ await act(r,'reconcile',{subjectId:'arm-1'});await act(r,'gripper',{openingM:.03});expect((await act(r,'step',{ticks:5})).armTask!.teach!.gripperOpeningM).toBe(.03);
+});
+test('a lost client lease latches the mock and ends the session',async()=>{
+ vi.useFakeTimers();const r=await open();await act(r,'jog',j);await vi.advanceTimersByTimeAsync(60001);
+ expect(await r.snapshot()).toMatchObject({run:{status:'needs_attention'},armTask:{armLatched:true},attention:[{reason:'TEACH_IDLE_EXPIRED'}]});
+});
+test('ordinary arm jobs refuse teach actions',async()=>{const r=await open('ARM-PP01');await expect(act(r,'jog',j)).rejects.toThrow('TEACH_NOT_TEACH_RUN');});
