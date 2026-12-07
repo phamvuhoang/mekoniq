@@ -1,0 +1,68 @@
+// A2 software qualification. A track record supplies the joint gate recomputed from that directory.
+import {isDeepStrictEqual} from 'node:util';
+import {createHash} from 'node:crypto';
+import {qualify,summarizeResult} from './irsim-qualification.mjs';
+import {checkR2bExecutedFiles} from './sim-extension-r2b.mjs';
+import {checkPlaywrightProcess,checkPlaywrightResult} from './r4-playwright.mjs';
+import {validateA1Selectors} from './sim-extension-a1.mjs';
+import {boundedEvidenceRead} from './r2b-readback.mjs';
+
+const vitest=(id,files,repo='source')=>({id,kind:'vitest',repo,files});
+const browser=(id,...command)=>({id,kind:'playwright',repo:'lab',command});
+export const SUITES_A2=[
+ vitest('tch-unit',['mock-arm-jog','arm-teach-policy','arm-teach-jog','arm-teach-session','arm-teach-refusals','arm-teach-program','arm-teach-record','arm-teach-replay','cell-fixture-digests','a2-qualification'].map(name=>'tests/unit/'+name+'.test.ts')),
+ vitest('tch-gateway',['tests/integration/arm-teach-gateway.test.ts']),
+ vitest('tch-mujoco',['tests/integration/mujoco-arm-teach.test.ts']),
+ vitest('web-unit-a2',['arm-teach-model','arm-teach-panel','samples'].map(name=>'tests/unit/'+name+'.test.ts'),'lab'),
+ browser('e2e-arm-teach-journey','scripts/test-irsim-e2e.mjs','--same-origin','--provider','mujoco','--ui-port','42455','--runtime-port','42456','arm-teach-journey.spec.ts'),
+ browser('e2e-arm-teach-i18n','scripts/test-mock-e2e.mjs','arm-teach-i18n.spec.ts'),
+ browser('e2e-arm-teach-sample','node_modules/@playwright/test/cli.js','test','tests/e2e/arm-teach-sample-offline.spec.ts','--reporter=json'),
+];
+export const CASES_A2={
+ TCH01:{suites:['tch-unit','tch-mujoco']},TCH02:{suites:['tch-unit']},TCH03:{suites:['tch-unit','tch-gateway']},TCH04:{suites:['tch-unit']},
+ TCH05:{suites:['tch-mujoco']},TCH06:{suites:['tch-unit','tch-mujoco']},TCH07:{suites:['tch-unit','tch-gateway']},TCH08:{suites:['tch-unit']},
+ WEB23:{suites:['e2e-arm-teach-journey']},WEB24:{suites:['web-unit-a2','e2e-arm-teach-i18n']},WEB25:{suites:['e2e-arm-teach-sample']},
+ CLD14:{notRun:'deploy_order_pending: replay the Mac record in the authorized x86-64 image and retain the measured differences and tolerance provenance'},
+};
+export const GATES_A2={'G-TCH1':['TCH01','TCH02','TCH03','TCH04','TCH05','TCH06','TCH07','TCH08'],'G-WEB7':['WEB23','WEB24','WEB25'],'G-CLOUD7':['CLD14']};
+export const checkA2Selectors=roots=>validateA1Selectors({suites:SUITES_A2},roots);
+export function qualifyA2Structure(input){
+ const q=qualify(input,{cases:CASES_A2,gates:GATES_A2});
+ const c=q.cases.TCH08;
+ if(input.jointGate==='tested')c.evidence.push('gate:G-JOINT1');
+ else{
+  if(c.status!=='failed')c.status=input.jointGate==='failed'?'failed':'not_run';
+  c.reason=[c.reason,'G-JOINT1 '+(input.jointGate??'not_run')].filter(Boolean).join('; ');
+ }
+ for(const g of Object.values(q.gates)){
+  const states=g.cases.map(id=>q.cases[id].status);
+  g.status=states.includes('failed')?'failed':states.every(s=>s==='tested')?'tested':'not_run';
+ }
+ q.notRun=Object.entries(q.cases).filter(([,v])=>v.status!=='tested').map(([id,v])=>({id,reason:v.reason}));
+ return q;
+}
+/** Check the actual selected reports and process receipts in a copied directory. Recorded absolute paths need not exist on the reader. */
+export function checkA2Runs(dir,rows,required){
+ const issues=[],read=p=>boundedEvidenceRead(dir,p);
+ for(const s of required){
+  const matches=rows.filter(row=>row.id===s.id),row=matches[0],base='suites/'+s.id;
+  if(matches.length!==1||row.repo!==s.repo||row.kind!==s.kind||row.process!==base+'/process.json'||row.result?.file!==base+'/result.json'){
+   issues.push('A2_SUITE_IDENTITY:'+s.id);continue;
+  }
+  try{
+   const bytes=read(row.result.file);
+   if(row.exitCode!==0||row.result.sha256!==createHash('sha256').update(bytes).digest('hex')||
+      !isDeepStrictEqual(row.result.summary,summarizeResult(s.kind,bytes.toString('utf8'))))issues.push('A2_RESULT_MISMATCH:'+s.id);
+   if(s.kind==='playwright')issues.push(...checkPlaywrightResult(s,bytes),...checkPlaywrightProcess(s,row,read));
+   else{
+    issues.push(...checkR2bExecutedFiles(s,bytes));
+    const receipt=JSON.parse(read(row.process));
+    if(receipt.exitCode!==0||receipt.status!=='completed'||receipt.exitSignal!==null||receipt.spawnError!==null||receipt.writeError!==null||
+       !receipt.command?.endsWith('/node')||!receipt.args?.[0]?.endsWith('/node_modules/vitest/vitest.mjs')||
+       !isDeepStrictEqual(receipt.args.slice(1,-1),['run',...s.files,'--reporter=default','--reporter=json'])||
+       !receipt.args.at(-1)?.startsWith('--outputFile=')||!receipt.args.at(-1)?.endsWith('/'+row.result.file))issues.push('A2_SUITE_PROCESS:'+s.id);
+   }
+  }catch{issues.push('A2_SUITE_UNREADABLE:'+s.id);}
+ }
+ return issues;
+}

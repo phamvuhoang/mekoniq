@@ -11,6 +11,8 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {SUITES_A0,CASES_A0,GATES_A0,ARTIFACTS_A0,tableA0} from './sim-extension-a0.mjs';
 import {SUITES_A1,validateA1Selectors,produceA1Artifacts,collectA1Evidence,a1Record,checkA1Record} from './sim-extension-a1.mjs';
+import {SUITES_A2,qualifyA2Structure,checkA2Runs} from './sim-extension-a2.mjs';
+import {isDeepStrictEqual} from 'node:util';
 import {readJson,disposition,checkJointScore,interfaceDigestAt,bytesAt} from './a0-readback.mjs';
 import {runA0Suites} from './record-sim-extension-a0.mjs';
 import {evidenceInventory,boundedEvidenceRead} from './r2b-readback.mjs';
@@ -65,9 +67,11 @@ export function jointGate(dir,suites,commit){
 /** The suites a stage's track record runs, pure: the stage's own (each id must be a suite of that stage's table, in table order), then the A0 suites of G-JOINT1 and of the
  * compared sentinel rows (the other track's and the joint rows) it does not already name. a0: the A0 table alone, as before A1. Throws UNKNOWN_STAGE / UNKNOWN_SUITE. */
 export function stageSuites(stage,ids,track,listing){
- const own={a0:SUITES_A0,a1:SUITES_A1}[stage];if(!own)throw Error('UNKNOWN_STAGE:'+stage);
+ const own={a0:SUITES_A0,a1:SUITES_A1,a2:SUITES_A2}[stage];if(!own)throw Error('UNKNOWN_STAGE:'+stage);
  for(const id of ids)if(!own.some(s=>s.id===id))throw Error('UNKNOWN_SUITE:'+id);
- if(stage==='a1'){const missing=SUITES_A1.filter(s=>!ids.includes(s.id)).map(s=>s.id);if(missing.length)throw Error('A1_SUITES_INCOMPLETE:'+missing.join(','));} // the fixed table, never a subset
+ if(stage==='a2'&&track!=='arm')throw Error('A2_REQUIRES_ARM_TRACK');
+ if(stage==='a2'&&new Set(ids).size!==ids.length)throw Error('A2_DUPLICATE_SUITE');
+ if(stage==='a1'||stage==='a2'){const missing=own.filter(s=>!ids.includes(s.id)).map(s=>s.id);if(missing.length)throw Error(stage.toUpperCase()+'_SUITES_INCOMPLETE:'+missing.join(','));} // the fixed table, never a subset
  const extra=new Set([...JOINT_SUITES,...listing.sentinels.filter(s=>s.track!==track).map(s=>s.artifact.split('/')[1])]);
  if(own===SUITES_A0)return SUITES_A0.filter(s=>ids.includes(s.id)||extra.has(s.id));
  return [...own.filter(s=>ids.includes(s.id)),...SUITES_A0.filter(s=>extra.has(s.id))];
@@ -101,9 +105,11 @@ export async function recordTrack(args,listing=loadListing()){
  const a1=o.stage==='a1'?a1Record({suites,commands:produceA1Artifacts(out,{root,env}),evidence:await collectA1Evidence(out,{root,sourceCommit:before.sourceCommit})}):{};
  const after=identity(),identityStable=JSON.stringify(before)===JSON.stringify(after)&&labIdentity(root,lab).commit===labCommit&&!labIdentity(root,lab).dirty;
  let current=null;try{current=collectSentinels(out,{...listing,sentinels:compared});await writeFile(join(out,'sentinels.json'),JSON.stringify(current)+'\n',{flag:'wx'});}catch(e){console.error(e.message);}
+ const joint=jointGate(out,suites,before.sourceCommit);
+ const a2=o.stage==='a2'?{a2:qualifyA2Structure({suites,jointGate:joint.gates['G-JOINT1'].status})}:{};
  const m={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:o.track,stage:o.stage,accepted:false,acceptedBy:null,acceptedAt:null,identity:{before,after,identityStable},
   lab:{commit:labCommit,dirty:!identityStable,pin:{sourceCommit:pin.sourceCommit,artifactSha256:pin.artifactSha256,portableToolsDigest:pin.portableToolsDigest,schemaHash:pin.schemaHash}},
-  baseline:{file:BASELINE+'/qualification.json',sha256:sha(boundedEvidenceRead(out,BASELINE+'/qualification.json'))},stageSuites:stage,suites,...jointGate(out,suites,before.sourceCommit),
+  baseline:{file:BASELINE+'/qualification.json',sha256:sha(boundedEvidenceRead(out,BASELINE+'/qualification.json'))},stageSuites:stage,suites,...joint,...a2,
   ...a1,sentinelComparison:{listingSha256:committed.sha256,compared:compared.map(s=>s.id),baseline:baseline.values,current:current?.values??null,mismatches:compareSentinels(baseline,current??{values:{}},listing,o.track)}};
  m.artifacts=evidenceInventory(out);await writeFile(join(out,'qualification.json'),JSON.stringify(m,null,2)+'\n',{flag:'wx'});
  const problems=await verifyTrackDirectory(out);console.log(JSON.stringify({accepted:false,track:m.track,stage:m.stage,problems,'G-JOINT1':m.gates['G-JOINT1'].status,...m.a1?{a1:Object.fromEntries(Object.entries(m.a1.gates).map(([g,x])=>[g,x.status]))}:{},mismatches:m.sentinelComparison.mismatches}));return problems.length?1:0;
@@ -137,6 +143,16 @@ export async function verifyTrackDirectory(dir,seam){ // `seam`: a listing for t
  const mine=json(dir,'sentinels.json');if(!mine)r.push('SENTINELS_MISSING');
  else{if(typeof mine.platform!=='string'||mine.platform!==base?.platform)r.push('SENTINEL_PLATFORM_MISMATCH');
   if(current&&JSON.stringify(collectSentinels(dir,{...listing,sentinels:compared},mine.platform??null))!==JSON.stringify(mine))r.push('SENTINELS_MISMATCH');}
+ if(m.stage==='a2'||m.a2||suites.some(s=>SUITES_A2.some(a=>a.id===s.id))){
+  if(m.stage!=='a2')r.push('A2_STAGE_MISMATCH');
+  try{
+   const expected=stageSuites('a2',m.stageSuites,m.track,listing);
+   if(!isDeepStrictEqual(suites.map(s=>s.id),expected.map(s=>s.id)))r.push('A2_SUITE_SELECTION_MISMATCH');
+   r.push(...checkA2Runs(dir,suites,expected));
+  }catch(e){r.push(e.message);}
+  const a2=qualifyA2Structure({suites,jointGate:again.gates['G-JOINT1'].status});
+  if(!isDeepStrictEqual(a2,m.a2))r.push('A2_GATE_MISMATCH');
+ }
  if(m.stage==='a1')r.push(...await checkA1Record(dir,m,{root})); // the nine suites, the commands, the evidence and the A1 cases and gates recomputed from the files
  try{const listed=new Map((m.artifacts??[]).map(a=>[a.file,a.sha256]));for(const f of evidenceInventory(dir))if(f.file!=='qualification.json'&&listed.get(f.file)!==f.sha256)r.push('ARTIFACT_UNLISTED:'+f.file);}catch(e){r.push(e.message);}
  return [...new Set(r)];
