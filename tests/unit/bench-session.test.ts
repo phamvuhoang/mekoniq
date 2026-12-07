@@ -9,7 +9,7 @@ import {sealBench,type BenchKitV1,type BenchPolicy,type BenchTickRecord} from '.
 import {fakeClock} from '../../packages/bench/src/clock';
 import {ttyArming,type Arming} from '../../packages/bench/src/arming';
 import {BENCH_DEADLINES_MS,BenchWorkerError,spawnBenchWorker,type BenchOp,type BenchWorker} from '../../packages/bench/src/worker';
-import {PROMPT_HOLD_MAX_TICKS,runCase,startBenchSession,type RunContext} from '../../packages/bench/src/session';
+import {PROMPT_HOLD_MAX_TICKS,runCase,startBenchSession,type Prompter,type RunContext} from '../../packages/bench/src/session';
 import {verdictOf,type BenchCase} from '../../packages/bench/src/cases/index';
 
 const PY=process.env.BENCH_PYTHON??'python3';
@@ -329,7 +329,7 @@ describe('a verdict is a pure function of the stored trace (verdictOf)',()=>{
 
 describe('ACK deadlines (KSW01): injectable for tests only',()=>{
  it('the production contract is unchanged, and an override applies to that worker alone',async()=>{
-  expect(BENCH_DEADLINES_MS).toEqual({describe:5000,open:10000,scan:30000,configure:30000,start:15000,step:200,silence:5000,imuConfigure:5000,stop:5000});
+  expect(BENCH_DEADLINES_MS).toEqual({describe:5000,open:10000,scan:30000,configure:30000,start:15000,step:200,silence:5000,imuConfigure:5000,stop:5000,simEvent:5000});
   const pidFile=join(dir,'python-400.pid'),wrapper=join(dir,'pid-python.sh');
   writeFileSync(wrapper,`#!/bin/sh\necho $$ > '${pidFile}'\nexec '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
   const {w}=await open({python:wrapper,deadlinesMs:{step:400}});
@@ -370,7 +370,7 @@ describe('operator prompts (P1)',()=>{
   const p=later();let held=0;
   const x=ctx(w,kit,{prompter:p,onTick:()=>{if(p.asked.length&&++held===12)p.answer('12.5');}}),r=await runCase(promptCase(),x);
   expect(p.asked).toEqual([{id:'mark',text:'Mark offset (deg)?'}]);
-  expect(r.verdict).toEqual({status:'tested',reason:null,measurements:[]});expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5'}]);
+  expect(r.verdict).toEqual({status:'tested',reason:null,measurements:[]});expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5',askedAt:10,answeredAt:22}]);   // ticks held when asked and answered
   const t=r.trace.ticks,hold=t.slice(10,22);
   expect(hold.every(y=>y.driveCommands.every(c=>c.target===1&&c.enable&&!c.quickStop))).toBe(true);
   // every held tick is a new seq (no stale command, so the channel watchdog never trips), and the script's seqs go on above them
@@ -386,7 +386,7 @@ describe('operator prompts (P1)',()=>{
   const ticks:BenchTickRecord[]=[];let at=-1,held=0;
   const mk=later(),x=ctx(w,kit,{prompter:{ask:q=>{at=ticks.length;return mk.ask(q);}},onTick:t=>{ticks.push(t);if(at>=0&&++held===8)mk.answer('12.5');}});
   const r=await runCase(promptCase({atTick:20}),x);
-  expect(r.verdict.status).toBe('tested');expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5'}]);
+  expect(r.verdict.status).toBe('tested');expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5',askedAt:at,answeredAt:at+8}]);
   expect(at).toBeGreaterThan(20);   // the scripted ticks, then the stop sequence, then the question
   expect(ticks[at-1]!.vendor.every(v=>(v.statusword&0x02)===0)).toBe(true);expect(ticks[at-1]!.driveCommands.every(c=>!c.enable)).toBe(true);
   const hold=ticks.slice(at,at+8);
@@ -438,6 +438,33 @@ describe('operator prompts (P1)',()=>{
   expect(r.trace.ticks[10]!.driveCommands.every(c=>c.quickStop)).toBe(true);expect(r.trace.ticks.at(-1)!.feedback.map(f=>f.state)).toEqual(['disabled','disabled']);
   expect(x.disarmed).toBe(true);
  },20_000);
+ // P13: the per-tick checks hold while a question is open, and a post-motion question ends like a mid-motion one
+ it('a late tick while a mid-motion question is open is HOST_TICK_LATE: quick stop, disarmed, the question left unanswered',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);
+  const clock=fakeClock(),p=later();let held=0;
+  const x=ctx(w,kit,{clock,prompter:p,onTick:()=>{if(p.asked.length&&++held===4)clock.advance(30_000_000n);}}),r=await runCase(promptCase(),x);
+  expect(r.verdict).toEqual({status:'failed',reason:'HOST_TICK_LATE',measurements:[]});expect(r.trace.prompts).toEqual([]);
+  expect(r.trace.ticks[15]!.driveCommands.every(c=>c.quickStop)).toBe(true);expect(noTorque(r.trace.ticks.slice(15))).toBe(true);
+  expect(r.trace.ticks.at(-1)!.feedback.map(f=>f.state)).toEqual(['disabled','disabled']);expect(x.disarmed).toBe(true);
+ },20_000);
+ it('a drive fault while a mid-motion question is open is UNEXPECTED_FAULT: quick stop, disarmed',async()=>{
+  const {w,kit}=await open({sim:{events:[{atCycle:5*13,do:'inject_error',position:1,code:0x2310}]}});await startBenchSession(w);
+  const p=later(),x=ctx(w,kit,{prompter:p}),r=await runCase(promptCase(),x);
+  expect(r.verdict).toMatchObject({status:'failed',reason:expect.stringMatching(/^UNEXPECTED_FAULT amr-1\/wheel-left:/)});expect(p.asked).toHaveLength(1);expect(r.trace.prompts).toEqual([]);
+  expect(r.trace.ticks.at(-1)!.feedback[1]!.state).toBe('disabled');expect(x.disarmed).toBe(true);
+ },20_000);
+ it.each([['an abort','OPERATOR_ABORT'],['a prompter that rejects','CASE_SCRIPT_ERROR'],['no answer','PROMPT_TIMEOUT']])(
+  'a post-motion question ended by %s is %s: the axes stay disabled, nothing more is enabled, the run is disarmed',async(how,reason)=>{
+  const {w,kit}=await open();await startBenchSession(w);
+  const p=later(),ac=new AbortController();let held=0;
+  const prompter:Prompter=how==='a prompter that rejects'?{ask:async()=>{throw new Error('tty gone');}}:p;
+  const x=ctx(w,kit,{prompter,abort:ac.signal,onTick:()=>{if(p.asked.length&&++held===5&&how==='an abort')ac.abort();}}),r=await runCase(promptCase({atTick:20}),x);
+  expect(r.verdict).toEqual({status:'failed',reason,measurements:[]});expect(r.trace.prompts).toEqual([]);
+  const after=r.trace.ticks.slice(20);
+  expect(after.length).toBeGreaterThan(0);expect(after.every(t=>t.driveCommands.every(c=>!c.enable||c.quickStop))).toBe(true);
+  expect(r.trace.ticks.at(-1)!.feedback.map(f=>f.state)).toEqual(['disabled','disabled']);expect(x.disarmed).toBe(true);
+  expect(verdictOf(promptCase({atTick:20}),JSON.parse(JSON.stringify(r.trace)),kit,POLICY)).toEqual(r.verdict);
+ },60_000);
  it('no answer within PROMPT_HOLD_MAX_TICKS held ticks (60 s) ends the case PROMPT_TIMEOUT with the stop sequence, recorded for readback',async()=>{
   const {w,kit}=await open();await startBenchSession(w);
   expect(PROMPT_HOLD_MAX_TICKS).toBe(3000);

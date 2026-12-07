@@ -39,7 +39,8 @@ async function part(kind:PartKind,cases:BenchCase[],kit=kitOf(SIM)){
  const kitPath=join(dir,`kit-${++n}.json`);writeFileSync(kitPath,JSON.stringify(kit));
  const w=await spawnBenchWorker({role:'bus',python:PY,kitPath,bus:'sim',readOnly:false,sessionId:'r',deadlinesMs:{step:5000}});workers.push(w);
  const describe=(await w.request('describe',{},0)).result!,{scan}=await startBenchSession(w,[...new Set(cases.flatMap(c=>c.reads??[]))]);
- const ctx={worker:w,kit,policy:POLICY,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set<string>(),abort:new AbortController().signal};
+ // KCF04 and KCF01 counted as passed: these tests need one tested and one failed case in a part, not the first-motion order (bench-cases.test.ts tests that)
+ const ctx={worker:w,kit,policy:POLICY,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set<string>(['KCF04','KCF01']),abort:new AbortController().signal};
  const results=[];
  for(const c of cases)results.push({caseId:c.id,...await runCase(c,ctx)});
  const d=fresh(kind);await writeBenchPart(d,kind,{session:SESSION,kit,policy:POLICY,results,extra:{...sessionExtra(describe,scan),provenance:partProvenance(SRC,[describe])}});

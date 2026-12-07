@@ -17,26 +17,32 @@ const dir=mkdtempSync(join(tmpdir(),'bench-cli-'));
 const fixture=<T>(f:string)=>JSON.parse(readFileSync(join(FIXTURES,f),'utf8')) as T;
 const reseal=<T extends {digest:string}>(doc:T,edit:(d:T)=>void):T=>{const {digest:_,...k}=structuredClone(doc);void _;edit(k as T);return sealBench<T>(k as Omit<T,'digest'>);};
 // the real clock paces every tick: a relaxed lateness bound so a loaded host does not fail the one torque case these tests run
-const POLICY=reseal(fixture<BenchPolicy>('policy-v1.json'),p=>{p.tickLatenessMaxMs=200;p.soakMinutes=0.1;});
+const POLICY=reseal(fixture<BenchPolicy>('policy-v1.json'),p=>{p.tickLatenessMaxMs=200;p.soakMinutes=0.1;p.revolutionCheck.revolutions=1;});
+/** K09: the simulated operator (BENCH_TEST_ANSWERS) of every armed run: marks read 0 degrees, the emergency stop and STO pressed / pulled and released by simEvent. */
+const PRESS={answer:'ok',sim:[{do:'cut_power',logic:false}]},RELEASE={answer:'ok',sim:[{do:'restore_power'}]};
+const ANSWERS={'markOffsetDeg:amr-1/wheel-left':'0','markOffsetDeg:amr-1/wheel-right':'0',estopPress:PRESS,estopRelease:RELEASE,estopStopped:'đã dừng',stoPull:PRESS,stoPlug:RELEASE};
 const SOEM=reseal(fixture<BenchKitV1>('kit-sim-v1.json'),k=>{k.bus.backend='soem';k.bus.interface='enx-bench';delete k.simSlave;
  k.sensors.lidar={driver:'ld19',port:'/dev/ttyBENCH-none',baud:230400,profile:k.axes[0]!.profile};});
 const SESSION:BenchSessionV1={schemaVersion:1,documentType:'bench-session',operator:'Lan',observer:null,location:'bench',startedAt:'2026-11-27T09:00:00Z',
  declarations:{estopCutsMotorPower:true,estopTestedToday:true,motorsClamped:true,shaftLoad:'bare',powerWiredBy:'An',mainsQualified:null,readManualSections:['3.2']},instruments:[]};
 const f=(name:string,x:unknown)=>{const p=join(dir,name);writeFileSync(p,JSON.stringify(x));return p;};
 const KIT=join(FIXTURES,'kit-sim-v1.json');
-let P:string,S:string,K_SOEM:string,n=0;
+let P:string,S:string,K_SOEM:string,A:string,n=0;
 const fresh=(name:string)=>join(dir,`${name}-${++n}`);
-/** One CLI run, stdin a pipe; the test hooks only when asked; low CPU priority like the rest of this plan. */
+/** One CLI run, stdin a pipe; the test hooks only when asked; low CPU priority like the rest of this plan, except an armed run: its torque cases tick on the
+ * real clock, and macOS background QoS (taskpolicy -b) starves the 20 ms tick into HOST_TICK_LATE / COMMAND_TIMEOUT / WORKER_TIMEOUT under load (seen at load 6-7). */
 function cli(script:'bench'|'record-bench',args:string[],env:Record<string,string>={}){
+ const paced=env.BENCH_TEST_ARMING==='1';
  const base=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))) as Record<string,string>;
- const low=process.platform==='darwin'?['taskpolicy','-b','nice','-n','19']:['nice','-n','19'];
- const r=spawnSync(low[0]!,[...low.slice(1),process.execPath,`scripts/${script}.mjs`,...args],{cwd:ROOT,encoding:'utf8',env:{...base,...env} as NodeJS.ProcessEnv,input:'',timeout:120_000});
+ const low=paced?['nice','-n','0']:process.platform==='darwin'?['taskpolicy','-b','nice','-n','19']:['nice','-n','19'];
+ const answers=env.BENCH_TEST_ARMING?{BENCH_TEST_ANSWERS:A}:{};   // an armed run gets the simulated operator unless the test gives its own
+ const r=spawnSync(low[0]!,[...low.slice(1),process.execPath,`scripts/${script}.mjs`,...args],{cwd:ROOT,encoding:'utf8',env:{...base,...answers,...env} as NodeJS.ProcessEnv,input:'',timeout:300_000});
  return {status:r.status,out:`${r.stdout}${r.stderr}`};
 }
 const common=()=>['--kit',KIT,'--policy',P,'--session',S];
 let identity:string;
 beforeAll(()=>{
- P=f('policy.json',POLICY);S=f('session.json',SESSION);K_SOEM=f('kit-soem.json',SOEM);
+ P=f('policy.json',POLICY);S=f('session.json',SESSION);K_SOEM=f('kit-soem.json',SOEM);A=f('answers.json',ANSWERS);
  identity=fresh('identity');
  const r=cli('bench',['identify',...common(),'--out',identity]);
  expect(r.status,r.out).toBe(0);
@@ -102,7 +108,7 @@ describe('a session on the simulated slave, end to end',()=>{
   expect(bad.status).toBe(1);expect(bad.out).toMatch(/SIZE_MISMATCH identity\/session.json/);expect(bad.out).toMatch(/SESSION_DECLARATION_MISSING identity\/session.json/);
  },300_000);
  it('two SIGTERMs during a suite: an abort, the second ignored while stopping; exit 1, the part written, the worker stopped',async()=>{
-  const out=fresh('conformance'),env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1'} as unknown as NodeJS.ProcessEnv;
+  const out=fresh('conformance'),env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1',BENCH_TEST_ANSWERS:A} as unknown as NodeJS.ProcessEnv;
   const child=spawn(process.execPath,['scripts/bench.mjs','run',...common(),'--identity',identity,'--suite','conformance','--out',out],{cwd:ROOT,env,stdio:['pipe','pipe','pipe']});
   let text='',sent=false;
   // two signals back to back: the second must not cut the stop sequence
@@ -155,7 +161,7 @@ describe('--from on another kit file (P6, review cbc3b36b)',()=>{
   expect(cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--case','KCF02','--out',out],{BENCH_TEST_ARMING:'1'}).status).toBe(0);
   const snap=()=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{try{return `${f}:${readFileSync(join(out,f),'base64')}`;}catch{return f;}}).join('\n'),before=snap();
   const other=join(dir,`kit-other-bytes-${++n}.json`);writeFileSync(other,`${readFileSync(KIT,'utf8')}\n`);cpSync(join(FIXTURES,'sim-esi.summary.json'),join(dir,'sim-esi.summary.json'));
-  const r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
+  const r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF04','--out',out],{BENCH_TEST_ARMING:'1'});
   expect(r.status).toBe(1);expect(r.out).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*kitSha256/);expect(r.out).not.toMatch(/worker stopped/);expect(snap()).toBe(before);
  },120_000);
 });
@@ -166,7 +172,7 @@ describe('the CLI killed with SIGKILL (P9)',()=>{
  const snap=(out:string)=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{try{return `${f}:${readFileSync(join(out,f),'base64')}`;}catch{return f;}}).join('\n');
  /** The conformance suite, SIGKILLed once `when` matches the output (after `delayMs`); the output so far. */
  async function killed(out:string,when:RegExp,delayMs:number){
-  const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1'} as unknown as NodeJS.ProcessEnv;
+  const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1',BENCH_TEST_ANSWERS:A} as unknown as NodeJS.ProcessEnv;
   const child=spawn(process.execPath,['scripts/bench.mjs','run',...common(),'--identity',identity,'--suite','conformance','--out',out],{cwd:ROOT,env,stdio:['pipe','pipe','pipe']});
   let text='',sent=false;
   child.stdout.on('data',(d:Buffer)=>{text+=String(d);if(!sent&&when.test(text)){sent=true;setTimeout(()=>child.kill('SIGKILL'),delayMs);}});
@@ -177,21 +183,21 @@ describe('the CLI killed with SIGKILL (P9)',()=>{
   return text;
  }
  const cases=(out:string)=>readdirSync(join(out,'cases')).sort();
- it('between KCF02 and KCF03: KCF02 on disk and tested, nothing else, no manifest',async()=>{
+ it('between KCF02 and KCF04: KCF02 on disk and tested, nothing else, no manifest',async()=>{
   const out=fresh('conformance'),text=await killed(out,/KCF02 tested/,0);
   expect(text).not.toMatch(/conformance part written/);
   expect(cases(out)).toEqual(['KCF02']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
   expect(verdictOf(benchCase('KCF02')!,await readTrace(join(out,'cases','KCF02')),fixture<BenchKitV1>('kit-sim-v1.json'),POLICY).status).toBe('tested');
  },120_000);
- it('while KCF03 runs: KCF03 left nothing; --from KCF03 on another kit file is refused (the part byte-identical), on the same identity it continues with KCF02 kept',async()=>{
-  const out=fresh('conformance'),text=await killed(out,/KCF03 \.\.\./,400);
-  expect(text).not.toMatch(/KCF03 (tested|failed|not_run)/);
+ it('while KCF04 runs: KCF04 left nothing; --from KCF04 on another kit file is refused (the part byte-identical), on the same identity it continues with KCF02 kept',async()=>{
+  const out=fresh('conformance'),text=await killed(out,/KCF04 \.\.\./,400);
+  expect(text).not.toMatch(/KCF04 (tested|failed|not_run)/);
   expect(cases(out)).toEqual(['KCF02']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
   const before=snap(out),kcf02=snap(join(out,'cases','KCF02'));
   const other=join(dir,`kit-other-bytes-${++n}.json`);writeFileSync(other,`${readFileSync(KIT,'utf8')}\n`);cpSync(join(FIXTURES,'sim-esi.summary.json'),join(dir,'sim-esi.summary.json'));
-  let r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
+  let r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF04','--out',out],{BENCH_TEST_ARMING:'1'});
   expect(r.status,r.out).toBe(1);expect(r.out).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*kitSha256/);expect(snap(out)).toBe(before);
-  r=cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
+  r=cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--from','KCF04','--out',out],{BENCH_TEST_ARMING:'1'});
   expect(r.out).toMatch(/no manifest: an interrupted session\. Its 1 finished case/);expect(r.out).toMatch(/conformance part written/);
   expect(snap(join(out,'cases','KCF02'))).toBe(kcf02);expect(await checkManifest(out,await readManifest(out))).toEqual([]);
   expect(cases(out)).toEqual(CONFORMANCE_CASES.map(c=>c.id).sort());
@@ -200,23 +206,24 @@ describe('the CLI killed with SIGKILL (P9)',()=>{
 
 describe('the CLI killed twice (P9, review fdfc4f74 resume-twice)',()=>{
  const snap=(out:string)=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{try{return `${f}:${readFileSync(join(out,f),'base64')}`;}catch{return f;}}).join('\n');
- it('killed after KCF02, then --from KCF03 killed right after "KCF03 tested": --from KCF05 on the same --out continues with KCF02 and KCF03 byte for byte',async()=>{
-  const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1'} as unknown as NodeJS.ProcessEnv;
+ it('killed after KCF01 (KCF02, KCF04, KCF01 on disk), then --from KCF03 killed right after "KCF03 tested": --from KCF05 on the same --out continues, the four kept byte for byte',async()=>{
+  const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1',BENCH_TEST_ANSWERS:A} as unknown as NodeJS.ProcessEnv;
   const kill=async(out:string,when:RegExp,from?:string)=>{
    const child=spawn(process.execPath,['scripts/bench.mjs','run',...common(),'--identity',identity,'--suite','conformance','--out',out,...from?['--from',from]:[]],{cwd:ROOT,env,stdio:['pipe','pipe','pipe']});
    let text='';child.stdout.on('data',(d:Buffer)=>{text+=String(d);if(when.test(text))child.kill('SIGKILL');});child.stderr.on('data',(d:Buffer)=>{text+=String(d);});
    const bound=setTimeout(()=>child.kill('SIGKILL'),90_000);await new Promise(ok=>child.once('close',ok));clearTimeout(bound);
    expect(text).toMatch(when);return text;
   };
-  const out=fresh('conformance');await kill(out,/KCF02 tested/);
-  const kcf02=snap(join(out,'cases','KCF02'));
+  const out=fresh('conformance');await kill(out,/KCF01 tested/);
+  const first=['KCF02','KCF04','KCF01'].map(id=>snap(join(out,'cases',id)));
   await kill(out,/KCF03 tested/,'KCF03');
+  expect(['KCF02','KCF04','KCF01'].map(id=>snap(join(out,'cases',id)))).toEqual(first);
   expect(readdirSync(join(out,'..')).filter(f=>f.startsWith(`${out.split('/').at(-1)}.`))).toEqual([]);
-  expect(readdirSync(join(out,'cases')).filter(f=>!f.startsWith('.')).sort()).toEqual(['KCF02','KCF03']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
-  const kcf03=snap(join(out,'cases','KCF03'));
+  expect(readdirSync(join(out,'cases')).filter(f=>!f.startsWith('.')).sort()).toEqual(['KCF01','KCF02','KCF03','KCF04']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
+  const kept=['KCF02','KCF04','KCF01','KCF03'].map(id=>snap(join(out,'cases',id)));
   const r=cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--from','KCF05','--out',out],{BENCH_TEST_ARMING:'1'});
-  expect(r.out).toMatch(/Its 2 finished case/);expect(r.out).toMatch(/conformance part written/);
-  expect(snap(join(out,'cases','KCF02'))).toBe(kcf02);expect(snap(join(out,'cases','KCF03'))).toBe(kcf03);expect(await checkManifest(out,await readManifest(out))).toEqual([]);
+  expect(r.status,r.out).toBe(0);expect(r.out).toMatch(/Its 4 finished case/);expect(r.out).toMatch(/conformance part written/);
+  expect(['KCF02','KCF04','KCF01','KCF03'].map(id=>snap(join(out,'cases',id)))).toEqual(kept);expect(await checkManifest(out,await readManifest(out))).toEqual([]);
  },300_000);
 });
 

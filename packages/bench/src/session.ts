@@ -63,6 +63,8 @@ const powerOff=(v:{statusword:number})=>(v.statusword&0x02)===0;
  * With ctx.sensors every tick also steps the sensors worker: both requests are sent together and both awaited (during the stop ticks too, but a failed sensors step never
  * stops the stop). A sensors worker that is lost or refuses a step ends the case like any abnormal end (reason SENSOR_WORKER_LOST or its code). Only a case with `needsSensors`
  * keeps the frames in its trace; turning them into scans runs after the stop, guarded like case code.
+ * A script's `until` can end its ticks early (true: the normal stop, then the post-motion prompts) or end the case failed (a reason); `refused` and an object in
+ * `reads` that scan did not read on every axis are not_run before arming (P13).
  * Prompts come in two kinds, explicit in the script. A mid-motion prompt (`motion: 'running'`, atTick i < ticks) is asked before tick i: while it is open the runner
  * re-sends the last accepted commands on fresh seqs every tick (nothing new; before any command was sent it only waits). A post-motion prompt (atTick = ticks, the
  * default) is asked only after the normal stop sequence has ended with every power stage off; while it is open the runner sends enable false, target 0 on fresh seqs.
@@ -77,6 +79,10 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  if(c.needsSensors&&!sensors)return decided('not_run','SENSORS_UNAVAILABLE');
  if(ctx.abort.aborted)return decided('not_run','OPERATOR_ABORT');
  const s=c.script(kit,policy),prompts=s.prompts??[];
+ if(s.refused)return decided('not_run',s.refused);
+ // P13: an object the case reads must have been read by scan, on every axis, before anything moves
+ const unread=c.reads?.find(o=>kit.axes.some(a=>ctx.objects?.[a.axisId]?.[o]===undefined));
+ if(unread)return decided('not_run',`OBJECT_NOT_READ ${unread}`);
  if(prompts.length&&!ctx.prompter)return decided('not_run','BENCH_PROMPT_UNAVAILABLE');
  if(s.silence&&s.silence.atTick!==s.ticks||s.meta&&(Object.hasOwn(s.meta,'runner')||Object.hasOwn(s.meta,'error'))   // silence after the last tick only; runner and error are reserved
   ||prompts.some(q=>!Number.isSafeInteger(q.atTick)||q.atTick<0||q.atTick>s.ticks||(q.atTick<s.ticks)!==(q.motion==='running')||s.silence&&q.atTick===s.ticks)
@@ -124,7 +130,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  /** The prompts of tick i, in order (runCase's comment). Returns what ends the case, or null; the held ticks move `offset` so the script's seqs stay above them. */
  const ask=async(i:number):Promise<string|null>=>{
   for(const q of prompts.filter(x=>x.atTick===i)){
-   let done=false,answer:unknown,error:unknown;
+   let done=false,answer:unknown,error:unknown;const askedAt=trace.ticks.length;
    try{Promise.resolve(ctx.prompter!.ask({id:q.id,text:q.text})).then(a=>{answer=a;done=true;},(e:unknown)=>{error=e;done=true;});}catch(e){error=e;done=true;}
    await new Promise(r=>setImmediate(r));   // an answer that is already there holds nothing
    let h=0;
@@ -137,7 +143,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
    }
    if(error!==undefined||typeof answer!=='string'){scriptError??=error!==undefined?(error instanceof Error?error.message:String(error)):`prompt ${q.id}: the answer is not a string`;return 'CASE_SCRIPT_ERROR';}
    if(last)last=last.map(x=>({...x,seq:x.seq+h}));
-   offset+=h;trace.prompts.push({id:q.id,answer});
+   offset+=h;trace.prompts.push({id:q.id,answer,askedAt,answeredAt:trace.ticks.length});
   }
   return null;
  };
@@ -181,6 +187,11 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  try{
   for(let i=0;i<s.ticks;i++){
    if(ctx.abort.aborted){reason='OPERATOR_ABORT';break;}
+   if(s.until){
+    const u=guarded(()=>s.until!(i,fb,trace.prompts));
+    if(typeof u==='string'){reason=u;break;}
+    if(u!==false){if(u!==true)reason='CASE_SCRIPT_ERROR';break;}   // true: the scripted ticks end here; a throw or anything else is a script error
+   }
    if(prompts.length&&(reason=await ask(i)))break;
    const local=guarded(()=>commandsAt(i));
    if(!local){reason='CASE_SCRIPT_ERROR';break;}

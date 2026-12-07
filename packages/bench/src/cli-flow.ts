@@ -10,14 +10,14 @@ import {fileURLToPath} from 'node:url';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
 import {ttyArming,type Arming} from './arming';
 import {exportCalibration} from './calibration-export';
-import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,identityScan,simDescriptions,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict,
+import {BENCH_CASES,CONFORMANCE_CASES,FIRST_MOTION,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,identityScan,simDescriptions,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict,
  type ScanSlave} from './cases/index';
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
 import {checkManifest,readJsonFile,readManifest,readTrace,sha256} from './evidence';
 import {electricalChecklist,electricalDeviceIds,openBenchPart,reopenBenchPart,partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
-import type {BenchOp,BenchWorker} from './worker';
+import {withSimEvents,type BenchOp,type BenchWorker} from './worker';
 export {ELECTRICAL_CATALOG,electricalChecklist,electricalDeviceIds} from './record';
 
 export type Log=(line:string)=>void;
@@ -31,9 +31,9 @@ export interface CaseResult{caseId:string;trace:CaseTrace;verdict:CaseVerdict}
 /** P9: a case once it is on disk: its verdict, the trace left to the part. */
 export type CaseDone={caseId:string;verdict:CaseVerdict};
 type Tty={isTTY:boolean;question(q:string):Promise<string>};
-/** spec B1 §6: the first-motion cases pass in the SAME session before any other torque case, so a measurement session re-runs every one that is registered
- * (looked up by id in the registry, so KCF04 and KCF01 join when they are registered). */
-export const FIRST_MOTION=['KCF02','KCF04','KCF01'];
+/** spec B1 §6: the first-motion cases (conformance.ts) pass in the SAME session before any other torque case, so a measurement session re-runs every one that is
+ * registered (looked up by id in the registry). */
+export {FIRST_MOTION};
 type Suite='conformance'|'measure'|'sensors';
 /** `cases` is the registry ids resolve against: the frozen production one unless a test passes its own list (bench.mjs passes none; a test pins it). */
 type Registry=readonly BenchCase[];
@@ -53,14 +53,22 @@ export function testHook(name:'BENCH_TEST_ARMING'|'BENCH_TEST_ANSWERS',kit:Bench
 export function armingFor(kit:BenchKitV1,env:Record<string,string|undefined>,tty:Tty,log:Log):Arming{
  return testHook('BENCH_TEST_ARMING',kit,env,log)==='1'?{arm:async()=>true}:ttyArming({isTTY:tty.isTTY,question:q=>tty.question(q)});
 }
-/** The operator answers at the terminal; not a terminal: no prompter, and a case with prompts is not_run BENCH_PROMPT_UNAVAILABLE. */
-export function prompterFor(kit:BenchKitV1,env:Record<string,string|undefined>,tty:Tty,log:Log):Prompter|undefined{
+/** The operator answers at the terminal; not a terminal: no prompter, and a case with prompts is not_run BENCH_PROMPT_UNAVAILABLE.
+ * BENCH_TEST_ANSWERS (simulated slave only) maps a prompt id to its answer, or to {answer, sim: [simSlave events]}: the simulated operator's hand (K09: press the
+ * emergency stop, pull STO). Those events are queued on `simEvents` and reach the slave before the next step (caseSession wraps the bus worker). */
+export function prompterFor(kit:BenchKitV1,env:Record<string,string|undefined>,tty:Tty,log:Log):(Prompter&{simEvents?:Record<string,unknown>[]})|undefined{
  const file=testHook('BENCH_TEST_ANSWERS',kit,env,log);
  if(file!==undefined){
   let a:Record<string,unknown>;
   try{a=JSON.parse(readFileSync(file,'utf8')) as Record<string,unknown>;if(!a||typeof a!=='object'||Array.isArray(a))throw new Error('not a JSON object');}
   catch(e){throw refused('BENCH_TEST_ANSWERS_INVALID',`${file}: ${msg(e)}`);}
-  return {ask:async p=>{const x=a[p.id];if(typeof x!=='string')throw new Error(`BENCH_TEST_ANSWERS has no answer for ${p.id}`);return x;}};
+  const simEvents:Record<string,unknown>[]=[];
+  return {simEvents,ask:async p=>{
+   const x=a[p.id],o=x as {answer?:unknown;sim?:unknown};
+   if(typeof x==='string')return x;
+   if(!x||typeof x!=='object'||typeof o.answer!=='string'||!Array.isArray(o.sim)||!o.sim.every(e=>e&&typeof e==='object'&&!Array.isArray(e)))throw new Error(`BENCH_TEST_ANSWERS has no answer for ${p.id}`);
+   simEvents.push(...o.sim as Record<string,unknown>[]);return o.answer;
+  }};
  }
  return tty.isTTY?{ask:p=>tty.question(`${p.text}\n> `)}:undefined;
 }
@@ -243,6 +251,8 @@ async function caseSession(kind:Suite,l:Loaded,o:{out:string;cases:BenchCase[];s
   // ponytail: accepted for the simulated backend only; before the first hardware sensors session the sensor cases must run with no bus worker at all (drive power is
   // off in that session and nothing should be written to a drive)
   bus=await io.spawn('bus',false);
+  const sim=(io.prompter as {simEvents?:Record<string,unknown>[]}|undefined)?.simEvents;
+  if(sim&&l.kit.bus.backend==='sim')bus=withSimEvents(bus,sim);   // the simulated operator's hand; never on a real bus (prompterFor gives simEvents only on the simulated slave)
   if(!torque)sensors=await io.spawn('sensors',true);
   describe=await describeOf(bus,l);
   if(sensors)sensorsDescribe=await describeOf(sensors,l);   // the sensors worker read the same bytes (P5)

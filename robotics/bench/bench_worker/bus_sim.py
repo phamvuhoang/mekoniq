@@ -23,7 +23,7 @@ It is configured only through the kit's `simSlave` object (ruling R4); every kno
     corruptReadback     null  an object ('6072:00', '1600:02', ...) whose SDO read returns the written value + 0x100 (a mapping entry reads back another subindex)
     events              []    [{atCycle, do, ...}] applied before exchange number atCycle (0 = the first after start):
                               inject_error {position, code} | force_velocity {position, rawVelocity|null} | wkc_loss {cycles} | cut_power {logic: bool}
-                              | restore_power {} (motor power only) | bus_error {exchanges} (the next n exchanges raise BENCH_SYNC_LOST, as a lost
+                              | restore_power {logic?: bool} (motor power; logic too when true: the slave answers again, from Not ready) | bus_error {exchanges} (the next n exchanges raise BENCH_SYNC_LOST, as a lost
                               frame on a real bus would)
     sdoAbort            []    [{position, object}]: that slave aborts the SDO read of that object (P7: scan keeps it as the object's readErrors entry)
 
@@ -142,11 +142,17 @@ class SimBus:
             for s in self.slaves:
                 s.state, s.target = "NRTSO", 0
 
-    def restore_power(self):
+    def restore_power(self, logic=False):
         self.power = True
+        if logic:                                            # the slave is back on the bus, its power stage off (a released button that also cut logic power)
+            self.logic = True
 
     def bus_error(self, exchanges):
         self.failing = max(self.failing, exchanges)
+
+    def sim_event(self, e):
+        """The `simEvent` op (K09): one event now, as if its atCycle were the next exchange."""
+        self._event(e)
 
     def _event(self, e):
         do = e["do"]
@@ -159,7 +165,7 @@ class SimBus:
         elif do == "cut_power":
             self.cut_power(e["logic"])
         elif do == "restore_power":
-            self.restore_power()
+            self.restore_power(e.get("logic", False))
         elif do == "bus_error":
             self.bus_error(e["exchanges"])
         else:

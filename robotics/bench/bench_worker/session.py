@@ -50,7 +50,7 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.7.0"   # the bench record carries it (worker.version); bump on any change of behaviour
+WORKER_VERSION = "1.8.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
 TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF
@@ -58,7 +58,7 @@ MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BF
 # packages/bench/src/contracts.ts `sdoForbidden` (KIT_SDO_FORBIDDEN); keep the two equal, each refuses on its own.
 MOTION = ("1010", "6040", "6060", "60FF", "6071", "607A", "60B1", "60B2", "60FE")
 WRITE_OPS = ("configure", "start", "silence", "imuConfigure")
-ORDER = {"open": ("new",), "scan": ("open", "scanned"), "configure": ("scanned",), "start": ("configured",), "step": ("started",), "silence": ("started",)}
+ORDER = {"open": ("new",), "scan": ("open", "scanned"), "configure": ("scanned",), "start": ("configured",), "step": ("started",), "silence": ("started",), "simEvent": ("started",)}
 
 
 def _is_mapping(obj):
@@ -125,6 +125,18 @@ class BenchSession:
         if op == "step" and expected_tick != self.tick:
             raise BenchError("BENCH_ORDER_VIOLATION", f"expectedTick {expected_tick} but the session is at tick {self.tick}")
         return getattr(self, f"_{op}")(payload)
+
+    def _simEvent(self, payload):
+        """K09: the simulated operator's hand (KCF01 presses the emergency stop, KCF09 pulls STO). One simSlave event, applied before the next exchange.
+        Only a bus that offers `sim_event` (SimBus); a real bus refuses it, so no sim event can reach a drive."""
+        apply = getattr(self.bus, "sim_event", None)
+        if apply is None:
+            raise BenchError("BENCH_SIM_ONLY", "simEvent on a bus that is not the simulated slave")
+        try:
+            apply(payload)
+        except (KeyError, TypeError, ValueError) as e:
+            raise BenchError("BENCH_SIM_EVENT_INVALID", f"{str(payload)[:200]}: {e}")
+        return {"applied": payload["do"]}
 
     def _describe(self, payload):
         return {"protocol": "mekoniq-bench/1", "role": "bus", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"], "kitSha256": self.kit_sha256,

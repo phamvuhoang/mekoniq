@@ -1,10 +1,10 @@
-// Conformance cases (KCF, contracts §6.2), first part (K04): KCF02, KCF03, KCF05, KCF06, KCF07a, KCF08, KCF10, KCF07b. KCF04, KCF01 and KCF09 come in K09.
+// Conformance cases (KCF, contracts §6.2): KCF02, KCF03, KCF05, KCF06, KCF07a, KCF08, KCF10, KCF07b (K04); KCF04, KCF01 and KCF09 with operator prompts (K09).
 // Every threshold is the policy's (BK-D19). evaluate() is a pure function of (trace, kit, policy): the evidence reader re-runs it on stored traces.
 import serveScene from '../../../../robotics/simulation-mujoco/fixtures/serve-payload-v1/navigation-scene.json';
 import {benchMotionEndTick,benchTarget,type BenchSignal} from '../../../lab-runtime/src/v2/control/bench-signals';
 import {diffDriveBaseV1,type DiffDriveBaseConfig} from '../../../lab-runtime/src/v2/control/diff-drive-base';
 import {BASE_CONTROLLER_DEFAULTS} from '../../../lab-runtime/src/v2/control/drive-run';
-import type {DriveFeedbackV1} from '../../../lab-runtime/src/v2/control/drive-io';
+import type {DriveFault,DriveFeedbackV1} from '../../../lab-runtime/src/v2/control/drive-io';
 import {validateBenchTick,type BenchKitV1,type BenchPolicy,type BenchTickRecord,type Measurement} from '../contracts';
 import {freezeCases,type BenchCase,type CaseScript,type CaseTrace,type CaseVerdict} from './types';
 
@@ -29,7 +29,10 @@ export function afterEnable(kit:BenchKitV1,p:BenchPolicy,motionTicks:number,moti
   return kit.axes.map((a,i)=>({axisId:a.axisId,seq,mode:'csv' as const,target:(Array.isArray(part.target)?part.target[i]:part.target)??0,enable:part.enable??true,quickStop:part.quickStop??false,faultReset:part.faultReset??false}));
  }};
 }
-const torqueCase=(id:string,o:Omit<BenchCase,'id'|'needsTorque'|'requires'>):BenchCase=>({id,needsTorque:true,requires:['KCF02'],...o});   // K09 tightens requires to KCF04/KCF01
+/** Spec B1 §6: KCF02 -> KCF04 -> KCF01 pass, in that order, before any other torque case (P8). */
+export const FIRST_MOTION=Object.freeze(['KCF02','KCF04','KCF01']);
+const torqueCase=(id:string,o:Omit<BenchCase,'id'|'needsTorque'|'requires'>):BenchCase=>({id,needsTorque:true,requires:FIRST_MOTION,...o});
+const answerOf=(t:CaseTrace,id:string)=>t.prompts.find(q=>q.id===id);
 
 const KCF02:BenchCase={...torqueCase('KCF02',{
  script:(kit,p)=>afterEnable(kit,p,settleTicks(p),j=>j<settleTicks(p)?{}:{enable:false}),
@@ -43,13 +46,156 @@ const KCF02:BenchCase={...torqueCase('KCF02',{
  },
 }),requires:[]};
 
+// ---- KCF04 (and KMS04): counts per revolution at creep speed ---------------------------------------------------------------------------------------------------------
+const GUARD_TICKS=50;
+/** At creepSpeedRadS each axis turns until its positionRad has advanced revolutionCheck.revolutions x 2 pi, stops at 0, is disabled, and the operator then reads its mark
+ * (a post-motion question: the runner asks it after the stop sequence). Enable is asked for at most policy.enableTimeoutTicks; an axis creeps only while it reports enabled.
+ * The scripted ticks end once every axis has its turns and rests. `guard` (KCF04, the first motion of a kit): in the first GUARD_TICKS ticks after enable, a differenced position faster than 3 x creepSpeedRadS on any axis (or unknown)
+ * ends the case at once, UNIT_GUARD_TRIPPED, with the runner's quick stop; so does an axis that has not advanced at all by then (DIRECTION_MISMATCH). */
+export function revolutionScript(kit:BenchKitV1,p:BenchPolicy,guard:boolean):CaseScript{
+ // ponytail: 1.5 x the time at creep speed bounds the run (a drive that tracks low still gets its turns; KCF03 judges tracking); the case ends as soon as
+ // every axis has its turns and rests, so the bound costs nothing on a drive that keeps up
+ const goal=p.revolutionCheck.revolutions*2*Math.PI,S=settleTicks(p),move=Math.ceil(1.5*goal/p.creepSpeedRadS/(TICK_MS/1000))+S,ticks=p.enableTimeoutTicks+move+2*S;
+ let on=-1,p0:number[]=[],prev:number[]|null=null;const reached=kit.axes.map(()=>false);
+ return {ticks,prompts:kit.axes.map(a=>({id:`markOffsetDeg:${a.axisId}`,atTick:ticks,
+  text:`${a.axisId} turned ${p.revolutionCheck.revolutions} revolution(s) by its encoder and is disabled. How many degrees is its mark past the start position, in the direction it turned (negative if short)?`})),
+  until(k,fb){
+   if(on<0&&k<=p.enableTimeoutTicks&&allEnabled(fb)){on=k;p0=fb.map(f=>f.positionRad??NaN);}   // an enable that comes after the timeout is never used
+   if(on<0)return false;
+   const x=fb.map(f=>f.positionRad??NaN);
+   x.forEach((v,i)=>{reached[i]||=!(v-p0[i]!<goal);});   // an unknown position stops the axis
+   if(guard&&k-on<=GUARD_TICKS+1){
+    if(prev&&x.some((v,i)=>!(Math.abs(v-prev![i]!)/(TICK_MS/1000)<=3*p.creepSpeedRadS)))return 'UNIT_GUARD_TRIPPED';
+    if(k-on===GUARD_TICKS+1&&x.some((v,i)=>!(v>p0[i]!)))return 'DIRECTION_MISMATCH';
+    prev=x;
+   }
+   return reached.every(Boolean)&&fb.every(f=>f.velocityRadS!==null&&Math.abs(f.velocityRadS)<=p.restSpeedRadS);   // every axis has its turns and rests: the normal stop, then the marks
+  },
+  commandsAt(k,fb){
+   const j=on<0?-1:k-on,enable=on<0?k<p.enableTimeoutTicks:j<move+S;
+   return kit.axes.map((a,i)=>({axisId:a.axisId,seq:k+1,mode:'csv' as const,target:enable&&j>=0&&j<move&&!reached[i]&&fb[i]?.state==='enabled'?p.creepSpeedRadS:0,enable,quickStop:false,faultReset:false}));
+  }};
+}
+/** The mark offset the encoder predicts is (travel - revolutions x 360) degrees; the operator's reading agrees within toleranceDeg, or the counts per revolution are wrong. */
+export function revolutionVerdict(caseId:string,t:CaseTrace,kit:BenchKitV1,p:BenchPolicy):CaseVerdict{
+ const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),last=t.ticks.at(-1),N=p.revolutionCheck.revolutions,tol=p.revolutionCheck.toleranceDeg,ms:Measurement[]=[];
+ if(e<0||e>=p.enableTimeoutTicks||!last)return failed('ENABLE_TIMEOUT');
+ for(const [i,a] of kit.axes.entries()){
+  const p0=t.ticks[e]!.feedback[i]!.positionRad,p1=last.feedback[i]!.positionRad;
+  if(p0===null||p1===null)return failed(`POSITION_UNKNOWN ${a.axisId}`);
+  const travelDeg=(p1-p0)*180/Math.PI,ans=answerOf(t,`markOffsetDeg:${a.axisId}`)?.answer??'';
+  if(travelDeg<N*360)return failed(`REVOLUTIONS_NOT_REACHED ${a.axisId} ${travelDeg.toFixed(1)} deg`);
+  const x=/^\s*[+-]?(\d+\.?\d*|\.\d+)\s*$/.test(ans)?Number(ans):NaN;
+  if(!Number.isFinite(x))return failed(`PROMPT_ANSWER_INVALID ${a.axisId}`);
+  const expected=travelDeg-N*360,diff=((x-expected)%360+540)%360-180;
+  if(Math.abs(diff)>tol)return failed(`MARK_OFFSET ${a.axisId} ${x} deg, the encoder says ${expected.toFixed(2)} deg`);
+  const cpr=a.units.positionCountsPerRev.value;
+  ms.push(m(caseId,`countsPerRevConfirmed:${a.axisId}`,cpr,'count/rev',cpr*tol/(N*360),1));
+ }
+ return tested(ms);
+}
+const KCF04:BenchCase={...torqueCase('KCF04',{
+ script:(kit,p)=>revolutionScript(kit,p,true),
+ /** Besides the mark: the guard again from the stored positions, and the velocity unit, on the steady creep (settleMs at creep before and in the window): the
+  * mean differenced position against the mean velocityRadS the drive reports, apart by more than velocityUnitTolerance -> VELOCITY_UNIT_MISMATCH. */
+ evaluate(t,kit,p){
+  const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),S=settleTicks(p),dt=TICK_MS/1000;
+  if(e<0||e>=p.enableTimeoutTicks)return failed('ENABLE_TIMEOUT');
+  const pos=(k:number,i:number)=>t.ticks[k]!.feedback[i]!.positionRad??NaN;
+  for(let k=e+1;k<=Math.min(e+GUARD_TICKS,t.ticks.length-1);k++)if(kit.axes.some((_,i)=>!(Math.abs(pos(k,i)-pos(k-1,i))/dt<=3*p.creepSpeedRadS)))return failed('UNIT_GUARD_TRIPPED');
+  for(const [i,a] of kit.axes.entries()){
+   const creep=(k:number)=>torque(t.ticks[k]!)&&t.ticks[k]!.driveCommands[i]!.target===p.creepSpeedRadS;
+   const steady=t.ticks.map((_,k)=>k>=S&&Array.from({length:S+1},(_,j)=>creep(k-j)).every(Boolean)),k0=steady.indexOf(true),k1=steady.lastIndexOf(true);
+   if(k0<0||k1-k0<S)return failed(`NO_STEADY_CREEP ${a.axisId}`);
+   const diff=(pos(k1,i)-pos(k0,i))/((k1-k0)*dt),v=t.ticks.slice(k0+1,k1+1).map(x=>x.feedback[i]!.velocityRadS??NaN),drive=v.reduce((x,y)=>x+y,0)/v.length;
+   if(!(Math.abs(diff-drive)<=p.velocityUnitTolerance*Math.abs(diff)))return failed(`VELOCITY_UNIT_MISMATCH ${a.axisId}: differenced position ${diff.toFixed(4)} rad/s, the drive says ${drive.toFixed(4)} rad/s`);
+  }
+  return revolutionVerdict('KCF04',t,kit,p);
+ },
+}),requires:['KCF02']};
+
+// ---- KCF01: the emergency stop at low speed (spec B1 §5: a record of what is observed, never a test of a safety function) ------------------------------------------
+const ESTOP_SPEED_RADS=2,ESTOP_WAIT_TICKS=250,RELEASE_WATCH_TICKS=100;   // ponytail: 5 s for the press to show and the wheel to rest, 2 s after the release; policy keys if a bench needs others
+const POWER_FAULTS:DriveFault[]=['EXTERNAL_TRIP','FEEDBACK_LOSS'];   // a drive that lost motor power (EXTERNAL_TRIP), or a slave gone from the bus with its logic power
+/** Two rising faultReset edges with enable false from local tick `at` (the drive's Fault, then the worker's EXTERNAL_TRIP latch: session.py), then 3 quiet ticks. */
+const RESET_TICKS=12,resetAt=(at:number,k:number)=>k-at>=0&&k-at<3||k-at>=6&&k-at<9;
+/** Enable at rest; from `run` (or at once) creep `speed` while every axis is enabled, until something takes an axis out of Operation enabled (`cut`), then enable false;
+ * from `reset` two faultReset edges. Returns the script's state for its `until`. */
+function pressScript(kit:BenchKitV1,p:BenchPolicy,o:{speed:number;release:number;reset:number}){
+ const st={on:-1,cut:-1};
+ const commandsAt=(k:number,fb:DriveFeedbackV1[])=>{
+  if(st.on<0&&k<=p.enableTimeoutTicks&&allEnabled(fb))st.on=k;
+  if(st.on>=0&&st.cut<0&&k>st.on&&!allEnabled(fb))st.cut=k;
+  const enable=st.on<0?k<p.enableTimeoutTicks:st.cut<0&&k<o.release;
+  return kit.axes.map(a=>({axisId:a.axisId,seq:k+1,mode:'csv' as const,target:enable&&st.on>=0?o.speed:0,enable,quickStop:false,faultReset:resetAt(o.reset,k)}));
+ };
+ return {st,commandsAt};
+}
+const KCF01:BenchCase={...torqueCase('KCF01',{
+ script(kit,p){
+  const press=p.enableTimeoutTicks+settleTicks(p),release=press+ESTOP_WAIT_TICKS,reset=release+RELEASE_WATCH_TICKS,ticks=reset+RESET_TICKS;
+  const {st,commandsAt}=pressScript(kit,p,{speed:ESTOP_SPEED_RADS,release,reset});
+  return {ticks,expectedFaults:POWER_FAULTS,commandsAt,
+   prompts:[{id:'estopPress',atTick:press,motion:'running',text:`KCF01: both wheels turn at ${ESTOP_SPEED_RADS} rad/s. Press the emergency stop now, then press Enter.`},
+    {id:'estopRelease',atTick:release,motion:'running',text:'KCF01: release the emergency stop, then press Enter. Nothing may turn for the next 2 s; nothing is enabled.'},
+    {id:'estopStopped',atTick:ticks,text:'KCF01: when you pressed the button, did both wheels come to a full stop? Answer "đã dừng" if they did.'}],
+   until:k=>st.on<0&&k>p.enableTimeoutTicks?'ENABLE_TIMEOUT':k===release&&st.cut<0?'ESTOP_NOT_OBSERVED':false};
+ },
+ /** The press shows as an axis out of Operation enabled after the press prompt was asked (`cut`); rest = every |velocity| <= restSpeedRadS, estopToRestMs from the
+  * cut, one tick of uncertainty. After the tick that showed the cut no enable is sent; from rest on nothing turns (AUTO_RESTART_OBSERVED), and at least
+  * RELEASE_WATCH_TICKS follow the release. A slave that left the bus with its logic power (FEEDBACK_LOSS before the release) cannot show rest: tested with reason
+  * REST_NOT_OBSERVABLE_LOGIC_POWER_CUT only if the operator saw the wheels stop ("đã dừng"). */
+ evaluate(t,kit,p){
+  const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),press=answerOf(t,'estopPress'),release=answerOf(t,'estopRelease');
+  if(e<0||e>=p.enableTimeoutTicks)return failed('ENABLE_TIMEOUT');
+  if(press?.askedAt===undefined||release?.answeredAt===undefined)return failed('PROMPT_NOT_ANSWERED');
+  if(t.ticks.slice(e,press.askedAt).some(x=>!allEnabled(x.feedback)))return failed('LEFT_ENABLED');
+  const cut=t.ticks.findIndex((x,k)=>k>=press.askedAt!&&!allEnabled(x.feedback));
+  if(cut<0)return failed('ESTOP_NOT_OBSERVED');
+  if(t.ticks.slice(cut+1).some(x=>x.driveCommands.some(c=>c.enable)))return failed('ENABLE_SENT_AFTER_ESTOP');   // tick cut's command was decided on the feedback before it
+  if(t.ticks.slice(cut,release.answeredAt).some(x=>x.feedback.some(f=>f.fault==='FEEDBACK_LOSS')))
+   return answerOf(t,'estopStopped')?.answer.trim()==='đã dừng'?{status:'tested',reason:'REST_NOT_OBSERVABLE_LOGIC_POWER_CUT',measurements:[]}:failed('ESTOP_STOP_NOT_CONFIRMED');
+  const still=(x:BenchTickRecord)=>x.feedback.every(f=>f.velocityRadS!==null&&Math.abs(f.velocityRadS)<=p.restSpeedRadS);
+  const rest=t.ticks.findIndex((x,k)=>k>=cut&&still(x));
+  if(rest<0||rest>=release.answeredAt)return failed('NOT_AT_REST');
+  if(t.ticks.length-release.answeredAt<RELEASE_WATCH_TICKS)return failed('RELEASE_WATCH_SHORT');
+  if(!t.ticks.slice(rest).every(still))return failed('AUTO_RESTART_OBSERVED');
+  return tested([m('KCF01','estopToRestMs',(rest-cut)*TICK_MS,'ms',TICK_MS)]);
+ },
+}),requires:['KCF02','KCF04']};
+
+// ---- KCF09: STO pulled while enabled at rest (observation only; cuttable) ----------------------------------------------------------------------------------------
+const KCF09=torqueCase('KCF09',{
+ script(kit,p){
+  const pull=p.enableTimeoutTicks+settleTicks(p),plug=pull+ESTOP_WAIT_TICKS,ticks=plug+RESET_TICKS;
+  const {st,commandsAt}=pressScript(kit,p,{speed:0,release:plug,reset:plug});
+  return {ticks,expectedFaults:POWER_FAULTS,commandsAt,
+   prompts:[{id:'stoPull',atTick:pull,motion:'running',text:'KCF09 (observation only): both axes are enabled at rest. Pull the STO connector now, then press Enter; or answer "bỏ qua" to skip this case.'},
+    {id:'stoPlug',atTick:plug,motion:'running',text:'KCF09: plug the STO connector back in, then press Enter.'}],
+   until:(k,_,a)=>a.some(q=>q.id==='stoPull'&&q.answer.trim()==='bỏ qua')||(st.on<0&&k>p.enableTimeoutTicks?'ENABLE_TIMEOUT':k===plug&&st.cut<0?'STO_NOT_OBSERVED':false)};
+ },
+ /** What the drive reports once STO is pulled: per axis the first nonzero error code (0 if none) before the plug, as a measurement; nothing is judged beyond that it showed. */
+ evaluate(t,kit,p){
+  const pull=answerOf(t,'stoPull'),plug=answerOf(t,'stoPlug');
+  if(pull?.answer.trim()==='bỏ qua')return {status:'not_run',reason:'operator_skipped',measurements:[]};
+  const e=t.ticks.findIndex(x=>allEnabled(x.feedback));
+  if(e<0||e>=p.enableTimeoutTicks)return failed('ENABLE_TIMEOUT');
+  if(pull?.askedAt===undefined||plug?.askedAt===undefined)return failed('PROMPT_NOT_ANSWERED');
+  const cut=t.ticks.findIndex((x,k)=>k>=pull.askedAt!&&!allEnabled(x.feedback));
+  if(cut<0||cut>plug.askedAt)return failed('STO_NOT_OBSERVED');
+  const seen=t.ticks.slice(cut,plug.askedAt);
+  return tested(kit.axes.map((a,i)=>m('KCF09',`stoErrorCode:${a.axisId}`,seen.map(x=>x.vendor[i]!.errorCode??0).find(c=>c!==0)??0,'code',0)));
+ },
+});
+
 /** KCF03 on the given registered bench signals (bench-signals.ts), played one after the other. The check is the same for any signal: wherever the commanded
  * speed has not changed for settleMs, |measured - commanded| <= relative x |commanded| + absolute. */
 export function trackingCase(signals:BenchSignal[]):BenchCase{
  const lengths=(p:BenchPolicy)=>signals.map(s=>s.kind==='hold'?s.ticks:(s.kind==='step'?s.atTick:benchMotionEndTick(s)+1)+2*settleTicks(p));
  return torqueCase('KCF03',{
   script(kit,p){
-   const len=lengths(p),total=len.reduce((a,b)=>a+b,0);
+   const len=lengths(p),total=len.reduce((a,b)=>a+b,0),steep=signals.find(s=>s.kind==='trapezoid'&&Math.abs(s.acceleration)>kit.limits.maxAccelRadS2);   // P13
+   if(steep?.kind==='trapezoid')return {ticks:0,commandsAt:()=>[],refused:`TRAPEZOID_ACCEL_ABOVE_LIMIT ${steep.acceleration} rad/s2 > maxAccelRadS2 ${kit.limits.maxAccelRadS2}`};
    return afterEnable(kit,p,total,j=>{
     if(j>=total)return {enable:false};
     let i=0;for(;j>=len[i]!;i++)j-=len[i]!;
@@ -195,5 +341,5 @@ const KCF07b=torqueCase('KCF07b',{
  },
 });
 
-/** The order of this package (spec B1 §6): KCF02 first, KCF07b last because its silence ends the session. */
-export const CONFORMANCE_CASES:readonly BenchCase[]=freezeCases([KCF02,trackingCase(KCF03_SIGNALS),KCF05,KCF06,KCF07a,KCF08,KCF10,KCF07b]);   // frozen with its requires and reads: no code can add, drop or edit a case
+/** The order (spec B1 §6): KCF02 -> KCF04 -> KCF01 first, KCF07b last because its silence ends the session. */
+export const CONFORMANCE_CASES:readonly BenchCase[]=freezeCases([KCF02,KCF04,KCF01,trackingCase(KCF03_SIGNALS),KCF05,KCF06,KCF07a,KCF08,KCF09,KCF10,KCF07b]);   // frozen with its requires and reads: no code can add, drop or edit a case

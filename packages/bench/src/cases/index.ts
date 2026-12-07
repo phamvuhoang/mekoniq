@@ -6,7 +6,7 @@ import {MEASURE_CASES} from './measure';
 import {SENSOR_CASES} from './sensors';
 import type {BenchCase,CaseTrace,CaseVerdict} from './types';
 export type * from './types';
-export {CONFORMANCE_CASES,trackingCase} from './conformance';
+export {CONFORMANCE_CASES,FIRST_MOTION,trackingCase} from './conformance';
 export {IDENTITY_CASES,IDENTITY_STRINGS,identityScan,reliedObjects,simDescriptions} from './identity';
 export {MEASURE_CASES,cycleClock,lagTrialsOf,trialRows,type LagTrial} from './measure';
 export {LIDAR_RANGE_M,SENSOR_CASES,scanRows,toLidarScan,type Ld19Frame} from './sensors';

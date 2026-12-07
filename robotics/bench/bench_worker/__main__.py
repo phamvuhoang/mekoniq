@@ -9,7 +9,7 @@ package; pass the package root (the directory that holds `bench_worker/`, i.e. r
 `--kit-sha256` is the SHA-256 of the kit bytes the client validated (P5 of plan 02): the worker hashes the bytes it reads, once, and parses those same bytes;
 another hash is BENCH_KIT_CHANGED, exit 2, before any bus or port. describe reports it (kitSha256).
 
-Role `bus` answers every op but imuConfigure; role `sensors` (K06) answers describe, open, step, imuConfigure, stop and never imports bus*. A malformed line, a request of another session or
+Role `bus` answers every op but imuConfigure (simEvent only on the simulated bus); role `sensors` (K06) answers describe, open, step, imuConfigure, stop and never imports bus*. A malformed line, a request of another session or
 an internal error answers once, stops the drives and exits 1; stdin closing is a stop. The last stderr line is {"event":"stopped","controlwords":[...]} (the sensors role: {"event":"stopped"});
 a stop whose sequence failed adds "error" and "finalWrite" (which axis confirmed the last 0x0000).
 

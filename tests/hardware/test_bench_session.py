@@ -1395,3 +1395,35 @@ def test_configure_refuses_a_slave_whose_pdo_map_was_not_read_before_any_write()
     with pytest.raises(BenchError) as e:
         r.do("configure")
     assert e.value.code == "BENCH_PDO_MAP_REFUSED" and "slave 2" in e.value.detail and "1600:00" in e.value.detail and r.bus.writes == []
+
+
+def test_sim_event_presses_and_releases_the_simulated_emergency_stop_between_steps():
+    # K09 (KCF01, KCF09): the simulated operator's hand. simEvent applies one simSlave event at once, between two steps; a bus without it refuses
+    r = Rig()
+    r.enable()
+    r.until(lambda x: states(x) == ["enabled"] * 2)
+    assert r.do("simEvent", {"do": "cut_power", "logic": False}) == {"applied": "cut_power"}
+    res = r.until(lambda x: x["feedback"][0]["state"] == "fault", n=5)
+    assert res["vendor"][0]["errorCode"] == 0x3220
+    assert r.do("simEvent", {"do": "restore_power"}) == {"applied": "restore_power"}
+    assert r.bus.power is True
+    with pytest.raises(BenchError) as e:
+        r.do("simEvent", {"do": "explode"})
+    assert e.value.code == "BENCH_SIM_EVENT_INVALID"
+
+
+def test_sim_event_needs_a_started_session_and_a_simulated_bus():
+    r = Rig(upto="configure")
+    with pytest.raises(BenchError) as e:
+        r.do("simEvent", {"do": "cut_power", "logic": False})
+    assert e.value.code == "BENCH_ORDER_VIOLATION"
+
+    class Real(SimBus):
+        sim_event = None                                     # what a real bus has: nothing
+    k = kit()
+    s = BenchSession(k, Real(k), read_only=False)
+    for op in ("open", "scan", "configure", "start"):
+        s.handle(op, {}, s.tick)
+    with pytest.raises(BenchError) as e:
+        s.handle("simEvent", {"do": "cut_power", "logic": False}, s.tick)
+    assert e.value.code == "BENCH_SIM_ONLY"
