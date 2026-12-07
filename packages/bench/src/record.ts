@@ -160,6 +160,11 @@ export async function electricalChecklist(kit:BenchKitV1,dir=ELECTRICAL_CATALOG)
  return {checks:r.bundle.checks.filter(c=>c.level==='unverified').map(c=>({ruleId:c.ruleId,path:c.path,detail:c.detail})),
   electrical:{design:{id:ref.id,revision:ref.revision,digest:ref.digest},bundleDigest:r.bundle.digest}};
 }
+/** The bus worker version the checklist rows came with (P7, 10a3b310): an identity part on a design written by an older worker is from before the rows. */
+export const CHECKLIST_SINCE_WORKER='1.7.0';
+/** a < b for x.y.z versions; anything else is not older (so never taken for old data). */
+const olderThan=(a:string,b:string)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);if(x.length!==3||x.some(n=>!Number.isInteger(n)))return false;
+ for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]!<y[i]!;return false;};
 type Derived=Pick<BenchRecordV1,'host'|'worker'|'kit'|'parts'|'policyDigest'|'conditions'|'devices'|'deviations'|'cases'|'gates'|'closures'|'measurements'|'externalGates'>;
 /** The recomputable part of a record directory (kit/ plus the part directories present), and every way the parts disagree. */
 async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|null;issues:Issue[];notes:string[]}>{
@@ -173,7 +178,7 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
  if(!k.ok||!p.ok)return {fields:null,issues,notes};
  const {kit}=k,{policy}=p,parts={} as BenchRecordV1['parts'],cases:BenchRecordV1['cases']={},verdicts=new Map<string,CaseVerdict>(),measurements:BenchRecordV1['measurements']=[];
  const loads:Partial<Record<string,BenchSessionV1['declarations']['shaftLoad']>>={};let identity:SessionExtra|null=null,first:{kind:string;p:PartProvenance;host:SessionExtra['host']}|null=null;
- let legacy=false;   // an identity part written before P6/P7: its devices are derived as then (axis id, firmware null), so readback reports only what is missing
+ let legacy=false,identityBus:string|undefined;   // an identity part written before P6/P7: its devices are derived as then (axis id, firmware null), so readback reports only what is missing
  const roleRef=new Map<string,PartProvenance['workers'][number]>();   // per role: the worker of the first part that ran one (each role has its own version)
  for(const kind of PARTS){
   const d=join(root,kind);parts[kind]=null;
@@ -194,7 +199,7 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
   if(kind==='identity')identity=extra;
   // P6: the same rule at assembly and readback; the first part with provenance is the reference for the others
   const prov=extra?(raw as {provenance?:unknown}).provenance:undefined;let provenance:PartProvenance|undefined;
-  if(kind==='identity')legacy=!!extra&&prov===undefined;
+  if(kind==='identity'){legacy=!!extra&&prov===undefined;identityBus=provenanceOk(prov)?prov.workers.find(w=>w.role==='bus')?.version:undefined;}
   if(extra&&prov===undefined){add('PART_PROVENANCE_MISSING',`/parts/${kind}`);notes.push(LEGACY_NOTE(kind));}
   else if(extra&&!provenanceOk(prov))add('PART_PROVENANCE_INCOMPLETE',`${kind}/${kind}.json`);
   else if(extra&&provenanceOk(prov)){
@@ -230,11 +235,15 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
  if(!identity){add('SERIAL_SET_MISMATCH','identity/identity.json');return {fields:null,issues,notes};}
  // P7: checklist rows only from the kit's own design, recompiled here from the digest-pinned catalog file (review 0f936134): every row, in order, and the bundle
  // digest must be what the design compiles to, and the device ids its axes; rows without a design are refused. A part written before the rows: a note.
+ // Which parts are from before the rows is read from the part's own provenance (review fdfc4f74): no provenance (before P6), or a bus worker older than
+ // CHECKLIST_SINCE_WORKER (the rows came with bus worker 1.7.0, 10a3b310). A newer part without its rows is a mismatch, never old data.
  const el=identity.electrical,ref=kit.electricalDesign,bad=()=>add('ELECTRICAL_DESIGN_MISMATCH','identity/identity.json');
+ const beforeRows=legacy||identityBus!==undefined&&olderThan(identityBus,CHECKLIST_SINCE_WORKER);
  if(ref&&el){
   const want=await electricalChecklist(kit).then(c=>({...c!,deviceIds:electricalDeviceIds(kit)}),()=>null);
   if(!want||!same(want.electrical,el)||!same(want.checks,identity.checks)||!legacy&&!same(want.deviceIds,identity.deviceIds))bad();
  }else if(el||identity.checks.length>0)bad();
+ else if(ref&&!beforeRows)bad();
  else if(ref)notes.push(`identity: written before its checklist rows were recorded; the rows of ${ref.id} r${ref.revision} are not in closures (closures [])`);
  for(const g of HARDWARE_GATES_BENCH)for(const id of GATES_BENCH[g]!)cases[id]??={status:'not_run',reason:'NOT_RECORDED',session:null,artifacts:[]};
  const testLevel=kit.bus.backend==='sim'?'protocol_double' as const:'hardware' as const;   // derived from the sealed kit, never declared
