@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 GEN = ROOT / "fixtures" / "gen_tiny_ifc.py"
-BASE_SHA256 = "af1fd928d64ea8305aa4452dbdfa741d44750fa92c76687c03989c90ac2ae953"  # IFC4, mm, IfcOpenShell 0.9.0.post1
+BASE_SHA256 = "72d076e6f59431cfce57ce8076b3ac6cdf63ec8243ac83c51aae9f6588afef9f"  # IFC4, mm, IfcOpenShell 0.9.0.post1
 
 
 def gen(tmp, name, *args):

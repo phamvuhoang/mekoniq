@@ -7,7 +7,6 @@ Moved from the R6 research probe (docs/2026-11-25-R5~/probes/spatial/gen_tiny_if
 Kitchen x 0-2.9, dining x 3.1-6.0, both y 0-4 (metres); W-mid at x 2.9-3.1 with door D1 centred at y 1.95.
 """
 import argparse
-import math
 import uuid
 
 import numpy as np
@@ -67,7 +66,9 @@ def box(ifc_class, name, x, y, z, angle_deg, length_m, thickness_m, height_m):
     el = ifcopenshell.api.root.create_entity(f, ifc_class=ifc_class, name=name)
     rep = ifcopenshell.api.geometry.add_wall_representation(f, context=body, length=length_m * lie, height=height_m * lie, thickness=thickness_m * lie)
     ifcopenshell.api.geometry.assign_representation(f, product=el, representation=rep)
-    c, s = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    # This fixture uses quarter turns. Exact axes avoid platform-dependent
+    # roundoff when IfcOpenShell reparents the door into its opening.
+    c, s = {0: (1, 0), 90: (0, 1)}[angle_deg]
     m = np.eye(4)
     m[0][0], m[0][1], m[1][0], m[1][1] = c, -s, s, c
     m[0][3], m[1][3], m[2][3] = x * lie, y * lie, z * lie
