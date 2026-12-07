@@ -1,6 +1,7 @@
 // A1 arm cell page (#arm-cell, WEB20): number fields for the arm base, each station and each via of an ArmCellLayoutV1; import and export JSON; the runtime's feasibility
 // report (POST /lab/v2/arm-cell/feasibility) with its comparison against one MJ-ARM-PP01 run of this session; print. The runtime seals an edited layout and sends it
 // back, so the browser never hashes; JSON export is that sealed layout. The shipped sample opens with no runtime. No 3D frame: twin3d draws the arm only from a run.
+import {ArmTeachPanel} from './arm-teach-panel';
 import type {TwinRuntime} from '../scenarios/controls';
 import {tr} from '../i18n';
 import {esc} from './icons';
@@ -13,6 +14,8 @@ const FIELD='arm-cell-n',idOf=(path:string)=>FIELD+path.replaceAll('/','-'),path
 const XYZ=['x','y','z'];
 
 export class ArmCellWorkspace {
+  private teaching=false;
+  readonly teach:ArmTeachPanel;
   private layout:Draft|null=null;
   private report:ArmCellFeasibilityReportV1|null=null;
   private reportFrom:'runtime'|'sample'|null=null;
@@ -22,7 +25,7 @@ export class ArmCellWorkspace {
   // the runtime's own capabilities, asked once per paired connection: the Assembly page probes only a same-origin runtime, a paired runtime elsewhere is asked here
   private caps:string[]|null=null;
   private asked='';
-  constructor(private readonly rerender:()=>void,private readonly rt:TwinRuntime,private readonly download:(name:string,data:string|Blob)=>void,private readonly capabilities:()=>string[]|null) {}
+  constructor(private readonly rerender:()=>void,private readonly rt:TwinRuntime,private readonly download:(name:string,data:string|Blob)=>void,private readonly capabilities:()=>string[]|null) {this.teach=new ArmTeachPanel(rerender,rt,download); }
   private sealed():boolean{return !!this.layout?.digest;}
   private num(path:string,label:string,value:number,unit:string):string{return `<label>${label} (${unit})<input id="${idOf(path)}" type="text" inputmode="decimal" value="${esc(String(value))}" ${this.busy?'disabled':''}></label>`;}
   private fields():string{
@@ -40,7 +43,9 @@ ${l.via.map((w,i)=>row(w.id,tr('điểm đi qua','経由点','via'),xyz(`/via/${
   }
   html():string{
     const can=!!(this.capabilities()?.includes(ARM_CELL_CAPABILITY)||this.caps?.includes(ARM_CELL_CAPABILITY)),l=this.layout;
-    return `<div class="venue-page arm-cell-page" data-testid="arm-cell-page">
+    const nav=`<nav class="venue-toolbar" aria-label="${tr('Chức năng cell','セル機能','Arm cell tools')}"><button type="button" class="button quiet" data-action="arm-cell-layout" aria-pressed="${!this.teaching}">${tr('Bố trí','レイアウト','Layout')}</button><button type="button" class="button quiet" data-action="arm-cell-teach" aria-pressed="${this.teaching}">${tr('Dạy','教示','Teach')}</button></nav>`;
+    if(this.teaching)return `<div class="venue-page arm-cell-page" data-testid="arm-cell-page">${nav}${this.teach.html()}</div>`;
+    return `<div class="venue-page arm-cell-page" data-testid="arm-cell-page">${nav}
 <section class="panel" aria-labelledby="arm-cell-source-h"><h2 id="arm-cell-source-h">${tr('1. Bố trí cell','1. セルのレイアウト','1. Cell layout')}</h2>
 <div class="venue-toolbar">
 <label class="button quiet venue-file">${tr('Mở JSON bố trí…','レイアウトJSONを開く…','Open a layout JSON…')}<input id="arm-cell-import" type="file" accept="application/json,.json"></label>
@@ -62,7 +67,9 @@ ${this.report?`<section class="panel venue-report-panel" aria-label="${tr('Báo 
 ${feasibilityReportHtml(this.report)}</section>`:''}
 </div>`;
   }
+  leave():void{this.teach.unmounted();}
   mounted():void{
+    if(this.teaching)this.teach.mounted();else this.teach.unmounted();
     const c=`${this.rt.target?.base??''}|${this.rt.paired}`;if(!this.rt.paired||this.asked===c)return;
     this.asked=c;void this.rt.health().then(h=>{this.caps=h.capabilities??[];this.rerender();},()=>{this.caps=null;});
   }
@@ -81,6 +88,7 @@ ${feasibilityReportHtml(this.report)}</section>`:''}
     this.rerender();
   }
   click(action:string):void{
+    if(action==='arm-cell-teach'||action==='arm-cell-layout'){this.teaching=action==='arm-cell-teach';return this.rerender();}
     if(action==='arm-cell-sample')return void this.run(()=>this.sample());
     if(action==='arm-cell-run')return void this.run(()=>this.compute());
     if(action==='arm-cell-print')return window.print();

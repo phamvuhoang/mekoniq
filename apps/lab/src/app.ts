@@ -937,6 +937,7 @@ ${this.deploymentLadders()}
     if (this.page === "assembly") this.assembly.mounted();
     else this.assembly.leave();
     if (this.page === "arm-cell") { this.armCell.mounted(); void this.assembly.ensureCapabilities().then((changed) => changed && this.render()); }
+    else this.armCell.leave();
     if (this.page === "venue") { this.venue.mounted(); void this.assembly.ensureCapabilities().then((changed) => changed && this.render()); }
     if (focusId)
       document.getElementById(focusId)?.focus({ preventScroll: true });
@@ -991,6 +992,7 @@ ${this.deploymentLadders()}
       if (a?.startsWith("twin-")) return this.twin.click(a, v);
       if (a?.startsWith("asm-") || a?.startsWith("el-")) return this.assembly.click(a, v);
       if (a?.startsWith("venue-")) return this.venue.click(a, v);
+      if (a?.startsWith("teach-")) { if (e.detail && a.startsWith("teach-jog-")) return; return this.armCell.teach.click(a); }
       if (a?.startsWith("arm-cell-")) return this.armCell.click(a);
       if (a === "locale") {
         setLocale(v as Locale);
@@ -1137,6 +1139,8 @@ ${this.deploymentLadders()}
       if (input.id.startsWith("asm-") && input.id !== "asm-import") return this.assembly.change(input.id, input.value);
       if (input.id === "venue-capture-open" && input.files?.length) return void this.venue.files(input.files);
       if ((input.id === "venue-image" || input.id === "venue-import") && input.files?.[0]) return void this.venue.file(input.id, input.files[0]);
+      if (input.id === "teach-import" && input.files?.[0]) return void this.armCell.teach.file(input.files[0]);
+      if (input.id.startsWith("teach-")) return this.armCell.teach.change(input.id,input.value);
       if (input.id === "arm-cell-import" && input.files?.[0]) return void this.armCell.file(input.id, input.files[0]);
       if (input.id.startsWith("arm-cell-")) return this.armCell.change(input.id, input.value);
       if (input.id.startsWith("venue-")) return this.venue.change(input.id, input.value);

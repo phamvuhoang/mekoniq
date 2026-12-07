@@ -42,7 +42,7 @@ export type LockedInput=CreateRun&{sourceCommit?:string;engineering?:{ref:Engine
 export interface RunView {lockedInput?:LockedInput;controlAccess?:'view_reconcile'|'view';run:RunSnapshotV2;tick:number;simTimeNs:string;model:string;entities:(AmrView|PayloadView)[];
  workload:{actor:string;tableId:string;status:string;missionId?:string}[];awaiting:{subjectId:string;confirmationType:string;missionId:string;robotId:string}[];
  attention:Attention[];served:string;coffee:{jobs:CoffeeJobView[];cups:CupView[]}|null;/** A0: an arm task run's jobs, receiver and cups (mirrors source armtask/runner.ts ArmTaskView); absent on every other run */armTask?:ArmTaskView;}
-export interface ArmTaskView {jobs:{jobId:string;program:string;propId:string;status:'pending'|'running'|'completed'|'failed'|'unknown'|'skipped';reasonCode:string|null}[];
+export interface ArmTaskView {teach?:import('../armcell/teach').TeachView;jobs:{jobId:string;program:string;propId:string;status:'pending'|'running'|'completed'|'failed'|'unknown'|'skipped';reasonCode:string|null}[];
  receiver:{present:boolean;ready:boolean;offsetM:[number,number,number];envelope:'inside'|'outside_envelope'};props:{propId:string;at:'absent'|'support'|'held'|'receiver'|'collected'}[];armLatched:boolean}
 export interface Quantity {amount:string;unit:string;provenance:string;tolerance?:string}
 export interface JobStep {id:string;kind:string;status:string;deviceId:string;commandId:string|null;target:Quantity|null;measured:Quantity|null;observedBy:string|null}
@@ -86,7 +86,7 @@ export interface RunReport {/** A0: the arm task report of an arm task run (read
  reconciliations:{subjectId:string;commandId:string|null;nativeState:string;tick:number}[];coverage:Record<string,boolean>;limitations:string[];
  coffee?:{plantLog?:Record<string,unknown>[];jobs:{jobId:string;recipeId:string;recipeRevision:number;status:string;steps:JobStep[]}[];cups:{cupId:string;ownerKind:string;ownerId:string;movements:{transferId:string;provenance:string;observedBy:string;at:string}[]}[];
   armTrace:{collision?:ArmCollisionView|null;stop?:ArmStopView|null;tag:string;interpolation:string;modelRevision:string;limitsOk:boolean;samples:{tick:number;q:number[];tcp:[number,number,number]}[]}};}
-interface CreateRunBase {graspProgramId?:typeof TWO_STAGE;/** R4 V09: the cell's drive experiment and the run-scoped drive fault schedule (never part of the project) */driveExperimentId?:string;driveFaultSchedule?:import('./drive-faults').DriveFaultEntry[];worldExperimentId?:import('../twin/cell').WorldExperiment;/** R4.4 (shared-world cell only) */graspMode?:'belief_ground_truth'|'belief_estimated';perceptionProfileId?:string;recoveryPolicyId?:string;scenarioId:string;scenarioRevision:number;seed:number;mode:'mock'|'simulation';backendSetId:string;access:'simulated'}
+interface CreateRunBase {armTask?:{replayOf:{runId:string}};graspProgramId?:typeof TWO_STAGE;/** R4 V09: the cell's drive experiment and the run-scoped drive fault schedule (never part of the project) */driveExperimentId?:string;driveFaultSchedule?:import('./drive-faults').DriveFaultEntry[];worldExperimentId?:import('../twin/cell').WorldExperiment;/** R4.4 (shared-world cell only) */graspMode?:'belief_ground_truth'|'belief_estimated';perceptionProfileId?:string;recoveryPolicyId?:string;scenarioId:string;scenarioRevision:number;seed:number;mode:'mock'|'simulation';backendSetId:string;access:'simulated'}
 /** Legacy request: the project travels with it and there is no engineeringRef. */
 export interface LegacyCreateRun extends CreateRunBase {project:LabProjectV2;engineeringRef?:undefined}
 /** Engineering request: the server derives the project from the bundle; a project, if sent at all, must equal the locked projection. */
@@ -117,7 +117,7 @@ export function requestFromLocked(locked:LockedInput):CreateRun {
  const {project,runtimeIdentity:_r,...base}=rest as LegacyCreateRun&{runtimeIdentity?:unknown};void _r;
  return engineering?{...base,engineeringRef:engineering.ref}:{...base,project:structuredClone(project)};
 }
-export type ActionKind='start'|'pause'|'resume'|'cancel'|'step'|'confirm'|'injectFault'|'reconcile'|'restoreCup';
+export type ActionKind='jog'|'gripper'|'saveWaypoint'|'runTaught'|'start'|'pause'|'resume'|'cancel'|'step'|'confirm'|'injectFault'|'reconcile'|'restoreCup';
 export interface EngineeringManifest {schemaVersion:1;projectDigest:string;assemblyDigest:string;sceneDigest:string;profile:string;compilerVersion:string;files:{path:string;sha256:string;sizeBytes:number}[]}
 export interface WorldDisplay {view?:RunView;version:1;runId:string;revision:number;tick:number;simTimeNs:string;availability:'valid'|'stale'|'unknown';reason:string|null;snapshot:import('../shared/navigation2d').Sim3DSnapshotV1|null;control:Pick<import('../shared/navigation2d').WorldEvidenceRecord['command'] & {},'targetTick'|'worldControl'|'velocities'>|null;controlReason:string|null}
 export interface TwinRuntime {
@@ -135,6 +135,7 @@ export interface TwinRuntime {
  admitVenue?(venue:unknown):Promise<{ok:boolean;issues:{code:string;severity:'blocking'|'warning';elementId:string|null;path:string;detail:string}[];world:unknown}>;
  venueReport?(engineeringRef:EngineeringRef,robotId:string,fleet?:{single:string;double:string;repeatSingle?:string;repeatDouble?:string}):Promise<unknown>;
  /** A1: present only against a runtime that advertises arm_cell_feasibility_v1. The runtime seals the layout, admits it and builds the report; a refusal throws ARM_CELL_REFUSED with its codes. */
+ sealProgramSet?(body:Omit<import('../shared/navigation2d').ArmProgramSetV1,'digest'>):Promise<import('../shared/navigation2d').ArmProgramSetV1>;
  armCellFeasibility?(body:{layout:unknown;simulatedRunId?:string}):Promise<{layout:import('../shared/navigation2d').ArmCellLayoutV1;report:import('../shared/navigation2d').ArmCellFeasibilityReportV1}>;
  /** R5: present only against a runtime that advertises electrical_bundle_v1. The server's bundle is all the page shows. */
  compileElectrical?(ref:EngineeringRef,design:ElectricalDesignV1):Promise<ElectricalBundleV1>;
@@ -214,6 +215,7 @@ export function httpTwinRuntime(target:RuntimeTarget={base:'/lab/v2',kind:'same_
   compileEngineering:project=>request<BundleReceipt>('/engineering/compile',{project}),
   admitVenue:venue=>request('/venue/admit',{venue}),
   venueReport:(engineeringRef,robotId,fleet)=>request<unknown>('/venue/report',{engineeringRef,robotId,...fleet?{fleet}:{}}),
+  sealProgramSet:body=>request('/arm-cell/seal-program-set',body),
   armCellFeasibility:body=>request('/arm-cell/feasibility',body),
   async validateEngineeringModel(engineeringRef,robotId){const r=await request<{report?:unknown}>('/engineering/validate',{engineeringRef,robotId});if(!validModelValidationReport(r.report))throw new TwinRuntimeError('MODEL_VALIDATION_SCHEMA_UNKNOWN',[],502);return r.report;},
   async readModelValidation(digest){
