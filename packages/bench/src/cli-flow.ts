@@ -8,8 +8,6 @@ import {mkdir,readdir,rename,rm,writeFile} from 'node:fs/promises';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
-import {electricalDigest,validateElectricalDesign,type ElectricalDesignV1} from '../../lab-runtime/src/engineering/electrical/contracts';
-import {compileDesignFile} from '../../lab-runtime/src/engineering/electrical/offline';
 import {ttyArming,type Arming} from './arming';
 import {exportCalibration} from './calibration-export';
 import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,identityScan,simDescriptions,verdictOf,type BenchCase,type CaseTrace,type CaseVerdict,
@@ -17,9 +15,10 @@ import {BENCH_CASES,CONFORMANCE_CASES,IDENTITY_CASES,MEASURE_CASES,SENSOR_CASES,
 import type {Clock} from './clock';
 import {sessionAllowsTorque,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from './contracts';
 import {checkManifest,readJsonFile,readManifest,readTrace,sha256,writeManifest} from './evidence';
-import {partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance,type SessionExtra} from './record';
+import {electricalChecklist,electricalDeviceIds,partProvenance,provenanceOk,sessionExtra,writeBenchPart,type PartKind,type PartProvenance} from './record';
 import {runCase,startBenchSession,type Prompter,type RunContext} from './session';
 import type {BenchOp,BenchWorker} from './worker';
+export {ELECTRICAL_CATALOG,electricalChecklist,electricalDeviceIds} from './record';
 
 export type Log=(line:string)=>void;
 export type Spawn=(role:'bus'|'sensors',readOnly:boolean)=>Promise<BenchWorker>;
@@ -174,33 +173,8 @@ const workersRan=(ds:Record<string,unknown>[])=>ds.filter(d=>d.role!==undefined)
 const call=async(w:BenchWorker,op:BenchOp)=>{const a=await w.request(op,{},w.tick);if(!a.ok)throw refused(a.error!.code,a.error!.detail);return a.result!;};
 const SOURCE=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 /** P7: the lock the bench venv is installed from; both roles report the sha256 of its bytes in describe (null only when it is absent). */
-export const BENCH_LOCK=join(SOURCE,'robotics/bench/requirements.lock'),ELECTRICAL_CATALOG=join(SOURCE,'robotics/catalog/electrical');
+export const BENCH_LOCK=join(SOURCE,'robotics/bench/requirements.lock');
 const lockSha256=()=>existsSync(BENCH_LOCK)?sha256(readFileSync(BENCH_LOCK)):null;
-/** P7: the kit's electrical design (catalog/electrical/<id>.json, valid, of the kit's revision and digest) as axisId -> drive device id; null when the kit names none.
- * Refused before any worker: ELECTRICAL_DESIGN_NOT_FOUND, ELECTRICAL_DESIGN_MISMATCH. */
-export function electricalDeviceIds(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Record<string,string>|null{
- const ref=kit.electricalDesign;
- if(!ref)return null;
- const f=join(dir,`${ref.id}.json`);
- if(!/^[A-Za-z0-9_.-]+$/.test(ref.id)||!existsSync(f))throw refused('ELECTRICAL_DESIGN_NOT_FOUND',`the kit's electrical design ${ref.id} is not in ${dir}`);
- let d:ElectricalDesignV1;try{d=JSON.parse(readFileSync(f,'utf8')) as ElectricalDesignV1;}catch(e){throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f}: ${msg(e)}`);}
- const v=validateElectricalDesign(d);
- if(!v.ok||d.id!==ref.id||d.revision!==ref.revision||d.digest!==ref.digest||electricalDigest(d)!==ref.digest)
-  throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f} is not ${ref.id} r${ref.revision} ${ref.digest}${v.ok?'':` (${v.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`}`);
- return Object.fromEntries(d.axes.map(a=>[a.axisId,a.driveDeviceId]));
-}
-/** P7 (review cbc3b36b r5.json): the R5 checklist rows still `unverified` in the kit's design, compiled from the file electricalDeviceIds checked; null without a design.
- * A compile that does not give that design's bundle refuses ELECTRICAL_DESIGN_MISMATCH. */
-export async function electricalChecklist(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Promise<{checks:{ruleId:string;path:string;detail:string}[];electrical:NonNullable<SessionExtra['electrical']>}|null>{
- const ref=kit.electricalDesign;
- if(!ref)return null;
- const r=await compileDesignFile({design:join(dir,`${ref.id}.json`),catalogRoot:join(SOURCE,'robotics/catalog'),root:SOURCE});
- const got=r.bundle?.inputs.design;
- if(!r.bundle||got?.id!==ref.id||got.revision!==ref.revision||got.digest!==ref.digest)
-  throw refused('ELECTRICAL_DESIGN_MISMATCH',`${ref.id} did not compile to its bundle${r.problems.length?` (${r.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`:''}`);
- return {checks:r.bundle.checks.filter(c=>c.level==='unverified').map(c=>({ruleId:c.ruleId,path:c.path,detail:c.detail})),
-  electrical:{design:{id:ref.id,revision:ref.revision,digest:ref.digest},bundleDigest:r.bundle.digest}};
-}
 /** The worker re-reads the kit file: what it loaded must be the kit the CLI validated. */
 const describeOf=async(w:BenchWorker,l:Loaded)=>{
  const d=await call(w,'describe');

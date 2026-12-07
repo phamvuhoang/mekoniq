@@ -574,4 +574,21 @@ describe('PDO maps and R5 checklist rows through the CLI flow (P7, review cbc3b3
   y.checks=[{ruleId:'UNVERIFIED_PRICE',path:'/bom/x',detail:'x'}];writeFileSync(g,JSON.stringify(y,null,1));await writeManifest(plain);
   await expect(assembleBenchRecord({identity:plain},fresh('record'),{candidateId:'x',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'ELECTRICAL_DESIGN_MISMATCH'});
  },120_000);
+ // review 0f936134: the design ref alone was checked; a part missing one of the 48 rows, or with another bundle digest, assembled and read back.
+ const TAMPERS:[string,(x:{checks:unknown[];electrical:{bundleDigest:string}})=>void][]=[
+  ['one of the 48 rows dropped',x=>{x.checks.splice(17,1);}],['another bundle digest',x=>{x.electrical.bundleDigest='0'.repeat(64);}],
+  ['a row\'s detail changed',x=>{(x.checks[3] as {detail:string}).detail='edited';}]];
+ it.each(TAMPERS)('%s: ELECTRICAL_DESIGN_MISMATCH at assembly and, in a consistently re-sealed record, at readback',async(_,edit)=>{
+  const r=rig(hwA()),identity=fresh('identity');expect(await identify(r.l,identity,r.io)).toBe(0);
+  const rec=fresh('record');await assembleBenchRecord({identity},rec,{candidateId:'ok',sourceCommit:'abc1234'});
+  const f=join(identity,'identity.json'),x=JSON.parse(readFileSync(f,'utf8'));edit(x);writeFileSync(f,JSON.stringify(x,null,1));await writeManifest(identity);
+  await expect(assembleBenchRecord({identity},fresh('record'),{candidateId:'x',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'ELECTRICAL_DESIGN_MISMATCH'});
+  // the same edit inside the good record, every manifest, the part's manifest sha, closures and artifacts recomputed: only the design check can see it
+  cpSync(f,join(rec,'identity','identity.json'));await writeManifest(join(rec,'identity'));
+  const rf=join(rec,'bench-record.json'),doc=JSON.parse(readFileSync(rf,'utf8'));
+  doc.parts.identity.manifestSha256=createHash('sha256').update(readFileSync(join(rec,'identity','manifest.json'))).digest('hex');
+  if(doc.closures.length!==x.checks.length)doc.closures.splice(17,1);   // closures follow the rows in order
+  rmSync(rf);doc.artifacts=(await writeManifest(rec)).filter(a=>a.path!=='manifest.json');writeFileSync(rf,JSON.stringify(doc,null,1));await writeManifest(rec);
+  const v=await verifyBenchRecord(rec);expect(v.ok).toBe(false);expect(v.issues).toEqual([{code:'ELECTRICAL_DESIGN_MISMATCH',path:'identity/identity.json'}]);
+ },120_000);
 });

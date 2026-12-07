@@ -4,10 +4,13 @@
 // as stored: the session's host identity and scan (bound by the part manifests), each part's provenance (P6: checked across the parts and against sourceCommit),
 // candidateId, sourceCommit. The directory is read as hostile: readback ends in
 // issues, never a throw, and opens only regular files strictly inside it (evidence.ts readers; part, kit and case directories are lstat-checked, never followed).
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {cp,lstat,mkdir,readdir,readFile,rm} from 'node:fs/promises';
 import {arch,cpus,hostname,platform,release,version} from 'node:os';
-import {join} from 'node:path';
+import {dirname,join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {electricalDigest,validateElectricalDesign,type ElectricalDesignV1} from '../../lab-runtime/src/engineering/electrical/contracts';
+import {compileDesignFile} from '../../lab-runtime/src/engineering/electrical/offline';
 import {READ_LIMITS,writeDurable} from '../../lab-runtime/src/v2/navigation2d/evidence';
 import {hashJson} from '../../lab-runtime/src/v2/hash';
 import {GATES_BENCH,HARDWARE_GATES_BENCH,gateStatus} from '../../../scripts/bench-qualification.mjs';
@@ -96,6 +99,33 @@ export async function writeBenchPart(dir:string,kind:PartKind,data:{session:Benc
  await writeManifest(dir);
 }
 
+const SOURCE=resolve(dirname(fileURLToPath(import.meta.url)),'../../..'),msg=(e:unknown)=>e instanceof Error?e.message:String(e);
+export const ELECTRICAL_CATALOG=join(SOURCE,'robotics/catalog/electrical');
+/** P7: the kit's electrical design (catalog/electrical/<id>.json, valid, of the kit's revision and digest) as axisId -> drive device id; null when the kit names none.
+ * Refused before any worker: ELECTRICAL_DESIGN_NOT_FOUND, ELECTRICAL_DESIGN_MISMATCH. */
+export function electricalDeviceIds(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Record<string,string>|null{
+ const ref=kit.electricalDesign;
+ if(!ref)return null;
+ const f=join(dir,`${ref.id}.json`);
+ if(!/^[A-Za-z0-9_.-]+$/.test(ref.id)||!existsSync(f))throw refused('ELECTRICAL_DESIGN_NOT_FOUND',`the kit's electrical design ${ref.id} is not in ${dir}`);
+ let d:ElectricalDesignV1;try{d=JSON.parse(readFileSync(f,'utf8')) as ElectricalDesignV1;}catch(e){throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f}: ${msg(e)}`);}
+ const v=validateElectricalDesign(d);
+ if(!v.ok||d.id!==ref.id||d.revision!==ref.revision||d.digest!==ref.digest||electricalDigest(d)!==ref.digest)
+  throw refused('ELECTRICAL_DESIGN_MISMATCH',`${f} is not ${ref.id} r${ref.revision} ${ref.digest}${v.ok?'':` (${v.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`}`);
+ return Object.fromEntries(d.axes.map(a=>[a.axisId,a.driveDeviceId]));
+}
+/** P7 (review cbc3b36b r5.json): the R5 checklist rows still `unverified` in the kit's design, compiled from the file electricalDeviceIds checked; null without a design.
+ * A compile that does not give that design's bundle refuses ELECTRICAL_DESIGN_MISMATCH. */
+export async function electricalChecklist(kit:BenchKitV1,dir=ELECTRICAL_CATALOG):Promise<{checks:{ruleId:string;path:string;detail:string}[];electrical:NonNullable<SessionExtra['electrical']>}|null>{
+ const ref=kit.electricalDesign;
+ if(!ref)return null;
+ const r=await compileDesignFile({design:join(dir,`${ref.id}.json`),catalogRoot:join(SOURCE,'robotics/catalog'),root:SOURCE});
+ const got=r.bundle?.inputs.design;
+ if(!r.bundle||got?.id!==ref.id||got.revision!==ref.revision||got.digest!==ref.digest)
+  throw refused('ELECTRICAL_DESIGN_MISMATCH',`${ref.id} did not compile to its bundle${r.problems.length?` (${r.problems.map(p=>`${p.code} ${p.path}`).join('; ')})`:''}`);
+ return {checks:r.bundle.checks.filter(c=>c.level==='unverified').map(c=>({ruleId:c.ruleId,path:c.path,detail:c.detail})),
+  electrical:{design:{id:ref.id,revision:ref.revision,digest:ref.digest},bundleDigest:r.bundle.digest}};
+}
 type Derived=Pick<BenchRecordV1,'host'|'worker'|'kit'|'parts'|'policyDigest'|'conditions'|'devices'|'deviations'|'cases'|'gates'|'closures'|'measurements'|'externalGates'>;
 /** The recomputable part of a record directory (kit/ plus the part directories present), and every way the parts disagree. */
 async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|null;issues:Issue[];notes:string[]}>{
@@ -164,10 +194,14 @@ async function derive(root:string,sourceCommit:string):Promise<{fields:Derived|n
   }
  }
  if(!identity){add('SERIAL_SET_MISMATCH','identity/identity.json');return {fields:null,issues,notes};}
- // P7: checklist rows only from the kit's own design; a part with rows of another design, or rows without one, is refused. A part written before the rows: a note.
- const el=identity.electrical,ref=kit.electricalDesign;
- if(el?(!ref||el.design.id!==ref.id||el.design.revision!==ref.revision||el.design.digest!==ref.digest):identity.checks.length>0)add('ELECTRICAL_DESIGN_MISMATCH','identity/identity.json');
- else if(ref&&!el)notes.push(`identity: written before its checklist rows were recorded; the rows of ${ref.id} r${ref.revision} are not in closures (closures [])`);
+ // P7: checklist rows only from the kit's own design, recompiled here from the digest-pinned catalog file (review 0f936134): every row, in order, and the bundle
+ // digest must be what the design compiles to, and the device ids its axes; rows without a design are refused. A part written before the rows: a note.
+ const el=identity.electrical,ref=kit.electricalDesign,bad=()=>add('ELECTRICAL_DESIGN_MISMATCH','identity/identity.json');
+ if(ref&&el){
+  const want=await electricalChecklist(kit).then(c=>({...c!,deviceIds:electricalDeviceIds(kit)}),()=>null);
+  if(!want||!same(want.electrical,el)||!same(want.checks,identity.checks)||!legacy&&!same(want.deviceIds,identity.deviceIds))bad();
+ }else if(el||identity.checks.length>0)bad();
+ else if(ref)notes.push(`identity: written before its checklist rows were recorded; the rows of ${ref.id} r${ref.revision} are not in closures (closures [])`);
  for(const g of HARDWARE_GATES_BENCH)for(const id of GATES_BENCH[g]!)cases[id]??={status:'not_run',reason:'NOT_RECORDED',session:null,artifacts:[]};
  const testLevel=kit.bus.backend==='sim'?'protocol_double' as const:'hardware' as const;   // derived from the sealed kit, never declared
  return {issues,notes,fields:{host:{...identity.host,testLevel},worker:{...identity.worker,busBackend:kit.bus.backend},kit:{id:kit.id,revision:kit.revision,digest:kit.digest},parts,
