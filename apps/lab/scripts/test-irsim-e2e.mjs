@@ -44,7 +44,7 @@ try{
  const list=specs.length?specs:[NAME[2]];
  env.LAB_PW_OUTPUT_DIR=resolve(process.env.LAB_PW_OUTPUT_DIR??join(tmpdir(),'mekoniq-e2e-output',`${list[0].replace(/\.spec\.ts$/,'')}-${new Date().toISOString().replace(/[:.]/g,'-')}`));
  console.log(`Running ${list.join(', ')} through pnpm ${NAME[1]} with a fresh journal; failure attachments in ${env.LAB_PW_OUTPUT_DIR}.`);
- runner=spawn('pnpm',['exec','playwright','test','--config','playwright.irsim.config.ts',...list],{cwd:root,stdio:'inherit',env:{...env,LAB_TEST_PAIRING_TOKEN:token}});
+ runner=spawn('pnpm',['exec','playwright','test','--config','playwright.irsim.config.ts',...list],{cwd:root,stdio:'inherit',env:{...env,LAB_TEST_RUNS_DIR:join(work,'runs'),LAB_TEST_PAIRING_TOKEN:token}});
  const code=await new Promise((ok,fail)=>{runner.once('error',fail);runner.once('exit',c=>ok(c??1));});
  runner=undefined;launcher.kill('SIGINT');const stopped=await exited;launcher=undefined;
  const left=workers().filter(p=>!before.has(p));
