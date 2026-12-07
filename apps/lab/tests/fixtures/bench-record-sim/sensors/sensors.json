@@ -1,0 +1,55 @@
+{
+ "host": {
+  "os": "darwin",
+  "kernel": "25.5.0 Darwin Kernel Version 25.5.0: Mon Apr 27 20:39:09 PDT 2026; root:xnu-12377.121.6~2/RELEASE_ARM64_T6020",
+  "cpu": "Apple M2 Pro",
+  "nicDriver": null,
+  "nicMacSha256": null,
+  "python": "3.13.3",
+  "pysoem": null,
+  "node": "v24.22.2"
+ },
+ "worker": {
+  "protocol": "mekoniq-bench/1",
+  "version": "1.2.0",
+  "lockSha256": "8fceda46b35684c5bc5c9f840f39004d8a69f989cb007b640a5428f41d96e026"
+ },
+ "checks": [],
+ "slaves": [],
+ "describe": {
+  "protocol": "mekoniq-bench/1",
+  "role": "sensors",
+  "backend": "sim",
+  "kitId": "kit-sim-v1",
+  "kitDigest": "52e815740f970d2da27ab3e3af33d790877bb20460547f9289e79f9edb5925a6",
+  "kitSha256": "f192685c80a635ff2b72c768a062ac2928d82e30772a96297edd31380c16d8b6",
+  "readOnly": true,
+  "phase": "new",
+  "lockDigest": "8fceda46b35684c5bc5c9f840f39004d8a69f989cb007b640a5428f41d96e026",
+  "version": "1.2.0",
+  "python": "3.13.3",
+  "pysoem": null,
+  "sensors": {
+   "lidar": true,
+   "imu": true
+  }
+ },
+ "provenance": {
+  "sourceCommit": "c5465293111191d090bd56b86ee61dd8c225fb7d",
+  "sourceDirty": false,
+  "machineSha256": "66f6153c463115561af708d43dcd8cae135dccb9062365c5ad954c9082c41c30",
+  "writtenAt": "2026-12-07T06:03:05.362Z",
+  "workers": [
+   {
+    "role": "sensors",
+    "protocol": "mekoniq-bench/1",
+    "version": "1.2.0",
+    "backend": "sim",
+    "python": "3.13.3",
+    "pysoem": null,
+    "lockSha256": "8fceda46b35684c5bc5c9f840f39004d8a69f989cb007b640a5428f41d96e026",
+    "kitSha256": "f192685c80a635ff2b72c768a062ac2928d82e30772a96297edd31380c16d8b6"
+   }
+  ]
+ }
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Copies the generated engineering contract types from the sibling source checkout (one definition, never hand-edited here) and records where they came from.
 //   node scripts/sync-engineering-contracts.mjs [--check]
+import {compile} from 'json-schema-to-typescript';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -72,7 +73,17 @@ const elecFiles=[...await Promise.all(elecManifest.files.map(async f=>{const b=a
 const replayReaderSource=await readFile(here('../../../packages/lab-runtime/src/v2/replay/reader.ts'),'utf8'),replayReaderTarget=here('../src/reports/replay-package.ts'),replayReaderOutput='// Synced Source replay reader; run node scripts/sync-engineering-contracts.mjs; do not edit.\n'+replayReaderSource.replace("from '../hash'","from '../twin/hash'").replace("../../../../contracts/schemas/web-replay-package-v1.schema.json","../shared/engineering-schemas/web-replay-package-v1.schema.json");
 const schemaDir=here('../src/shared/engineering-schemas/');
 const schemaFiles=await Promise.all(SCHEMAS.map(async(n)=>[n,await readFile(here(`../../../packages/contracts/schemas/${n}.schema.json`),'utf8')]));
+// The offline bench format belongs to the bench writer, outside the runtime closure.
+const benchText=await readFile(here('../../../robotics/bench/schemas/bench-record-v1.schema.json'),'utf8');
+const benchSchema=JSON.parse(benchText);
+const benchTarget=here('../src/shared/bench.ts');
+const benchTypes=await compile(benchSchema,'BenchRecordV1',{bannerComment:'',ignoreMinAndMaxItems:true,style:{singleQuote:true,semi:true},unknownAny:false});
+const benchOutput=`// Generated from robotics/bench/schemas/bench-record-v1.schema.json (sha256 ${sha(benchText)}). Run scripts/sync-engineering-contracts.mjs.
+${benchTypes}
+export const benchRecordSchema = ${JSON.stringify(benchSchema)};
+`;
 if(process.argv.includes('--check')){
+ if(await readFile(benchTarget,'utf8').catch(()=>'')!==benchOutput)throw Error('BENCH_RECORD_SCHEMA_DRIFT');
  if(await readFile(replayReaderTarget,'utf8').catch(()=>'')!==replayReaderOutput)throw Error('REPLAY_READER_DRIFT');
  const actual=await readFile(target,'utf8').catch(()=>'');
  // the commit in the header may lag unrelated source commits; only the content hash must match
@@ -90,4 +101,4 @@ if(process.argv.includes('--check')){
  for(const [n,b] of armCellFiles)if(!b.equals(await readFile(`${armCellTarget}${n}`).catch(()=>Buffer.alloc(0))))throw new Error(`ARM_CELL_FIXTURE_DRIFT:${n}`);
  const extra=await xarmExtra();if(extra.length)throw new Error(`XARM_FIXTURE_EXTRA:${extra.join(',')}`);
  console.log('Engineering contracts match source.');
-}else{await writeFile(replayReaderTarget,replayReaderOutput);await mkdir(armCellTarget,{recursive:true});for(const [n,b] of armCellFiles)await writeFile(`${armCellTarget}${n}`,b);await mkdir(payloadTarget,{recursive:true});for(const [n,b] of payloadFiles)await writeFile(`${payloadTarget}${n}`,b);await mkdir(trayTarget,{recursive:true});for(const [n,b] of trayFiles)await writeFile(`${trayTarget}${n}`,b);await mkdir(`${elecTarget}devices/`,{recursive:true});for(const [n,b] of elecFiles)await writeFile(`${elecTarget}${n}`,b);await mkdir(schemaDir,{recursive:true});await mkdir(fixtureTarget,{recursive:true});await mkdir(fixture3dTarget,{recursive:true});for(const [n,b] of fixture3dFiles)await writeFile(`${fixture3dTarget}${n}`,b);await mkdir(armTarget,{recursive:true});for(const [n,b] of armFiles)await writeFile(`${armTarget}${n}`,b);for(const [n,text] of schemaFiles)await writeFile(`${schemaDir}${n}.schema.json`,text);for(const [n,b] of fixtureFiles)await writeFile(`${fixtureTarget}${n}`,b);await mkdir(xarmTarget,{recursive:true});await mkdir(`${xarmPublic}blobs`,{recursive:true});for(const [path,b] of xarmOut)await writeFile(path,b);for(const f of await xarmExtra())await rm(f);await writeFile(target,output);await writeFile(navigationTarget,navigationOutput);console.log(`Wrote ${target}, ${navigationTarget} and the Serve fixture`);}
+}else{await writeFile(replayReaderTarget,replayReaderOutput);await mkdir(armCellTarget,{recursive:true});for(const [n,b] of armCellFiles)await writeFile(`${armCellTarget}${n}`,b);await mkdir(payloadTarget,{recursive:true});for(const [n,b] of payloadFiles)await writeFile(`${payloadTarget}${n}`,b);await mkdir(trayTarget,{recursive:true});for(const [n,b] of trayFiles)await writeFile(`${trayTarget}${n}`,b);await mkdir(`${elecTarget}devices/`,{recursive:true});for(const [n,b] of elecFiles)await writeFile(`${elecTarget}${n}`,b);await mkdir(schemaDir,{recursive:true});await mkdir(fixtureTarget,{recursive:true});await mkdir(fixture3dTarget,{recursive:true});for(const [n,b] of fixture3dFiles)await writeFile(`${fixture3dTarget}${n}`,b);await mkdir(armTarget,{recursive:true});for(const [n,b] of armFiles)await writeFile(`${armTarget}${n}`,b);for(const [n,text] of schemaFiles)await writeFile(`${schemaDir}${n}.schema.json`,text);for(const [n,b] of fixtureFiles)await writeFile(`${fixtureTarget}${n}`,b);await mkdir(xarmTarget,{recursive:true});await mkdir(`${xarmPublic}blobs`,{recursive:true});for(const [path,b] of xarmOut)await writeFile(path,b);for(const f of await xarmExtra())await rm(f);await writeFile(benchTarget,benchOutput);await writeFile(target,output);await writeFile(navigationTarget,navigationOutput);console.log(`Wrote ${target}, ${navigationTarget} and the Serve fixture`);}

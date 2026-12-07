@@ -1,0 +1,29 @@
+{
+ "prompts": [],
+ "sensorDropped": {
+  "lidarBytes": 0,
+  "imuBytes": 0
+ },
+ "ticks": [
+  {
+   "path": "ticks-000000-de6d12aa.ndjson.gz",
+   "sha256": "de6d12aa0ffb29e9dc3d249d1a3aa337a36604bdbfdb419ae4189a252051de51",
+   "bytes": 3394
+  }
+ ],
+ "cycles": [],
+ "lidar": [
+  {
+   "path": "lidar-000000-f232c6a4.ndjson.gz",
+   "sha256": "f232c6a4f5de1df526d568508941aee13ca2078973effce2fc42906cc799bb3d",
+   "bytes": 14147
+  }
+ ],
+ "imu": [
+  {
+   "path": "imu-000000-3c1d6268.ndjson.gz",
+   "sha256": "3c1d62685f23df7ebaf58004f9932bd5e24f80a790aa8d256bcdcdc5b16e9bf7",
+   "bytes": 5587
+  }
+ ]
+}

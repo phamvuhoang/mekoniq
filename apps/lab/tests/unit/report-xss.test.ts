@@ -35,7 +35,7 @@ test('every renderable string of an importable report carries a payload: the imp
   assertions:[{id:X,result:'pass',detail:Y},{id:Y,result:'fail',detail:X}],recording:{...n.recording as object,terminal:X,gaps:[{fromTick:1,toTick:2,reason:Y}]},recordingGaps:[{fromTick:3,toTick:4,reason:X}]});
  const r=report({navigation2d:n,limitations:[X],coverage:{[X]:false},telemetry:{lossy:true,coalesced:true,rateHz:5,source:Y,samples:[],sampleCounts:{[X]:1},dropped:0,gaps:[{reason:X,fromTick:null,toTick:1}]},
   faults:[{tick:1,faultId:X,entityId:Y}],businessEvents:[{sequence:'1',at:'2026-11-01T00:00:00.000Z',type:X,kind:Y,id:X,state:{}}]});
- Object.assign(r.manifest,{sourceCommit:X,backendSetId:Y,access:X,backends:[{id:'irsim_2d',version:X,model:Y,dynamics:false}]});
+ Object.assign(r.manifest,{sourceCommit:X,backendSetId:Y,backends:[{id:'irsim_2d',version:X,model:Y,dynamics:false}]});
  const {report:imported}=await importNavigationEvidence(files(r));
  for(const html of [navigationHtml(imported),reportPanel(imported,{replay:null,previous:null,selected:null,business:0}),reportSummary(imported,1),engineeringHtml(imported),reportHtml(imported)])inert(html);
 });

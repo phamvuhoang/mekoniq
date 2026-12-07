@@ -1,0 +1,105 @@
+{
+ "hashAlgorithm": "sha256",
+ "files": [
+  {
+   "path": "bench-kit.json",
+   "sha256": "68006379cc1bcd2b2d58fb94952a60e5da20949767d8623cfc05b485a4bbfce3",
+   "bytes": 4212
+  },
+  {
+   "path": "cases/KSN01/case.json",
+   "sha256": "84872a5894de9d6075b001c58f7be62563e3340ff97be087a9151bf5e7c519e9",
+   "bytes": 593
+  },
+  {
+   "path": "cases/KSN01/imu-000000-042e6781.ndjson.gz",
+   "sha256": "042e67816905720f369182e0135fcdf4a82a03e37354d92d71ed5747bc431872",
+   "bytes": 6609
+  },
+  {
+   "path": "cases/KSN01/lidar-000000-caed48ba.ndjson.gz",
+   "sha256": "caed48ba356995b57935c3a457db975a62bd554e3a827c54103f712b92889ecb",
+   "bytes": 16696
+  },
+  {
+   "path": "cases/KSN01/ticks-000000-d8844ca5.ndjson.gz",
+   "sha256": "d8844ca55e0e43a2992824bdc2523818f9310d4220eda31f49dd2498d7c86716",
+   "bytes": 4074
+  },
+  {
+   "path": "cases/KSN03/case.json",
+   "sha256": "ff103f5f044f55e5ceb95472ad8d2a08c5cb6b894c82a497dae94fbdc9e6bdf2",
+   "bytes": 593
+  },
+  {
+   "path": "cases/KSN03/imu-000000-3c1d6268.ndjson.gz",
+   "sha256": "3c1d62685f23df7ebaf58004f9932bd5e24f80a790aa8d256bcdcdc5b16e9bf7",
+   "bytes": 5587
+  },
+  {
+   "path": "cases/KSN03/lidar-000000-f232c6a4.ndjson.gz",
+   "sha256": "f232c6a4f5de1df526d568508941aee13ca2078973effce2fc42906cc799bb3d",
+   "bytes": 14147
+  },
+  {
+   "path": "cases/KSN03/ticks-000000-de6d12aa.ndjson.gz",
+   "sha256": "de6d12aa0ffb29e9dc3d249d1a3aa337a36604bdbfdb419ae4189a252051de51",
+   "bytes": 3394
+  },
+  {
+   "path": "cases/KSN04/case.json",
+   "sha256": "fca6f4948c1eedeeb8d3f0aa567e442e34e4013f20524acd1e27fe90f9bd80ba",
+   "bytes": 593
+  },
+  {
+   "path": "cases/KSN04/imu-000000-2f8042d2.ndjson.gz",
+   "sha256": "2f8042d276f00f65a3f5ea22410cba0902f2c023d9363f02da95fb02ea4c88a3",
+   "bytes": 6637
+  },
+  {
+   "path": "cases/KSN04/lidar-000000-2d93f649.ndjson.gz",
+   "sha256": "2d93f64929397293eea862fadce025b8ccf62b682f45a080e6f86791f9ccc7a6",
+   "bytes": 16765
+  },
+  {
+   "path": "cases/KSN04/ticks-000000-9a1951fc.ndjson.gz",
+   "sha256": "9a1951fc71dbf83d60395b819a54d83165a9804ce83fff3e4e11e439b506c10e",
+   "bytes": 4059
+  },
+  {
+   "path": "cases/KSN05/case.json",
+   "sha256": "7ff35af281f139e0fc7f20791c18e4be6d1d4aba15a31539f496a97a17675f40",
+   "bytes": 593
+  },
+  {
+   "path": "cases/KSN05/imu-000000-4edf7964.ndjson.gz",
+   "sha256": "4edf7964d551a6a302b28e34fa0348f207a53152f1ff7bb144d3c2d49366ff20",
+   "bytes": 6579
+  },
+  {
+   "path": "cases/KSN05/lidar-000000-320d9ff0.ndjson.gz",
+   "sha256": "320d9ff000aa01839dcdf0c498352e73e35c228415f9f345c49de87de13ae42b",
+   "bytes": 16967
+  },
+  {
+   "path": "cases/KSN05/ticks-000000-829055fb.ndjson.gz",
+   "sha256": "829055fbfb4ba82c1a653a2824f95dd5f3cc8cbf803de09f8edcb690dadea3cf",
+   "bytes": 4092
+  },
+  {
+   "path": "policy.json",
+   "sha256": "38f825eaf5f7b34e237789381c363aa0c68a4dacb4d8334a13986479765cd83c",
+   "bytes": 1075
+  },
+  {
+   "path": "sensors.json",
+   "sha256": "d5f8a4ab8f848544d5af9a0b3d780f8a9745abdb14df51dade4ac3a01c3ac685",
+   "bytes": 1580
+  },
+  {
+   "path": "session.json",
+   "sha256": "33af64447bdf70dd71788bce6a4edd28bb9775a4f3bb4793c62f999621ca33d7",
+   "bytes": 397
+  }
+ ]
+}
