@@ -60,6 +60,19 @@ describe('identity cases on the simulated slave, read-only',()=>{
   expect(closuresFor([{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/amr-1/wheel-left',detail:'x'}],new Map([['KID02',r.KID02!.verdict]]),ctx.kit))
    .toEqual([{ruleId:'UNVERIFIED_FIRMWARE',path:'/devices/amr-1/wheel-left',result:'not_measured',caseId:'KID02',observed:null}]);
  },30_000);
+ it('reads the configured drive watchdog as raw identity evidence and retains a failed read',async()=>{
+  const {ctx,kit}=await identify(k=>{
+   k.axes[0]!.watchdogRead={object:'2fff:01',source:k.axes[0]!.units.positionCountsPerRev.source};
+   k.simSlave!.watchdogMs=87;
+  });
+  const axis=kit.axes[0]!.axisId, desc=ctx.descriptions![axis]!;
+  desc.objects=[...desc.objects,{...desc.objects[0]!,index:'2FFF',subindex:1}];
+  const r=await runCase(byId('KID03'),ctx);
+  expect(r.verdict).toMatchObject({status:'tested',observed:{[`/watchdog/${axis}/2FFF:01`]:'87'}});
+  expect(verdictOf(byId('KID03'),r.trace,kit,POLICY)).toEqual(r.verdict);
+  expect(again('KID03',r.trace,kit,t=>{delete t.scan!.slaves[0]!.objects['2FFF:01'];}))
+   .toMatchObject({status:'not_run',reason:`OBJECT_NOT_READ ${axis} 2FFF:01`});
+ },30_000);
  it('KID04 reports a remap when the slave boots with another mapping than the kit plans (the AC kit has no 60FF in its default RxPDO)',async()=>{
   const {ctx}=await identify(k=>{k.simSlave!.defaultRxPdo=['6040:00'];}),r=await runCase(byId('KID04'),ctx);
   expect(r.verdict.status).toBe('tested');

@@ -13,7 +13,7 @@ export const IDENTITY_STRINGS=['100A:00','1009:00','1008:00'];
 /** Relied on by every kit beyond its own PDO entries and SDO writes: supported modes, quick-stop option, statusword, position. */
 const ALWAYS=['6502:00','605A:00','6041:00','6064:00'];
 const up=(o:string)=>o.toUpperCase();
-export const reliedObjects=(a:Axis)=>[...new Set([...a.pdo.rx,...a.pdo.tx,...a.sdoWrites.map(w=>w.object),...ALWAYS].map(up))];
+export const reliedObjects=(a:Axis)=>[...new Set([...a.pdo.rx,...a.pdo.tx,...a.sdoWrites.map(w=>w.object),...(a.watchdogRead?[a.watchdogRead.object]:[]),...ALWAYS].map(up))];
 /** What `scan` must read for the identity cases on this kit (startBenchSession(w, objects, {strings, scanOnly: true})). */
 export const identityScan=(kit:BenchKitV1)=>({objects:[...new Set(kit.axes.flatMap(reliedObjects))].sort(),strings:IDENTITY_STRINGS});
 /** 6502h bits, the table of scripts/describe-device.py. */
@@ -99,6 +99,9 @@ const KID03=idCase('KID03',true,(a,s,d,out)=>{
   const e=desc.get(o);
   if(!Object.hasOwn(s.objects,o))out.missing.push(`OBJECT_NOT_READ ${a.axisId} ${o}${why(s,o)}`);
   if(!e){out.failed.push(`OBJECT_NOT_IN_DESCRIPTION ${a.axisId} ${o}`);continue;}
+  if(a.watchdogRead&&o===up(a.watchdogRead.object)&&Object.hasOwn(s.objects,o)){
+   out.observed[`/watchdog/${a.axisId}/${o}`]=String(s.objects[o]);
+  }
   if(rx.has(o)&&(!e.pdoMappable||e.access==='ro'))out.failed.push(`RX_NOT_MAPPABLE ${a.axisId} ${o}`);
   if(tx.has(o)&&!e.pdoMappable)out.failed.push(`TX_NOT_MAPPABLE ${a.axisId} ${o}`);
   if(sdo.has(o)&&e.access==='ro')out.failed.push(`SDO_NOT_WRITABLE ${a.axisId} ${o}`);

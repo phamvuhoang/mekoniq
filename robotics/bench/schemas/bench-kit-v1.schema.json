@@ -304,6 +304,16 @@
               "gearRatio"
             ]
           },
+          "watchdogRead": {
+            "description": "Read-only SDO for the drive watchdog, as documented for this drive revision. Identity records the raw value.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "object": { "type": "string", "pattern": "^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{2}$" },
+              "source": { "$ref": "#/definitions/SourceRef" }
+            },
+            "required": ["object", "source"]
+          },
           "sdoWrites": {
             "type": "array",
             "items": {

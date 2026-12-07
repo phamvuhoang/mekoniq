@@ -70,6 +70,8 @@ class SimBus:
         for s in self.slaves:
             s.od["605A:00"] = cfg["quickStopOption"]   # readable by SDO (scan objects, KCF05); the behaviour reads cfg
             s.od["6502:00"] = cfg["supportedModes"]
+            # Synthetic manufacturer's readback object, in milliseconds. Zero denotes a disabled SimBus watchdog.
+            s.od["2FFF:01"] = cfg["watchdogMs"] or 0
             self._load_map(s, "1600", cfg["defaultRxPdo"])
             self._load_map(s, "1A00", DEFAULT_TX)
         self.writes = []
