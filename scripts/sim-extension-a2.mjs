@@ -1,5 +1,6 @@
 // A2 software qualification. A track record supplies the joint gate recomputed from that directory.
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {readdirSync} from 'node:fs';
 import {tsImport} from 'tsx/esm/api';
 import {isDeepStrictEqual} from 'node:util';
@@ -70,6 +71,15 @@ export function checkA2Runs(dir,rows,required){
  return issues;
 }
 
+/** The hash executed by runTaught includes the converted program and the nominal fixture motion. */
+export async function matchesA2Job(program,job){
+ const engine='../packages/lab-runtime/src/v2/';
+ const [{readArmCellFixture},{loadOracleProfile},{armProgramHash,armTaskProgramSet},{toArmProgramSet}]=await Promise.all(
+  ['armtask/fixture.ts','algorithm/checker.ts','armtask/plant.ts','armtask/taught.ts'].map(file=>tsImport(engine+file,import.meta.url)));
+ const worker=fileURLToPath(new URL('../robotics/simulation-mujoco/',import.meta.url));
+ const base=armTaskProgramSet(readArmCellFixture(worker),loadOracleProfile().profile.mujocoArm);
+ return armProgramHash(toArmProgramSet(program,base),job.program)===job.programHash;
+}
 /** Re-read both sealed keyboard-journey records and bind the receipt to the trial that supplied its targets. */
 export async function checkA2Journey(dir){
  const prefix='suites/e2e-arm-teach-journey/screens/WEB23-',issues=[];
@@ -82,6 +92,7 @@ export async function checkA2Journey(dir){
   if(program.accepted!==false||sealProgramSet(draft).digest!==digest||Object.keys(program.waypoints).length!==7)issues.push('A2_WEB23_PROGRAM');
   if(job.scenario.id!=='MJ-ARM-TEACH01'||job.plant.id!=='mujoco_arm'||job.plant.grip!=='contact'||job.accepted!==false||
      !program.programs[lastJob?.program]||lastJob.status!=='completed'||lastJob.grip?.objectPresent!==true||lastJob.place?.insideMargin!==true||lastJob.place?.restingOn!=='tray')issues.push('A2_WEB23_JOB');
+  if(!await matchesA2Job(program,lastJob))issues.push('A2_WEB23_JOB_PROGRAM_HASH');
   if(new Set([program.taughtIn.runId,job.runId,measure.replayId]).size!==3||!measure.replayId)issues.push('A2_WEB23_RUN_IDS');
   for(const [role,runId] of [['teaching',program.taughtIn.runId],['execution',job.runId]]){
    const recordDir=prefix+role+'-record',bytes=boundedEvidenceRead(dir,recordDir+'/manifest.json');

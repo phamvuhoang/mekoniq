@@ -64,3 +64,24 @@ test('the WEB23 readback requires retained teaching, execution and measured jog 
  const {checkA2Journey}=await import('../../scripts/sim-extension-a2.mjs');
  expect(await checkA2Journey('missing-a2-record')).toEqual(expect.arrayContaining(['A2_WEB23_UNREADABLE']));
 });
+
+test('resealing changed waypoints cannot bind a different program to the completed job',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {armProgramHash,armTaskProgramSet}=await import('../../packages/lab-runtime/src/v2/armtask/plant');
+ const {readArmCellFixture}=await import('../../packages/lab-runtime/src/v2/armtask/fixture');
+ const {loadOracleProfile}=await import('../../packages/lab-runtime/src/v2/algorithm/checker');
+ const {toArmProgramSet,sealProgramSet}=await import('../../packages/lab-runtime/src/v2/armtask/taught');
+ // @ts-expect-error script module
+ const {matchesA2Job}=await import('../../scripts/sim-extension-a2.mjs');
+ const saved=JSON.parse(readFileSync('apps/lab/public/samples/arm-teach-replay/program-set.json','utf8'));
+ const program=Object.keys(saved.programs)[0]!;
+ const base=armTaskProgramSet(readArmCellFixture(resolve('robotics/simulation-mujoco')),loadOracleProfile().profile.mujocoArm!);
+ const job={program,programHash:armProgramHash(toArmProgramSet(saved,base),program)};
+ expect(await matchesA2Job(saved,job)).toBe(true);
+ const {digest,...draft}=saved;
+ const first=draft.programs[program].steps[0].waypoint;
+ draft.waypoints[first].q[0]+=0.0001;
+ const changed=sealProgramSet(draft);
+ expect(changed.digest).not.toBe(digest);
+ expect(await matchesA2Job(changed,job)).toBe(false);
+});
