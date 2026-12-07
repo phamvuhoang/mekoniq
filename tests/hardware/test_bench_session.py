@@ -3,8 +3,11 @@ sys.dont_write_bytecode = True  # first: nothing imported from robotics/ may lea
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'robotics' / 'bench'))
 
+import hashlib
 import json
 import subprocess
+import threading
+import time
 
 import pytest
 
@@ -26,16 +29,19 @@ def kit(name="kit-sim-v1.json", **sim):
 
 
 class Rig:
-    def __init__(self, k=None, read_only=False, upto="start"):
+    def __init__(self, k=None, read_only=False, upto="start", **session):
         self.kit = k or kit()
         self.bus = SimBus(self.kit)
-        self.s = BenchSession(self.kit, self.bus, read_only=read_only)
+        self.clock = session.get("clock")
+        self.s = BenchSession(self.kit, self.bus, read_only=read_only, **session)
         self.seq = 0
         ops = ("open", "scan", "configure", "start")
         for op in ops[: ops.index(upto) + 1] if upto else ():
             self.do(op)
 
     def do(self, op, payload=None):
+        if op == "step" and isinstance(self.clock, FakeClock):
+            self.clock.t += TICK_NS                          # the sender's 20 ms grid
         return self.s.handle(op, payload or {}, self.s.tick)
 
     def cmds(self, target=0.0, enable=True, fresh=True, **over):
@@ -55,6 +61,18 @@ class Rig:
 
     def enable(self):
         return self.until(lambda r: states(r) == ["enabled"] * 2)
+
+
+TICK_NS = 20_000_000
+
+
+class FakeClock:
+    """A monotonic clock the test moves (ns)."""
+    def __init__(self, t=10**12):
+        self.t = t
+
+    def __call__(self):
+        return self.t
 
 
 def coasted(r):
@@ -476,8 +494,17 @@ def test_stop_before_start_writes_nothing():
 
 
 # ---- the process: stdio lines, roles, stdin close = stop --------------------------------------------------------------------------------------------------------------
+def with_sha(args):
+    """P5: the client passes the SHA-256 of the kit bytes it validated; the helpers pass the file's own, unless a test passes one."""
+    args = list(args)
+    if "--kit" in args and "--kit-sha256" not in args:
+        args += ["--kit-sha256", hashlib.sha256(Path(args[args.index("--kit") + 1]).read_bytes()).hexdigest()]
+    return args
+
+
 def run_worker(*args, stdin=""):
     # -I drops the working directory from sys.path, so the package root comes in as an argument (the shape of python-env.ts' bootstrap)
+    args = with_sha(args)
     boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
     return subprocess.run([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *args], input=stdin, capture_output=True, text=True, cwd=BENCH, timeout=60)
 
@@ -707,7 +734,7 @@ def test_a_lost_enable_latches_and_never_restarts_without_a_reset_edge(faults):
     assert states(r.until(lambda x: states(x) == ["enabled"] * 2, n=10)) == ["enabled"] * 2
 
 
-@pytest.mark.parametrize("rev,ok", [(None, True), ("1", True), ("0x00000001", True), ("2", False)])
+@pytest.mark.parametrize("rev,ok", [(None, True), ("0x00000001", True), ("0x00000002", False)])   # P7: "1" and "2" are no longer identity fields (0x + 8 hex)
 def test_identity_includes_the_revision_when_the_kit_expects_one(rev, ok):
     k = kit()
     k["axes"][0]["expect"]["revision"] = rev
@@ -784,3 +811,619 @@ def test_a_session_without_motor_power_never_enables_and_latches_at_the_timeout(
     for _ in range(20):
         res = r.step(target=0.0)
         assert "enabled" not in states(res) and not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+
+
+# ---- P1 (plan 02): the stop logic runs on the bus cycle, not on `step` ---------------------------------------------------------------------------------------------
+# A sender that goes silent (TS hung: Ctrl-Z, debugger, long GC) must not leave enable and the last target on the bus. The deadline is the spec's "no new seq in
+# watchdogTicks ticks" on the 20 ms command grid, counted on the worker's monotonic clock; the free-run cycles use the same per-cycle decision and stop sequence.
+DEADLINE_NS = 5 * TICK_NS   # kit-sim-v1: watchdogTicks 5
+
+
+def cws(row):
+    return [a["controlword"] for a in row["axes"]]
+
+
+def at_speed(r, target=2.0, ticks=10):
+    r.until(lambda x: states(x) == ["enabled"] * 2, target=target)
+    for _ in range(ticks):
+        res = r.step(target=target)
+    assert all(abs(f["velocityRadS"]) > 0.75 * target for f in res["feedback"])
+    return res
+
+
+def drain(r, clock, n=500):
+    """Free-run cycles on the controlled clock, one per cycleMs, until the loop has nothing left to stop."""
+    rows = []
+    for _ in range(n):
+        clock.t += 4_000_000
+        row = r.s.poll()
+        if row is None:
+            return rows
+        rows.append(row)
+    raise AssertionError("the free-run loop never went idle")
+
+
+def test_free_run_deadline_is_watchdog_ticks_of_20_ms_after_the_last_new_seq_on_the_monotonic_clock():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    last = c.t
+    assert r.s.deadline_ns == DEADLINE_NS and r.s.fresh_ns == [last, last]
+    c.t = last + DEADLINE_NS
+    assert r.s.poll() is None and r.s.latched == [None, None]     # at the deadline: not yet (the channel's rule is `since > deadline`, so is this one)
+    c.t += 1
+    row = r.s.poll()
+    assert row is not None and r.s.latched == ["COMMAND_TIMEOUT"] * 2 and cws(row) == [0x0002, 0x0002] and row["tMonoNs"] == c.t
+
+
+def test_a_silent_sender_ends_both_axes_quick_stopped_then_0x0000_and_nothing_re_enables():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    c.t += DEADLINE_NS
+    rows = drain(r, c)
+    seen = [cws(x) for x in rows]
+    assert seen[0] == [0x0002, 0x0002] and seen[-1] == [0x0000, 0x0000]
+    assert not any(set(w) & ADVANCING for w in seen)
+    assert not coasted(r)                                           # the ramp was held: quick stop, never a cut into a coast
+    assert [x["cycle"] for x in rows] == list(range(rows[0]["cycle"], rows[0]["cycle"] + len(rows)))
+    assert r.s.poll() is None                                       # idle: every axis disabled with 0x0000 on the bus
+    tick = r.s.tick
+    # late commands: a new seq asking for enable, the same seq again, an older seq
+    res = r.step(target=2.0)
+    assert [f["fault"] for f in res["feedback"]] == ["COMMAND_TIMEOUT"] * 2
+    assert r.s.tick == tick + 1 and not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+    res = r.step(target=2.0, fresh=False)
+    assert not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+    old = [{"axisId": a, "seq": r.seq - 1, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]
+    assert code(r.s.handle, "step", {"commands": old}, r.s.tick) == "DRIVE_COMMAND_SEQ_INVALID"
+    for _ in range(10):
+        res = r.step(target=2.0)
+        assert states(res) == ["fault"] * 2 and not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+
+
+def test_a_late_new_seq_after_the_deadline_latches_before_it_is_accepted_even_before_the_loop_ran():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    c.t += DEADLINE_NS + 1 - TICK_NS                                # the step adds its 20 ms: it arrives 1 ns past the deadline, no poll in between
+    res = r.step(target=2.0)
+    assert [f["fault"] for f in res["feedback"]] == ["COMMAND_TIMEOUT"] * 2 and controlwords(res)[0] == 0x0002
+
+
+def test_a_sender_on_the_20_ms_grid_never_gets_a_free_run_cycle_and_the_trace_is_the_step_mode_trace():
+    def script(r, poll):
+        out = []
+        for k in range(60):
+            target = 2.0 if k < 30 else 0.0
+            out.append(r.step(target=target, enable=k < 45))
+            if poll:
+                assert r.s.poll() is None
+        return out
+    a, b = Rig(), Rig(clock=FakeClock())
+    ra, rb = script(a, False), script(b, True)
+    strip = lambda res: {k: v for k, v in res.items() if k != "timing"} | {"cycles": [{k: v for k, v in c.items() if k != "tMonoNs"} for c in res["cycles"]]}
+    assert [strip(x) for x in ra] == [strip(x) for x in rb]
+    assert any(f["state"] == "enabled" for x in rb for f in x["feedback"])
+
+
+def test_a_repeated_seq_while_steps_keep_coming_trips_on_the_5th_tick_as_before_not_earlier():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r, target=1.0)
+    for k in range(1, 6):
+        res = r.step(target=1.0, fresh=False)
+        if k < 5:
+            assert states(res) == ["enabled"] * 2 and r.s.poll() is None, k
+    assert [f["fault"] for f in res["feedback"]] == ["COMMAND_TIMEOUT"] * 2
+
+
+def test_stop_while_the_free_run_quick_stop_is_under_way_holds_the_ramp_and_ends_0x0000_then_no_cycle_follows():
+    c = FakeClock()
+    r = Rig(clock=c)
+    at_speed(r)
+    c.t += DEADLINE_NS + 1
+    for _ in range(3):
+        row = r.s.poll()
+        c.t += 4_000_000
+    assert cws(row) == [0x0002, 0x0002] and all(abs(a["velocityRaw"]) > 20 for a in row["axes"])   # still moving
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and stop["velocityRadS"] == pytest.approx([0, 0], abs=0.05) and not coasted(r)
+    n = r.bus.cycle
+    c.t += 10 * DEADLINE_NS
+    assert r.s.poll() is None and r.bus.cycle == n
+    assert code(r.do, "step", {"commands": r.cmds()}) == "BENCH_ORDER_VIOLATION"
+
+
+def test_simbus_refuses_an_exchange_after_close():
+    r = Rig()
+    r.do("stop")
+    with pytest.raises(RuntimeError):
+        r.bus.exchange([{"controlword": 0, "targetRaw": 0}] * 2)
+
+
+def test_the_free_run_thread_on_the_real_clock_stops_both_axes_and_is_the_only_writer_of_each_cycle():
+    events = []
+    r = Rig(free_run=True, on_event=events.append)
+    inner, guard, overlaps = r.bus.exchange, threading.Lock(), []
+
+    def exchange(outputs):                                          # one writer per cycle: two exchanges never overlap
+        if not guard.acquire(blocking=False):
+            overlaps.append(threading.get_ident())
+            return inner(outputs)
+        try:
+            return inner(outputs)
+        finally:
+            guard.release()
+    r.bus.exchange = exchange
+    at_speed(r)
+    last = list(r.s.fresh_ns)
+    deadline = time.monotonic() + 3
+    while not any(e["event"] == "commandTimeout" for e in events) and time.monotonic() < deadline:
+        time.sleep(0.002)
+    for _ in range(3):                                              # late steps while the loop is stopping the axes
+        res = r.step(target=2.0)
+        assert not any(set(controlwords(res, i)) & ADVANCING for i in range(2))
+    while not any(e["event"] == "freeRunIdle" for e in events) and time.monotonic() < deadline:
+        time.sleep(0.005)
+    timeout = next(e for e in events if e["event"] == "commandTimeout")
+    idle = next(e for e in events if e["event"] == "freeRunIdle")
+    assert timeout["deadlineMs"] == 100 and [a["axisId"] for a in timeout["axes"]] == AXES
+    for a, t0 in zip(timeout["axes"], last):
+        assert a["lastCommandMonoNs"] == t0 and DEADLINE_NS < a["latchMonoNs"] - t0 < DEADLINE_NS + 60_000_000
+    assert idle["controlwords"] == [0, 0] and overlaps == [] and not coasted(r)
+    assert r.do("stop")["controlwords"] == [0, 0]
+
+
+def spawn_worker():
+    boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
+    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *with_sha(["--role", "bus", "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t"])],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=BENCH, bufsize=1)
+
+
+def drive_to_speed(p):
+    for op in ("open", "scan", "configure", "start"):
+        assert ask(p, req(op))["ok"]
+    for t in range(40):
+        out = ask(p, req("step", t, {"commands": [{"axisId": a, "seq": t + 1, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]}, f"s{t}"))
+        assert out["ok"]
+    assert [f["state"] for f in out["result"]["feedback"]] == ["enabled"] * 2
+    return out
+
+
+def stderr_events(p, until, limit_s=5):
+    """stderr lines read on a thread, so a worker that never says `until` fails the test instead of hanging it."""
+    import queue
+    q = getattr(p, "_lines", None)
+    if q is None:
+        q = p._lines = queue.Queue()
+        threading.Thread(target=lambda: [q.put(x) for x in iter(p.stderr.readline, "")] + [q.put(None)], daemon=True).start()
+    got, end = [], time.monotonic() + limit_s
+    while (left := end - time.monotonic()) > 0:
+        try:
+            line = q.get(timeout=left)
+        except queue.Empty:
+            break
+        if line is None:
+            break
+        got.append(json.loads(line))
+        if got[-1]["event"] == until:
+            return got
+    raise AssertionError(f"no {until} event within {limit_s} s: {got}")
+
+
+@pytest.mark.parametrize("close_at", ["freeRunIdle", "commandTimeout"])   # stdin closes after the axes are off / while the free-run quick stop is under way
+def test_the_worker_process_stops_a_silent_sender_with_stdin_still_open(close_at):
+    p = spawn_worker()
+    try:
+        drive_to_speed(p)                                           # then silence: stdin stays open, no step is sent
+        events = stderr_events(p, close_at)
+        timeout = next(e for e in events if e["event"] == "commandTimeout")
+        assert timeout["deadlineMs"] == 100 and all(DEADLINE_NS < a["latchMonoNs"] - a["lastCommandMonoNs"] < DEADLINE_NS + 60_000_000 for a in timeout["axes"])
+        if close_at == "freeRunIdle":
+            assert events[-1]["controlwords"] == [0, 0]
+        p.stdin.close()
+        assert p.wait(10) == 0
+        assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+# ---- P1 follow-up: after `silence` returns, a client that stays silent still gets the stop sequence ---------------------------------------------------------------
+# contracts §3: silence ends the session (only stop follows) and the result is read when the silence ends. Review e2c010be (post-silence.json): with the slave
+# still in OP the worker left 0x000F on the bus until an explicit stop. The deadline is the same watchdogTicks x 20 ms, counted from the silence's return.
+def silenced(watchdog, clock, target=2.0):
+    r = Rig(kit(watchdogMs=watchdog), clock=clock)
+    at_speed(r, target=target)
+    res = r.do("silence", {"ms": 1000})
+    return r, res
+
+
+@pytest.mark.parametrize("watchdog", [100, None])   # 100: the slave trips (SAFE-OP, Fault); None: the slave stays in OP, still turning
+def test_after_silence_a_client_that_stays_silent_gets_the_stop_sequence_without_a_request(watchdog):
+    import copy
+    c = FakeClock()
+    r, res = silenced(watchdog, c)
+    kept = copy.deepcopy(res)
+    v = [a["velocityRadS"] for a in res["axes"]]
+    assert (res["alState"] != "OP" and v == pytest.approx([0, 0], abs=1e-3)) if watchdog else (res["alState"] == "OP" and min(v) > 1.5)
+    c.t += DEADLINE_NS
+    assert r.s.poll() is None                                       # at the deadline: not yet
+    c.t += 1
+    rows = drain(r, c)
+    seen = [cws(x) for x in rows]
+    assert rows and seen[-1] == [0, 0] and not any(set(w) & ADVANCING for w in seen)
+    if not watchdog:                                               # still in OP: the ramp is held, then 0x0000 at rest
+        assert seen[0] == [0x0002, 0x0002] and all(abs(a["velocityRaw"]) < 20 for a in rows[-1]["axes"]) and not coasted(r)
+    assert res == kept                                              # what silence returned is the reading at its end, untouched
+    assert code(r.step) == "BENCH_ORDER_VIOLATION" and code(r.do, "start") == "BENCH_ORDER_VIOLATION"
+    n = r.bus.cycle
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and "error" not in stop
+    assert r.do("stop")["controlwords"] == [0, 0] and r.bus.cycle <= n + 1   # idempotent: at most one more 0x0000 frame, none after the first stop
+
+
+def test_stop_during_the_post_silence_stop_holds_the_ramp_and_a_second_stop_changes_nothing():
+    c = FakeClock()
+    r, _ = silenced(None, c)
+    c.t += DEADLINE_NS + 1
+    for _ in range(3):
+        row = r.s.poll()
+        c.t += 4_000_000
+    assert cws(row) == [0x0002, 0x0002] and all(abs(a["velocityRaw"]) > 20 for a in row["axes"])   # mid-ramp
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and stop["velocityRadS"] == pytest.approx([0, 0], abs=0.05) and not coasted(r)
+    n = r.bus.cycle
+    assert r.do("stop") == stop and r.bus.cycle == n
+    c.t += 10 * DEADLINE_NS
+    assert r.s.poll() is None and r.bus.cycle == n
+
+
+def kit_file(tmp_path, **sim):
+    k = kit(**sim)
+    p = tmp_path / "kit.json"
+    p.write_text(json.dumps(k))
+    return p
+
+
+def spawn(kit_path):
+    boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
+    return subprocess.Popen([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *with_sha(["--role", "bus", "--kit", str(kit_path), "--bus", "sim", "--session-id", "t"])],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=BENCH, bufsize=1)
+
+
+def ask(p, line):
+    p.stdin.write(line + "\n")
+    p.stdin.flush()
+    return json.loads(p.stdout.readline())
+
+
+@pytest.mark.parametrize("watchdog", [100, None])
+def test_the_worker_process_finishes_the_stop_after_silence_with_stdin_open(tmp_path, watchdog):
+    p = spawn(kit_file(tmp_path, watchdogMs=watchdog))
+    try:
+        drive_to_speed(p)
+        res = ask(p, req("silence", 40, {"ms": 200}))
+        assert res["ok"] and (res["result"]["alState"] == "OP") == (watchdog is None)
+        events = stderr_events(p, "freeRunIdle")                    # nothing more is sent: the worker ends the stop by itself
+        assert events[-1]["controlwords"] == [0, 0] and any(e["event"] == "postSilenceStop" for e in events)
+        p.stdin.close()
+        assert p.wait(10) == 0 and stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+# ---- P2 (plan 02): the worker's own ways into the stop path: SIGTERM, a bus error after an accepted command, a free-run error, a stop that fails ------------------
+def test_sigterm_while_the_worker_waits_for_a_request_runs_the_stop_path(tmp_path):
+    import signal
+    p = spawn(kit_file(tmp_path))
+    try:
+        drive_to_speed(p)
+        p.send_signal(signal.SIGTERM)                               # stdin stays open
+        assert p.wait(10) == 128 + signal.SIGTERM
+        assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+def test_a_bus_error_after_an_accepted_step_is_fatal_and_the_stop_path_runs():
+    r = Rig()
+    at_speed(r)
+    r.bus.bus_error(1)                                              # the next exchange raises, as SoemBus would on a lost frame
+    assert code(r.step, target=2.0) == "WORKER_BUS_FAILED"
+    assert code(r.step, target=2.0) == "BENCH_ORDER_VIOLATION"      # nothing after it: the session failed
+    stop = r.do("stop")
+    assert stop["controlwords"] == [0, 0] and "error" not in stop and not coasted(r)
+
+
+def test_the_worker_process_answers_a_bus_error_once_and_stops_by_itself_with_stdin_open(tmp_path):
+    # steps 0-39 use cycles 0-199; the error hits the first exchange of tick 40
+    p = spawn(kit_file(tmp_path, events=[{"atCycle": 200, "do": "bus_error", "exchanges": 1}]))
+    try:
+        drive_to_speed(p)
+        out = ask(p, req("step", 40, {"commands": [{"axisId": a, "seq": 41, "mode": "csv", "target": 2.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]}, "s40"))
+        assert not out["ok"] and out["error"]["code"] == "WORKER_BUS_FAILED"
+        assert p.wait(10) == 1                                      # no request, no stdin close: it stopped and left
+        assert stderr_events(p, "stopped")[-1] == {"event": "stopped", "controlwords": [0, 0]}
+    finally:
+        p.kill()
+
+
+@pytest.mark.parametrize("final", ["confirmed", "unconfirmed", "raises"])
+def test_a_stop_whose_sequence_fails_still_writes_the_last_word_on_both_axes_and_says_which_write_was_confirmed(final):
+    r = Rig()
+    at_speed(r)
+    r.bus.bus_error({"confirmed": 1, "unconfirmed": 1, "raises": 10}[final])
+    if final == "unconfirmed":
+        r.bus.wkc_loss(3)                                           # the frame of the last word goes out but comes back without a working counter
+    stop = r.do("stop")                                             # never raises
+    assert stop["error"].startswith("BENCH_SYNC_LOST")
+    fw = stop["finalWrite"]
+    assert [a["axisId"] for a in fw["axes"]] == AXES and all(a["controlword"] == 0 for a in fw["axes"])
+    assert [a["confirmed"] for a in fw["axes"]] == ([True, True] if final == "confirmed" else [False, False])
+    assert (fw["error"] is None) == (final != "raises")
+    assert r.s.phase == "stopped" and r.bus.closed
+
+
+def test_a_free_run_error_while_the_client_is_silent_stops_the_axes_and_reports_it():
+    c, events, fatal = FakeClock(), [], []
+    r = Rig(clock=c, on_event=events.append, on_fatal=lambda: fatal.append(1))
+    at_speed(r)
+    c.t += DEADLINE_NS + 1
+    assert r.s.poll() is not None                                   # the free run started (COMMAND_TIMEOUT, 0x0002)
+    r.bus.bus_error(1)
+    c.t += 4_000_000
+    assert r.s.poll() is None                                       # this cycle failed: the loop took the stop path
+    err = next(e for e in events if e["event"] == "freeRunError")
+    assert err["detail"].startswith("BENCH_SYNC_LOST") and err["stop"]["controlwords"] == [0, 0] and fatal == [1]
+    assert r.s.phase == "stopped" and r.bus.closed and not coasted(r)
+    assert code(r.step) == "BENCH_ORDER_VIOLATION" and r.do("stop")["controlwords"] == [0, 0]
+
+
+def test_the_worker_process_stops_and_exits_on_a_free_run_error_while_the_client_is_silent(tmp_path):
+    p = spawn(kit_file(tmp_path, events=[{"atCycle": 202, "do": "bus_error", "exchanges": 1}]))   # the 3rd free-run cycle
+    try:
+        drive_to_speed(p)
+        events = stderr_events(p, "stopped")                        # stdin open, nothing sent
+        err = next(e for e in events if e["event"] == "freeRunError")
+        assert err["detail"].startswith("BENCH_SYNC_LOST") and events[-1] == {"event": "stopped", "controlwords": [0, 0]}
+        assert p.wait(10) == 1
+    finally:
+        p.kill()
+
+
+# ---- P4 (plan 02): bounds of the five channel knobs, in the worker as at admission -------------------------------------------------------------------------------
+SCHEMA = json.loads((BENCH / "schemas/bench-kit-v1.schema.json").read_text())
+
+
+def test_the_worker_bounds_are_the_kit_schema_bounds():
+    from bench_worker.session import CHANNEL_BOUNDS
+    props = SCHEMA["properties"]["channel"]["properties"]
+    assert set(CHANNEL_BOUNDS) == {"watchdogTicks", "quickStopRestRadS", "quickStopHoldMs", "wkcErrorCyclesToLoss", "enableTimeoutTicks"}
+    for key, (lo, hi, lo_open) in CHANNEL_BOUNDS.items():
+        p = props[key]
+        assert (p.get("exclusiveMinimum") if lo_open else p.get("minimum")) == lo and p["maximum"] == hi, key
+
+
+@pytest.mark.parametrize("key,value", [("watchdogTicks", 1), ("watchdogTicks", 11), ("watchdogTicks", 1_000_000), ("quickStopRestRadS", 0), ("quickStopRestRadS", 1000),
+                                       ("quickStopHoldMs", 19), ("quickStopHoldMs", 4001), ("wkcErrorCyclesToLoss", 0), ("wkcErrorCyclesToLoss", 26),
+                                       ("enableTimeoutTicks", 9), ("enableTimeoutTicks", 501), ("watchdogTicks", None), ("quickStopHoldMs", "2000"), ("enableTimeoutTicks", 10.5)])
+def test_a_channel_knob_out_of_bounds_is_refused_before_the_bus_is_touched(key, value):
+    k = kit()
+    k["channel"][key] = value
+    bus = SimBus(k)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, bus, read_only=False)
+    assert e.value.code == "BENCH_KIT_INVALID" and key in e.value.detail and bus.cycle == 0
+
+
+@pytest.mark.parametrize("key,value", [("watchdogTicks", 2), ("watchdogTicks", 10), ("quickStopRestRadS", 0.5), ("quickStopHoldMs", 20), ("quickStopHoldMs", 4000),
+                                       ("wkcErrorCyclesToLoss", 25), ("enableTimeoutTicks", 10), ("enableTimeoutTicks", 500)])
+def test_a_channel_knob_on_its_bound_is_taken(key, value):
+    k = kit()
+    k["channel"][key] = value
+    BenchSession(k, SimBus(k), read_only=False)
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_the_worker_process_refuses_a_kit_with_a_knob_out_of_bounds_and_exits_2_without_answering(tmp_path, role):
+    k = kit()
+    k["channel"]["quickStopRestRadS"] = 1000
+    p = tmp_path / "kit.json"
+    p.write_text(json.dumps(k))
+    out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
+    assert out.returncode == 2 and out.stdout == "" and "quickStopRestRadS" in out.stderr
+
+
+# ---- P5 (plan 02): the worker checks the very bytes the client validated ------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_the_worker_reports_the_sha256_of_the_kit_bytes_it_read(role):
+    out = run_worker("--role", role, "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
+    d = json.loads(out.stdout.splitlines()[0])["result"]
+    assert d["kitSha256"] == hashlib.sha256((FIX / "kit-sim-v1.json").read_bytes()).hexdigest() and d["kitDigest"] == kit()["digest"]
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_kit_bytes_other_than_the_validated_ones_are_refused_before_anything_opens_even_with_the_same_digest(tmp_path, role):
+    validated = (FIX / "kit-sim-v1.json").read_bytes()
+    p = tmp_path / "kit.json"
+    p.write_text(json.dumps(json.loads(validated), indent=4))         # the same document and digest, other bytes
+    out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", "--kit-sha256", hashlib.sha256(validated).hexdigest(),
+                     stdin=req("describe") + "\n")
+    assert out.returncode == 2 and out.stdout == "" and "BENCH_KIT_CHANGED" in out.stderr
+
+
+@pytest.mark.parametrize("sha", [None, "", "ABC", "0" * 63, "G" * 64])
+def test_a_missing_or_malformed_kit_sha256_is_a_usage_error(sha):
+    args = ["--role", "bus", "--kit", str(FIX / "kit-sim-v1.json"), "--bus", "sim", "--session-id", "t"]
+    boot = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('bench_worker', run_name='__main__', alter_sys=True)"
+    extra = [] if sha is None else ["--kit-sha256", sha]
+    out = subprocess.run([sys.executable, "-I", "-B", "-c", boot, str(BENCH), *args, *extra], input=req("describe") + "\n", capture_output=True, text=True, cwd=BENCH, timeout=60)
+    assert out.returncode == 2 and out.stdout == ""
+
+
+# ---- P4 follow-up (review 14fa96b8: admission.json, channel.json): one number, however it is written; never NaN or infinite -----------------------------------------
+# JSON has one number type: 5, 5.0 and 5e0 are the same value (the TS client and the kit digest already see 5). An integer knob takes any of them; a fraction, a
+# boolean, NaN or an infinity is refused before any bus or port, on the direct path (BenchSession) and in the process (both roles); NaN/Infinity literals are not JSON.
+KIT_TEXT = (FIX / "kit-sim-v1.json").read_text()
+INTEGER_KNOBS = ("watchdogTicks", "quickStopHoldMs", "wkcErrorCyclesToLoss", "enableTimeoutTicks")
+
+
+def kit_text(tmp_path, replacement, name="kit.json"):
+    assert KIT_TEXT.count('"watchdogTicks": 5\n') == 1
+    p = tmp_path / name
+    p.write_text(KIT_TEXT.replace('"watchdogTicks": 5\n', replacement + "\n"))
+    return p
+
+
+@pytest.mark.parametrize("key", ["quickStopRestRadS", *INTEGER_KNOBS])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_nan_or_an_infinity_is_refused_on_the_direct_path(key, value):
+    k = kit()
+    k["channel"][key] = value
+    bus = SimBus(k)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, bus, read_only=False)
+    assert e.value.code == "BENCH_KIT_INVALID" and key in e.value.detail and bus.cycle == 0
+
+
+@pytest.mark.parametrize("key", INTEGER_KNOBS)
+@pytest.mark.parametrize("value", [5.5, True, False, "5"])
+def test_a_fraction_a_boolean_or_a_string_is_refused_for_an_integer_knob(key, value):
+    k = kit()
+    k["channel"][key] = value
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, SimBus(k), read_only=False)
+    assert e.value.code == "BENCH_KIT_INVALID" and key in e.value.detail
+
+
+@pytest.mark.parametrize("written", ["5.0", "5e0", "50e-1"])
+def test_an_integer_knob_written_as_a_float_literal_behaves_as_the_integer(written):
+    k = json.loads(KIT_TEXT.replace('"watchdogTicks": 5\n', f'"watchdogTicks": {written}\n'))
+    s, base = BenchSession(k, SimBus(k), read_only=False), BenchSession(kit(), SimBus(kit()), read_only=False)
+    assert s.deadline_ns == base.deadline_ns == 5 * TICK_NS and type(s.deadline_ns) is int and s.channels[0].deadline == base.channels[0].deadline and type(s.channels[0].deadline) is int
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+def test_5_5_0_and_5e0_give_the_same_worker_each_bound_to_its_own_bytes(tmp_path, role):
+    results = []
+    for i, written in enumerate(["5", "5.0", "5e0"]):
+        p = kit_text(tmp_path, f'"watchdogTicks": {written}', f"kit-{i}.json")
+        lines = [req("describe")] + ([req("open"), req("scan"), req("configure"), req("start"),
+                                      req("step", 0, {"commands": [{"axisId": a, "seq": 1, "mode": "csv", "target": 1.0, "enable": True, "quickStop": False, "faultReset": False} for a in AXES]})]
+                                     if role == "bus" else [])
+        out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin="\n".join(lines) + "\n")
+        acks = [json.loads(x) for x in out.stdout.splitlines()]
+        assert out.returncode == 0 and all(a["ok"] for a in acks), out.stderr
+        assert acks[0]["result"]["kitSha256"] == hashlib.sha256(p.read_bytes()).hexdigest()
+        results.append([{k: v for k, v in a["result"].items() if k not in ("kitSha256",)} for a in acks] if role == "sensors" else acks[-1]["result"]["feedback"])
+    assert results[0] == results[1] == results[2]
+    other = kit_text(tmp_path, '"watchdogTicks": 5.0', "kit-other.json")   # still bound to the bytes: the hash of the "5" file is not this file's
+    out = run_worker("--role", role, "--kit", str(other), "--bus", "sim", "--session-id", "t", "--kit-sha256", hashlib.sha256((tmp_path / "kit-0.json").read_bytes()).hexdigest(),
+                     stdin=req("describe") + "\n")
+    assert out.returncode == 2 and "BENCH_KIT_CHANGED" in out.stderr
+
+
+@pytest.mark.parametrize("role", ["bus", "sensors"])
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
+def test_a_kit_file_with_a_nan_or_infinity_literal_is_refused_by_the_process_before_anything_opens(tmp_path, role, literal):
+    p = kit_text(tmp_path, f'"watchdogTicks": 5, "quickStopRestRadS": {literal}')
+    out = run_worker("--role", role, "--kit", str(p), "--bus", "sim", "--session-id", "t", stdin=req("describe") + "\n")
+    assert out.returncode == 2 and out.stdout == "" and "BENCH_KIT_INVALID" in out.stderr
+
+
+# ---- P7 (plan 02): kit identity fields, the lock the worker runs on, one failed read is that object's ------------------------------------------------------------
+# vendorId, productCode and revision are 0x + 8 hex digits; a soem kit names its interface; describe reports the sha256 of robotics/bench/requirements.lock in both
+# roles (null only when the file is absent); a read that the slave aborts is kept as that object's error and every other read of the scan is kept.
+from bench_worker.sensor_session import SensorSession  # noqa: E402
+
+
+def test_describe_reports_the_sha256_of_the_lock_file_bytes_in_both_roles():
+    lock = hashlib.sha256((BENCH / "requirements.lock").read_bytes()).hexdigest()
+    assert Rig(upto=None).do("describe")["lockDigest"] == lock
+    assert SensorSession(kit(), str(FIX), read_only=True).handle("describe", {}, 0)["lockDigest"] == lock
+
+
+@pytest.mark.parametrize("field,value", [("vendorId", "53494D00"), ("vendorId", "0x53494D"), ("productCode", "1"), ("productCode", "0x0000000G"), ("revision", "0x1"),
+                                         ("revision", 1)])
+def test_an_identity_field_not_0x_and_8_hex_digits_is_refused_before_the_bus(field, value):
+    k = kit()
+    k["axes"][1]["expect"][field] = value
+    bus = SimBus(k)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, bus, read_only=True)
+    assert e.value.code == "BENCH_KIT_INVALID" and field in e.value.detail and bus.cycle == 0
+
+
+def test_lower_case_hex_and_a_null_revision_are_identity_fields_as_written():
+    k = kit()
+    k["axes"][0]["expect"].update(vendorId="0x53494d00", revision="0x00000001")
+    BenchSession(k, SimBus(k), read_only=True)
+
+
+def test_a_soem_kit_without_an_interface_is_refused_before_any_port():
+    k = kit()
+    k["bus"].update(backend="soem", interface=None)
+    with pytest.raises(BenchError) as e:
+        BenchSession(k, SimBus(k), read_only=True)
+    assert e.value.code == "BENCH_KIT_INVALID" and "interface" in e.value.detail
+
+
+def test_an_aborted_read_is_that_objects_error_and_the_rest_of_the_scan_is_kept():
+    r = Rig(kit(sdoAbort=[{"position": 2, "object": "6502:00"}, {"position": 2, "object": "100A:00"}]), read_only=True, upto="open")
+    left, right = r.do("scan", {"objects": ["6502:00", "605A:00"], "strings": ["100A:00", "1009:00"]})["slaves"]
+    assert left["objects"] == {"6502:00": 0x104, "605A:00": 2} and left["strings"] == {"100A:00": "SIM-FW 1.0.0", "1009:00": "SIM-HW 1"} and "readErrors" not in left
+    assert right["objects"] == {"605A:00": 2} and right["strings"] == {"1009:00": "SIM-HW 1"}
+    assert sorted(right["readErrors"]) == ["100A:00", "6502:00"] and right["readErrors"]["6502:00"].startswith("BENCH_SDO_ABORT")
+    assert r.s.phase == "scanned" and r.bus.writes == []
+
+
+# ---- P7 (review cbc3b36b pdo.json): an aborted read in a PDO map is that slave's error; the rest of the scan is kept, and configure refuses the missing map --------
+@pytest.mark.parametrize("obj,field", [("1600:00", "rxPdo"), ("1600:01", "rxPdo"), ("1A00:00", "txPdo"), ("1A00:01", "txPdo")])
+def test_an_aborted_pdo_map_read_is_that_slaves_error_and_the_scan_goes_on(obj, field):
+    r = Rig(kit(sdoAbort=[{"position": 2, "object": obj}]), read_only=True, upto="open")
+    left, right = r.do("scan", {"objects": ["6502:00"], "strings": ["100A:00"]})["slaves"]
+    assert left["rxPdo"] and left["txPdo"] and "readErrors" not in left
+    other = "txPdo" if field == "rxPdo" else "rxPdo"
+    assert right[field] is None and right[other] == left[other]
+    assert list(right["readErrors"]) == [obj] and right["readErrors"][obj].startswith("BENCH_SDO_ABORT slave 2: " + obj)
+    assert right["objects"] == {"6502:00": 0x104} and right["strings"] == {"100A:00": "SIM-FW 1.0.0"} and r.bus.writes == []
+
+
+def test_configure_refuses_a_slave_whose_pdo_map_was_not_read_before_any_write():
+    r = Rig(kit(sdoAbort=[{"position": 2, "object": "1600:00"}]), upto="scan")
+    with pytest.raises(BenchError) as e:
+        r.do("configure")
+    assert e.value.code == "BENCH_PDO_MAP_REFUSED" and "slave 2" in e.value.detail and "1600:00" in e.value.detail and r.bus.writes == []
+
+
+def test_sim_event_presses_and_releases_the_simulated_emergency_stop_between_steps():
+    # K09 (KCF01, KCF09): the simulated operator's hand. simEvent applies one simSlave event at once, between two steps; a bus without it refuses
+    r = Rig()
+    r.enable()
+    r.until(lambda x: states(x) == ["enabled"] * 2)
+    assert r.do("simEvent", {"do": "cut_power", "logic": False}) == {"applied": "cut_power"}
+    res = r.until(lambda x: x["feedback"][0]["state"] == "fault", n=5)
+    assert res["vendor"][0]["errorCode"] == 0x3220
+    assert r.do("simEvent", {"do": "restore_power"}) == {"applied": "restore_power"}
+    assert r.bus.power is True
+    with pytest.raises(BenchError) as e:
+        r.do("simEvent", {"do": "explode"})
+    assert e.value.code == "BENCH_SIM_EVENT_INVALID"
+
+
+def test_sim_event_needs_a_started_session_and_a_simulated_bus():
+    r = Rig(upto="configure")
+    with pytest.raises(BenchError) as e:
+        r.do("simEvent", {"do": "cut_power", "logic": False})
+    assert e.value.code == "BENCH_ORDER_VIOLATION"
+
+    class Real(SimBus):
+        sim_event = None                                     # what a real bus has: nothing
+    k = kit()
+    s = BenchSession(k, Real(k), read_only=False)
+    for op in ("open", "scan", "configure", "start"):
+        s.handle(op, {}, s.tick)
+    with pytest.raises(BenchError) as e:
+        s.handle("simEvent", {"do": "cut_power", "logic": False}, s.tick)
+    assert e.value.code == "BENCH_SIM_ONLY"

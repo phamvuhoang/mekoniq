@@ -5,7 +5,7 @@
 import {validateDriveCommandShape,type DriveCommandV1,type DriveFeedbackV1} from '../../lab-runtime/src/v2/control/drive-io';
 import type {Arming} from './arming';
 import type {DescriptionSummary} from '../../lab-runtime/src/engineering/catalog';
-import {scanRows,verdictOf,type CaseTrace,type CaseVerdict,type BenchCase,type ImuRow,type LidarFrameRow} from './cases/index';
+import {FIRST_MOTION,scanRows,stopFault,verdictOf,type CaseTrace,type CaseVerdict,type BenchCase,type ImuRow,type LidarFrameRow} from './cases/index';
 import type {Clock} from './clock';
 import type {BenchKitV1,BenchPolicy,BenchTickRecord,BenchCycleRow} from './contracts';
 import type {BenchOp,BenchWorker} from './worker';
@@ -17,8 +17,8 @@ export interface Prompter{ask(p:{id:string;text:string}):Promise<string>}
  * ponytail: a fixed bound, the same for every prompt; make it a policy key if an operator task at the bench needs longer */
 export const PROMPT_HOLD_MAX_TICKS=3000;
 export interface RunContext{
- worker:BenchWorker;kit:BenchKitV1;policy:BenchPolicy;clock:Clock;
- sensors?:BenchWorker;                 // the sensors worker (K06), stepped in the same tick as the bus worker; its loss is an abnormal end (SENSOR_WORKER_LOST)
+ worker?:BenchWorker;kit:BenchKitV1;policy:BenchPolicy;clock:Clock;
+ sensors?:BenchWorker;                 // stepped alone for sensor-only cases, alongside the bus for a torque case; loss is SENSOR_WORKER_LOST
  arming:Arming;
  /** Without one a case with prompts is not_run BENCH_PROMPT_UNAVAILABLE. */
  prompter?:Prompter;
@@ -28,13 +28,17 @@ export interface RunContext{
  objects?:Record<string,Record<string,number>>;
  /** Identity runs: the whole scan and each axis's description summary, copied into every trace (KID02–KID05 judge them). */
  scan?:CaseTrace['scan'];descriptions?:Record<string,DescriptionSummary>;
+ /** P7: axisId -> drive device id of the kit's electrical design (the CLI reads the design); KID02 files the firmware under it. */
+ deviceIds?:Record<string,string>;
  /** Set, never cleared, when a case ended abnormally: the run is no longer armed and the suite must stop (BK-D11). */
  disarmed?:boolean;
- /** How many torque cases this run holds (the suite runner knows it): the arming question says that many follow without a pause. Text only. */
+ /** Number of torque cases covered by the group arming prompt. Hardware first-motion cases each have a separate code. */
  torqueCases?:number;
 }
 /** The runs an operator armed. Private on purpose: no field of the context can say "armed", so no caller can skip the code. */
 const armedRuns=new WeakSet<RunContext>();
+/** Hardware first-motion passes belong to this live context. A resumed part may carry earlier evidence, never this authority. */
+const hardwareFirstMotion=new WeakMap<RunContext,number>();
 
 /** open, scan (reading `objects` and the visible `strings` on every slave), configure, start; `scanOnly` stops after the scan (identify: a read-only worker refuses
  * configure). A refusal throws {code}. Returns the objects per axis for RunContext.objects. */
@@ -61,6 +65,8 @@ const powerOff=(v:{statusword:number})=>(v.statusword&0x02)===0;
  * With ctx.sensors every tick also steps the sensors worker: both requests are sent together and both awaited (during the stop ticks too, but a failed sensors step never
  * stops the stop). A sensors worker that is lost or refuses a step ends the case like any abnormal end (reason SENSOR_WORKER_LOST or its code). Only a case with `needsSensors`
  * keeps the frames in its trace; turning them into scans runs after the stop, guarded like case code.
+ * A script's `until` can end its ticks early (true: the normal stop, then the post-motion prompts) or end the case failed (a reason); `refused` and an object in
+ * `reads` that scan did not read on every axis are not_run before arming (P13).
  * Prompts come in two kinds, explicit in the script. A mid-motion prompt (`motion: 'running'`, atTick i < ticks) is asked before tick i: while it is open the runner
  * re-sends the last accepted commands on fresh seqs every tick (nothing new; before any command was sent it only waits). A post-motion prompt (atTick = ticks, the
  * default) is asked only after the normal stop sequence has ended with every power stage off; while it is open the runner sends enable false, target 0 on fresh seqs.
@@ -69,30 +75,44 @@ const powerOff=(v:{statusword:number})=>(v.statusword&0x02)===0;
  * CASE_SCRIPT_ERROR, no answer within PROMPT_HOLD_MAX_TICKS is PROMPT_TIMEOUT. A prompt of the wrong kind for its tick, or a post-motion prompt with a silence, is BENCH_SCRIPT_INVALID.
  * The verdict is verdictOf(trace): whatever the runner decides itself is stored in trace.meta.runner, so the stored trace alone gives it back. */
 export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTrace;verdict:CaseVerdict}>{
- const trace:CaseTrace={ticks:[],cycles:[],prompts:[]},{worker,kit,policy,clock,sensors}=ctx;
+ const trace:CaseTrace={ticks:[],cycles:[],prompts:[]},{kit,policy,clock,sensors}=ctx;
+ const worker=c.needsSensors&&!c.needsTorque?undefined:ctx.worker;
  const decided=(status:'not_run'|'failed',reason:string)=>{trace.meta={...trace.meta,runner:{status,reason}};return {trace,verdict:verdictOf(c,trace,kit,policy)};};
+ const hardwareTorque=c.needsTorque&&kit.bus.backend==='soem',first=hardwareTorque?FIRST_MOTION.indexOf(c.id):-1;
+ if(hardwareTorque){
+  if(first===0){hardwareFirstMotion.delete(ctx);armedRuns.delete(ctx);}
+  if((hardwareFirstMotion.get(ctx)??0)!==(first<0?FIRST_MOTION.length:first))return decided('not_run','BENCH_ORDER_VIOLATION');
+ }
  if(c.requires.some(id=>!ctx.passed.has(id)))return decided('not_run','BENCH_ORDER_VIOLATION');
  if(c.needsSensors&&!sensors)return decided('not_run','SENSORS_UNAVAILABLE');
+ if(!worker&&(!c.needsSensors||c.needsTorque))return decided('not_run','BUS_UNAVAILABLE');
  if(ctx.abort.aborted)return decided('not_run','OPERATOR_ABORT');
  const s=c.script(kit,policy),prompts=s.prompts??[];
+ if(!worker&&s.silence)return decided('not_run','BUS_UNAVAILABLE');
+ if(s.refused)return decided('not_run',s.refused);
+ // P13: an object the case reads must have been read by scan, on every axis, before anything moves
+ const unread=c.reads?.find(o=>kit.axes.some(a=>ctx.objects?.[a.axisId]?.[o]===undefined));
+ if(unread)return decided('not_run',`OBJECT_NOT_READ ${unread}`);
  if(prompts.length&&!ctx.prompter)return decided('not_run','BENCH_PROMPT_UNAVAILABLE');
  if(s.silence&&s.silence.atTick!==s.ticks||s.meta&&(Object.hasOwn(s.meta,'runner')||Object.hasOwn(s.meta,'error'))   // silence after the last tick only; runner and error are reserved
   ||prompts.some(q=>!Number.isSafeInteger(q.atTick)||q.atTick<0||q.atTick>s.ticks||(q.atTick<s.ticks)!==(q.motion==='running')||s.silence&&q.atTick===s.ticks)
   ||new Set(prompts.map(q=>q.id)).size!==prompts.length)return decided('not_run','BENCH_SCRIPT_INVALID');
  if(c.needsTorque&&!armedRuns.has(ctx)){
   const n=ctx.torqueCases,follow=n===undefined?'':n===1?': 1 torque case':`: ${n} torque cases follow without a pause`;
-  if(!await ctx.arming.arm(`${c.id}: torque on ${kit.axes.map(a=>a.axisId).join(', ')}. This code arms the whole run${follow}. Keep a hand on the emergency stop.`))return decided('not_run','BENCH_NOT_ARMED');
+  const scope=first>=0?'this case only':hardwareTorque?`the remaining run${follow}`:`the whole run${follow}`;
+  if(!await ctx.arming.arm(`${c.id}: torque on ${kit.axes.map(a=>a.axisId).join(', ')}. This code arms ${scope}. Keep a hand on the emergency stop.`))return decided('not_run','BENCH_NOT_ARMED');
   armedRuns.add(ctx);
  }
  if(ctx.objects)trace.objects=ctx.objects;
  if(ctx.scan)trace.scan=ctx.scan;
  if(ctx.descriptions)trace.descriptions=ctx.descriptions;
+ if(ctx.deviceIds)trace.deviceIds=ctx.deviceIds;
  if(s.meta)trace.meta=s.meta;
- const t0=worker.tick,start=clock.nowNs(),expected=new Set<string>(s.expectedFaults??[]);
+ const tickSource=worker??sensors!,t0=tickSource.tick,start=clock.nowNs(),expected=new Set<string>(s.expectedFaults??[]);
  let k=0,stepped=false,fb:DriveFeedbackV1[]=[],vendor:BenchTickRecord['vendor']=[],reason:string|null=null,scriptError:string|null=null,sensorError:string|null=null;
  let last:DriveCommandV1[]|null=null,offset=t0,sensing:Promise<void>|null=null;   // the last accepted commands; what is added to a script's local seq (t0 plus every held tick)
  const lidar:LidarFrameRow[]=[],imu:ImuRow[]=[],dropped={lidarBytes:0,imuBytes:0};
- const disarm=()=>{armedRuns.delete(ctx);ctx.disarmed=true;};
+ const disarm=()=>{armedRuns.delete(ctx);hardwareFirstMotion.delete(ctx);ctx.disarmed=true;};
  /** Case code (commandsAt) and the caller's onTick never throw through the loop: the first error is kept and ends the case like any abnormal end. */
  const guarded=<T>(f:()=>T):T|undefined=>{try{return f();}catch(e){scriptError??=e instanceof Error?e.message:String(e);return undefined;}};
  /** One tick on the 20 ms grid: the step, its row, its cycles. A refused step returns its code; a lost worker throws. */
@@ -101,27 +121,31 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
   await clock.sleepUntilNs(due);
   stepped=true;
   // both requests go out before either is awaited: a slow sensors worker never delays the bus request (a previous sensors request still open after a thrown bus step is skipped)
-  const now=clock.nowNs(),tick=worker.tick,bus=worker.request('step',{commands:cmds},tick);
+  const now=clock.nowNs(),tick=tickSource.tick,bus=worker?.request('step',{commands:cmds},tick);
   const sense=sensors&&!sensorError&&!sensing?(sensing=stepSensors(tick,Number(now)).finally(()=>{sensing=null;})):undefined;
   const [ack]=await Promise.all([bus,sense]);
-  if(!ack.ok)return ack.error!.code;
-  const r=ack.result as {feedback:DriveFeedbackV1[];vendor:BenchTickRecord['vendor'];cycles:BenchCycleRow[]};
-  const row:BenchTickRecord={schemaVersion:1,tick:ack.tick-1,tMonoNs:Number(now),latenessNs:Number(now-due),armed:armedRuns.has(ctx),driveCommands:cmds,feedback:r.feedback,vendor:r.vendor};
-  ({feedback:fb,vendor}=r);trace.ticks.push(row);trace.cycles.push(...r.cycles);guarded(()=>ctx.onTick?.(row));
+  if(ack&&!ack.ok)return ack.error!.code;
+  if(!worker&&sensorError)return sensorError;
+  if(ack){
+   const r=ack.result as {feedback:DriveFeedbackV1[];vendor:BenchTickRecord['vendor'];cycles:BenchCycleRow[]};
+   fb=r.feedback;vendor=r.vendor;trace.cycles.push(...r.cycles);
+  }
+  const row:BenchTickRecord={schemaVersion:1,tick,tMonoNs:Number(now),latenessNs:Number(now-due),armed:armedRuns.has(ctx),driveCommands:cmds,feedback:fb,vendor};
+  trace.ticks.push(row);guarded(()=>ctx.onTick?.(row));
   return null;
  };
  /** What ends the case after an accepted step, in this order. */
  const check=()=>{
   if(sensorError)return sensorError;
   if(scriptError)return 'CASE_SCRIPT_ERROR';
-  if(trace.ticks.at(-1)!.latenessNs>policy.tickLatenessMaxMs*1e6)return 'HOST_TICK_LATE';   // the host's fault, not the drive's
+  if(c.needsTorque&&trace.ticks.at(-1)!.latenessNs>policy.tickLatenessMaxMs*1e6)return 'HOST_TICK_LATE';   // the host's fault, not the drive's
   const bad=fb.filter(f=>f.state==='fault'&&!expected.has(f.fault!));
   return bad.length?`UNEXPECTED_FAULT ${bad.map(f=>`${f.axisId}:${f.fault}`).join(',')}`:null;
  };
  /** The prompts of tick i, in order (runCase's comment). Returns what ends the case, or null; the held ticks move `offset` so the script's seqs stay above them. */
  const ask=async(i:number):Promise<string|null>=>{
   for(const q of prompts.filter(x=>x.atTick===i)){
-   let done=false,answer:unknown,error:unknown;
+   let done=false,answer:unknown,error:unknown;const askedAt=trace.ticks.length;
    try{Promise.resolve(ctx.prompter!.ask({id:q.id,text:q.text})).then(a=>{answer=a;done=true;},(e:unknown)=>{error=e;done=true;});}catch(e){error=e;done=true;}
    await new Promise(r=>setImmediate(r));   // an answer that is already there holds nothing
    let h=0;
@@ -134,7 +158,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
    }
    if(error!==undefined||typeof answer!=='string'){scriptError??=error!==undefined?(error instanceof Error?error.message:String(error)):`prompt ${q.id}: the answer is not a string`;return 'CASE_SCRIPT_ERROR';}
    if(last)last=last.map(x=>({...x,seq:x.seq+h}));
-   offset+=h;trace.prompts.push({id:q.id,answer});
+   offset+=h;trace.prompts.push({id:q.id,answer,askedAt,answeredAt:trace.ticks.length});
   }
   return null;
  };
@@ -153,6 +177,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  /** THE stop sequence of steps: an abnormal end (`quick`) sends one quick-stop tick first; then quickStop/enable false ticks until every power stage is off
   * (the worker holds the ramp: stopseq rule 2), at most quickStopHoldMs + 10 ticks. Returns a code when it could not finish. */
  const stopAxes=async(quick:boolean)=>{
+  if(!worker)return null;
   const limit=Math.ceil((kit.channel.quickStopHoldMs??2000)/20)+10;
   for(let i=0;i<limit&&(i===0&&quick||!vendor.every(powerOff));i++){
    const seq=worker.tick+1,err=await step(kit.axes.map(a=>({axisId:a.axisId,seq,mode:'csv' as const,target:0,enable:quick&&i===0,quickStop:quick,faultReset:false})));
@@ -162,7 +187,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  };
  /** After a `silence` was sent (accepted or refused) the worker's session may be over, so steps are no longer the way: the wire `stop` holds the ramp itself. */
  let silenceSent=false;
- const stopOp=async()=>{const st=await worker.request('stop',{},worker.tick);if(st.ok){trace.stop=st.result;return null;}trace.stop={refused:st.error};return st.error!.code;};
+ const stopOp=async()=>{if(!worker)return null;const st=await worker.request('stop',{},worker.tick);if(st.ok){trace.stop=st.result;return stopFault(st.result);}trace.stop={refused:st.error};return st.error!.code;};   // an accepted stop that reports a failure ends the case failed
  const stop=async(quick:boolean)=>{
   if(silenceSent)return stopOp();
   const err=await stopAxes(quick);
@@ -178,9 +203,15 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  try{
   for(let i=0;i<s.ticks;i++){
    if(ctx.abort.aborted){reason='OPERATOR_ABORT';break;}
+   if(s.until){
+    const u=guarded(()=>s.until!(i,fb,trace.prompts));
+    if(typeof u==='string'){reason=u;break;}
+    if(u!==false){if(u!==true)reason='CASE_SCRIPT_ERROR';break;}   // true: the scripted ticks end here; a throw or anything else is a script error
+   }
    if(prompts.length&&(reason=await ask(i)))break;
    const local=guarded(()=>commandsAt(i));
    if(!local){reason='CASE_SCRIPT_ERROR';break;}
+   if(!worker&&local.length){reason='BENCH_SCRIPT_INVALID';break;}
    const cmds=local.map(x=>({...x,seq:offset+x.seq}));
    // the torque gate: a command that asks for torque (enable without quickStop) leaves only from an armed torque case
    if(cmds.some(x=>x.enable&&!x.quickStop)&&!(c.needsTorque&&armedRuns.has(ctx))){reason='BENCH_NOT_ARMED';break;}
@@ -188,7 +219,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
    last=cmds;
    if((reason=check()))break;
   }
-  if(!reason&&s.silence){
+  if(!reason&&s.silence&&worker){
    // the session ends here (KCF07b; contracts §3: only stop follows), and a bus silence is an abnormal end by design: disarmed whatever the drive did
    silenceSent=true;disarm();
    const a=await worker.request('silence',{ms:s.silence.ms},worker.tick);
@@ -198,7 +229,7 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
   if(!reason&&prompts.some(q=>q.atTick===s.ticks)){
    // post-motion: asked only now, with every power stage off (stopAxes ended clean); held on the stop command, never on what the script sent last
    if(stepped&&!vendor.every(powerOff))reason='BENCH_STOP_INCOMPLETE';
-   else{last=stepped?kit.axes.map(a=>({axisId:a.axisId,seq:worker.tick,mode:'csv' as const,target:0,enable:false,quickStop:false,faultReset:false})):null;reason=await ask(s.ticks);if(reason&&stepped)await stop(true);}   // an end while asking stops once more (quick, then the wire stop if refused)
+   else{last=stepped&&worker?kit.axes.map(a=>({axisId:a.axisId,seq:worker.tick,mode:'csv' as const,target:0,enable:false,quickStop:false,faultReset:false})):stepped?[]:null;reason=await ask(s.ticks);if(reason&&stepped)await stop(true);}   // an end while asking stops once more (quick, then the wire stop if refused)
   }
   if(c.needsSensors){trace.lidar=lidar;trace.imu=imu;trace.sensorDropped=dropped;guarded(()=>{trace.lidar=[...lidar,...scanRows(lidar)];});}
   if(scriptError)reason??='CASE_SCRIPT_ERROR';   // also an onTick throw during the stop ticks of a clean end
@@ -215,6 +246,10 @@ export async function runCase(c:BenchCase,ctx:RunContext):Promise<{trace:CaseTra
  let v:CaseVerdict;
  try{v=verdictOf(c,trace,kit,policy);}
  catch(e){disarm();trace.meta={...trace.meta,error:e instanceof Error?e.message:String(e)};return decided('failed','CASE_EVALUATE_ERROR');}   // the axes are already stopped
- if(v.status==='tested')ctx.passed.add(c.id);
+ if(first>=0)armedRuns.delete(ctx);   // the first-motion code expires when its case ends
+ if(v.status==='tested'){
+  ctx.passed.add(c.id);
+  if(first>=0)hardwareFirstMotion.set(ctx,first+1);
+ }else if(v.status==='failed'&&(c.needsTorque||armedRuns.has(ctx)||hardwareFirstMotion.has(ctx)))disarm();
  return {trace,verdict:v};
 }

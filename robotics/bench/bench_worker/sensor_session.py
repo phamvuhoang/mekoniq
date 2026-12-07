@@ -8,9 +8,10 @@ at 100 Hz with three frame types = 6 frames = 66 bytes a tick. Imports no bus mo
 import os
 import platform
 
-from . import BenchError, imu_wit, lidar_ld19
+from . import BenchError, imu_wit, lidar_ld19, lock_digest
+from .kit_digest import verified_kit_digest
 
-WORKER_VERSION = "1.0.0"
+WORKER_VERSION = "1.2.0"
 OPS = ("describe", "open", "step", "imuConfigure", "stop")
 MAX_BYTES_FILE = 8 << 20
 IMU_BYTES_PER_TICK = 66
@@ -44,7 +45,9 @@ class _Replay:
 
 
 class SensorSession:
-    def __init__(self, kit: dict, kit_dir: str, *, read_only: bool):
+    def __init__(self, kit: dict, kit_dir: str, *, read_only: bool, kit_sha256=None):
+        self.kit_digest = verified_kit_digest(kit)
+        self.kit_sha256 = kit_sha256
         self.kit, self.kit_dir, self.read_only = kit, kit_dir, read_only
         sim = kit.get("simSlave") or {}
         self.sources, self.every = sim.get("sensorBytes") or {}, sim.get("sensorCorruptEvery") or 0
@@ -63,8 +66,8 @@ class SensorSession:
         return getattr(self, f"_{op}")(payload)
 
     def _describe(self, payload):
-        return {"protocol": "mekoniq-bench/1", "role": "sensors", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"],
-                "readOnly": self.read_only, "phase": self.phase, "lockDigest": None, "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None,
+        return {"protocol": "mekoniq-bench/1", "role": "sensors", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit_digest, "kitSha256": self.kit_sha256,
+                "readOnly": self.read_only, "phase": self.phase, "lockDigest": lock_digest(), "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None,
                 "sensors": {k: k in self.sources for k in ("lidar", "imu")}}
 
     def _open(self, payload):

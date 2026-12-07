@@ -37,7 +37,47 @@ describe('bench kit',()=>{
  it('the optional worker knobs (channel quick-stop rest/hold, wkc loss; axis faultMap) are valid, an unknown fault name is not',()=>{
   expect(codes(variant(k=>{Object.assign(k.channel,{quickStopRestRadS:0.05,quickStopHoldMs:2000,wkcErrorCyclesToLoss:5,enableTimeoutTicks:100});k.axes[0].faultMap={'0x7500':'COMMAND_TIMEOUT','0x2222':'OTHER'};}))).toEqual([]);
   expect(codes(variant(k=>{k.axes[0].faultMap={'0x7500':'MELTDOWN'};}))).toEqual(['SCHEMA_INVALID']);});
+ // P4 (plan 02): every channel knob has a lower and an upper bound, at admission and in the worker (tests/hardware/test_bench_session.py: the same bounds,
+ // read from this schema). Out of range is a schema error on that field; the boundaries themselves are admitted.
+ it.each([['watchdogTicks',1,2,10,11],['quickStopRestRadS',0,0.001,0.5,0.51],['quickStopHoldMs',19,20,4000,4001],['wkcErrorCyclesToLoss',0,1,25,201],['enableTimeoutTicks',9,10,500,501]] as const)(
+  'channel.%s: %s and the upper outlier are refused, %s and %s are admitted',(key,below,lo,hi,above)=>{
+  for(const v of [below,above]){const r=validateBenchKit(variant(k=>{k.channel[key]=v;}));expect(r.ok,`${key}=${v}`).toBe(false);if(!r.ok)expect(r.problems.map(p=>p.path),`${key}=${v}`).toContain(`/channel/${key}`);}
+  for(const v of [lo,hi])expect(codes(variant(k=>{k.channel[key]=v;})),`${key}=${v}`).toEqual([]);
+ });
+ it.each(['watchdogTicks','quickStopRestRadS','quickStopHoldMs','wkcErrorCyclesToLoss','enableTimeoutTicks'] as const)('channel.%s: NaN, the infinities, a boolean and a string are refused; an integer knob also refuses a fraction (review 14fa96b8)',key=>{
+  const bad:unknown[]=[NaN,Infinity,-Infinity,true,'5',...key==='quickStopRestRadS'?[]:[5.5]];
+  for(const v of bad){const r=validateBenchKit(variant(k=>{k.channel[key]=v;}));expect(r.ok,`${key}=${String(v)}`).toBe(false);}
+  for(const text of ['5','5.0','5e0'])expect(codes(variant(k=>{k.channel.watchdogTicks=JSON.parse(text) as number;}))).toEqual([]);   // one JSON number however written
+ });
+ it('the review values: quickStopRestRadS 1000 and watchdogTicks 1000000 are refused',()=>{
+  expect(codes(variant(k=>{k.channel.quickStopRestRadS=1000;}))).toEqual(['SCHEMA_INVALID']);expect(codes(variant(k=>{k.channel.watchdogTicks=1_000_000;}))).toEqual(['SCHEMA_INVALID']);
+ });
+ it('wkcErrorCyclesToLoss: feedback loss is declared no later than the command watchdog (cycles x cycleMs <= watchdogTicks x 20 ms; defaults 5 and the kit\'s own)',()=>{
+  expect(codes(variant(k=>{k.channel.wkcErrorCyclesToLoss=25;}))).toEqual([]);                                   // 25 x 4 ms = 100 ms = 5 ticks
+  expect(validateBenchKit(variant(k=>{k.channel.wkcErrorCyclesToLoss=26;}))).toMatchObject({ok:false,problems:[{code:'KIT_CHANNEL_WKC_AFTER_WATCHDOG',path:'/channel/wkcErrorCyclesToLoss'}]});
+  expect(codes(variant(k=>{k.channel.watchdogTicks=2;}))).toEqual([]);                                           // default 5 x 4 ms = 20 ms <= 40 ms
+  expect(codes(variant(k=>{k.bus.cycleMs=1;k.channel.watchdogTicks=2;k.channel.wkcErrorCyclesToLoss=40;}))).toEqual([]);
+  expect(codes(variant(k=>{k.bus.cycleMs=1;k.channel.watchdogTicks=2;k.channel.wkcErrorCyclesToLoss=41;}))).toEqual(['KIT_CHANNEL_WKC_AFTER_WATCHDOG']);
+ });
  it('simSlave with the soem backend is refused',()=>{expect(codes(variant(k=>{k.bus.backend='soem';k.bus.interface='eth0';}))).toEqual(['KIT_SIM_SLAVE_FORBIDDEN']);});
+});
+
+// P7 (plan 02): identity fields are 0x and 8 hex digits (revision may be null); a soem kit names the interface it opens.
+describe('bench kit identity fields and the soem interface (P7)',()=>{
+ it.each([['vendorId','53494D00'],['vendorId','0x53494D'],['productCode','1'],['productCode','0x0000000G'],['revision','0x1'],['revision','1']] as const)('expect.%s %s is SCHEMA_INVALID',(f,v)=>{
+  const r=validateBenchKit(variant(k=>{(k.axes as {expect:Record<string,unknown>}[])[1]!.expect[f]=v;}));
+  expect(r.ok).toBe(false);if(!r.ok)expect(r.problems.map(p=>[p.code,p.path])).toContainEqual(['SCHEMA_INVALID',`/axes/1/expect/${f}`]);
+ });
+ it('lower-case hex and a null or 8-digit revision are valid',()=>{
+  expect(codes(variant(k=>{Object.assign((k.axes as {expect:Record<string,unknown>}[])[0]!.expect,{vendorId:'0x53494d00',revision:'0x00000001'});}))).toEqual([]);
+ });
+ it('soem without an interface is SCHEMA_INVALID at /bus/interface; with one it is valid; sim needs none',()=>{
+  const r=validateBenchKit(variant(k=>{Object.assign(k.bus as object,{backend:'soem',interface:null});delete k.simSlave;}));
+  expect(r.ok).toBe(false);if(!r.ok)expect(r.problems.map(p=>p.path)).toContain('/bus/interface');
+  expect(codes(variant(k=>{Object.assign(k.bus as object,{backend:'soem',interface:''});delete k.simSlave;}))).not.toEqual([]);
+  expect(codes(variant(k=>{Object.assign(k.bus as object,{backend:'soem',interface:'enp3s0'});delete k.simSlave;}))).toEqual([]);   // a soem kit has no simulated slave
+  expect(codes(dc)).toEqual([]);
+ });
 });
 
 describe('bench session',()=>{
@@ -58,6 +98,10 @@ describe('bench policy',()=>{
  const policy=JSON.parse(readFileSync(new URL('../../robotics/bench/fixtures/policy-v1.json',import.meta.url),'utf8'));
  it('policy-v1.json is valid and sealed',()=>{expect(validateBenchPolicy(policy).ok).toBe(true);});
  it('carries the proposed values of spec 4',()=>{expect(policy).toMatchObject({tickLatenessMaxMs:5,trackingToleranceRadS:{relative:0.05,absolute:0.05},revolutionCheck:{revolutions:10,toleranceDeg:5},delaySplit:'even_command_first',lidarDistancesM:[0.5,1.5,3.0],lagLevels:[0.25,0.5,0.75],velocityUnitTolerance:0.02,badFrameFractionMax:0.01,source:{kind:'assumed',documentId:'bench-policy'}});});
+ it('refuses count settings beyond the three decoded IMU frames per sample',()=>{
+  const {digest:_,...body}=policy;void _;
+  expect(validateBenchPolicy(sealBench({...body,sensorAnalysis:{...policy.sensorAnalysis,imuFramesPerSample:4}})).ok).toBe(false);
+ });
  it('a missing key or an edited value is refused',()=>{const {settleMs:_,...rest}=policy;void _;expect(validateBenchPolicy(rest).ok).toBe(false);const r=validateBenchPolicy({...policy,settleMs:1});expect(r.ok).toBe(false);if(!r.ok)expect(r.problems[0].code).toBe('POLICY_DIGEST_MISMATCH');});
 });
 

@@ -1,35 +1,48 @@
 // K07a (KSW09): the KMS01 trials of a `measure` part exported as the calibration dataset of spec B1 §7.5 step 1, then read by the repo's REAL importer
 // (scripts/import-calibration-log.mjs). Data from the simulated slave is synthetic, carries `generator`, and can never be exported as measured.
 import {spawnSync} from 'node:child_process';
-import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {CalibrationSidecar} from '../../packages/lab-runtime/src/engineering/calibration-import';
-import {sealBench,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from '../../packages/bench/src/contracts';
+import {sealBench,type BenchKitV1,type BenchPolicy,type BenchRecordV1,type BenchSessionV1} from '../../packages/bench/src/contracts';
 import {fakeClock} from '../../packages/bench/src/clock';
 import {spawnBenchWorker} from '../../packages/bench/src/worker';
 import {runCase,startBenchSession} from '../../packages/bench/src/session';
 import {MEASURE_CASES,lagTrialsOf,type CaseTrace} from '../../packages/bench/src/cases/index';
+import {fileRefs,sha256,writeManifest} from '../../packages/bench/src/evidence';
+import {partProvenance,recordBench,sessionExtra,verifyBenchRecord,writeBenchPart} from '../../packages/bench/src/record';
+import {writeCalibration} from '../../packages/bench/src/cli-flow';
 import {exportCalibration} from '../../packages/bench/src/calibration-export';
 
 const PY=process.env.BENCH_PYTHON??'python3',ROOT=fileURLToPath(new URL('../..',import.meta.url));
 const dir=mkdtempSync(join(tmpdir(),'bench-calibration-'));
 const fixture=<T>(f:string)=>JSON.parse(readFileSync(new URL(`../../robotics/bench/fixtures/${f}`,import.meta.url),'utf8')) as T;
-const KIT=fixture<BenchKitV1>('kit-sim-v1.json'),POLICY={...fixture<BenchPolicy>('policy-v1.json'),lagTrials:6};
+const KIT=fixture<BenchKitV1>('kit-sim-v1.json');
+const {digest:previousDigest,...policy}=fixture<BenchPolicy>('policy-v1.json');void previousDigest;
+const POLICY=sealBench<BenchPolicy>({...policy,lagTrials:6});
 const SESSION:BenchSessionV1={schemaVersion:1,documentType:'bench-session',operator:'Lan',observer:null,location:'bench',startedAt:'2026-11-27T09:00:00Z',
  declarations:{estopCutsMotorPower:true,estopTestedToday:true,motorsClamped:true,shaftLoad:'bare',powerWiredBy:'An',mainsQualified:null,readManualSections:['3.2']},
  instruments:[{id:'marker-1',kind:'marker',note:'paint mark on the shaft'}]};
 const DIGEST=KIT.digest;
 afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 let trace:CaseTrace,n=0;
+const identityDir=join(dir,'identity'),measureDir=join(dir,'measure');
+const source={sourceCommit:'abc1234',sourceDirty:false},candidate={sourceCommit:source.sourceCommit,candidateId:'calibration-check'};
 beforeAll(async()=>{
  const w=await spawnBenchWorker({role:'bus',python:PY,kitPath:fileURLToPath(new URL('../../robotics/bench/fixtures/kit-sim-v1.json',import.meta.url)),bus:'sim',readOnly:false,sessionId:'k',deadlinesMs:{step:5000}});
  try{
-  await startBenchSession(w);
+  const describe=(await w.request('describe',{},0)).result!,{scan}=await startBenchSession(w);
+  const data={kit:KIT,policy:POLICY,session:SESSION,extra:{...sessionExtra(describe,scan),describe,provenance:partProvenance(source,[describe])}};
   const r=await runCase(MEASURE_CASES[0]!,{worker:w,kit:KIT,policy:POLICY,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set(['KCF02','KCF04','KCF01']),abort:new AbortController().signal});
   expect(r.verdict.status).toBe('tested');trace=r.trace;
+  await writeBenchPart(identityDir,'identity',{...data,results:[]});
+  const results=[{caseId:'KMS01',...r}];
+  await writeBenchPart(measureDir,'measure',{...data,results});
+  expect((await writeCalibration(measureDir,{...data,results})).error).toBeUndefined();
+  await writeManifest(measureDir);
  }finally{await w.close();}
 },60_000);
 /** Writes the export to a new directory and runs the real importer on it with low CPU priority; the importer's own exit code and output. */
@@ -100,5 +113,46 @@ describe('exportCalibration (KSW09)',()=>{
   expect(()=>exportCalibration({...part(),results:[]},{sourceKind:'synthetic',configDigest:DIGEST})).toThrow(expect.objectContaining({code:'NO_CALIBRATION_TRIALS'}));
   const off={...structuredClone(trace),ticks:trace.ticks.map(t=>({...t,feedback:t.feedback.map(f=>({...f,state:'disabled' as const}))}))};
   expect(()=>exportCalibration({...part(),results:[{caseId:'KMS01',trace:off}]},{sourceKind:'synthetic',configDigest:DIGEST})).toThrow(expect.objectContaining({code:'NO_CALIBRATION_TRIALS'}));
+ });
+});
+
+describe('record calibration readback (P14)',()=>{
+ const readRecord=(d:string)=>JSON.parse(readFileSync(join(d,'bench-record.json'),'utf8')) as BenchRecordV1;
+ const resealPart=async(d:string,kind:'measure'|'compare')=>{
+  await writeManifest(join(d,kind));
+  const record=readRecord(d);record.parts[kind]!.manifestSha256=sha256(readFileSync(join(d,kind,'manifest.json')));
+  record.artifacts=(await fileRefs(d)).filter(f=>f.path!=='bench-record.json');
+  writeFileSync(join(d,'bench-record.json'),JSON.stringify(record));await writeManifest(d);
+ };
+ const cleanRecord=join(dir,'clean');
+ beforeAll(async()=>{await recordBench({identity:identityDir,measure:measureDir},cleanRecord,candidate);});
+ it.each(['sidecar.json','KMS01-00-amr-1-wheel-left.csv','extra.csv'])('recomputes %s from the recorded trace after every manifest has been resealed',async file=>{
+  const d=join(dir,`edit-${++n}`);cpSync(cleanRecord,d,{recursive:true});
+  const f=join(d,'measure/calibration',file);
+  if(file==='sidecar.json'){
+   const sidecar=JSON.parse(readFileSync(f,'utf8')) as CalibrationSidecar;
+   sidecar.sourceKind='measured';delete sidecar.generator;sidecar.attestation={operator:'Lan',instrument:'claimed',recordedAt:SESSION.startedAt};
+   writeFileSync(f,JSON.stringify(sidecar));
+  }else writeFileSync(f,'time_ns,command,encoder\n0,0,1\n');
+  await resealPart(d,'measure');
+  expect((await verifyBenchRecord(d)).issues).toContainEqual({code:'CALIBRATION_DATASET_MISMATCH',path:`measure/calibration/${file}`});
+ });
+ it('requires a dataset for a tested KMS01 and refuses a dataset without its tested measure trace',async()=>{
+  for(const which of ['calibration','cases/KMS01']){
+   const d=join(dir,`missing-${++n}`);cpSync(measureDir,d,{recursive:true});rmSync(join(d,which),{recursive:true});await writeManifest(d);
+   await expect(recordBench({identity:identityDir,measure:d},join(dir,`record-${++n}`),candidate)).rejects.toMatchObject({code:'CALIBRATION_DATASET_MISMATCH'});
+  }
+ });
+ it('derives compare as offline artifacts bound to the measure dataset, with no session or worker',async()=>{
+  const d=join(dir,'compare'),recordDir=join(dir,'with-compare');mkdirSync(d);
+  const imported=importer(exportCalibration(part(),{sourceKind:'synthetic',configDigest:DIGEST}));
+  expect(imported.status).toBe(0);writeFileSync(join(d,'dataset.json'),JSON.stringify(imported.dataset));
+  await writeManifest(d);
+  const record=await recordBench({identity:identityDir,measure:measureDir,compare:d},recordDir,candidate);
+  expect(record.parts.compare).toEqual({kitDigest:DIGEST,manifestSha256:sha256(readFileSync(join(d,'manifest.json')))});
+  expect(record.cases.KCL03?.status).toBe('not_run');
+  writeFileSync(join(recordDir,'compare/dataset.json'),JSON.stringify({...imported.dataset,sourceKind:'measured'}));
+  await resealPart(recordDir,'compare');
+  expect((await verifyBenchRecord(recordDir)).issues).toContainEqual({code:'CALIBRATION_DATASET_MISMATCH',path:'compare/dataset.json'});
  });
 });

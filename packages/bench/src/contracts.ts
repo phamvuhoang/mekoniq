@@ -17,6 +17,7 @@ export interface BenchKitV1{
  simSlave?:{defaultRxPdo:string[];requiresDc:boolean;[knob:string]:unknown};
  axes:{axisId:string;slavePosition:number;profile:DocRef;expect:{vendorId:string;productCode:string;revision:string|null};pdo:{rx:string[];tx:string[]};
   units:{positionCountsPerRev:Scalar;velocityRawPerRadS:Scalar;ratedTorqueNm:Scalar|null;polarity:1|-1;gearRatio:number};
+  watchdogRead?:{object:string;source:SourceRef};
   sdoWrites:{object:string;value:number;bytes:1|2|4;why:string;source:SourceRef}[];
   faultMap?:Record<string,NonNullable<DriveFeedbackV1['fault']>|'OTHER'>}[];   // 603Fh '0x7500' -> neutral fault; OTHER and unmapped codes become EXTERNAL_TRIP
  limits:{maxSpeedRadS:number;maxAccelRadS2:number;maxTorquePermille:number;source:SourceRef};
@@ -32,6 +33,7 @@ export interface BenchPolicy{
  schemaVersion:1;documentType:'bench-policy';digest:string;source:SourceRef;
  tickLatenessMaxMs:number;enableTimeoutTicks:number;trackingToleranceRadS:{relative:number;absolute:number};settleMs:number;revolutionCheck:{revolutions:number;toleranceDeg:number};
  velocityUnitTolerance:number;creepSpeedRadS:number;restSpeedRadS:number;lagLevels:number[];lagTrials:number;silenceMs:number;soakMinutes:number;
+ sensorAnalysis?:{scanCheckTicks:number;lidarAngleUncertaintyDeg:number;imuFramesPerSample:number;imuRateJitterUncertaintyHz:number};
  delaySplit:'even_command_first';validationTrialsPerCondition:number;lidarDistancesM:number[];badFrameFractionMax:number;shadowStaleAfterMs:number;
 }
 export interface BenchTickRecord{schemaVersion:1;tick:number;tMonoNs:number;latenessNs:number;armed:boolean;driveCommands:DriveCommandV1[];feedback:DriveFeedbackV1[];vendor:{axisId:string;statusword:number;errorCode:number|null}[]}
@@ -40,10 +42,13 @@ export interface BenchCycleRow{cycle:number;tMonoNs:number;wkc:number;axes:{axis
 export interface HostIdentity{os:string;kernel:string;cpu:string;nicDriver:string|null;nicMacSha256:string|null;python:string;pysoem:string|null;node:string;testLevel:'protocol_double'|'hardware'}
 export interface WorkerIdentity{protocol:'mekoniq-bench/1';version:string;busBackend:'sim'|'soem';lockSha256:string|null}
 export interface Measurement{id:string;value:number;unit:string;uncertaintyAbs:number;caseId:string;n:number}
+/** P6: what ran a part, written when the part is written; absent in parts written before P6 (record.ts says what is still verified then). */
+export interface PartProvenance{sourceCommit:string;sourceDirty:boolean;machineSha256:string;writtenAt:string;
+ workers:{role:'bus'|'sensors';protocol:'mekoniq-bench/1';version:string;backend:'sim'|'soem';python:string;pysoem:string|null;lockSha256:string|null;kitSha256:string}[]}
 export interface BenchRecordV1{
  schemaVersion:1;documentType:'bench-record';accepted:false;hardwareValidated:false;controlAuthority:false;
  candidateId:string;sourceCommit:string;host:HostIdentity;worker:WorkerIdentity;kit:DocRef;
- parts:Record<'identity'|'conformance'|'measure'|'sensors'|'compare',{manifestSha256:string;kitDigest:string}|null>;
+ parts:Record<'identity'|'conformance'|'measure'|'sensors'|'compare',{manifestSha256:string;kitDigest:string;provenance?:PartProvenance}|null>;
  policyDigest:string;conditions:{shaftLoad:'bare'|'marker_disc';busMode:'csv'|'pv';cycleMs:number;sync:string};
  devices:{deviceId:string;profileId:string;vendorId:string;productCode:string;revision:string;serial:string;firmware:string|null}[];
  deviations:{id:string;text:string}[];
@@ -100,6 +105,10 @@ function kitRules(k:BenchKitV1):Problem[]{
   if(noTx.length)out.push(problem('KIT_PDO_TX_INCOMPLETE',`${base}/pdo/tx`,`missing ${noTx.join(', ')}`));
   a.sdoWrites.forEach((w,j)=>{if(sdoForbidden(w.object))out.push(problem('KIT_SDO_FORBIDDEN',`${base}/sdoWrites/${j}/object`,w.object));});
  });
+ // P4: the fixed bounds of the channel knobs are in the schema (the worker holds the same, CHANNEL_BOUNDS); this one depends on the bus cycle: a lost feedback is
+ // declared no later than a lost command stream (worker default wkcErrorCyclesToLoss 5)
+ const wkc=k.channel.wkcErrorCyclesToLoss??5;
+ if(wkc*k.bus.cycleMs>k.channel.watchdogTicks*20)out.push(problem('KIT_CHANNEL_WKC_AFTER_WATCHDOG','/channel/wkcErrorCyclesToLoss',`${wkc} cycles x ${k.bus.cycleMs} ms > watchdogTicks ${k.channel.watchdogTicks} x 20 ms`));
  for(const key of Object.keys(BENCH_CEILINGS) as (keyof typeof BENCH_CEILINGS)[])if(k.limits[key]>BENCH_CEILINGS[key])out.push(problem('KIT_LIMIT_ABOVE_CEILING',`/limits/${key}`,`${k.limits[key]} > ${BENCH_CEILINGS[key]}`));
  return out;
 }

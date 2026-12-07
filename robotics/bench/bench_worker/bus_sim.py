@@ -23,7 +23,9 @@ It is configured only through the kit's `simSlave` object (ruling R4); every kno
     corruptReadback     null  an object ('6072:00', '1600:02', ...) whose SDO read returns the written value + 0x100 (a mapping entry reads back another subindex)
     events              []    [{atCycle, do, ...}] applied before exchange number atCycle (0 = the first after start):
                               inject_error {position, code} | force_velocity {position, rawVelocity|null} | wkc_loss {cycles} | cut_power {logic: bool}
-                              | restore_power {} (motor power only)
+                              | restore_power {logic?: bool} (motor power; logic too when true: the slave answers again, from Not ready) | bus_error {exchanges} (the next n exchanges raise BENCH_SYNC_LOST, as a lost
+                              frame on a real bus would)
+    sdoAbort            []    [{position, object}]: that slave aborts the SDO read of that object (P7: scan keeps it as the object's readErrors entry)
 
 The same knobs are Python attributes/methods for the bench's own tests (`writes`, `corrupt_readback`, `inject_error`, `force_velocity`, `wkc_loss`, `cut_power`);
 the events call those methods, so both routes share one implementation. All numbers are `assumed`.
@@ -68,6 +70,8 @@ class SimBus:
         for s in self.slaves:
             s.od["605A:00"] = cfg["quickStopOption"]   # readable by SDO (scan objects, KCF05); the behaviour reads cfg
             s.od["6502:00"] = cfg["supportedModes"]
+            # Synthetic manufacturer's readback object, in milliseconds. Zero denotes a disabled SimBus watchdog.
+            s.od["2FFF:01"] = cfg["watchdogMs"] or 0
             self._load_map(s, "1600", cfg["defaultRxPdo"])
             self._load_map(s, "1A00", DEFAULT_TX)
         self.writes = []
@@ -75,6 +79,7 @@ class SimBus:
         self.events = sorted(cfg["events"], key=lambda e: e["atCycle"])
         self.al_state, self.al_status = "INIT", 0
         self.cycle_ms, self.cycle, self.lost, self.logic, self.power, self.silent_ms = None, 0, 0, True, cfg["motorPower"], 0.0
+        self.closed, self.failing = False, 0
 
     # ---- mailbox ----
     def _load_map(self, s, idx, objs):
@@ -87,11 +92,23 @@ class SimBus:
         return [{"position": i, "vendorId": VENDOR_ID, "productCode": PRODUCT_CODE, "revision": 1, "serial": s.serial, "name": "MEKONIQ simulated CiA 402 slave"}
                 for i, s in enumerate(self.slaves, 1)]
 
+    def _abort(self, position, obj):
+        if {"position": position, "object": obj} in self.cfg.get("sdoAbort", []):   # P7: this slave aborts this read (a real drive: object does not exist)
+            raise BenchError("BENCH_SDO_ABORT", f"slave {position}: {obj} abort code 0x06020000 (object does not exist)")
+
     def sdo_read(self, position, obj, size):
-        v = self.slaves[position - 1].od.get(obj, 0)
+        self._abort(position, obj)
+        slave = self.slaves[position - 1]
+        if obj == "603F:00":
+            v = slave.error
+        elif obj == "6041:00":
+            v = (SW[slave.state] | REMOTE) if self.logic else 0
+        else:
+            v = slave.od.get(obj, 0)
         return v + 0x100 if obj == self.corrupt_readback else v
 
     def sdo_read_string(self, position, obj):
+        self._abort(position, obj)
         return self.cfg["strings"].get(obj, "")
 
     def sdo_write(self, position, obj, value, size):
@@ -133,8 +150,17 @@ class SimBus:
             for s in self.slaves:
                 s.state, s.target = "NRTSO", 0
 
-    def restore_power(self):
+    def restore_power(self, logic=False):
         self.power = True
+        if logic:                                            # the slave is back on the bus, its power stage off (a released button that also cut logic power)
+            self.logic = True
+
+    def bus_error(self, exchanges):
+        self.failing = max(self.failing, exchanges)
+
+    def sim_event(self, e):
+        """The `simEvent` op (K09): one event now, as if its atCycle were the next exchange."""
+        self._event(e)
 
     def _event(self, e):
         do = e["do"]
@@ -147,7 +173,9 @@ class SimBus:
         elif do == "cut_power":
             self.cut_power(e["logic"])
         elif do == "restore_power":
-            self.restore_power()
+            self.restore_power(e.get("logic", False))
+        elif do == "bus_error":
+            self.bus_error(e["exchanges"])
         else:
             raise ValueError(f"unknown simSlave event {do!r}")
 
@@ -230,8 +258,13 @@ class SimBus:
                 "torqueRaw": 0 if "6077:00" in tx else None, "errorCode": s.error, "wkcOk": ok}
 
     def exchange(self, outputs):
+        if self.closed:
+            raise RuntimeError("exchange after close: no cycle may follow the session's stop")
         while self.events and self.events[0]["atCycle"] <= self.cycle:
             self._event(self.events.pop(0))
+        if self.failing:
+            self.failing -= 1
+            raise BenchError("BENCH_SYNC_LOST", "simulated bus error (simSlave bus_error)")
         self.cycle += 1
         reached = self.logic and self.lost == 0
         self.lost = max(0, self.lost - 1)
@@ -260,5 +293,6 @@ class SimBus:
                 "slaves": [{k: v for k, v in self._inputs(s, False).items() if k in ("statusword", "errorCode", "positionRaw", "velocityRaw")} for s in self.slaves]}
 
     def close(self):
+        self.closed = True
         if self.al_state == "OP":
             self.al_state = "SAFE-OP"

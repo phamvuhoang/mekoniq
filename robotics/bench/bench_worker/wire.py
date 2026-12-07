@@ -5,7 +5,7 @@ import json
 from . import BenchError
 
 PROTOCOL = "mekoniq-bench/1"
-OPS = ("describe", "open", "scan", "configure", "start", "step", "silence", "imuConfigure", "stop")
+OPS = ("describe", "open", "scan", "configure", "start", "step", "silence", "imuConfigure", "stop", "simEvent")
 MAX_LINE_BYTES = 1 << 20
 
 

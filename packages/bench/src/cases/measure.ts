@@ -6,11 +6,11 @@
 // is within 20 % of cycleMs and they strictly increase: a time base that is not the bus's fails closed.
 import {BENCH_AMPLITUDES,benchTarget,type BenchSignal} from '../../../lab-runtime/src/v2/control/bench-signals';
 import type {BenchCycleRow,BenchKitV1,BenchPolicy,Measurement} from '../contracts';
-import {afterEnable,allEnabled,settleTicks} from './conformance';
+import {FIRST_MOTION,afterEnable,allEnabled,revolutionScript,revolutionVerdict,settleTicks} from './conformance';
 import {mean,median,std} from './sensors';
 import {freezeCases,type BenchCase,type CaseTrace,type CaseVerdict} from './types';
 
-const TICK_MS=20,REQUIRES=Object.freeze(['KCF02','KCF04','KCF01']);   // shared by the four measurement cases: frozen at its definition
+const TICK_MS=20,REQUIRES=FIRST_MOTION;   // shared by the four measurement cases (and every other torque case): frozen at its definition
 const tested=(ms:Measurement[]):CaseVerdict=>({status:'tested',reason:null,measurements:ms});
 const failed=(reason:string):CaseVerdict=>({status:'failed',reason,measurements:[]});
 const m=(caseId:string,id:string,value:number,unit:string,uncertaintyAbs:number,n:number):Measurement=>({id,value,unit,uncertaintyAbs,caseId,n});
@@ -101,13 +101,18 @@ const KMS02=measureCase('KMS02',{
  evaluate(t,kit,p){
   if(!aligned(t,kit))return failed('CYCLES_MISALIGNED');
   const on=(k:number)=>t.ticks[k]!.driveCommands.every(c=>c.enable&&!c.quickStop),edges=t.ticks.flatMap((_,k)=>on(k)&&!(k>0&&on(k-1))?[k]:[]),ms:Measurement[]=[];
+  const ns=cycleClock(t.cycles,kit);
+  if(!ns)return failed(`CYCLE_CLOCK_MISMATCH: the cycle rows' tMonoNs do not tick at ${kit.bus.cycleMs} ms`);
   if(edges.length<ENABLE_TRIALS)return failed(`ENABLE_TRIALS_SHORT ${edges.length} of ${ENABLE_TRIALS}`);
   for(const [i,a] of kit.axes.entries()){
    const d:number[]=[];
    for(const k of edges){
-    const j=t.cycles.slice(k*cpt(kit),(k+p.enableTimeoutTicks)*cpt(kit)).findIndex(r=>(r.axes[i]!.statusword&0x6f)===0x27);
+    const start=k*cpt(kit);
+    const j=t.cycles.slice(start,(k+p.enableTimeoutTicks)*cpt(kit)).findIndex(r=>(r.axes[i]!.statusword&0x6f)===0x27);
     if(j<0)return failed(`ENABLE_TIMEOUT ${a.axisId} at tick ${k}`);
-    d.push((j+1)*kit.bus.cycleMs);
+    // The feedback row closes its cycle. The first trace row has no preceding row, so use its first observed spacing.
+    const before=start===0?ns[0]!-(ns[1]!-ns[0]!):ns[start-1]!;
+    d.push((ns[start+j]!-before)/1e6);
    }
    ms.push(m('KMS02',`enableDelayMs:${a.axisId}`,median(d),'ms',Math.max(kit.bus.cycleMs,spread(d)),d.length));
   }
@@ -116,40 +121,8 @@ const KMS02=measureCase('KMS02',{
 });
 
 // ---- KMS04: counts per revolution -----------------------------------------------------------------------------------------------------------------------------------
-/** At creepSpeedRadS each axis turns until its positionRad has advanced revolutionCheck.revolutions x 2 pi, stops at 0, is disabled, and the operator then reads its mark
- * (a post-motion question: the runner asks it after the stop sequence). Enable is asked for at most policy.enableTimeoutTicks; an axis creeps only while it reports enabled. */
-const KMS04=measureCase('KMS04',{
- script(kit,p){
-  const goal=p.revolutionCheck.revolutions*2*Math.PI,S=settleTicks(p),move=Math.ceil(goal/p.creepSpeedRadS/(TICK_MS/1000))+S,ticks=p.enableTimeoutTicks+move+2*S;
-  let on=-1,p0:number[]=[];const reached=kit.axes.map(()=>false);
-  return {ticks,prompts:kit.axes.map(a=>({id:`markOffsetDeg:${a.axisId}`,atTick:ticks,
-   text:`${a.axisId} turned ${p.revolutionCheck.revolutions} revolution(s) by its encoder and is disabled. How many degrees is its mark past the start position, in the direction it turned (negative if short)?`})),
-   commandsAt(k,fb){
-    if(on<0&&k<=p.enableTimeoutTicks&&allEnabled(fb)){on=k;p0=fb.map(f=>f.positionRad??NaN);}   // an enable that comes after the timeout is never used
-    if(on>=0)fb.forEach((f,i)=>{reached[i]||=!((f.positionRad??NaN)-p0[i]!<goal);});   // an unknown position stops the axis
-    const j=on<0?-1:k-on,enable=on<0?k<p.enableTimeoutTicks:j<move+S;
-    return kit.axes.map((a,i)=>({axisId:a.axisId,seq:k+1,mode:'csv' as const,target:enable&&j>=0&&j<move&&!reached[i]&&fb[i]?.state==='enabled'?p.creepSpeedRadS:0,enable,quickStop:false,faultReset:false}));
-   }};
- },
- /** The mark offset the encoder predicts is (travel - revolutions x 360) degrees; the operator's reading agrees within toleranceDeg, or the counts per revolution are wrong. */
- evaluate(t,kit,p){
-  const e=t.ticks.findIndex(x=>allEnabled(x.feedback)),last=t.ticks.at(-1),N=p.revolutionCheck.revolutions,tol=p.revolutionCheck.toleranceDeg,ms:Measurement[]=[];
-  if(e<0||e>=p.enableTimeoutTicks||!last)return failed('ENABLE_TIMEOUT');
-  for(const [i,a] of kit.axes.entries()){
-   const p0=t.ticks[e]!.feedback[i]!.positionRad,p1=last.feedback[i]!.positionRad;
-   if(p0===null||p1===null)return failed(`POSITION_UNKNOWN ${a.axisId}`);
-   const travelDeg=(p1-p0)*180/Math.PI,ans=t.prompts.find(q=>q.id===`markOffsetDeg:${a.axisId}`)?.answer??'';
-   if(travelDeg<N*360)return failed(`REVOLUTIONS_NOT_REACHED ${a.axisId} ${travelDeg.toFixed(1)} deg`);
-   const x=/^\s*[+-]?(\d+\.?\d*|\.\d+)\s*$/.test(ans)?Number(ans):NaN;
-   if(!Number.isFinite(x))return failed(`PROMPT_ANSWER_INVALID ${a.axisId}`);
-   const expected=travelDeg-N*360,diff=((x-expected)%360+540)%360-180;
-   if(Math.abs(diff)>tol)return failed(`MARK_OFFSET ${a.axisId} ${x} deg, the encoder says ${expected.toFixed(2)} deg`);
-   const cpr=a.units.positionCountsPerRev.value;
-   ms.push(m('KMS04',`countsPerRevConfirmed:${a.axisId}`,cpr,'count/rev',cpr*tol/(N*360),1));
-  }
-  return tested(ms);
- },
-});
+/** The same revolutions as KCF04 (conformance.ts), without its unit guard; the measurements carry KMS04. */
+const KMS04=measureCase('KMS04',{script:(kit,p)=>revolutionScript(kit,p,false),evaluate:(t,kit,p)=>revolutionVerdict('KMS04',t,kit,p)});
 
 // ---- KMS05: velocity-estimate noise ---------------------------------------------------------------------------------------------------------------------------------
 const NOISE_TICKS=250;   // ponytail: a 5 s window, not a threshold; with settleMs it stays inside BENCH_MAX_TICKS

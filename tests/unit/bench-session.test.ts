@@ -1,13 +1,15 @@
 // K04: the TS session layer against the real bench worker on its simulated slave (protocol_double). Wire discipline (KSW01), refusals (KSW05), worker and TS loss (KSW10).
+import {createHash} from 'node:crypto';
 import {chmodSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {afterAll,afterEach,describe,expect,it} from 'vitest';
 import {sealBench,type BenchKitV1,type BenchPolicy,type BenchTickRecord} from '../../packages/bench/src/contracts';
 import {fakeClock} from '../../packages/bench/src/clock';
 import {ttyArming,type Arming} from '../../packages/bench/src/arming';
 import {BENCH_DEADLINES_MS,BenchWorkerError,spawnBenchWorker,type BenchOp,type BenchWorker} from '../../packages/bench/src/worker';
-import {PROMPT_HOLD_MAX_TICKS,runCase,startBenchSession,type RunContext} from '../../packages/bench/src/session';
+import {PROMPT_HOLD_MAX_TICKS,runCase,startBenchSession,type Prompter,type RunContext} from '../../packages/bench/src/session';
 import {verdictOf,type BenchCase} from '../../packages/bench/src/cases/index';
 
 const PY=process.env.BENCH_PYTHON??'python3';
@@ -45,20 +47,73 @@ describe('worker wire discipline (KSW01)',()=>{
   await expect(w.request('describe',{},0)).rejects.toMatchObject({code:'BENCH_REQUEST_IN_FLIGHT',outcome:'not_sent'});
   expect((await first).ok).toBe(true);
  },20_000);
- it('a worker silent past the 200 ms step deadline: WORKER_TIMEOUT, the process group is killed, nothing is sent again',async()=>{
+ it('a worker silent past the 200 ms step deadline: WORKER_TIMEOUT, nothing is sent again, stdin is closed, and the group is killed only after the stop deadline (P2)',async()=>{
   const log=join(dir,'received.log'),pidFile=join(dir,'python.pid'),wrapper=join(dir,'tee-python.sh');
   // every line the worker receives goes through tee into the log; the python pid is written so the test can freeze only the worker
   writeFileSync(wrapper,`#!/bin/sh\ntee -a '${log}' | sh -c 'echo $$ > "$0"; exec "$@"' '${pidFile}' '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
-  const {w}=await open({python:wrapper,deadlinesMs:{}});   // the production deadlines: the 200 ms step contract is the subject
+  const {w}=await open({python:wrapper,deadlinesMs:{}});   // the production deadlines: the 200 ms step and the 5 s stop are the subject
   for(const op of ['open','scan','configure','start'] as const)expect((await w.request(op,{},0)).ok).toBe(true);
   const py=Number(readFileSync(pidFile,'utf8'));process.kill(py,'SIGSTOP');
   const t0=Date.now();
   await expect(w.request('step',{commands:cmd(1)},0)).rejects.toMatchObject({code:'WORKER_TIMEOUT',outcome:'unknown'});
   expect(Date.now()-t0).toBeGreaterThanOrEqual(190);
-  expect(await gone(py)).toBe(true);   // the timeout itself killed the group, before close()
+  expect(alive(py)).toBe(true);   // the timeout does not kill: a worker that is stopping must not be cut off mid-ramp
   await expect(w.request('step',{commands:cmd(1)},0)).rejects.toMatchObject({code:'WORKER_LOST',outcome:'not_sent'});
+  await new Promise(r=>setTimeout(r,BENCH_DEADLINES_MS.stop-1000));
+  expect(alive(py)).toBe(true);   // still inside the stop deadline
+  expect(await gone(py)).toBe(true);   // ... and killed once it ran out (the worker stayed frozen)
+  expect(Date.now()-t0).toBeGreaterThanOrEqual(BENCH_DEADLINES_MS.stop);
   await w.close();
   expect(readFileSync(log,'utf8').trim().split('\n').map(l=>(JSON.parse(l) as {op:string}).op)).toEqual(['open','scan','configure','start','step']);
+ },20_000);
+ it('a worker that answers after its ACK deadline gets stdin closed and ends through its own stop path before the stop deadline (P2)',async()=>{
+  const pidFile=join(dir,'python-late.pid'),wrapper=join(dir,'pid-python-late.sh');
+  writeFileSync(wrapper,`#!/bin/sh\necho $$ > '${pidFile}'\nexec '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
+  const {w}=await open({python:wrapper,deadlinesMs:{}});
+  for(const op of ['open','scan','configure','start'] as const)expect((await w.request(op,{},0)).ok).toBe(true);
+  const py=Number(readFileSync(pidFile,'utf8'));process.kill(py,'SIGSTOP');
+  await expect(w.request('step',{commands:cmd(1)},0)).rejects.toMatchObject({code:'WORKER_TIMEOUT',outcome:'unknown'});
+  const t0=Date.now();process.kill(py,'SIGCONT');
+  expect(await gone(py)).toBe(true);
+  expect(Date.now()-t0).toBeLessThan(BENCH_DEADLINES_MS.stop);   // it left by itself, not by the kill at the deadline
+  expect(JSON.parse(w.stderr.trim().split('\n').at(-1)!)).toEqual({event:'stopped',controlwords:[0,0]});
+ },20_000);
+ it('an ACK with a WORKER_* code ends the worker: the request rejects with that code, nothing is sent again, the worker stops by itself (P2)',async()=>{
+  const log=join(dir,'received-fatal.log'),wrapper=join(dir,'tee-python-fatal.sh');
+  writeFileSync(wrapper,`#!/bin/sh\ntee -a '${log}' | '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
+  const {w}=await open({python:wrapper,sim:{events:[{atCycle:5,do:'bus_error',exchanges:1}]}});   // the first exchange of the second step
+  for(const op of ['open','scan','configure','start'] as const)expect((await w.request(op,{},0)).ok).toBe(true);
+  expect((await w.request('step',{commands:cmd(1)},0)).ok).toBe(true);
+  await expect(w.request('step',{commands:cmd(2)},1)).rejects.toMatchObject({code:'WORKER_BUS_FAILED',outcome:'unknown'});
+  await expect(w.request('step',{commands:cmd(3)},2)).rejects.toMatchObject({code:'WORKER_LOST',outcome:'not_sent'});
+  await w.close();
+  expect(JSON.parse(w.stderr.trim().split('\n').at(-1)!)).toEqual({event:'stopped',controlwords:[0,0]});
+  expect(readFileSync(log,'utf8').trim().split('\n').map(l=>(JSON.parse(l) as {op:string}).op)).toEqual(['open','scan','configure','start','step','step']);
+ },20_000);
+});
+
+describe('the kit bytes (P5)',()=>{
+ const file=fileURLToPath(new URL('../../robotics/bench/fixtures/kit-sim-v1.json',import.meta.url)),sha=createHash('sha256').update(readFileSync(file)).digest('hex');
+ it.each(['bus','sensors'] as const)('the %s worker hashes the bytes it read and describe reports them; another expected hash is BENCH_KIT_CHANGED, not sent',async role=>{
+  const w=await spawnBenchWorker({role,python:PY,kitPath:file,kitSha256:sha,bus:'sim',readOnly:true,sessionId:'t'});workers.push(w);
+  expect((await w.request('describe',{},0)).result).toMatchObject({kitSha256:sha,kitDigest:KIT.digest});
+  await expect(spawnBenchWorker({role,python:PY,kitPath:file,kitSha256:'0'.repeat(64),bus:'sim',readOnly:true,sessionId:'t'})).rejects.toMatchObject({code:'BENCH_KIT_CHANGED',outcome:'not_sent'});
+ },20_000);
+ it.each(['bus','sensors'] as const)('review 14fa96b8: watchdogTicks written 5, 5.0 or 5e0 starts the %s worker the same way, each bound to its own bytes; a NaN literal is BENCH_KIT_INVALID, not sent',async role=>{
+  const text=readFileSync(file,'utf8');expect(text.split('"watchdogTicks": 5\n').length).toBe(2);
+  const seen:unknown[]=[];
+  for(const w of ['5','5.0','5e0']){
+   const p=join(dir,`kit-written-${role}-${w}.json`);writeFileSync(p,text.replace('"watchdogTicks": 5\n',`"watchdogTicks": ${w}\n`));
+   const own=createHash('sha256').update(readFileSync(p)).digest('hex'),x=await spawnBenchWorker({role,python:PY,kitPath:p,kitSha256:own,bus:'sim',readOnly:true,sessionId:'t'});workers.push(x);
+   const d=(await x.request('describe',{},0)).result!;expect(d.kitSha256).toBe(own);expect(d.kitDigest).toBe(KIT.digest);seen.push({...d,kitSha256:null});
+  }
+  expect(seen[1]).toEqual(seen[0]);expect(seen[2]).toEqual(seen[0]);
+  const nan=join(dir,`kit-nan-${role}.json`);writeFileSync(nan,text.replace('"watchdogTicks": 5\n','"watchdogTicks": 5, "quickStopRestRadS": NaN\n'));
+  await expect(spawnBenchWorker({role,python:PY,kitPath:nan,bus:'sim',readOnly:true,sessionId:'t'})).rejects.toMatchObject({code:'BENCH_KIT_INVALID',outcome:'not_sent'});
+ },30_000);
+ it('without an expected hash the client passes the hash of the bytes it validated itself',async()=>{
+  const w=await spawnBenchWorker({role:'bus',python:PY,kitPath:file,bus:'sim',readOnly:true,sessionId:'t'});workers.push(w);
+  expect((await w.request('describe',{},0)).result).toMatchObject({kitSha256:sha});
  },20_000);
 });
 
@@ -92,6 +147,30 @@ describe('arming and case order (KSW05)',()=>{
   const {w,kit}=await open();await startBenchSession(w);
   const r=await runCase(holdCase({needsTorque:false}),ctx(w,kit));
   expect(r.verdict).toMatchObject({status:'failed',reason:'BENCH_NOT_ARMED'});expect(w.tick).toBe(0);
+ },20_000);
+ it('hardware cannot borrow first-motion results from another run context',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);const arming=counting(true);
+  const c=ctx(w,{...kit,bus:{...kit.bus,backend:'soem'}},{arming,passed:new Set(['KCF02','KCF04','KCF01'])});
+  for(const id of ['KCF04','KCF01','KCF03']){
+   expect((await runCase(holdCase({id}),c)).verdict).toMatchObject({status:'not_run',reason:'BENCH_ORDER_VIOLATION'});
+  }
+  expect(arming.calls).toBe(0);expect(w.tick).toBe(0);
+ },20_000);
+ it('a failed evaluation revokes the arming before another case can use it',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);const c=ctx(w,kit);
+  const r=await runCase(holdCase({evaluate:()=>({status:'failed',reason:'MOVED_AT_ZERO_TARGET',measurements:[]})}),c);
+  expect(r.verdict.status).toBe('failed');expect(c.disarmed).toBe(true);
+  c.arming=no;const t=w.tick;
+  expect((await runCase(holdCase(),c)).verdict.reason).toBe('BENCH_NOT_ARMED');expect(w.tick).toBe(t);
+ },20_000);
+ it('a failed observation drops a preceding torque authorization but an unarmed observer can keep sampling',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);
+  const observation=holdCase({id:'observe',needsTorque:false,script:()=>({ticks:0,commandsAt:()=>[]}),
+   evaluate:()=>({status:'failed',reason:'OBSERVATION_FAILED',measurements:[]})});
+  const unarmed=ctx(w,kit);expect((await runCase(observation,unarmed)).verdict.status).toBe('failed');expect(unarmed.disarmed).toBeFalsy();
+  const c=ctx(w,kit);expect((await runCase(holdCase(),c)).verdict.status).toBe('tested');
+  expect((await runCase(observation,c)).verdict.status).toBe('failed');expect(c.disarmed).toBe(true);
+  c.arming=no;expect((await runCase(holdCase(),c)).verdict.reason).toBe('BENCH_NOT_ARMED');
  },20_000);
  it('a tested case joins passed; arming is asked once per run until something disarms it',async()=>{
   const {w,kit}=await open();await startBenchSession(w);const arming=counting(true),c=ctx(w,kit,{arming});
@@ -274,7 +353,7 @@ describe('a verdict is a pure function of the stored trace (verdictOf)',()=>{
 
 describe('ACK deadlines (KSW01): injectable for tests only',()=>{
  it('the production contract is unchanged, and an override applies to that worker alone',async()=>{
-  expect(BENCH_DEADLINES_MS).toEqual({describe:5000,open:10000,scan:30000,configure:30000,start:15000,step:200,silence:5000,imuConfigure:5000,stop:5000});
+  expect(BENCH_DEADLINES_MS).toEqual({describe:5000,open:10000,scan:30000,configure:30000,start:15000,step:200,silence:5000,imuConfigure:5000,stop:5000,simEvent:5000});
   const pidFile=join(dir,'python-400.pid'),wrapper=join(dir,'pid-python.sh');
   writeFileSync(wrapper,`#!/bin/sh\necho $$ > '${pidFile}'\nexec '${PY}' "$@"\n`);chmodSync(wrapper,0o755);
   const {w}=await open({python:wrapper,deadlinesMs:{step:400}});
@@ -315,7 +394,7 @@ describe('operator prompts (P1)',()=>{
   const p=later();let held=0;
   const x=ctx(w,kit,{prompter:p,onTick:()=>{if(p.asked.length&&++held===12)p.answer('12.5');}}),r=await runCase(promptCase(),x);
   expect(p.asked).toEqual([{id:'mark',text:'Mark offset (deg)?'}]);
-  expect(r.verdict).toEqual({status:'tested',reason:null,measurements:[]});expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5'}]);
+  expect(r.verdict).toEqual({status:'tested',reason:null,measurements:[]});expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5',askedAt:10,answeredAt:22}]);   // ticks held when asked and answered
   const t=r.trace.ticks,hold=t.slice(10,22);
   expect(hold.every(y=>y.driveCommands.every(c=>c.target===1&&c.enable&&!c.quickStop))).toBe(true);
   // every held tick is a new seq (no stale command, so the channel watchdog never trips), and the script's seqs go on above them
@@ -331,7 +410,7 @@ describe('operator prompts (P1)',()=>{
   const ticks:BenchTickRecord[]=[];let at=-1,held=0;
   const mk=later(),x=ctx(w,kit,{prompter:{ask:q=>{at=ticks.length;return mk.ask(q);}},onTick:t=>{ticks.push(t);if(at>=0&&++held===8)mk.answer('12.5');}});
   const r=await runCase(promptCase({atTick:20}),x);
-  expect(r.verdict.status).toBe('tested');expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5'}]);
+  expect(r.verdict.status).toBe('tested');expect(r.trace.prompts).toEqual([{id:'mark',answer:'12.5',askedAt:at,answeredAt:at+8}]);
   expect(at).toBeGreaterThan(20);   // the scripted ticks, then the stop sequence, then the question
   expect(ticks[at-1]!.vendor.every(v=>(v.statusword&0x02)===0)).toBe(true);expect(ticks[at-1]!.driveCommands.every(c=>!c.enable)).toBe(true);
   const hold=ticks.slice(at,at+8);
@@ -383,6 +462,33 @@ describe('operator prompts (P1)',()=>{
   expect(r.trace.ticks[10]!.driveCommands.every(c=>c.quickStop)).toBe(true);expect(r.trace.ticks.at(-1)!.feedback.map(f=>f.state)).toEqual(['disabled','disabled']);
   expect(x.disarmed).toBe(true);
  },20_000);
+ // P13: the per-tick checks hold while a question is open, and a post-motion question ends like a mid-motion one
+ it('a late tick while a mid-motion question is open is HOST_TICK_LATE: quick stop, disarmed, the question left unanswered',async()=>{
+  const {w,kit}=await open();await startBenchSession(w);
+  const clock=fakeClock(),p=later();let held=0;
+  const x=ctx(w,kit,{clock,prompter:p,onTick:()=>{if(p.asked.length&&++held===4)clock.advance(30_000_000n);}}),r=await runCase(promptCase(),x);
+  expect(r.verdict).toEqual({status:'failed',reason:'HOST_TICK_LATE',measurements:[]});expect(r.trace.prompts).toEqual([]);
+  expect(r.trace.ticks[15]!.driveCommands.every(c=>c.quickStop)).toBe(true);expect(noTorque(r.trace.ticks.slice(15))).toBe(true);
+  expect(r.trace.ticks.at(-1)!.feedback.map(f=>f.state)).toEqual(['disabled','disabled']);expect(x.disarmed).toBe(true);
+ },20_000);
+ it('a drive fault while a mid-motion question is open is UNEXPECTED_FAULT: quick stop, disarmed',async()=>{
+  const {w,kit}=await open({sim:{events:[{atCycle:5*13,do:'inject_error',position:1,code:0x2310}]}});await startBenchSession(w);
+  const p=later(),x=ctx(w,kit,{prompter:p}),r=await runCase(promptCase(),x);
+  expect(r.verdict).toMatchObject({status:'failed',reason:expect.stringMatching(/^UNEXPECTED_FAULT amr-1\/wheel-left:/)});expect(p.asked).toHaveLength(1);expect(r.trace.prompts).toEqual([]);
+  expect(r.trace.ticks.at(-1)!.feedback[1]!.state).toBe('disabled');expect(x.disarmed).toBe(true);
+ },20_000);
+ it.each([['an abort','OPERATOR_ABORT'],['a prompter that rejects','CASE_SCRIPT_ERROR'],['no answer','PROMPT_TIMEOUT']])(
+  'a post-motion question ended by %s is %s: the axes stay disabled, nothing more is enabled, the run is disarmed',async(how,reason)=>{
+  const {w,kit}=await open();await startBenchSession(w);
+  const p=later(),ac=new AbortController();let held=0;
+  const prompter:Prompter=how==='a prompter that rejects'?{ask:async()=>{throw new Error('tty gone');}}:p;
+  const x=ctx(w,kit,{prompter,abort:ac.signal,onTick:()=>{if(p.asked.length&&++held===5&&how==='an abort')ac.abort();}}),r=await runCase(promptCase({atTick:20}),x);
+  expect(r.verdict).toEqual({status:'failed',reason,measurements:[]});expect(r.trace.prompts).toEqual([]);
+  const after=r.trace.ticks.slice(20);
+  expect(after.length).toBeGreaterThan(0);expect(after.every(t=>t.driveCommands.every(c=>!c.enable||c.quickStop))).toBe(true);
+  expect(r.trace.ticks.at(-1)!.feedback.map(f=>f.state)).toEqual(['disabled','disabled']);expect(x.disarmed).toBe(true);
+  expect(verdictOf(promptCase({atTick:20}),JSON.parse(JSON.stringify(r.trace)),kit,POLICY)).toEqual(r.verdict);
+ },60_000);
  it('no answer within PROMPT_HOLD_MAX_TICKS held ticks (60 s) ends the case PROMPT_TIMEOUT with the stop sequence, recorded for readback',async()=>{
   const {w,kit}=await open();await startBenchSession(w);
   expect(PROMPT_HOLD_MAX_TICKS).toBe(3000);

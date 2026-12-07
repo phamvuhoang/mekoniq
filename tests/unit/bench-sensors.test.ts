@@ -14,7 +14,7 @@ import {spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker
 import {runCase,startBenchSession,type RunContext} from '../../packages/bench/src/session';
 import {benchCase,SENSOR_CASES,toLidarScan,type BenchCase,type CaseTrace} from '../../packages/bench/src/cases/index';
 import {readTrace} from '../../packages/bench/src/evidence';
-import {assembleBenchRecord,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind} from '../../packages/bench/src/record';
+import {assembleBenchRecord,partProvenance,sessionExtra,verifyBenchRecord,writeBenchPart,type PartKind} from '../../packages/bench/src/record';
 
 const PY=process.env.BENCH_PYTHON??'python3';
 const dir=mkdtempSync(join(tmpdir(),'bench-sensors-'));
@@ -35,9 +35,10 @@ async function rig(extra:Record<string,unknown>={},o:{sensors?:boolean;sensorsPy
  const spawn=async(role:'bus'|'sensors')=>{const w=await spawnBenchWorker({role,python:role==='sensors'?o.sensorsPython??PY:PY,kitPath,bus:'sim',readOnly:false,sessionId:`s${n}`,deadlinesMs:{step:5000}});workers.push(w);return w;};
  const bus=await spawn('bus'),sensors=o.sensors===false?undefined:await spawn('sensors');
  const describe=(await bus.request('describe',{},0)).result!,{scan}=await startBenchSession(bus);
+ const sensorsDescribe=sensors?(await sensors.request('describe',{},0)).result!:undefined;
  if(sensors){const a=await sensors.request('open',{},0);if(!a.ok)throw new Error(a.error!.code);}
  const ctx:RunContext={worker:bus,sensors,kit,policy:POLICY,clock:fakeClock(),arming:{arm:async()=>true},passed:new Set(),abort:new AbortController().signal};
- return {bus,sensors,kit,ctx,describe,scan};
+ return {bus,sensors,kit,ctx,describe,sensorsDescribe,scan};
 }
 const byId=(id:string)=>SENSOR_CASES.find(c=>c.id===id)!;
 const ajv=new Ajv({strict:true});ajv.addSchema(component,'engineering-component.schema.json');ajv.addSchema(irsim);
@@ -75,8 +76,8 @@ describe('toLidarScan',()=>{
 
 describe('sensor cases on the replayed sample streams',()=>{
  it('KSN01: scan rate, points per scan, no bad frames; the lidar stream holds raw frames and one LidarScanV1 per turn',async()=>{
-  const {ctx,sensors}=await rig();
-  const r=await runCase(byId('KSN01'),ctx);
+  const {ctx,sensors,bus}=await rig();
+  const r=await runCase(byId('KSN01'),ctx);expect(bus.tick).toBe(0);
   expect(r.verdict).toMatchObject({status:'tested',reason:null});
   const m=Object.fromEntries(r.verdict.measurements.map(x=>[x.id,x]));
   expect(m.scanRateHz!.value).toBeCloseTo(10,1);expect(m.pointsPerScan!.value).toBeCloseTo(450,3);expect(m.badFrameFraction!.value).toBe(0);
@@ -109,6 +110,18 @@ describe('sensor cases on the replayed sample streams',()=>{
   row.scan.rangesM[0]=3.14;
   expect(byId('KSN03').evaluate(t,ctx.kit,POLICY)).toMatchObject({status:'failed',reason:'SCAN_NOT_FROM_FRAMES'});
  },60_000);
+ it('uses the sensor policy for the scan duration, angular uncertainty, IMU frame fraction and jitter uncertainty',async()=>{
+  const {ctx}=await rig();ctx.policy={...POLICY,sensorAnalysis:{scanCheckTicks:10,lidarAngleUncertaintyDeg:0.1,imuFramesPerSample:2,imuRateJitterUncertaintyHz:4}};
+  const clock=fakeClock();ctx.clock=clock;ctx.onTick=()=>clock.advance(30_000_000n);
+  const r=await runCase(byId('KSN03'),ctx);
+  expect(r.verdict.status).toBe('tested');expect(r.trace.ticks).toHaveLength(10);expect(r.trace.ticks.at(-1)!.latenessNs).toBeGreaterThan(5_000_000);
+  const lidar=byId('KSN01').evaluate(r.trace,ctx.kit,ctx.policy);
+  expect(lidar.measurements.find(m=>m.id==='pointsPerScan')!.uncertaintyAbs).toBeCloseTo(360/(0.8**2)*0.1/11,4);
+  const imu=Array.from({length:4},(_,i)=>({...r.trace.imu![0]!,tMonoNs:i*1e9}));
+  const v=byId('KSN05').evaluate({...r.trace,imu,sensorDropped:{lidarBytes:0,imuBytes:11}},ctx.kit,{...ctx.policy,badFrameFractionMax:1});
+  expect(v.measurements.find(m=>m.id==='imuBadFrameFraction')!.value).toBeCloseTo(1/9);
+  expect(v.measurements.find(m=>m.id==='imuRateJitterHz')!.uncertaintyAbs).toBe(4);
+ });
  it('KSN04: gyro bias and noise per axis and the yaw drift rate of a static IMU',async()=>{
   const {ctx}=await rig();
   const r=await runCase(byId('KSN04'),ctx);
@@ -194,7 +207,8 @@ describe('the record round trip (KSW06 with the sensors streams)',()=>{
  const SESSION:BenchSessionV1={schemaVersion:1,documentType:'bench-session',operator:'op',observer:null,location:'bench',startedAt:'2026-11-26T09:00:00Z',
   declarations:{estopCutsMotorPower:true,estopTestedToday:true,motorsClamped:true,shaftLoad:'bare',powerWiredBy:'An',mainsQualified:null,readManualSections:['3.2']},instruments:[]};
  const write=async(kind:PartKind,r:Awaited<ReturnType<typeof rig>>,results:{caseId:string;trace:CaseTrace;verdict:RunVerdict}[])=>{
-  const d=join(dir,`part-${kind}-${++n}`);await writeBenchPart(d,kind,{session:SESSION,kit:r.kit,policy:POLICY,results,extra:sessionExtra(r.describe,r.scan)});return d;
+  const d=join(dir,`part-${kind}-${++n}`);await writeBenchPart(d,kind,{session:SESSION,kit:r.kit,policy:POLICY,results,extra:{...sessionExtra(kind==='sensors'?r.sensorsDescribe!:r.describe,kind==='sensors'?{slaves:[]}:r.scan),
+   provenance:partProvenance({sourceCommit:'abc1234',sourceDirty:false},kind==='sensors'?[r.sensorsDescribe!]:[r.describe])}});return d;
  };
  type RunVerdict=Awaited<ReturnType<typeof runCase>>['verdict'];
  it('writes lidar and imu chunks through the one reader, assembles, reads back, and a flipped chunk byte is caught',async()=>{
@@ -202,7 +216,7 @@ describe('the record round trip (KSW06 with the sensors streams)',()=>{
   const identity=await write('identity',a,[]);
   const b=await rig();
   const results=[];
-  for(const c of SENSOR_CASES)results.push({caseId:c.id,...await runCase(c,b.ctx)});
+  for(const c of SENSOR_CASES)results.push({caseId:c.id,...await runCase(c,{...b.ctx,worker:undefined})});
   expect(results.map(x=>x.verdict.status)).toEqual(['tested','tested','tested','tested']);
   const sensors=await write('sensors',b,results);
   const files=readdirSync(join(sensors,'cases/KSN01')).sort();

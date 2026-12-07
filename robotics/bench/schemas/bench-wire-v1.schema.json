@@ -33,6 +33,7 @@
             "start",
             "step",
             "silence",
+            "simEvent",
             "imuConfigure",
             "stop"
           ]

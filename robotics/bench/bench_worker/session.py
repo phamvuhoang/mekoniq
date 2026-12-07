@@ -1,5 +1,17 @@
 """One bench session on one bus (contracts §3): the op order, the read-only gate, configure with readback, and `step` = 20 / cycleMs bus exchanges driven by the
-command channel and the CiA 402 table. Step mode: no thread, no clock decides anything here (the TS side keeps the 20 ms tick).
+command channel and the CiA 402 table. The TS side keeps the 20 ms tick; every bus cycle, whoever runs it, goes through `_cycle` (one decision, one exchange).
+
+Free run (P1 of plan 02): a sender that stops stepping (TS hung, Ctrl-Z, a debugger, a long GC) must not leave enable and the last target on the bus. Each axis has
+a deadline of watchdogTicks x 20 ms after its last new seq on the worker's monotonic clock (spec B1 "no new seq in watchdogTicks ticks"); past it, `poll` runs
+bus cycles on its own, every cycleMs, through the same `_cycle`: the expiry latches COMMAND_TIMEOUT and the stop sequence of stopseq rule 2 ends every axis at
+0x0000. A step that arrives after the deadline is checked against it before its commands are accepted, so a late new seq never re-arms. One lock serialises
+`handle` and `poll`: each cycle has exactly one writer. `free_run=True` (the worker process) runs `poll` on a thread; tests call it on a controlled clock.
+After `silence` (the session is over, only stop follows) the same deadline runs from the silence's return: a client that stays silent gets the stop sequence of
+`stop`, one cycle per poll, without a request. The silence result itself is the reading at the end of the silence and is never touched.
+
+The stop path (P2): `stop`, stdin closing, SIGTERM (__main__), a bus error after an accepted command (WORKER_BUS_FAILED: the session is broken, nothing but
+stop follows) and an error inside the free run all end in `_stop`. A stop whose sequence fails still writes 0x0000 to every axis once more and reports, per
+axis, whether that frame came back with a good working counter (`finalWrite`).
 
 Every gate before torque fails closed on its own (spec B1 §6): the op gates in `handle`, the command check in `_step`, and `_gate`, which sees every controlword
 just before it goes on the bus and replaces any word that leads toward enable by 0x0000 while read-only, quick stop, a worker fault, a stale channel or a session
@@ -18,9 +30,19 @@ Worker latches (per axis; reported as state "fault" with the code; the stop sequ
 import math
 import platform
 import re
+import threading
 import time
+from collections import deque
 
-from . import BenchError
+from . import CHANNEL_BOUNDS, CHANNEL_DEFAULTS, BenchError, kit_problems, lock_digest  # noqa: F401  CHANNEL_BOUNDS: the tests read it here
+
+
+class WorkerFatal(BenchError):
+    """A failure after the worker accepted a command: answered once, then only the stop path follows (__main__ ends the process)."""
+
+
+def _err(e):
+    return f"{e.code}: {e.detail}" if isinstance(e, BenchError) else f"{type(e).__name__}: {e}"
 from .channel import CommandChannel
 from .cia402 import ADVANCING, DISABLED, ENABLED, ENABLE_OPERATION, FAULT, QUICK_STOP, neutral_fault, neutral_state, next_controlword
 from .stopseq import quick_stop_word
@@ -28,15 +50,15 @@ from .units import Unwrap32, position_from_raw, torque_from_raw, velocity_from_r
 
 MAX_SPEED_RADS, MAX_TORQUE_PERMILLE = 30, 300      # the hard ceiling of B1 (spec B1 §6): changing it is a reviewed code change, never a flag
 OVERSPEED_FACTOR = 1.2                             # the virtual drive's factor (spec B1 §5.2)
-WORKER_VERSION = "1.0.0"   # the bench record carries it (worker.version); bump on any change of behaviour
-CHANNEL_DEFAULTS = {"quickStopRestRadS": 0.05, "quickStopHoldMs": 2000, "wkcErrorCyclesToLoss": 5, "enableTimeoutTicks": 100}   # kit `channel` knobs: tuning for real hardware, not code
+WORKER_VERSION = "1.9.0"   # the bench record carries it (worker.version); bump on any change of behaviour
 MODE_CODE = {"csv": 9, "pv": 3}
+TICK_NS = 20_000_000                               # the command grid of the TS side (spec B1: 20 ms)
 MAPPING = ("1C12", "1C13")                         # plus 1600-17FF and 1A00-1BFF
 # Objects a kit may never write by SDO: store (1010), PDO mapping/assignment, and everything that commands motion or state. The same list is in
 # packages/bench/src/contracts.ts `sdoForbidden` (KIT_SDO_FORBIDDEN); keep the two equal, each refuses on its own.
 MOTION = ("1010", "6040", "6060", "60FF", "6071", "607A", "60B1", "60B2", "60FE")
 WRITE_OPS = ("configure", "start", "silence", "imuConfigure")
-ORDER = {"open": ("new",), "scan": ("open", "scanned"), "configure": ("scanned",), "start": ("configured",), "step": ("started",), "silence": ("started",)}
+ORDER = {"open": ("new",), "scan": ("open", "scanned"), "configure": ("scanned",), "start": ("configured",), "step": ("started",), "silence": ("started",), "simEvent": ("started",)}
 
 
 def _is_mapping(obj):
@@ -58,10 +80,14 @@ def _hex(v):
 
 
 class BenchSession:
-    def __init__(self, kit: dict, bus, *, read_only: bool):
-        self.kit, self.bus, self.read_only = kit, bus, read_only
+    def __init__(self, kit: dict, bus, *, read_only: bool, clock=time.monotonic_ns, free_run: bool = False, on_event=None, on_fatal=None, kit_sha256=None):
+        self.kit, self.bus, self.read_only, self.clock, self.on_event, self.on_fatal = kit, bus, read_only, clock, on_event, on_fatal
+        self.kit_sha256 = kit_sha256                         # P5: the hash __main__ checked (None in-process, where no file was read)
         self.axes = kit["axes"]
+        self.unread_maps = {}                                # P7: position -> PDO map objects scan could not read; configure refuses them
         self.n = len(self.axes)
+        if problems := kit_problems(kit):
+            raise BenchError("BENCH_KIT_INVALID", "; ".join(problems))
         b, lim, ch = kit["bus"], kit["limits"], kit["channel"]
         self.cycle_ms, self.cpt = b["cycleMs"], 20 // b["cycleMs"]
         self.max_speed = lim["maxSpeedRadS"]
@@ -78,9 +104,18 @@ class BenchSession:
         self.read_ok = [False] * self.n                      # whether the latest exchange read that axis (good working counter)
         self.accepted = [{"enable": False, "quickStop": False, "faultReset": False} for _ in self.axes]
         self.fault_maps = [a.get("faultMap", {}) for a in self.axes]
+        # free run: the deadline after the last new seq of each axis (None: no seq yet, expired like the channel), the rows it ran (bounded), its thread
+        self.deadline_ns, self.fresh_ns = ch["watchdogTicks"] * TICK_NS, [None] * self.n
+        self.free_rows, self.free_running, self.free_error, self._timed_out = deque(maxlen=4096), False, None, []
+        self.lock, self._halt, self._free_run, self._thread = threading.RLock(), threading.Event(), free_run, None
+        self.silenced_ns, self.stop_result, self._stop_done = None, None, False   # _stop_done: the post-silence stop sequence wrote 0x0000 everywhere
 
     # ---- the op gates ----
     def handle(self, op: str, payload: dict, expected_tick: int) -> dict:
+        with self.lock:
+            return self._handle(op, payload, expected_tick)
+
+    def _handle(self, op, payload, expected_tick):
         if self.read_only and (op in WRITE_OPS or op == "step" and any(not isinstance(c, dict) or c.get("enable") is not False for c in payload.get("commands") or [])):
             raise BenchError("BENCH_READ_ONLY", f"{op} with a write or an enable in a read-only session")
         if op == "imuConfigure":
@@ -91,19 +126,56 @@ class BenchSession:
             raise BenchError("BENCH_ORDER_VIOLATION", f"expectedTick {expected_tick} but the session is at tick {self.tick}")
         return getattr(self, f"_{op}")(payload)
 
+    def _simEvent(self, payload):
+        """K09: the simulated operator's hand (KCF01 presses the emergency stop, KCF09 pulls STO). One simSlave event, applied before the next exchange.
+        Only a bus that offers `sim_event` (SimBus); a real bus refuses it, so no sim event can reach a drive."""
+        apply = getattr(self.bus, "sim_event", None)
+        if apply is None:
+            raise BenchError("BENCH_SIM_ONLY", "simEvent on a bus that is not the simulated slave")
+        try:
+            apply(payload)
+        except (KeyError, TypeError, ValueError) as e:
+            raise BenchError("BENCH_SIM_EVENT_INVALID", f"{str(payload)[:200]}: {e}")
+        return {"applied": payload["do"]}
+
     def _describe(self, payload):
-        return {"protocol": "mekoniq-bench/1", "role": "bus", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"],
-                "readOnly": self.read_only, "phase": self.phase, "lockDigest": None,
-                "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None}   # ponytail: no lock file before .venv-bench exists (K08); then its sha256
+        return {"protocol": "mekoniq-bench/1", "role": "bus", "backend": self.kit["bus"]["backend"], "kitId": self.kit["id"], "kitDigest": self.kit["digest"], "kitSha256": self.kit_sha256,
+                "readOnly": self.read_only, "phase": self.phase, "lockDigest": lock_digest(),
+                "version": WORKER_VERSION, "python": platform.python_version(), "pysoem": None}   # P7: the lock's bytes; pysoem: K08 reports the imported version
 
     def _open(self, payload):
         self.phase = "open"
         return {"interface": self.kit["bus"]["interface"]}
 
     # ponytail: reads one PDO (0x1600 / 0x1A00) and trusts that 0x1C12/0x1C13 assign it; read the assignment back when a drive with several PDOs reaches the bench
-    def _read_map(self, pos, idx):
-        n = self.bus.sdo_read(pos, f"{idx}:00", 1)
-        return [f"{v >> 16:04X}:{v >> 8 & 0xFF:02X}" for v in (self.bus.sdo_read(pos, f"{idx}:{k:02X}", 4) for k in range(1, n + 1))]
+    def _read_map(self, pos, idx, errors=None):
+        """The PDO map at idx, or None with the aborted object in `errors` (P7, review cbc3b36b pdo.json): a half-read map is never reported as the map."""
+        obj = f"{idx}:00"
+        try:
+            n = self.bus.sdo_read(pos, obj, 1)
+            out = []
+            for k in range(1, n + 1):
+                obj = f"{idx}:{k:02X}"
+                v = self.bus.sdo_read(pos, obj, 4)
+                out.append(f"{v >> 16:04X}:{v >> 8 & 0xFF:02X}")
+            return out
+        except BenchError as e:
+            if errors is None:                               # configure's read-back: a refusal ends the session as before
+                raise
+            errors[obj] = f"{e.code} {e.detail}"[:300]
+            return None
+
+    def _reads(self, pos, objects, strings):
+        """P7: every requested read on one slave; a read the slave aborts is that object's error (readErrors), the others are kept."""
+        # ponytail: 4-byte reads; SoemBus (K08) sizes and signs each object from the device profile
+        out, errors = {"objects": {}, "strings": {}}, {}
+        for key, objs, read in (("objects", objects, lambda o: self.bus.sdo_read(pos, o, 4)), ("strings", strings, lambda o: self.bus.sdo_read_string(pos, o))):
+            for o in objs:
+                try:
+                    out[key][o] = read(o)
+                except BenchError as e:
+                    errors[o] = f"{e.code} {e.detail}"[:300]
+        return out | ({"readErrors": errors} if errors else {})
 
     def _scan(self, payload):
         # read by SDO on every slave, e.g. 605A:00 for KCF05, and visible strings such as 100A:00 (firmware) for KID02; reading is allowed in read-only mode
@@ -112,6 +184,7 @@ class BenchSession:
             if not isinstance(objs, list) or not all(isinstance(o, str) and re.fullmatch(r"[0-9A-F]{4}:[0-9A-F]{2}", o) for o in objs):
                 raise BenchError("BENCH_ORDER_VIOLATION", f"scan {name} must be 'XXXX:XX' (upper-case hex), got {str(objs)[:200]}")
         slaves = self.bus.scan()
+        self.unread_maps = {}
         if len(slaves) != self.n:
             raise BenchError("BENCH_SLAVE_COUNT", f"{len(slaves)} slaves on the bus, the kit has {self.n} axes")
         by_pos = {a["slavePosition"]: a for a in self.axes}
@@ -121,11 +194,15 @@ class BenchSession:
             match = a is not None and _hex(s["vendorId"]) == a["expect"]["vendorId"].upper().replace("0X", "0x") and _hex(s["productCode"]) == a["expect"]["productCode"].upper().replace("0X", "0x") \
                 and _same_revision(a["expect"]["revision"], s["revision"])
             ok = ok and match
+            maps = {}
+            rx, tx = self._read_map(s["position"], "1600", maps), self._read_map(s["position"], "1A00", maps)
+            reads = self._reads(s["position"], objects, strings)
+            if errors := {**maps, **reads.get("readErrors", {})}:
+                reads["readErrors"] = errors
+            if maps:
+                self.unread_maps[s["position"]] = sorted(maps)
             out.append(s | {"vendorId": _hex(s["vendorId"]), "productCode": _hex(s["productCode"]), "axisId": a and a["axisId"], "identityMatches": match,
-                            "rxPdo": self._read_map(s["position"], "1600"), "txPdo": self._read_map(s["position"], "1A00"),
-                            # ponytail: 4-byte reads; SoemBus (K08) sizes and signs each object from the device profile
-                            "objects": {o: self.bus.sdo_read(s["position"], o, 4) for o in objects},
-                            "strings": {o: self.bus.sdo_read_string(s["position"], o) for o in strings}})
+                            "rxPdo": rx, "txPdo": tx, **reads})
         self.identity_ok, self.phase = ok, "scanned"
         return {"slaves": out}
 
@@ -152,6 +229,8 @@ class BenchSession:
             raise BenchError("BENCH_LIMIT_EXCEEDED", f"limits {lim['maxSpeedRadS']} rad/s, {lim['maxTorquePermille']} permille above the B1 ceiling {MAX_SPEED_RADS}, {MAX_TORQUE_PERMILLE}")
         if not self.identity_ok:
             raise BenchError("BENCH_IDENTITY_CHANGED", "the scanned slaves are not the kit's (vendor, product, position)")
+        if self.unread_maps:                                  # P7: a PDO map scan could not read is refused before the first write
+            raise BenchError("BENCH_PDO_MAP_REFUSED", "; ".join(f"slave {p}: {', '.join(o)} not read at scan" for p, o in sorted(self.unread_maps.items())))
         plans = [self._plan(a) for a in self.axes]
         self.allowed = {(a["slavePosition"], o) for a, p in zip(self.axes, plans) for o, _, _ in p}
         out = []
@@ -183,6 +262,9 @@ class BenchSession:
         self.phase = "failed"
         self.bus.start(self.cycle_ms, self.kit["bus"]["sync"])
         self.phase = "started"
+        if self._free_run:
+            self._thread = threading.Thread(target=self._run, name="bench-free-run", daemon=True)
+            self._thread.start()
         return {"alState": "OP", "cycleMs": self.cycle_ms, "sync": self.kit["bus"]["sync"], "cyclesPerTick": self.cpt}
 
     # ---- step ----
@@ -220,7 +302,19 @@ class BenchSession:
 
     def _step(self, payload):
         commands = self._check(payload.get("commands"))      # the whole tick is refused before anything changes
-        edges = []
+        try:
+            return self._run_step(commands)
+        except Exception as e:                               # past the check every failure is fatal: answered once, only stop follows
+            raise self._broken(e) from e
+
+    def _broken(self, e):
+        """A refusal of the bus (BenchError: lost frame, sync lost) is WORKER_BUS_FAILED; anything else is an internal fault, WORKER_LOST as before."""
+        self.phase = "broken"
+        return WorkerFatal("WORKER_BUS_FAILED" if isinstance(e, BenchError) else "WORKER_LOST", _err(e))
+
+    def _run_step(self, commands):
+        now, edges = self.clock(), []
+        self._expire_by_time(now)                            # a late step: past the deadline the latch comes first, so a late new seq never re-arms
         for i, c in enumerate(commands):
             fresh = self.channels[i].accept(c)
             edges.append(fresh and c["faultReset"] and not self.accepted[i]["faultReset"])
@@ -229,28 +323,12 @@ class BenchSession:
             self.pulse[i] = edges[i] and self.latched[i] == "EXTERNAL_TRIP" and neutral_state(self.sw[i]) == FAULT   # R-a: reset the drive, keep the latch
             if edges[i] and self.latched[i] and not self.pulse[i] and self._cause_cleared(i):
                 self.latched[i], self.wkc_bad[i] = None, 0
-        rows, t0, stale = [], time.monotonic_ns(), [False] * self.n
+            if fresh and self.latched[i] != "COMMAND_TIMEOUT":   # a late seq does not move the deadline of a timed-out axis: its stop goes on until a reset edge
+                self.fresh_ns[i] = now
+        rows, t0, stale = [], self.clock(), [False] * self.n
         for k in range(self.cpt):
-            outputs = []
-            for i, a in enumerate(self.axes):
-                target, expired = self.channels[i].cycle()
-                stale[i] = expired
-                state, cmd = neutral_state(self.sw[i]), self.accepted[i]
-                if expired and state not in (DISABLED, FAULT):
-                    self._latch(i, "COMMAND_TIMEOUT")
-                if (self.latched[i] or not cmd["enable"]) and state in (ENABLED, QUICK_STOP):   # stopseq rule 2; a commanded quick stop is the table's (rule 1)
-                    cw = self._quick_stop_word(i)
-                elif self.latched[i]:
-                    cw = 0x0080 if self.pulse[i] and k == 0 else 0x0000
-                else:
-                    self.qs_ms[i] = 0
-                    cw = next_controlword(self.sw[i], cmd["enable"] and not expired, cmd["quickStop"], edges[i] and k == 0)
-                cw = self._gate(i, cw, expired)
-                if state != ENABLED or cw != ENABLE_OPERATION:
-                    self.channels[i].neutral()
-                    target = 0.0
-                outputs.append({"controlword": cw, "targetRaw": velocity_to_raw(target, a["units"])})
-            rows.append(self._exchange(outputs))
+            row, stale = self._cycle(k == 0, edges)
+            rows.append(row)
         for i, cmd in enumerate(self.accepted):   # R-b: an enable attempt that does not succeed latches instead of staying armed
             # a stale command (expired channel) asks for nothing: the gate already writes 0x0000, and the cause to report is the channel, not the drive
             asking = cmd["enable"] and not cmd["quickStop"] and not self.latched[i] and not stale[i] and neutral_state(self.sw[i]) not in (ENABLED, FAULT)
@@ -259,9 +337,104 @@ class BenchSession:
                 self._latch(i, "EXTERNAL_TRIP")
                 self.waiting[i] = 0
         self.tick += 1
+        self._report_timeouts()
         return {"feedback": [self._feedback(i, self.tick - 1) for i in range(self.n)],
                 "vendor": [{"axisId": a["axisId"], "statusword": self.sw[i], "errorCode": self.last[i] and self.last[i]["errorCode"]} for i, a in enumerate(self.axes)],
-                "cycles": rows, "timing": {"cycleMs": self.cycle_ms, "exchanges": len(rows), "startMonoNs": t0, "endMonoNs": time.monotonic_ns()}}
+                "cycles": rows, "timing": {"cycleMs": self.cycle_ms, "exchanges": len(rows), "startMonoNs": t0, "endMonoNs": self.clock()}}
+
+    def _cycle(self, first, edges):
+        """One bus cycle: the per-axis decision (channel, watchdog, latches, stop sequence, gate) and the one exchange. Step and free run both come here."""
+        outputs, stale, now = [], [False] * self.n, self.clock()
+        for i, a in enumerate(self.axes):
+            target, expired = self.channels[i].cycle()
+            expired = stale[i] = expired or self._time_expired(i, now)
+            state, cmd = neutral_state(self.sw[i]), self.accepted[i]
+            if expired and state not in (DISABLED, FAULT):
+                self._timeout(i, now)
+            if (self.latched[i] or not cmd["enable"]) and state in (ENABLED, QUICK_STOP):   # stopseq rule 2; a commanded quick stop is the table's (rule 1)
+                cw = self._quick_stop_word(i)
+            elif self.latched[i]:
+                cw = 0x0080 if self.pulse[i] and first else 0x0000
+            else:
+                self.qs_ms[i] = 0
+                cw = next_controlword(self.sw[i], cmd["enable"] and not expired, cmd["quickStop"], edges[i] and first)
+            cw = self._gate(i, cw, expired)
+            if state != ENABLED or cw != ENABLE_OPERATION:
+                self.channels[i].neutral()
+                target = 0.0
+            outputs.append({"controlword": cw, "targetRaw": velocity_to_raw(target, a["units"])})
+        return self._exchange(outputs), stale
+
+    # ---- free run ----
+    def _time_expired(self, i, now):
+        return self.fresh_ns[i] is None or now - self.fresh_ns[i] > self.deadline_ns
+
+    def _timeout(self, i, now):
+        if self.latched[i] is None:
+            self._timed_out.append({"axisId": self.axes[i]["axisId"], "lastCommandMonoNs": self.fresh_ns[i], "latchMonoNs": now})
+        self._latch(i, "COMMAND_TIMEOUT")
+
+    def _expire_by_time(self, now):
+        for i in range(self.n):
+            if self._time_expired(i, now) and neutral_state(self.sw[i]) not in (DISABLED, FAULT):
+                self._timeout(i, now)
+
+    def _report_timeouts(self):
+        if self._timed_out:
+            self._emit({"event": "commandTimeout", "deadlineMs": self.deadline_ns // 1_000_000, "axes": self._timed_out})
+            self._timed_out = []
+
+    def _emit(self, event):
+        if self.on_event:
+            self.on_event(event)
+
+    def _idle(self):
+        """Nothing left to stop: every axis disabled or in fault with 0x0000 last on the bus."""
+        return all(neutral_state(self.sw[i]) in (DISABLED, FAULT) and self.cw[i] == 0 for i in range(self.n))
+
+    def poll(self):
+        """Free run: one bus cycle when the deadline has passed and something is still to stop; returns its row, or None. Called every cycleMs.
+        Started: an axis past watchdogTicks x 20 ms after its last new seq gets the per-cycle decision of a step (COMMAND_TIMEOUT, stopseq rule 2). Silenced:
+        the same deadline after the silence returned, then the stop sequence of `stop`. An error in a cycle takes the stop path (`_fatal`).
+        ponytail: SimBus has no time of its own, so before the deadline and once idle no cycle runs; SoemBus (K08) keeps the bus cycling and calls the same _cycle."""
+        with self.lock:
+            now = self.clock()
+            if self.phase == "silenced":
+                due = self.silenced_ns is not None and now - self.silenced_ns > self.deadline_ns and not self._stop_done
+            else:
+                due = self.phase == "started" and any(self._time_expired(i, now) for i in range(self.n)) and not self._idle()
+            if not due:
+                if self.free_running and self.phase in ("started", "silenced") and (self._idle() or self.phase == "silenced"):
+                    self._emit({"event": "freeRunIdle", "monoNs": now, "controlwords": list(self.cw)})
+                self.free_running = False
+                return None
+            try:
+                if self.phase == "silenced":
+                    if not self.free_running:
+                        self._emit({"event": "postSilenceStop", "deadlineMs": self.deadline_ns // 1_000_000, "silenceReturnMonoNs": self.silenced_ns, "startMonoNs": now})
+                    self.free_running = True
+                    row, self._stop_done = self._stop_cycle()
+                else:
+                    self.free_running = True
+                    row, _ = self._cycle(False, [False] * self.n)
+                    self._report_timeouts()
+            except Exception as e:                           # noqa: BLE001  nobody to answer: stop here, report, let the process end
+                self._fatal(e)
+                return None
+            self.free_rows.append(row)
+            return row
+
+    def _fatal(self, e):
+        self.free_error = _err(e)
+        stop = self._stop({})
+        self._emit({"event": "freeRunError", "detail": self.free_error[:300], "stop": stop})
+        if self.on_fatal:
+            self.on_fatal()
+
+    def _run(self):
+        # ponytail: a relative sleep of cycleMs (jitter is the OS scheduler's); SoemBus (K08) paces with an absolute clock_nanosleep
+        while not self._halt.wait(self.cycle_ms / 1000):
+            self.poll()
 
     def _quick_stop_word(self, i):
         cw = quick_stop_word(self.sw[i], self.rest[i], self.qs_ms[i], rest_cycles_needed=self.cpt, hold_ms=self.hold_ms)
@@ -277,7 +450,7 @@ class BenchSession:
         """One bus cycle in slave-position order; updates statuswords, unwrapped positions and the worker's own fault checks."""
         by_pos = sorted(range(self.n), key=lambda i: self.axes[i]["slavePosition"])
         inputs = self.bus.exchange([outputs[i] for i in by_pos])
-        t = time.monotonic_ns()
+        t = self.clock()
         axes = []
         for i, inp in zip(by_pos, inputs):
             self.cw[i], self.read_ok[i] = outputs[i]["controlword"], inp["wkcOk"]
@@ -318,7 +491,11 @@ class BenchSession:
         if isinstance(ms, bool) or not isinstance(ms, int) or not 0 < ms <= 10000:
             raise BenchError("BENCH_LIMIT_EXCEEDED", f"silence ms {ms} outside 1..10000")
         self.phase = "silenced"                              # the session ends here (spec B1 §7.4): only stop and describe follow
-        r = self.bus.silence(ms)
+        try:
+            r = self.bus.silence(ms)
+        except Exception as e:
+            raise self._broken(e) from e
+        self.silenced_ns = self.clock()                      # the post-silence deadline runs from here
         by_pos = sorted(range(self.n), key=lambda i: self.axes[i]["slavePosition"])
         axes = []
         for i, s in zip(by_pos, r["slaves"]):
@@ -327,22 +504,52 @@ class BenchSession:
                          "velocityRadS": None if s["velocityRaw"] is None else velocity_from_raw(s["velocityRaw"], u)})
         return r | {"axes": axes}
 
+    def _stop_cycle(self):
+        """One cycle of the stop sequence (stopseq rule 2): moving axes hold the quick-stop ramp, the others get 0x0000. Returns (row, every word 0x0000)."""
+        moving = [neutral_state(self.sw[i]) in (ENABLED, QUICK_STOP) for i in range(self.n)]   # also after silence: a slave that did not trip still runs
+        outs = [{"controlword": self._quick_stop_word(i) if moving[i] else 0x0000, "targetRaw": 0} for i in range(self.n)]
+        return self._exchange(outs), not any(o["controlword"] for o in outs)
+
+    def _final_write(self):
+        """After a failed stop sequence: 0x0000 to every axis in one more frame; `confirmed` per axis = that frame came back with a good working counter."""
+        axes = [{"axisId": a["axisId"], "controlword": 0x0000, "confirmed": False} for a in self.axes]
+        try:
+            self._exchange([{"controlword": 0x0000, "targetRaw": 0}] * self.n)
+        except Exception as e:  # noqa: BLE001  reported, never raised: stop always answers
+            return {"axes": axes, "error": _err(e)}
+        for i, x in enumerate(axes):
+            x["confirmed"] = bool(self.read_ok[i])
+        return {"axes": axes, "error": None}
+
     def _stop(self, payload):
         """Quick stop what is enabled and hold the ramp (stopseq), then disable voltage everywhere; the last controlword of every axis is 0x0000. The hold time
-        bounds it (schema: quickStopHoldMs <= 4000, inside the 5 s ACK). Idempotent."""
+        bounds it (schema: quickStopHoldMs <= 4000, inside the 5 s ACK). Idempotent: a second stop returns the first one's result and touches nothing. Ends
+        the free run: it holds the lock, so it takes over from the cycle under way, and after it no cycle runs (phase stopped). Never raises: a failure in the
+        sequence is reported with the result of one more 0x0000 frame (`error`, `finalWrite`)."""
+        if self.stop_result is not None:
+            return self.stop_result
+        self._halt.set()
+        error = final = None
         try:
-            if self.phase in ("started", "silenced"):
-                for _ in range(int(self.hold_ms // self.cycle_ms) + 2):
-                    moving = [neutral_state(self.sw[i]) in (ENABLED, QUICK_STOP) for i in range(self.n)]   # also after silence: a slave that did not trip still runs
-                    outs = [{"controlword": self._quick_stop_word(i) if moving[i] else 0x0000, "targetRaw": 0} for i in range(self.n)]
-                    self._exchange(outs)
-                    if not any(o["controlword"] for o in outs):
-                        break
-                else:
-                    self._exchange([{"controlword": 0x0000, "targetRaw": 0}] * self.n)
+            if self.phase in ("started", "silenced", "broken"):
+                try:
+                    for _ in range(int(self.hold_ms // self.cycle_ms) + 2):
+                        if self._stop_cycle()[1]:
+                            break
+                    else:
+                        self._exchange([{"controlword": 0x0000, "targetRaw": 0}] * self.n)
+                except Exception as e:  # noqa: BLE001
+                    error, final = _err(e), self._final_write()
         finally:
             self.phase = "stopped"
-            self.bus.close()
+            try:
+                self.bus.close()
+            except Exception as e:  # noqa: BLE001
+                error = error or f"close: {_err(e)}"
         # the speed each axis had when its last word went out: at rest means the ramp was held, not cut into a coast; null when that exchange read nothing
-        return {"controlwords": list(self.cw), "velocityRadS": [velocity_from_raw(x["velocityRaw"], a["units"]) if ok and x["velocityRaw"] is not None else None
+        out = {"controlwords": list(self.cw), "velocityRadS": [velocity_from_raw(x["velocityRaw"], a["units"]) if ok and x["velocityRaw"] is not None else None
                                                                 for x, a, ok in zip(self.last, self.axes, self.read_ok)]}
+        if error:
+            out |= {"error": error, "finalWrite": final}
+        self.stop_result = out
+        return out

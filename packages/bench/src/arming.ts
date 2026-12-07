@@ -1,5 +1,5 @@
 // Arming (BK-D11, spec B1 §6): torque needs the operator to type a four-digit code shown on the bench's own terminal. Not a TTY, or three wrong answers: no torque.
-// Scope (the ruling in force where the spec has two wordings): one arming per run context (one CLI run), dropped by runCase on any abnormal end.
+// runCase scopes each code to one hardware first-motion case, the remaining hardware torque cases, or one simulated run.
 import {randomInt} from 'node:crypto';
 export interface Arming{arm(prompt:string):Promise<boolean>}        // true when the typed code is right
 export const ARMING_TRIES=3;

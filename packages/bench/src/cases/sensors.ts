@@ -1,12 +1,12 @@
 // Sensor cases (KSN, contracts §6.2), first part (K06): KSN01, KSN03, KSN04, KSN05. KSN02, KSN06 and KSN07 ask the operator and come with the prompt io.
-// Sensor cases never ask for torque: every tick sends enable:false. The stream is the sensors worker's (stepped by runCase in the same tick); durations are the policy's
+// Sensor cases send no drive commands. Only the sensors worker is stepped. Durations are the policy's
 // (soakMinutes), thresholds too (badFrameFractionMax). evaluate() is a pure function of (trace, kit, policy): the evidence reader re-runs it on stored traces.
 import type {LidarScanV1} from '../../../contracts/generated/navigation2d';
 import {hashJson} from '../../../lab-runtime/src/v2/hash';
-import {validateLidarScan,type BenchKitV1,type BenchPolicy,type Measurement} from '../contracts';
+import {validateLidarScan,type BenchPolicy,type Measurement} from '../contracts';
 import {freezeCases,type BenchCase,type CaseScript,type CaseTrace,type CaseVerdict,type ImuRow,type LidarFrameRow,type LidarScanRow} from './types';
 
-const TICK_MS=20,CELLS=360,LD19_FRAME_LEN=47,WIT_FRAME_LEN=11,FRAMES_PER_IMU_SAMPLE=3,SCAN_CHECK_TICKS=250;   // KSN03 needs a few turns, not the soak
+const TICK_MS=20,CELLS=360,LD19_FRAME_LEN=47,WIT_FRAME_LEN=11;
 /** assumed (the LD19 manual text gives no range; the research notes give 12 m and, for the STL-19P, 0.03 m): KSN02 measures them. */
 export const LIDAR_RANGE_M={rangeMinM:0.03,rangeMaxM:12} as const;
 const GYRO_LSB_RAD_S=Math.PI/180*2000/32768,ANGLE_LSB_RAD=Math.PI/180*180/32768;   // one count of the int16 scales: the floor of every uncertainty below
@@ -42,14 +42,15 @@ const m=(caseId:string,id:string,value:number,unit:string,uncertaintyAbs:number,
 export const mean=(x:number[])=>x.reduce((a,b)=>a+b,0)/x.length;
 export const std=(x:number[])=>{const u=mean(x);return Math.sqrt(x.reduce((a,b)=>a+(b-u)**2,0)/(x.length-1));};
 export const median=(x:number[])=>{const s=[...x].sort((a,b)=>a-b);return s.length%2?s[s.length>>1]!:(s[s.length/2-1]!+s[s.length/2]!)/2;};
+// Policies recorded before P15 have the original K06 analysis settings.
+const sensorAnalysis=(p:BenchPolicy)=>p.sensorAnalysis??{scanCheckTicks:250,lidarAngleUncertaintyDeg:0.0142,imuFramesPerSample:3,imuRateJitterUncertaintyHz:1};
 const soakTicks=(p:BenchPolicy)=>Math.round(p.soakMinutes*60*1000/TICK_MS);
 /** Frames the decoder dropped (bytes / frame length) over those dropped plus those it gave; a frame is counted by its bytes, so this is the fraction of the stream lost. */
 const lostFraction=(droppedBytes:number,frameLen:number,good:number)=>{const lost=droppedBytes/frameLen;return lost/(lost+good);};
 const badFrames=(bad:number,max:number)=>bad>max?failed(`BAD_FRAME_FRACTION ${bad.toFixed(4)} > ${max}`):undefined;
 
 const sensorCase=(id:string,o:Pick<BenchCase,'evaluate'>&{ticks?:(p:BenchPolicy)=>number}):BenchCase=>({id,needsTorque:false,requires:[],needsSensors:true,evaluate:o.evaluate,
- script:(kit:BenchKitV1,p:BenchPolicy):CaseScript=>({ticks:o.ticks?.(p)??soakTicks(p),
-  commandsAt:k=>kit.axes.map(a=>({axisId:a.axisId,seq:k+1,mode:'csv' as const,target:0,enable:false,quickStop:false,faultReset:false}))})});
+ script:(_kit,p):CaseScript=>({ticks:o.ticks?.(p)??soakTicks(p),commandsAt:()=>[]})});
 
 const KSN01=sensorCase('KSN01',{evaluate(t,_k,p){
  const f=framesOf(t);
@@ -62,10 +63,10 @@ const KSN01=sensorCase('KSN01',{evaluate(t,_k,p){
  if(!(span>0)||after===0)return failed('LIDAR_SPAN_TOO_SHORT');
  const rate=after/span/perScan;
  return tested([m('KSN01','scanRateHz',rate,'Hz',rate/(after/f[0]!.points.length),f.length),
-  m('KSN01','pointsPerScan',perScan,'point',360/spacing**2*0.0142/(f[0]!.points.length-1),f.length),m('KSN01','badFrameFraction',bad,'ratio',0,f.length)]);
+  m('KSN01','pointsPerScan',perScan,'point',360/spacing**2*sensorAnalysis(p).lidarAngleUncertaintyDeg/(f[0]!.points.length-1),f.length),m('KSN01','badFrameFraction',bad,'ratio',0,f.length)]);
 }});
 
-const KSN03=sensorCase('KSN03',{ticks:p=>Math.min(soakTicks(p),SCAN_CHECK_TICKS),evaluate(t){
+const KSN03=sensorCase('KSN03',{ticks:p=>Math.min(soakTicks(p),sensorAnalysis(p).scanCheckTicks),evaluate(t){
  const f=framesOf(t),stored=(t.lidar??[]).filter(isScan);
  if(!f.length)return failed('NO_LIDAR_FRAMES');
  if(!stored.length)return failed('NO_SCANS');
@@ -99,14 +100,14 @@ const KSN04=sensorCase('KSN04',{evaluate(t){
 const KSN05=sensorCase('KSN05',{evaluate(t,_k,p){
  const s=imuOf(t);
  if(s.length<3)return failed('NO_IMU_SAMPLES');
- // ponytail: three frames (0x51, 0x52, 0x53) per sample; the time packet is not decoded, so the sensor's own timestamps are not measured: the jitter below is the host's, second by second
- const bad=lostFraction(t.sensorDropped?.imuBytes??0,WIT_FRAME_LEN,s.length*FRAMES_PER_IMU_SAMPLE),over=badFrames(bad,p.badFrameFractionMax);
+ // The default stream has three frames per sample (0x51, 0x52, 0x53). The time packet is not decoded: jitter is host-side, second by second.
+ const bad=lostFraction(t.sensorDropped?.imuBytes??0,WIT_FRAME_LEN,s.length*sensorAnalysis(p).imuFramesPerSample),over=badFrames(bad,p.badFrameFractionMax);
  if(over)return over;
  const t0=s[0]!.tMonoNs,span=(s.at(-1)!.tMonoNs-t0)/1e9,after=s.filter(x=>x.tMonoNs>t0).length,seconds=Math.floor(span);
  if(!(span>0)||seconds<2)return failed('IMU_SPAN_TOO_SHORT');
  const perSecond=Array(seconds).fill(0) as number[];
  for(const r of s){const k=Math.floor((r.tMonoNs-t0)/1e9);if(k<seconds)perSecond[k]!++;}
- return tested([m('KSN05','imuSampleRateHz',after/span,'Hz',after/span/after,s.length),m('KSN05','imuRateJitterHz',std(perSecond),'Hz',1,seconds),m('KSN05','imuBadFrameFraction',bad,'ratio',0,s.length)]);
+ return tested([m('KSN05','imuSampleRateHz',after/span,'Hz',after/span/after,s.length),m('KSN05','imuRateJitterHz',std(perSecond),'Hz',sensorAnalysis(p).imuRateJitterUncertaintyHz,seconds),m('KSN05','imuBadFrameFraction',bad,'ratio',0,s.length)]);
 }});
 
 /** KSN02, KSN06 and KSN07 are not here: they need operator prompts. */
