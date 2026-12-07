@@ -28,19 +28,19 @@ test('WEB23 seven keyboard-taught MuJoCo poses, contact delivery and exact repla
   const timing=response.request().timing();expect(timing.responseEnd).toBeGreaterThan(0);
   jogSamples.push({waypoint:name,durationMs:timing.responseEnd});await page.keyboard.up('ArrowRight');
   const settle=(await tick())+60;await expect.poll(tick,{timeout:10000}).toBeGreaterThanOrEqual(settle);
-  await page.locator('#teach-name').fill('s-'+name);await button('teach-save').click();await expect(page.locator('#teach-points li')).toHaveCount(++count);
+  await page.locator('#teach-name').fill('s-'+name);await button('teach-save').press('Enter');await expect(page.locator('#teach-points li')).toHaveCount(++count);
  }
  const steps=[...fixture.programs.choreography['cup-pick'],...fixture.programs.choreography['cup-place']];
- for(const s of steps){await page.locator('#teach-waypoint').selectOption('s-'+s.waypoint);await page.locator('#teach-step-action').selectOption('action' in s?String(s.action):'');await button('teach-add').click();}
+ for(const s of steps){await page.locator('#teach-waypoint').selectOption('s-'+s.waypoint);await page.locator('#teach-step-action').selectOption('action' in s?String(s.action):'');await button('teach-add').press('Enter');}
  await expect(page.locator('#teach-steps li')).toHaveCount(steps.length);
  const dir=process.env.LAB_EVIDENCE_DIR; if(dir){await mkdir(dir,{recursive:true});await page.getByTestId('arm-teach').screenshot({path:join(dir,'WEB23-waypoints.png')});}
- const seal=page.waitForResponse(r=>r.url().endsWith('/seal-program-set'));await button('teach-fresh-run').click();const sealed=await (await seal).json() as ArmProgramSetV1;
+ const seal=page.waitForResponse(r=>r.url().endsWith('/seal-program-set'));await button('teach-fresh-run').press('Enter');const sealed=await (await seal).json() as ArmProgramSetV1;
  expect(sealed.taughtIn.runId).toBe(id);expect(Object.keys(sealed.waypoints)).toHaveLength(7);
  await expect(jobs).toContainText('demo · completed',{timeout:60000});const runId=(await session.innerText()).split(' · ')[1]!;
  const report=await page.evaluate(async id=>(await (await fetch('/lab/v2/runs/'+id+'/report')).json()).armTask,runId);
  expect(report.jobs.at(-1)).toMatchObject({status:'completed',grip:{objectPresent:true},place:{insideMargin:true,restingOn:'tray'}});
  if(dir){await writeFile(join(dir,'WEB23-program.json'),JSON.stringify(sealed,null,2));await writeFile(join(dir,'WEB23-job.json'),JSON.stringify(report,null,2));}
- await button('teach-replay').click();await expect(page.getByTestId('teach-replay-result')).toContainText('Digest match',{timeout:80000});
+ await button('teach-replay').press('Enter');await expect(page.getByTestId('teach-replay-result')).toContainText('Digest match',{timeout:80000});
  if(dir){const replayId=(await session.innerText()).split(' · ')[1]!;const replay=await page.evaluate(async id=>(await (await fetch('/lab/v2/runs/'+id+'/report')).json()).armTask.replay,replayId);await writeFile(join(dir,'WEB23-replay.json'),JSON.stringify(replay,null,2));await page.getByTestId('arm-teach').screenshot({path:join(dir,'WEB23-replay.png')});
   const root=process.env.LAB_TEST_RUNS_DIR!;
   const manifests=(await readdir(root,{recursive:true})).filter(p=>basename(p)==='manifest.json'&&basename(dirname(p))==='teach-record');
