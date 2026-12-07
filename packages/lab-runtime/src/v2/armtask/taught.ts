@@ -31,7 +31,7 @@ export function checkProgramSet(raw:unknown,c:JogContext,base:ArmProgramSet,prog
  try{validatePrograms(toArmProgramSet(raw,base),c.model);}catch(e){return problem('TAUGHT_PROGRAM_INVALID','waypoints',String(e));}
  for(const [name,w] of points){
   if(jacobianCondition(c.model,w.q).condition>c.policy.jog.maxCondition.value)return problem('TAUGHT_CONDITION_HIGH',name);
-  if(w.measuredQ.some((q,i)=>q<c.model.limits[i]!.min||q>c.model.limits[i]!.max)||w.gripperOpeningM>c.gripperRangeM[1])return problem('TAUGHT_PROGRAM_INVALID',name);
+  // measuredQ and aperture describe the engine observation. Only q is sent as a target; validatePrograms above checks its model limits.
  }
  for(const [id,p] of programs){
   let from=c.commandedQ,held=false;
