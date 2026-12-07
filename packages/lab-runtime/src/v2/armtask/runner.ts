@@ -160,7 +160,6 @@ class ArmTaskRun implements ScenarioRun {
  private async openPlant(){
   const x=this.x,s=this.st,iface=x.cell.handoff,c=x.standin.support;
   const teachPolicy=x.task.teach?readTeachPolicy(x.providers.runtime?.workerRoot??x.providers.worldWorkerRoot??join(REPO_ROOT,'robotics/simulation-mujoco')):undefined;
-  if(teachPolicy&&x.plantId!=='mock_arm')throw Error('MUJOCO_TEACH_NOT_IMPLEMENTED');
   const ctx={...teachPolicy?{teachGripRadiusM:teachPolicy.taught.mockGripRadiusM.value}:{},runId:this.id,armId:x.roles.armId,directory:x.providers.directory,seed:x.input.seed,receiverPresent:()=>this.present(s.tick+1),
    // the plant recognises the release itself: the held prop rests on the stand-in inside the margin, the pads no longer holding it (spec §6.3)
    releaseObservation:(o:ArmTaskObservation)=>{const id=this.plant?.arm.state.holding,p=id?o.props.find(q=>q.propId===id):undefined;if(!id||!p)return undefined;

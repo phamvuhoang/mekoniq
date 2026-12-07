@@ -34,7 +34,7 @@ export function armProgramHash(programs:ArmProgramSet,program:string):string{
  return hashJson({program,modelId:programs.modelId,steps,waypoints:Object.fromEntries(steps.map(s=>[s.waypoint,programs.waypoints[s.waypoint]])),motion:programs.motion,contact:programs.contact??null,collision:programs.collision??null});
 }
 /** One tick as the plant saw it, station frame. Mock: the commanded state (opening = the commanded open or 0). MuJoCo: the engine's measured joints, opening, pads and props. */
-export interface ArmTaskObservation {tick:number;q:number[];gripperOpeningM:number|null;heldPropIds:string[];collisionIds:string[];
+export interface ArmTaskObservation {tick:number;q:number[];dq?:number[];dqBasis?:'engine'|'derived';gripperOpeningM:number|null;heldPropIds:string[];collisionIds:string[];
  props:{propId:string;xyzStationM:[number,number,number];restingOn:string|null}[]}
 /** The plant is gone (worker lost, a hold refused) or closed: the running program is unknown, the arm latched. `code` is the arm's stop reason. */
 export class ArmTaskPlantLost extends Error {constructor(readonly code:string,readonly detail?:string){super(detail?`${code}: ${detail}`:code);this.name='ArmTaskPlantLost';}}
@@ -136,7 +136,7 @@ export async function mujocoArmTaskPlant(cell:ArmCellFixture,scene:ArmCellSceneV
      tick++;
      const s=r.result as Sim3DSnapshotV1,a=s.arms?.[0];if(!a)return lose('ARM_SNAPSHOT_MISSING');
      const base=(s.props??[]).map(p=>({propId:p.propId,position:inBase(p.position),restingOn:p.restingOn}));
-     const o:ArmTaskObservation={tick:s.tick,q:[...a.positionsRad],gripperOpeningM:a.gripper?.openingM??null,heldPropIds:[...a.gripper?.heldPropIds??[]],collisionIds:[...a.collisionIds],
+     const o:ArmTaskObservation={tick:s.tick,q:[...a.positionsRad],dq:[...a.velocitiesRadS],dqBasis:'engine',gripperOpeningM:a.gripper?.openingM??null,heldPropIds:[...a.gripper?.heldPropIds??[]],collisionIds:[...a.collisionIds],
       props:base.map(p=>({propId:p.propId,xyzStationM:toStation(m,p.position),restingOn:p.restingOn}))};
      const release=ctx.releaseObservation(o);
      arm.observe(a.positionsRad,a.collisionIds,{...a.gripper?{gripper:{openingM:a.gripper.openingM,heldPropIds:[...a.gripper.heldPropIds]}}:{},props:base,...release?{releaseObservation:release}:{}});
