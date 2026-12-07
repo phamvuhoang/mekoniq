@@ -9,8 +9,8 @@ const bytes=async(p:string)=>new Uint8Array(await readFile(join(root,p)));
 const catalog=async()=>JSON.parse(await readFile(join(root,'samples/catalog.json'),'utf8')) as SampleEntry[];
 
 describe('shipped samples',()=>{
- test('the catalog has the four samples, each not calibrated and not accepted',async()=>{
-  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task'],['arm-cell-report','arm_cell_report']]);expect(c.every(validEntry)).toBe(true);
+ test('the catalog has the five samples, each not calibrated and not accepted',async()=>{
+  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task'],['arm-cell-report','arm_cell_report'],['arm-teach-replay','arm_teach_replay']]);expect(c.every(validEntry)).toBe(true);
  });
  test('all read back byte for byte',async()=>{for(const e of await catalog())expect(await verifySample(e,bytes)).toEqual({ok:true,mismatched:[]});});
  test('one changed byte names its file; a changed manifest is the manifest',async()=>{
@@ -71,5 +71,16 @@ describe('S-SCAN venue capture sample (plan 04 Task 16)',()=>{
   const {createHash}=await import('node:crypto');
   for(const f of m.files as {path:string;sha256:string}[])expect([f.path,createHash('sha256').update(await bytes(`samples/venue-capture/${f.path}`)).digest('hex')]).toEqual([f.path,f.sha256]);
  });
- test('the catalog still has its three entries',async()=>{expect((await catalog()).map(e=>e.id)).toEqual(['hardware-candidate','stop-report','arm-task']);});
+ test('the Venue page serves its capture separately',async()=>{expect((await catalog()).map(e=>e.id)).not.toContain('venue-capture');});
+});
+
+test('WEB25 rebuilds the shipped bytes and the exact replay identifies its own record',async()=>{
+ const {spawnSync}=await import('node:child_process'),{createHash}=await import('node:crypto');
+ const r=spawnSync('pnpm',['exec','tsx','scripts/build-arm-teach-sample.mts','--check'],{cwd:join(__dirname,'../..'),encoding:'utf8',timeout:60000});
+ expect(r.status,r.stderr+r.stdout).toBe(0);
+ const dir=join(root,'samples/arm-teach-replay');
+ const raw=await readFile(join(dir,'record/manifest.json')),record=JSON.parse(raw.toString());
+ const replay=JSON.parse(await readFile(join(dir,'replay-result.json'),'utf8'));
+ expect(replay).toMatchObject({of:{runId:record.identity.runId,manifestSha256:createHash('sha256').update(raw).digest('hex')},match:true,mode:'exact',ticks:record.coverage.lastTick,stateDigest:record.stateDigest});
+ expect(record.chunks.reduce((sum:number,c:{bytes:number})=>sum+c.bytes,raw.length)).toBeLessThanOrEqual(256*1024);
 });

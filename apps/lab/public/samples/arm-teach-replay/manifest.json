@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-teach-replay-sample",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "provenance": "taught_in_simulation",
+  "sourceCommit": "61aaf72867625f0709caec3116e7ffc00c65411b",
+  "files": [
+    {
+      "path": "record/ticks-000001.ndjson.gz",
+      "sha256": "30ddb691d18ea216ef23bd42f1a4e409d82976587ad75e51599e44c79150d835"
+    },
+    {
+      "path": "record/ticks-000001.ndjson.gz.bin",
+      "sha256": "30ddb691d18ea216ef23bd42f1a4e409d82976587ad75e51599e44c79150d835"
+    },
+    {
+      "path": "record/ticks-000002.ndjson.gz",
+      "sha256": "118b2cf9e4cd6972661ce935b32b16a5d332b256aaa466236f8043a542ac428e"
+    },
+    {
+      "path": "record/ticks-000002.ndjson.gz.bin",
+      "sha256": "118b2cf9e4cd6972661ce935b32b16a5d332b256aaa466236f8043a542ac428e"
+    },
+    {
+      "path": "record/ticks-000003.ndjson.gz",
+      "sha256": "e01f9cd66a81768993e247f98f522732375b8ffac5b58ab54b810e3e2977c307"
+    },
+    {
+      "path": "record/ticks-000003.ndjson.gz.bin",
+      "sha256": "e01f9cd66a81768993e247f98f522732375b8ffac5b58ab54b810e3e2977c307"
+    },
+    {
+      "path": "record/ticks-000004.ndjson.gz",
+      "sha256": "2030dd4fc27ce273f2e0d07ea0aa00f269ab91420e5a9bc35aa91dd131d4a8e0"
+    },
+    {
+      "path": "record/ticks-000004.ndjson.gz.bin",
+      "sha256": "2030dd4fc27ce273f2e0d07ea0aa00f269ab91420e5a9bc35aa91dd131d4a8e0"
+    },
+    {
+      "path": "record/manifest.json",
+      "sha256": "df12ea830966dcb99b75139980b2d53a3250ba6901bf3310b2b72b2c60f25ee8"
+    },
+    {
+      "path": "program-set.json",
+      "sha256": "fe8f3c525b65a8d83a23c8a6d77f7b4014df019c2a8476ee09c1fc8e2adb8f1e"
+    },
+    {
+      "path": "replay-result.json",
+      "sha256": "478d91f2a9d535474dbbc06fa0763f32d3b06101818aee504c3408f31855abab"
+    }
+  ]
+}

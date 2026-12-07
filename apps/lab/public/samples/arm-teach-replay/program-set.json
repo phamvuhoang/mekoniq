@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-program-set",
+  "id": "two-points",
+  "revision": 1,
+  "modelId": "xarm6-reference",
+  "modelRevision": "e60fd6ca4431e6b1a37282f7e88a79931b47a0cc3ac52c76e9cc8c219bac057c",
+  "taughtIn": {
+    "runId": "mock-arm-teach-sample-v1",
+    "scenarioId": "ARM-TEACH01",
+    "fixture": {
+      "id": "arm-cell-v1",
+      "revision": 1
+    }
+  },
+  "provenance": "taught_in_simulation",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "waypoints": {
+    "initial": {
+      "q": [
+        -4.93613604879e-10,
+        -1.14779631171,
+        -0.324460234973,
+        -3.14159266066,
+        0.098539780113,
+        7.05694566235e-9
+      ],
+      "measuredQ": [
+        -4.93613604879e-10,
+        -1.14779631171,
+        -0.324460234973,
+        -3.14159266066,
+        0.098539780113,
+        7.05694566235e-9
+      ],
+      "tcp": {
+        "position": [
+          0.3800000000006606,
+          -5.351937963905999e-10,
+          0.40000000000019686
+        ],
+        "quaternionXyzw": [
+          6.396452402807193e-11,
+          -0.7071067811861574,
+          -7.884018847429217e-11,
+          -0.7071067811869376
+        ]
+      },
+      "gripperOpeningM": 0.0889
+    },
+    "shifted": {
+      "q": [
+        0.024999999506386397,
+        -1.14779631171,
+        -0.324460234973,
+        -3.14159266066,
+        0.098539780113,
+        7.05694566235e-9
+      ],
+      "measuredQ": [
+        0.024999999506386397,
+        -1.14779631171,
+        -0.324460234973,
+        -3.14159266066,
+        0.098539780113,
+        7.05694566235e-9
+      ],
+      "tcp": {
+        "position": [
+          0.3798812561988057,
+          0.009499009912580542,
+          0.400000000000197
+        ],
+        "quaternionXyzw": [
+          0.008838604652596047,
+          -0.70705153918738,
+          -0.008838604667480331,
+          -0.7070515391879744
+        ]
+      },
+      "gripperOpeningM": 0.0889
+    }
+  },
+  "programs": {
+    "demo": {
+      "steps": [
+        {
+          "waypoint": "initial"
+        },
+        {
+          "waypoint": "shifted"
+        }
+      ]
+    }
+  },
+  "motion": {
+    "profile": "quintic-sync-v1",
+    "speedFraction": 0.5
+  },
+  "digest": "5395bca5cd7a68ce29d8a45334cd91ed6d8f4e6dbc92f953ca81b9b544289f9a"
+}

@@ -2,7 +2,7 @@
 // A0 WEB19: the arm task report of one MJ-ARM-PP01 run (source scripts/lab-armtask.mjs sample).
 import type {DeviceProfileV1,ElectricalBundleV1,ElectricalDesignV1,HardwareCandidateV1} from '../shared/engineering';
 import type {ArmTaskReportV1,StopReportV1} from '../shared/navigation2d';
-const KINDS={'hardware-candidate':'hardware_candidate','stop-report':'stop_report','arm-task':'arm_task','arm-cell-report':'arm_cell_report'} as const;
+const KINDS={'hardware-candidate':'hardware_candidate','stop-report':'stop_report','arm-task':'arm_task','arm-cell-report':'arm_cell_report','arm-teach-replay':'arm_teach_replay'} as const;
 export interface SampleEntry {id:keyof typeof KINDS;kind:(typeof KINDS)[keyof typeof KINDS];manifest:string;sha256:string;calibration:'not_calibrated';accepted:false}
 const hex=async(b:Uint8Array)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b as BufferSource))].map(x=>x.toString(16).padStart(2,'0')).join('');
 /** A catalog entry is usable only when it says it is not calibrated and not accepted. */
@@ -40,4 +40,7 @@ export async function loadArmTaskSample(entry:SampleEntry,fetchBytes:(path:strin
  const manifest=await json<ArmTaskSampleManifest>(entry.manifest);if(!manifest.files?.some(f=>f.path==='arm-task-report.json'))throw new Error('SAMPLE_HASH_MISMATCH: arm-task-report.json');
  return {manifest,report:await json<ArmTaskReportV1>(base+'arm-task-report.json')};
 }
-export const fetchStatic=async(path:string):Promise<Uint8Array>=>{const r=await fetch('/'+path,{cache:'no-store'});if(!r.ok)throw new Error('SAMPLE_UNAVAILABLE:'+path);return new Uint8Array(await r.arrayBuffer());};
+export const fetchStatic=async(path:string):Promise<Uint8Array>=>{// The gzip archive and its byte-identical opaque copy are both in the manifest.
+ // Some static servers label *.gz as Content-Encoding and browsers inflate it before hashing.
+ const transport=/^samples\/arm-teach-replay\/record\/ticks-\d{6}\.ndjson\.gz$/.test(path)?path+'.bin':path;
+ const r=await fetch('/'+transport,{cache:'no-store'});if(!r.ok)throw new Error('SAMPLE_UNAVAILABLE:'+path);return new Uint8Array(await r.arrayBuffer());};

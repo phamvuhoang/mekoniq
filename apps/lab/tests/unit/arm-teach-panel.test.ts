@@ -1,9 +1,9 @@
 import {expect,test} from 'vitest';
 import {ArmTeachPanel} from '../../src/ui/arm-teach-panel';
 import type {TwinRuntime} from '../../src/scenarios/controls';
-test('unpaired screen describes simulation',()=>{
+test('unpaired screen describes simulation and has a reachable sample',()=>{
  const p=new ArmTeachPanel(()=>{}, {paired:false} as TwinRuntime,()=>{});
- expect(p.html()).toContain('Tay máy mô phỏng');
+ expect(p.html()).toContain('Tay máy mô phỏng');expect(p.html()).toContain('teach-sample');
 });
 
 import {afterEach,vi} from 'vitest';

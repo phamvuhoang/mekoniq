@@ -30,5 +30,13 @@
     "sha256": "c9175cd488e8c954d975d7f98268637fc7dd5ea901f1f3c9b503695b961747f8",
     "calibration": "not_calibrated",
     "accepted": false
+  },
+  {
+    "id": "arm-teach-replay",
+    "kind": "arm_teach_replay",
+    "manifest": "samples/arm-teach-replay/manifest.json",
+    "sha256": "243cc167c7b6813fde186da8b0b1141fde7621e5df093cccd6c71563cbcbb091",
+    "calibration": "not_calibrated",
+    "accepted": false
   }
 ]

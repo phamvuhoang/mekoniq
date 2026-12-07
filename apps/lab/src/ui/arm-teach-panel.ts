@@ -5,11 +5,13 @@ import {presetById} from '../scenarios/catalog';
 import {requestForPreset,TwinRuntimeError,type ActionKind,type TwinRuntime,type RunView,type TwinHealth} from '../scenarios/controls';
 import type {ArmProgramSetV1,ArmTaskReportV1} from '../shared/navigation2d';
 import {esc} from './icons';
+import {ArmTeachSample} from './arm-teach-sample';
 
 const simulation=()=>tr('Tay máy mô phỏng. Đây không phải cách dạy một tay máy thật.','シミュレーションのアームです。実機のティーチング方法ではありません。','Simulated arm. This is not how a real arm is taught.');
 const text=(id:string,value:string)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
 const levels=[.001,.005,.01,.025,.05];
 export class ArmTeachPanel{
+ private sample:ArmTeachSample;
  private health:TwinHealth|null=null;
  private healthKey='';
  private view:RunView|null=null;
@@ -39,7 +41,7 @@ export class ArmTeachPanel{
  private timer:ReturnType<typeof setTimeout>|undefined;
  private hold:ReturnType<typeof setInterval>|undefined;
  private fault={action:'',code:''};
- constructor(private render:()=>void,private rt:TwinRuntime,private download:(name:string,data:string)=>void){}
+ constructor(private render:()=>void,private rt:TwinRuntime,private download:(name:string,data:string)=>void){this.sample=new ArmTeachSample(render);}
  private get running(){return this.view?.run.status==='running';}
  private get teach(){return this.view?.armTask?.teach;}
  private get available(){return this.rt.paired&&this.health?.capabilities?.includes('arm_teach_v1')&&!backendReasons(presetById(this.preset)!,this.health).length;}
@@ -85,7 +87,7 @@ export class ArmTeachPanel{
   ${this.view?`<p id="teach-session">${esc(this.view.run.scenarioId)} · ${esc(this.view.run.id)}</p>`:''}
   ${this.editor()}${this.view?b('teach-replay',tr('Phát lại','再生','Replay'),this.replaying):''}
   <p data-testid="teach-replay-result" style="overflow-wrap:anywhere">${this.replay?esc((this.replay.match&&this.replay.mode==='exact'?tr('Trùng digest','ダイジェスト一致','Digest match'):this.replay.match?tr('Trong dung sai','許容範囲内','Within tolerance'):tr('Sai khác','不一致','Mismatch'))+' · '+this.replay.ticks+' · '+this.replay.stateDigest):''}</p>
-  <p role="status" id="teach-runtime-error">${this.fault.action==='step'?esc(refusalLabel(this.fault.code)):''}</p></section>`;
+  <p role="status" id="teach-runtime-error">${this.fault.action==='step'?esc(refusalLabel(this.fault.code)):''}</p>${this.sample.html()}</section>`;
  }
  private paint(){
   if(!this.installed||!this.view)return;
@@ -110,10 +112,10 @@ export class ArmTeachPanel{
   }catch{this.projectProgram=null;}
   const identity=this.rt.paired?[this.rt.target?.base,this.rt.sessionGeneration].join('|'):'';
   if(this.healthKey!==identity){this.healthKey=identity;this.health=null;if(identity)void this.rt.health().then(h=>{if(this.healthKey===identity){this.health=h;this.render();}},()=>{this.healthKey='';});}
-  this.paint();this.schedule();
+  this.sample.mounted();this.paint();this.schedule();
  }
  unmounted(){
-  if(!this.installed)return;this.installed=false;this.pause();
+  if(!this.installed)return;this.installed=false;this.pause();this.sample.unmounted();
   window.removeEventListener('keydown',this.keyboard);window.removeEventListener('keyup',this.keyboard);window.removeEventListener('blur',this.pause);window.removeEventListener('focus',this.resume);
   window.removeEventListener('pointerdown',this.pointer);window.removeEventListener('pointerup',this.stopHold);window.removeEventListener('pointercancel',this.stopHold);document.removeEventListener('visibilitychange',this.visible);document.removeEventListener('input',this.capture);
  }
@@ -149,11 +151,13 @@ export class ArmTeachPanel{
   if(!a||e.repeat&&!a.startsWith('teach-jog-'))return;e.preventDefault();if(a.startsWith('teach-jog-')){if(this.heldKey!==(e.code||e.key.toLowerCase())){this.stopHold();this.heldKey=e.code||e.key.toLowerCase();}this.click(a,this.holdEpoch);}else this.click(a);
  }
  change(id:string,value:string){
+  if(id==='teach-sample-tick')return this.sample.seek(Number(value));
   if(id==='teach-mode')this.mode=value as JogMode;else if(id==='teach-joint')this.joint=Number(value);else if(id==='teach-preset')this.preset=value;
   else if(id==='teach-name')this.name=value;else if(id==='teach-program')this.program=value;else if(id==='teach-waypoint')this.waypoint=value;else if(id==='teach-step-action')this.stepAction=value;else if(id==='teach-opening')this.opening=Number(value);
   if(id==='teach-mode'||id==='teach-joint'||id==='teach-preset')this.render();
  }
  click(a:string,holdEpoch?:number){
+  if(a==='teach-sample')return void this.sample.open();
   if(a==='teach-pair'){const input=document.getElementById('teach-code') as HTMLInputElement;const code=input.value;input.value='';return void this.command(a,()=>this.rt.pair(code));}
   if(a==='teach-start')return void this.command(a,async()=>{await this.start();this.previousTeaching=null;this.steps=[];this.waypoint='';this.name='point-1';});
   if(!this.view)return;
