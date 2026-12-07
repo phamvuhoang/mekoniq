@@ -641,6 +641,57 @@ export type LabActionV2 =
       payload: {
         subjectId: string;
       };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'jog';
+      payload:
+        | {
+            mode: 'joint';
+            joint: number;
+            deltaRad: number;
+          }
+        | {
+            mode: 'tcp';
+            /**
+             * @minItems 3
+             * @maxItems 3
+             */
+            linearM: number[];
+            /**
+             * @minItems 3
+             * @maxItems 3
+             */
+            angularRad: number[];
+          };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'gripper';
+      payload: {
+        openingM: number;
+      };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'saveWaypoint';
+      payload: {
+        name: string;
+      };
+    }
+  | {
+      actionId: string;
+      expectedRevision: number;
+      kind: 'runTaught';
+      payload: {
+        programSet: {
+          [k: string]: any;
+        };
+        program: string;
+      };
     };
 
 export interface ArmCollisionEvidenceRecord {
