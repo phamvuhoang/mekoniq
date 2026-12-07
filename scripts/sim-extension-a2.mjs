@@ -1,4 +1,7 @@
 // A2 software qualification. A track record supplies the joint gate recomputed from that directory.
+import {join} from 'node:path';
+import {readdirSync} from 'node:fs';
+import {tsImport} from 'tsx/esm/api';
 import {isDeepStrictEqual} from 'node:util';
 import {createHash} from 'node:crypto';
 import {qualify,summarizeResult} from './irsim-qualification.mjs';
@@ -64,5 +67,37 @@ export function checkA2Runs(dir,rows,required){
    }
   }catch{issues.push('A2_SUITE_UNREADABLE:'+s.id);}
  }
+ return issues;
+}
+
+/** Re-read both sealed keyboard-journey records and bind the receipt to the trial that supplied its targets. */
+export async function checkA2Journey(dir){
+ const prefix='suites/e2e-arm-teach-journey/screens/WEB23-',issues=[];
+ const json=name=>JSON.parse(boundedEvidenceRead(dir,prefix+name+'.json'));
+ try{
+  const measure=json('measurement'),program=json('program'),job=json('job'),replay=json('replay'),lastJob=job.jobs.at(-1);
+  const {readTeachRecord}=await tsImport('../packages/lab-runtime/src/v2/armtask/teach-record.ts',import.meta.url);
+  const {sealProgramSet}=await tsImport('../packages/lab-runtime/src/v2/armtask/taught.ts',import.meta.url);
+  const {digest,...draft}=program;
+  if(program.accepted!==false||sealProgramSet(draft).digest!==digest||Object.keys(program.waypoints).length!==7)issues.push('A2_WEB23_PROGRAM');
+  if(job.scenario.id!=='MJ-ARM-TEACH01'||job.plant.id!=='mujoco_arm'||job.plant.grip!=='contact'||job.accepted!==false||
+     !program.programs[lastJob?.program]||lastJob.status!=='completed'||lastJob.grip?.objectPresent!==true||lastJob.place?.insideMargin!==true||lastJob.place?.restingOn!=='tray')issues.push('A2_WEB23_JOB');
+  if(new Set([program.taughtIn.runId,job.runId,measure.replayId]).size!==3||!measure.replayId)issues.push('A2_WEB23_RUN_IDS');
+  for(const [role,runId] of [['teaching',program.taughtIn.runId],['execution',job.runId]]){
+   const recordDir=prefix+role+'-record',bytes=boundedEvidenceRead(dir,recordDir+'/manifest.json');
+   const {manifest:m,manifestSha256,ticks}=await readTeachRecord(join(dir,recordDir));
+   const files=['manifest.json',...m.chunks.map(c=>c.path)].sort();
+   const size=m.chunks.reduce((sum,c)=>sum+c.bytes,bytes.length);
+   const row=measure.records.find(r=>r.role===role);
+   if(m.identity.runId!==runId||m.identity.plant.id!=='mujoco_arm'||m.identity.scenario.id!==job.scenario.id||m.identity.platform!==measure.platform||
+      !isDeepStrictEqual(readdirSync(join(dir,recordDir)).sort(),files)||!isDeepStrictEqual(row,{role,runId,ticks:ticks.length,bytes:size,stateDigest:m.stateDigest}))issues.push('A2_WEB23_RECORD:'+role);
+   if(role==='execution'&&(replay.of.runId!==runId||replay.of.manifestSha256!==manifestSha256||replay.mode!=='exact'||replay.match!==true||
+      replay.ticks!==ticks.length||replay.firstDivergence!==null||replay.stateDigest!==m.stateDigest||replay.recordedStateDigest!==m.stateDigest))issues.push('A2_WEB23_REPLAY');
+  }
+  const values=measure.jogSamples.map(s=>s.durationMs).sort((a,b)=>a-b);
+  if(measure.accepted!==false||measure.records.length!==2||values.length!==7||values.some(v=>!Number.isFinite(v)||v<=0)||
+     new Set(measure.jogSamples.map(s=>s.waypoint)).size!==7||measure.jogSamples.some(s=>!program.waypoints['s-'+s.waypoint])||
+     measure.medianMs!==values[3]||measure.maxMs!==values[6])issues.push('A2_WEB23_LATENCY');
+ }catch(error){issues.push('A2_WEB23_UNREADABLE');if(error.message.startsWith('TRACE_')||error.message.startsWith('TEACH_RECORD_'))issues.push(error.message);}
  return issues;
 }

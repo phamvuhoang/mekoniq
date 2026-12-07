@@ -57,3 +57,9 @@ test('the A2 reader rejects a green summary attached to another Vitest selection
   expect(checkA2Runs(dir,[row,row],[s])).toContain('A2_SUITE_IDENTITY:tch-gateway');
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('the WEB23 readback requires retained teaching, execution and measured jog receipts',async()=>{
+ // @ts-expect-error script module
+ const {checkA2Journey}=await import('../../scripts/sim-extension-a2.mjs');
+ expect(await checkA2Journey('missing-a2-record')).toEqual(expect.arrayContaining(['A2_WEB23_UNREADABLE']));
+});

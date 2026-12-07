@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {SUITES_A0,CASES_A0,GATES_A0,ARTIFACTS_A0,tableA0} from './sim-extension-a0.mjs';
 import {SUITES_A1,validateA1Selectors,produceA1Artifacts,collectA1Evidence,a1Record,checkA1Record} from './sim-extension-a1.mjs';
-import {SUITES_A2,qualifyA2Structure,checkA2Runs} from './sim-extension-a2.mjs';
+import {SUITES_A2,qualifyA2Structure,checkA2Runs,checkA2Journey} from './sim-extension-a2.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {readJson,disposition,checkJointScore,interfaceDigestAt,bytesAt} from './a0-readback.mjs';
 import {runA0Suites} from './record-sim-extension-a0.mjs';
@@ -148,7 +148,7 @@ export async function verifyTrackDirectory(dir,seam){ // `seam`: a listing for t
   try{
    const expected=stageSuites('a2',m.stageSuites,m.track,listing);
    if(!isDeepStrictEqual(suites.map(s=>s.id),expected.map(s=>s.id)))r.push('A2_SUITE_SELECTION_MISMATCH');
-   r.push(...checkA2Runs(dir,suites,expected));
+   r.push(...checkA2Runs(dir,suites,expected),...await checkA2Journey(dir));
   }catch(e){r.push(e.message);}
   const a2=qualifyA2Structure({suites,jointGate:again.gates['G-JOINT1'].status});
   if(!isDeepStrictEqual(a2,m.a2))r.push('A2_GATE_MISMATCH');
