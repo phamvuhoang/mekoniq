@@ -36,15 +36,15 @@ Không để lại `__pycache__` hay `.pytest_cache` dưới `robotics/`, vì la
  "files": [{"path": "scan.ply"}],
  "tool": {"name": "Polycam", "version": "3.4", "licence": "commercial EULA", "weightsLicence": "none"},
  "capture": {"device": "iPhone 15 Pro", "date": "2027-01-15", "operator": "Nguyễn A"},
- "declared": {"scale": "metric", "upAxis": "z", "unit": "m"},
- "generator": null
+ "declared": {"scale": "metric_sensor", "upAxis": "z", "unit": "m"}
 }
 ```
 
-- `declared.scale` chỉ để báo cáo. Tỉ lệ thật luôn tính từ phiếu đo. Nếu tỉ lệ khai lệch thì có cảnh báo `CAPTURE_DECLARED_SCALE_OFF`.
+- `declared.scale` là `metric_sensor` (máy quét đo bằng cảm biến, cho mét), `metric_model` (mô hình dựng ra theo mét) hoặc `arbitrary` (không có tỉ lệ). Trường này chỉ để báo cáo. Tỉ lệ thật luôn tính từ phiếu đo. Nếu tỉ lệ khai lệch thì có cảnh báo `CAPTURE_DECLARED_SCALE_OFF`.
 - `upAxis` sai quá 3° so với mặt sàn tìm được thì bị từ chối `CAPTURE_UP_AXIS_MISMATCH`.
 - Giấy phép phi thương mại (`NC`, `non-commercial`, `research only`) bị chặn `CAPTURE_LICENCE_NONCOMMERCIAL`. Giấy phép `unknown` thì chỉ cảnh báo.
-- `generator` chỉ có giá trị với dữ liệu sinh. Dữ liệu thật để `null`.
+- `generator` chỉ có ở dữ liệu sinh, dạng chuỗi như `"mekoniq-venue-synth@1 seed=7"`. Với dữ liệu thật thì bỏ hẳn trường này; `null` bị từ chối.
+- `files` chỉ cần `path`. Lệnh `seal` điền `sha256` và `bytes`.
 
 ### 2.2 Phiếu đo (bản nháp, `seal` điền `digest`)
 
@@ -82,58 +82,64 @@ Cách chọn khoảng cách:
 
 ## 3. Bảy lệnh, theo thứ tự, với hai lần vào Lab
 
-Chạy ở gốc `source/`. Lệnh nào ghi file cũng từ chối khi đích đã tồn tại (`OUT_EXISTS`). Mã thoát: 0 là xong, 1 là có issue chặn (đã in ra), 2 là bị từ chối hoặc sai cú pháp.
+Làm việc trong một thư mục riêng ngoài cây repo, chứa `manifest.draft.json`, `survey.draft.json`, `design.json` và thư mục `in/`. Đặt `SRC` là gốc `source/` của nhánh đang dùng, chạy với Node 24. Mỗi lệnh gọi `node "$SRC/scripts/lab-venue-capture.mjs"`; biến nằm trong ngoặc kép nên chép được vào zsh lẫn sh. CLI đọc và ghi đường dẫn tương đối theo thư mục làm việc, còn Python lấy từ `$SRC/.venv-spatial`.
 
 ```sh
-C="node scripts/lab-venue-capture.mjs"
-# 1. seal: niêm manifest (băm từng file trong in/) và phiếu đo
-$C seal --draft manifest.draft.json --dir in --out capture-manifest.json
-$C seal --draft survey.draft.json --out survey.json
-# 2. check: băm lại file, kiểm giấy phép và số khoảng cách; không đọc nội dung bản quét
-$C check --manifest capture-manifest.json --survey survey.json --dir in
-# 3. slice: lượt cắt xem trước (đơn vị bản quét) để đánh dấu
-$C slice --manifest capture-manifest.json --dir in --out pre          # -> pre/slice-preview.json, pre/slice-preview.png
+SRC=/đường/dẫn/tới/source; export SRC
+mkdir -p ~/scan-quan-a && cd ~/scan-quan-a      # manifest.draft.json, survey.draft.json, design.json, in/scan.ply
 ```
 
-**Lần vào Lab thứ nhất, đánh dấu** (https://lab.mekoniq.app hoặc `pnpm dev` trong `apps/lab`, trang `#venue`):
+Lệnh nào ghi file cũng từ chối khi đích đã tồn tại (`OUT_EXISTS`). Mã thoát: 0 là xong, 1 là có issue chặn (đã in ra), 2 là bị từ chối hoặc sai cú pháp.
+
+```sh
+# 1. seal: niêm manifest (băm từng file trong in/) và phiếu đo
+node "$SRC/scripts/lab-venue-capture.mjs" seal --draft manifest.draft.json --dir in --out capture-manifest.json
+node "$SRC/scripts/lab-venue-capture.mjs" seal --draft survey.draft.json --out survey.json
+# 2. check: băm lại file, kiểm giấy phép và số khoảng cách; không đọc nội dung bản quét
+node "$SRC/scripts/lab-venue-capture.mjs" check --manifest capture-manifest.json --survey survey.json --dir in
+# 3. slice: lượt cắt xem trước (đơn vị bản quét) để đánh dấu
+node "$SRC/scripts/lab-venue-capture.mjs" slice --manifest capture-manifest.json --dir in --out pre          # -> pre/slice-preview.json, pre/slice-preview.png
+```
+
+**Lần vào Lab thứ nhất, đánh dấu.** Dùng Lab local của chính nhánh này, vì Lab production chưa có phần nhận bản quét cho tới khi nhánh được merge và deploy. Trong `apps/lab`, chạy `pnpm dev` rồi mở http://127.0.0.1:4175/#venue. Không cần runtime: trang báo không có runtime (4176) là bình thường.
 
 1. Mở `design.json` bằng "Mở JSON mô hình…". Lab tính lại digest; nội dung lệch digest thì bị từ chối `VENUE_DIGEST_MISMATCH`.
 2. "Mở kết quả quét…", chọn cùng lúc `slice-preview.json`, `slice-preview.png` và `survey.json`.
 3. Đánh dấu hai đầu mỗi khoảng cách bằng cách bấm trên ảnh hoặc gõ tọa độ. Thêm ít nhất 3 điểm neo không thẳng hàng (tam giác ≥ 0,5 m²), mỗi neo nối một điểm trên ảnh với tọa độ mét trên bản thiết kế.
-4. "Xuất phiếu đánh dấu" tải về `marks-<id>.json`, đã niêm.
+4. "Xuất phiếu đánh dấu" tải về `marks-<id>.json` vào thư mục tải xuống của trình duyệt. `<id>` là `id` của manifest, ví dụ `marks-quan-a-2027-01-15.json`. File đã được niêm, không sửa tay; sửa một byte là `MARKS_DIGEST_MISMATCH`. Chép nó vào thư mục làm việc dưới tên `marks.json`, ví dụ `cp ~/Downloads/marks-quan-a-2027-01-15.json marks.json`. Từ bước 4 trở đi, mọi `--marks marks.json` là file này. Lab tự đặt tên neo `a1`, `a2`, …; tên neo không ảnh hưởng phép tính.
 
 Lab không hiện tỉ lệ hay sai số trong lúc đánh dấu (P20). Nếu đổi phiếu đo hoặc bản thiết kế sau khi đã đánh dấu, các điểm cũ bị khóa (`MARKS_STALE:survey|basedOn`). Mở lại đúng phiếu và thiết kế cũ, hoặc bấm "Bỏ các điểm cũ" để đánh dấu lại từ đầu.
 
 ```sh
 # 4. fit: tỉ lệ, sai số kiểm, đặt khung; in một dòng JSON {fit, frame, frameRefused, layout}
-$C fit --manifest capture-manifest.json --survey survey.json --marks marks.json --slice pre/slice-preview.json --based-on design.json
+node "$SRC/scripts/lab-venue-capture.mjs" fit --manifest capture-manifest.json --survey survey.json --marks marks.json --slice pre/slice-preview.json --based-on design.json
 # 5a. build chặng nháp: cắt lượt chính trong khung mét theo dải cao của robot, viết bản nháp chưa có tường
-$C build --stage draft --manifest capture-manifest.json --survey survey.json --marks marks.json --slice pre/slice-preview.json --dir in \
+node "$SRC/scripts/lab-venue-capture.mjs" build --stage draft --manifest capture-manifest.json --survey survey.json --marks marks.json --slice pre/slice-preview.json --dir in \
   --based-on design.json --robot-band-m 0,1.105323455 --out draft       # -> draft/observed-draft.json, slice-final.json, slice-final.png
 ```
 
 In dải cao của robot (`--robot-band-m`) từ mô hình vật lý bằng `robotHeightBandM`. Ví dụ cho robot Serve của fixture (`amr-1`), kết quả `0,1.105323455`:
 
 ```sh
-pnpm exec tsx -e "import {navigationFixture} from './tests/support/navigation2d';import {projectPhysicalModel} from './packages/lab-runtime/src/engineering/physical-model';import {robotHeightBandM} from './packages/lab-runtime/src/engineering/navigation-model';import {NAVIGATION_SCHEMA_HASH} from './packages/lab-runtime/src/v2/navigation2d/contracts';const {input}=navigationFixture('serve');console.log(robotHeightBandM(projectPhysicalModel(input,'amr-1',NAVIGATION_SCHEMA_HASH)).join(','))"
+(cd "$SRC" && pnpm exec tsx -e "import {navigationFixture} from './tests/support/navigation2d';import {projectPhysicalModel} from './packages/lab-runtime/src/engineering/physical-model';import {robotHeightBandM} from './packages/lab-runtime/src/engineering/navigation-model';import {NAVIGATION_SCHEMA_HASH} from './packages/lab-runtime/src/v2/navigation2d/contracts';const {input}=navigationFixture('serve');console.log(robotHeightBandM(projectPhysicalModel(input,'amr-1',NAVIGATION_SCHEMA_HASH)).join(','))")
 ```
 
 Với robot khác, thay `navigationFixture('serve')` và `'amr-1'` bằng đầu vào và id robot của bạn. Robot cao hơn dải đã cắt thì mọi nơi bị coi là chưa quan sát (P25), nên phải cắt lại với dải mới.
 
 **Lần vào Lab thứ hai, vẽ lại:**
 
-1. Mở `draft/observed-draft.json` cùng `draft/slice-final.json` và `draft/slice-final.png` bằng "Mở kết quả quét…". Lát cắt chính hiện dưới bản nháp; vùng chưa quan sát có hoa văn gạch chéo.
+1. Vẫn trên Lab local, mở `design.json` bằng "Mở JSON mô hình…" để bản thiết kế có trong lịch sử. Sau đó mở `draft/observed-draft.json` cùng `draft/slice-final.json` và `draft/slice-final.png` bằng "Mở kết quả quét…". Lát cắt chính hiện dưới bản nháp; vùng chưa quan sát có hoa văn gạch chéo.
 2. Vẽ tường, vật cản và cửa theo những gì lát cắt cho thấy. Bề rộng và basis của cửa lấy từ bản quét. Ô chọn basis bị khóa.
-3. "Xuất JSON mô hình" bản đã vẽ, lưu thành ví dụ `traced.json`.
+3. "Xuất JSON mô hình" tải bản đã vẽ về thư mục tải xuống dưới tên `<id>-rev<revision>.json`, ví dụ `venue-r6-sample-rev2.json`. Chép nó vào thư mục làm việc dưới tên `traced.json`; bước 5b dùng `--traced traced.json`.
 
 ```sh
 # 5b. build chặng cuối: kiểm bản đã vẽ, áp các câu trả lời của phiếu đo, viết revision
-$C build --stage final --draft-dir draft --traced traced.json --survey survey.json --based-on design.json --out observed.json
+node "$SRC/scripts/lab-venue-capture.mjs" build --stage final --draft-dir draft --traced traced.json --survey survey.json --based-on design.json --out observed.json
 # 6. report: báo cáo nhận bản quét (tỉ lệ, kiểm, vùng phủ, khác biệt, danh sách khảo sát, giới hạn)
-$C report --manifest capture-manifest.json --survey survey.json --dir in --based-on design.json --marks marks.json --slice pre/slice-preview.json \
+node "$SRC/scripts/lab-venue-capture.mjs" report --manifest capture-manifest.json --survey survey.json --dir in --based-on design.json --marks marks.json --slice pre/slice-preview.json \
   --draft-dir draft --revision observed.json --out report.json
 # 7. verify: tính lại tỉ lệ, sai số và digest từ các file; không chạy Python (notRechecked: slice, coverage)
-$C verify --report report.json --manifest capture-manifest.json --survey survey.json --marks marks.json --dir in --revision observed.json
+node "$SRC/scripts/lab-venue-capture.mjs" verify --report report.json --manifest capture-manifest.json --survey survey.json --marks marks.json --dir in --revision observed.json
 ```
 
 Mở `observed.json`, `report.json` và báo cáo sẵn sàng trong Lab để xem: lớp chưa quan sát, chú giải, nhãn dữ liệu sinh nếu có, và so với bản thiết kế bằng nét đứt. Revision chỉ dùng được khi runtime nhận nó (`admitVenue`). Mọi tài liệu vẫn là `accepted:false`. Chỉ người duyệt mới ký.
