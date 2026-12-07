@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "documentType": "arm-teach-policy",
+  "calibration": "not_calibrated",
+  "accepted": false,
+  "jog": {
+    "maxJointStepRad": {
+      "value": 0.05,
+      "basis": "assumed",
+      "reason": "Maximum displacement per joint command."
+    },
+    "maxLinearStepM": {
+      "value": 0.01,
+      "basis": "assumed",
+      "reason": "Maximum TCP translation per command."
+    },
+    "maxAngularStepRad": {
+      "value": 0.05,
+      "basis": "assumed",
+      "reason": "Maximum TCP rotation per command."
+    },
+    "speedFraction": {
+      "value": 0.1,
+      "basis": "assumed",
+      "reason": "One fifth of the nominal fixture program speed."
+    },
+    "maxSegmentTicks": {
+      "value": 35,
+      "basis": "assumed",
+      "reason": "One rest-to-rest segment at the largest admissible step."
+    },
+    "holdTicks": {
+      "value": 15,
+      "basis": "assumed",
+      "reason": "A queued key command expires after 300 ms."
+    },
+    "stopWithinTicks": {
+      "value": 70,
+      "basis": "assumed",
+      "reason": "Two bounded segments after the last command."
+    },
+    "maxCondition": {
+      "value": 1000,
+      "basis": "assumed",
+      "reason": "Matches the IK solver condition ceiling."
+    },
+    "maxBranchJumpRad": {
+      "value": 0.2,
+      "basis": "assumed",
+      "reason": "Keeps each joint near the seed during TCP jogging."
+    }
+  },
+  "waypoints": {
+    "max": {
+      "value": 32,
+      "basis": "assumed",
+      "reason": "Per-session waypoint limit."
+    }
+  },
+  "programs": {
+    "max": {
+      "value": 4,
+      "basis": "assumed",
+      "reason": "Program count per document."
+    },
+    "maxSteps": {
+      "value": 32,
+      "basis": "assumed",
+      "reason": "Step count per program."
+    }
+  },
+  "taught": {
+    "maxSpeedFraction": {
+      "value": 0.5,
+      "basis": "assumed",
+      "reason": "Maximum nominal fixture speed."
+    },
+    "mockGripRadiusM": {
+      "value": 0.01,
+      "basis": "assumed",
+      "reason": "Maximum mock TCP distance from the grasp pose."
+    }
+  },
+  "record": {
+    "maxBytes": {
+      "value": 16777216,
+      "basis": "assumed",
+      "reason": "Per-session trace budget."
+    },
+    "chunkTicks": {
+      "value": 50,
+      "basis": "assumed",
+      "reason": "One second per trace chunk."
+    }
+  },
+  "idleLeaseMs": {
+    "value": 60000,
+    "basis": "assumed",
+    "reason": "Idle session timeout matches the bench lease."
+  },
+  "digest": "aa1d9a273365def15f626cddea154653fad192c68baae47bb692cbaa9fe46077"
+}

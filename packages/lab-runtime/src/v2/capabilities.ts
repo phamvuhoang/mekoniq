@@ -35,7 +35,7 @@ export const defaultCatalog:CapabilityCatalog={
   'mock-default':{mode:'mock',access:'simulated',backends:['mock_amr','mock_coffee','mock_arm'],providers:{amr:'mock_amr',arm:'mock_arm',coffee:'mock_coffee'}},
   'mock-amr':{mode:'mock',access:'simulated',backends:['mock_amr'],providers:{amr:'mock_amr'}},
   /** The arm on its own (spec TA §6.2): no AMR and no coffee machine; only the armTask scenario it lists, on the request's own arm-only project. */
-  [MOCK_ARM_SET_ID]:{mode:'mock',access:'simulated',backends:['mock_arm'],providers:{arm:'mock_arm'},bundle:false,scenarioIds:['ARM-PP01']},
+  [MOCK_ARM_SET_ID]:{mode:'mock',access:'simulated',backends:['mock_arm'],providers:{arm:'mock_arm'},bundle:false,scenarioIds:['ARM-PP01','ARM-TEACH01']},
   'simulation-default':{mode:'simulation',access:'simulated',backends:['gazebo_nav2','linuxcnc_sim','coffee_io_sim'],providers:{amr:'gazebo_nav2',arm:'linuxcnc_sim',coffee:'coffee_io_sim'}},
   /** Plan 02 name for the coffee-to-table co-simulation set: the same three backends, all required (no partial run). */
   'coffee-simulation':{mode:'simulation',access:'simulated',backends:['gazebo_nav2','linuxcnc_sim','coffee_io_sim'],providers:{amr:'gazebo_nav2',arm:'linuxcnc_sim',coffee:'coffee_io_sim'}},
@@ -51,7 +51,7 @@ export const defaultCatalog:CapabilityCatalog={
   /** MuJoCo arm (M01): an xArm 6 with a gripper that picks a cup by contact; AMR and coffee machine stay mocks; only MJ-BV01 runs here. */
   'engineering-mujoco-arm-v1':{mode:'simulation',access:'simulated',backends:['mock_amr','mujoco_arm','mock_coffee'],providers:{amr:'mock_amr',arm:'mujoco_arm',coffee:'mock_coffee'},scenarioIds:['MJ-BV01'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},
   /** The same arm on its own on the MuJoCo xArm 6 (spec TA §6.2): neither an AMR plant nor a coffee backend is required. */
-  [ARM_ONLY_SET_ID]:{mode:'simulation',access:'simulated',backends:['mujoco_arm'],providers:{arm:'mujoco_arm'},bundle:false,scenarioIds:['MJ-ARM-PP01'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},
+  [ARM_ONLY_SET_ID]:{mode:'simulation',access:'simulated',backends:['mujoco_arm'],providers:{arm:'mujoco_arm'},bundle:false,scenarioIds:['MJ-ARM-PP01','MJ-ARM-TEACH01'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},
   'engineering-mujoco-cell-v1':{mode:'simulation',access:'simulated',backends:['mujoco_3d','mujoco_arm','mock_coffee'],providers:{amr:'mujoco_3d',arm:'mujoco_arm',coffee:'mock_coffee'},scenarioIds:['MJ-CELL-BV01'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64],composition:'single_world'}},
   /** R4.2 bench runs (V06): the AMR's wheels or one arm axis on a scene the server builds from its fixtures, so no bundle; each bench scenario needs only the backend of its role (scenario-registry `bench`). */
   [BENCH_SET_ID]:{mode:'simulation',access:'simulated',backends:['mujoco_3d','mujoco_arm'],providers:{amr:'mujoco_3d',arm:'mujoco_arm'},scenarioIds:['MJ-BENCH-WHEEL','MJ-BENCH-ARM'],bundle:false,execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}},

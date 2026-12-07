@@ -4170,3 +4170,109 @@ export interface ArmTaskReportV1 {
   provenance: 'assumed';
   accepted: false;
 }
+/**
+ * This interface was referenced by `Navigation2DContracts`'s JSON-Schema
+ * via the `definition` "ArmTeachPolicyV1".
+ */
+export interface ArmTeachPolicyV1 {
+  schemaVersion: 1;
+  documentType: 'arm-teach-policy';
+  calibration: 'not_calibrated';
+  accepted: false;
+  jog: {
+    maxJointStepRad: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxLinearStepM: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxAngularStepRad: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    speedFraction: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxSegmentTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    holdTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    stopWithinTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxCondition: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxBranchJumpRad: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  waypoints: {
+    max: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  programs: {
+    max: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    maxSteps: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  taught: {
+    maxSpeedFraction: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    mockGripRadiusM: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  record: {
+    maxBytes: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+    chunkTicks: {
+      value: number;
+      basis: 'assumed';
+      reason: string;
+    };
+  };
+  idleLeaseMs: {
+    value: number;
+    basis: 'assumed';
+    reason: string;
+  };
+  digest: string;
+}

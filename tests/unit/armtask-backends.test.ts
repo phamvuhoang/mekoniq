@@ -10,8 +10,8 @@ const mujocoOn:CapabilityCatalog={...defaultCatalog,backends:defaultCatalog.back
 
 test('the two arm-only sets are exactly these',()=>{
  expect([MOCK_ARM_SET_ID,ARM_ONLY_SET_ID]).toEqual(['mock-arm','engineering-mujoco-arm-only-v1']);
- expect(defaultCatalog.sets['mock-arm']).toEqual({mode:'mock',access:'simulated',backends:['mock_arm'],providers:{arm:'mock_arm'},bundle:false,scenarioIds:['ARM-PP01']});
- expect(defaultCatalog.sets[ARM_ONLY_SET_ID]).toEqual({mode:'simulation',access:'simulated',backends:['mujoco_arm'],providers:{arm:'mujoco_arm'},bundle:false,scenarioIds:['MJ-ARM-PP01'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}});
+ expect(defaultCatalog.sets['mock-arm']).toEqual({mode:'mock',access:'simulated',backends:['mock_arm'],providers:{arm:'mock_arm'},bundle:false,scenarioIds:['ARM-PP01','ARM-TEACH01']});
+ expect(defaultCatalog.sets[ARM_ONLY_SET_ID]).toEqual({mode:'simulation',access:'simulated',backends:['mujoco_arm'],providers:{arm:'mujoco_arm'},bundle:false,scenarioIds:['MJ-ARM-PP01','MJ-ARM-TEACH01'],execution:{host:'portable_python',clock:'source_fixed_step',manualStep:false,speedMultipliers:[1,4,16,64]}});
 });
 test('an arm task resolves only on a set that lists it, to the arm backend alone',()=>{
  expect(resolveBackends(arm,'mock','mock-arm')).toEqual({ok:true,required:['mock_arm'],reasonCodes:[]});
