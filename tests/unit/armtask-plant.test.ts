@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { CellCommand } from '../../packages/cell-adapters/src/contract';
+import type { Sim3DArmStateV1 } from '../../packages/contracts/generated/navigation2d';
 import { readArmCellFixture } from '../../packages/lab-runtime/src/v2/armtask/fixture';
 import { ArmTaskPlantLost, armProgramHash, armTaskProgramSet, mockArmTaskPlant, mujocoArmTaskPlant, type ArmTaskPlant, type ArmTaskPlantContext } from '../../packages/lab-runtime/src/v2/armtask/plant';
 import { loadOracleProfile } from '../../packages/lab-runtime/src/v2/algorithm/checker';
@@ -99,7 +100,8 @@ describe('mujocoArmTaskPlant (fake worker)', () => {
   /** A worker that tracks perfectly: joints = targets, opening = target, held = nothing; `fail` answers or throws on the n-th step. */
   function fake(fail?: { at: number; with: 'lost' | { code: string } }) {
     const sent: WireRequest[] = []; let tick = 0, steps = 0, closed = 0; const props = new Map<string, number[]>();
-    const snap = (q: number[], opening: number) => ({ bootId: 'b', tick, arms: [{ armId: 'arm-1', positionsRad: q, collisionIds: [], gripper: { openingM: opening, heldPropIds: [] } }],
+    const snap = (q: number[], opening: number) => ({ bootId: 'b', tick, arms: [{ armId: 'arm-1', positionsRad: q, velocitiesRadS: q.map(() => 0),
+      collisionIds: [], gripper: { openingM: opening, heldPropIds: [] } } satisfies Sim3DArmStateV1],
       props: [...props].map(([propId, position]) => ({ propId, position, quaternionXyzw: [0, 0, 0, 1], restingOn: 'nozzle-stand' })), robots: [] });
     const client = { state: 'ready', pid: 1, bootId: 'b', stderrTail: '', async close() { closed++; },
       async request(r: WireRequest) { sent.push(structuredClone(r)); const ok = (result: unknown) => ({ ok: true, result });
@@ -123,7 +125,7 @@ describe('mujocoArmTaskPlant (fake worker)', () => {
       propPlacements: [{ propId: 'cup-1', pose: { quaternionXyzw: [0, 0, 0, 1] } }] });
     const placed = (s.payload as { propPlacements: { pose: { position: number[] } }[] }).propPlacements[0]!.pose.position, want = fromStation(M, onStand());
     expect(placed.every((v, i) => Math.abs(v - want[i]!) < 1e-12)).toBe(true);
-    expect(o).toMatchObject({ tick: 1, gripperOpeningM: cell.physics.gripper.openingMaxM, heldPropIds: [], collisionIds: [], props: [{ propId: 'cup-1', restingOn: 'nozzle-stand' }] });
+    expect(o).toMatchObject({ tick: 1, dq: [0, 0, 0, 0, 0, 0], dqBasis: 'engine', gripperOpeningM: cell.physics.gripper.openingMaxM, heldPropIds: [], collisionIds: [], props: [{ propId: 'cup-1', restingOn: 'nozzle-stand' }] });
     expect(o.props[0]!.xyzStationM.every((v, i) => Math.abs(v - onStand()[i]!) < 1e-12)).toBe(true); expect(seen).toEqual([1]);
     await p.adapter.execute(command('c1', 'cup-pick', p)); await p.step([]); expect((f.sent.at(-1)!.payload as { propPlacements?: unknown }).propPlacements).toBeUndefined();
     await p.close('RUN_CLOSED'); await p.close('again'); expect(f.closed()).toBe(1); expect(activeRunCount(MUJOCO_SLOT)).toBe(0);
