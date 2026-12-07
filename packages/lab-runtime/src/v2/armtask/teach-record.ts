@@ -14,7 +14,7 @@ export type {ArmTeachRecordV1};
 export type TeachRecordIdentity=ArmTeachRecordV1['identity'];
 export type TeachInitial=ArmTeachRecordV1['initial'];
 export interface TeachState extends TeachInitial {dq:number[];dqBasis:'derived'|'engine';heldPropIds:string[];collisionIds:string[]}
-export interface TeachTick {tick:number;targets:{q:number[];gripperOpeningM:number};placements:{propId:string;xyzStationM:number[]|null}[];command:{actionId:string;kind:string}|null;state:TeachState}
+export interface TeachTick {tick:number;targets:{q:number[];gripperOpeningM:number;mockGripperAction?:'grip'|'release'|null};placements:{propId:string;xyzStationM:number[]|null}[];command:{actionId:string;kind:string}|null;state:TeachState}
 export function teachState(o:ArmTaskObservation,previous:readonly number[],opening:number):TeachState{
  return {q:[...o.q],dq:o.dq??o.q.map((v,i)=>(v-previous[i]!)*1000/TICK_MS),dqBasis:o.dqBasis??'derived',gripperOpeningM:o.gripperOpeningM??opening,heldPropIds:[...o.heldPropIds],collisionIds:[...o.collisionIds],props:structuredClone(o.props)};
 }

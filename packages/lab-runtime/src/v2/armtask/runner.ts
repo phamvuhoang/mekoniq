@@ -36,6 +36,7 @@ import {ArmTaskPlantLost,armProgramHash,armTaskProgramSet,mockArmTaskPlant,mujoc
 import {checkProgramSet,toArmProgramSet,type ArmProgramSetV1} from './taught';
 import {buildArmTaskReport,programOutcome,jobOutcome,pendingJob,type ArmJobRecord,type ArmJobStatus,type ArmTaskReportV1} from './report';
 
+import {replayTeachRecord,type ReplayResult} from './replay';
 import {openTeachRecord,readTeachRecord,teachState} from './teach-record';
 import {TeachSession,readTeachPolicy,isTeachAction,type TeachView} from './teach';
 import {hostLeaseClock} from '../control/bench-runner';
@@ -45,7 +46,7 @@ export interface ArmTaskView {teach?:TeachView;jobs:{jobId:string;program:string
  receiver:{present:boolean;ready:boolean;offsetM:V3;envelope:'inside'|'outside_envelope'};props:{propId:string;at:'absent'|'support'|'held'|'receiver'|'collected'}[];armLatched:boolean}
 /** `runtime`, `spawn`: the operator's MuJoCo options and a protocol double (never request fields). `outsideEnvelope`: campaign only, lets an offset outside the envelope through.
  * `mockPlant`: test only (as RunProviders.coffeePorts), the mock plant factory; the gateway never sets it. */
-export interface ArmTaskProviders extends RunProviders {runtime?:MujocoRuntimeOptions;spawn?:(o:SpawnOptions)=>Promise<IRSimWorkerClient>;/** chỉ campaign: cho độ dời ngoài phong bì */outsideEnvelope?:true;mockPlant?:typeof mockArmTaskPlant}
+export interface ArmTaskProviders extends RunProviders {teachRecordBudgetBytes?:number;runtime?:MujocoRuntimeOptions;spawn?:(o:SpawnOptions)=>Promise<IRSimWorkerClient>;/** chỉ campaign: cho độ dời ngoài phong bì */outsideEnvelope?:true;mockPlant?:typeof mockArmTaskPlant}
 type Job=ArmJobRecord&{notBeforeTick:number;waitFrom:number|null;liftFromZ:number|null};
 type Prop={propId:string;supportId:string;atTick:number;at:ArmTaskView['props'][number]['at']};
 interface Setup {input:RunManifestInput;providers:ArmTaskProviders;scenario:ScenarioDefinition;task:ArmTaskDefinition;cell:ArmCellFixture;project:LabProjectV2;roles:ArmTaskRoles;scene:ArmCellSceneV1;standin:ReceiverStandin;
@@ -53,6 +54,7 @@ interface Setup {input:RunManifestInput;providers:ArmTaskProviders;scenario:Scen
 
 export async function createArmTaskRun(input:RunManifestInput,providers:ArmTaskProviders):Promise<ScenarioRun>{
  const registered=(providers.scenarios??scenarioRegistry).get(input.scenarioId);if(!registered)throw new Error('SCENARIO_UNSUPPORTED');
+ if(input.armTask?.replayOf&&(!registered.armTask?.teach||input.armTask.replayOf.runId!==providers.teachReplay?.record.manifest.identity.runId))throw Error('REPLAY_SOURCE_NOT_FOUND');
  if(registered.armTask?.teach&&(input.access!=='simulated'||!['mock','simulation'].includes(input.mode)))throw Error('TEACH_SIMULATION_ONLY');
  if(!registered.armTask||[input.bench,input.graspProgramId,input.graspMode,input.worldExperimentId,input.driveExperimentId,input.driveFaultSchedule,input.stopSchedule,input.engineering].some(x=>x!==undefined))throw new Error('ARM_TASK_SCOPE_INVALID');
  const catalog=providers.catalog??defaultCatalog,resolved=resolveBackends(registered,input.mode as 'mock'|'simulation',input.backendSetId,catalog);
@@ -81,6 +83,8 @@ class ArmTaskRun implements ScenarioRun {
  private st={tick:0,started:false,paused:false,cancelled:false,reclaimed:false,closed:false,done:false,completed:false,revision:0,seq:0,contacts:0,attention:[] as Attention[],
   receipts:{} as Record<string,{hash:string;view:RunView}>,obs:null as ArmTaskObservation|null};
  private teach?:TeachSession;private releaseLease?:()=>void;private deadline=0;
+ private replay?:ReturnType<typeof replayTeachRecord>;
+ private replayResult?:ReplayResult;private replayEnding=false;
  private recorder?:Awaited<ReturnType<typeof openTeachRecord>>;
  private sealed?:NonNullable<ArmTaskReportV1['teach']>;
  teachTrace?:()=>ReturnType<typeof readTeachRecord>;
@@ -142,6 +146,7 @@ class ArmTaskRun implements ScenarioRun {
   if(a.expectedRevision!==s.revision)throw new Error('REVISION_CONFLICT');
   if(s.reclaimed)throw new Error('INVALID_STATE:RECLAIM_READ_ONLY');
   const teachCommand=isTeachAction(a.kind)||['injectFault','reconcile'].includes(a.kind);
+  if(this.x.input.armTask?.replayOf&&teachCommand)throw Error('INVALID_STATE:TEACH_REPLAY_READ_ONLY');
   if(isTeachAction(a.kind)&&!this.x.task.teach)throw Error('INVALID_STATE:TEACH_NOT_TEACH_RUN');
   if(!(teachCommand&&this.x.task.teach)&&!['start','step','pause','resume','cancel'].includes(a.kind))throw new Error('INVALID_STATE:ARM_TASK_ACTION_UNSUPPORTED');
   if(a.kind==='start'&&(s.started||s.done)||a.kind!=='start'&&!s.started)throw new Error('INVALID_STATE');
@@ -173,8 +178,14 @@ class ArmTaskRun implements ScenarioRun {
    this.teach=new TeachSession(this.plant,teachPolicy,[0,x.cell.physics.gripper.openingMaxM],x.roles.armId);
    const dir=join(x.providers.directory,'teach-record');
    const identity={runId:this.id,scenario:{id:x.scenario.id as 'ARM-TEACH01'|'MJ-ARM-TEACH01',revision:x.scenario.revision,hash:scenarioHash(x.scenario)},seed:x.input.seed,fixture:{id:x.cell.cell.id,revision:x.cell.cell.revision},policyDigest:teachPolicy.digest,sceneDigest:x.scene.sceneDigest,plant:{id:this.plant.id,engineVersion:this.plant.engineVersion},platform:process.platform+'-'+process.arch};
-   this.recorder=await openTeachRecord(dir,identity,{q:[...this.plant.arm.state.q],gripperOpeningM:x.cell.physics.gripper.openingMaxM,props:[]},{maxBytes:teachPolicy.record.maxBytes.value,chunkTicks:teachPolicy.record.chunkTicks.value});
-   this.teachTrace=async()=>{if(!this.sealed)throw Error('TEACH_RECORD_INCOMPLETE');return readTeachRecord(dir,{allowIncomplete:true});};
+   const initial={q:[...this.plant.arm.state.q],gripperOpeningM:x.cell.physics.gripper.openingMaxM,props:[]};
+   if(x.input.armTask?.replayOf&&x.providers.teachReplay){
+    const stepRaw=this.plant.stepRaw?.bind(this.plant);if(!stepRaw)throw Error('REPLAY_PLANT_UNAVAILABLE');
+    this.replay=replayTeachRecord({...x.providers.teachReplay,identity,initial,plant:{stepRaw},endingAfterTick:()=>{this.replayEnding=true;}});
+   }else{
+    this.recorder=await openTeachRecord(dir,identity,initial,{maxBytes:Math.min(teachPolicy.record.maxBytes.value,x.providers.teachRecordBudgetBytes??Infinity),chunkTicks:teachPolicy.record.chunkTicks.value});
+    this.teachTrace=async()=>{if(!this.sealed)throw Error('TEACH_RECORD_INCOMPLETE');return readTeachRecord(dir,{allowIncomplete:true});};
+   }
   }
   if(hashJson(this.plant.programs)!==this.programsDigest)throw new Error('PLANT_START_FAILED:ARM_PROGRAMS_MISMATCH');
   this.plant.adapter.observe(r=>{if(r.observation)this.codes.set(r.observation.commandId,[...r.observation.reasonCodes]);});
@@ -184,6 +195,11 @@ class ArmTaskRun implements ScenarioRun {
  /** Decisions at T, the step to T+1, its observation. False once the run ended. */
  private async tick():Promise<boolean>{
   const s=this.st,T=s.tick,x=this.x,task=x.task,plant=this.plant!;
+  if(this.replay){let n=await this.replay.next();
+   if(!n.done){s.obs=n.value;s.tick=n.value.tick;this.record();if(!this.replayEnding)return true;n=await this.replay.next();}
+   if(n.done){this.replayResult=n.value;s.completed=n.value.match;await this.end(n.value.match?'RUN_COMPLETED':'REPLAY_DIVERGED',n.value.match?undefined:{subjectId:this.id,tick:s.tick});return false;}
+   throw Error('REPLAY_TERMINAL_MISSING');
+  }
   if(T>=x.scenario.maxTicks){await this.end('ARM_TASK_MAX_TICKS',{subjectId:(this.running()??this.jobs.find(j=>j.status==='pending'))?.jobId??this.id,tick:T});return false;}
   if(this.teach){await this.checkLease();if(s.done)return false;this.teach.beforeTick(T);}
   if(!await this.dispatch(T))return false;
@@ -277,7 +293,7 @@ class ArmTaskRun implements ScenarioRun {
   const s=this.st;if(s.done||!this.plant&&!s.started){s.done=true;return;}
   this.releaseLease?.();this.teach?.close();s.done=true;if(attention)s.attention.push({reason,...attention});
   await this.plant?.close(reason).catch(()=>{});
-  if(this.recorder&&this.teach){const m=await this.recorder.close(reason);this.sealed={policyDigest:this.teach.policy.digest,record:{manifestSha256:createHash('sha256').update(JSON.stringify(m)).digest('hex'),ticks:m.coverage.lastTick,stateDigest:m.stateDigest,complete:m.coverage.complete}};}
+  if(this.recorder&&this.teach){const m=await this.recorder.close(reason);if(!m.coverage.complete&&!s.attention.some(a=>a.reason===m.terminalReason))s.attention.push({subjectId:this.id,tick:s.tick,reason:m.terminalReason});this.sealed={policyDigest:this.teach.policy.digest,record:{manifestSha256:createHash('sha256').update(JSON.stringify(m)).digest('hex'),ticks:m.coverage.lastTick,stateDigest:m.stateDigest,complete:m.coverage.complete}};}
   const j=this.running();if(j)this.settle(j,await this.plant!.adapter.reconcile(j.commandId!).catch(():CellExecutionState=>({status:'unknown',evidence:{stopReason:reason}})));
   for(const x of this.jobs)if(x.status==='pending')x.status='skipped';
  }
@@ -298,7 +314,7 @@ class ArmTaskRun implements ScenarioRun {
  // ---- report ---------------------------------------------------------------------------------------------------------------------------------------------
  private armTaskReport():ArmTaskReportV1{
   const s=this.st,x=this.x,t=this.plant?.arm.state.tracking,iface=x.cell.handoff;
-  return buildArmTaskReport({...this.sealed?{teach:this.sealed}:{},runId:this.id,scenario:{id:x.scenario.id,revision:x.scenario.revision,hash:scenarioHash(x.scenario)},seed:x.input.seed,
+  return buildArmTaskReport({...this.replayResult?{replay:this.replayResult}:{},...this.sealed?{teach:this.sealed}:{},runId:this.id,scenario:{id:x.scenario.id,revision:x.scenario.revision,hash:scenarioHash(x.scenario)},seed:x.input.seed,
    plant:{id:x.plantId,engineVersion:x.plantId==='mujoco_arm'?x.providers.runtime!.engineVersion:null,grip:x.plantId==='mujoco_arm'?'contact':'commanded_mock'},
    identity:{sceneDigest:x.scene.sceneDigest,programsDigest:this.programsDigest,handoffInterfaceDigest:iface.digest,fixture:{id:x.cell.cell.id,revision:x.cell.cell.revision}},
    receiver:{offsetM:[...x.offset.offsetM],envelope:x.offset.envelope,presentFromTick:x.task.receiver.presentFromTick,readyTick:s.tick>=this.readyAt?this.readyAt:null},

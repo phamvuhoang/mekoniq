@@ -1102,11 +1102,14 @@ export interface CreateRunRequest {
    * A0 arm-only runs (a scenario with armTask) only: the receiver stand-in's offset from nominal, station frame (m), x, y, z. Admitted by the server against the handoff interface's envelope; outside it the run is refused, never clipped. Absent: nominal.
    */
   armTask?: {
+    replayOf?: {
+      runId: string;
+    };
     /**
      * @minItems 3
      * @maxItems 3
      */
-    receiverOffsetM: number[];
+    receiverOffsetM?: number[];
   };
 }
 /**

@@ -60,3 +60,11 @@ test('the 33rd saved point and repeated names leave the point library unchanged'
  await expect(act(r,'saveWaypoint',{name:'point-7'})).rejects.toThrow('WAYPOINT_NAME_DUPLICATE');
  expect((await r.snapshot()).armTask!.teach!.waypoints).toHaveLength(32);
 });
+
+test('a run that exhausts its recording quota latches and exposes the incomplete prefix',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'teach-quota-'));dirs.push(dir);
+ const run=await createArmTaskRun({project:cell.project,scenarioId:'ARM-TEACH01',scenarioRevision:1,seed:1,mode:'mock',access:'simulated',backendSetId:'mock-arm',sourceCommit:'test'},{directory:dir,enabledBackends:['mock_arm'],teachRecordBudgetBytes:4096});
+ runs.push(run);await run.start();const stopped=await act(run,'step',{ticks:2500});expect(stopped.run.status).toBe('needs_attention');expect(stopped.armTask!.armLatched).toBe(true);
+ expect(stopped.attention[0]!.reason).toBe('TRACE_QUOTA_EXCEEDED');expect((await run.teachTrace!()).manifest.coverage.complete).toBe(false);
+ await expect(act(run,'jog',{mode:'joint',joint:0,deltaRad:.005})).rejects.toThrow('RUN_FINISHED');
+});

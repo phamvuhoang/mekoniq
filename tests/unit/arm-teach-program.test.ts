@@ -42,3 +42,11 @@ test('an oversized step list refuses with its limit code before changing any mot
  await expect(act(r,'runTaught',{program:'demo',programSet:valid})).rejects.toThrow('TAUGHT_LIMIT');
  expect((await r.snapshot()).armTask!.jobs).toEqual([]);
 });
+test('manual mock closure at the taught pick pose creates no custody during raw replay',async()=>{
+ const r=await open(),d=draft(r);d.programs.demo!.steps=[{waypoint:'t-pickApproach'},{waypoint:'t-pick'}];
+ await act(r,'runTaught',{program:'demo',programSet:sealProgramSet(d)});await act(r,'step',{ticks:500});
+ await act(r,'gripper',{openingM:0});await act(r,'step',{ticks:5});await act(r,'cancel',{});
+ const record=await r.teachTrace!(),dir=await mkdtemp(join(tmpdir(),'arm-replay-test-'));dirs.push(dir);
+ const replay=await createArmTaskRun({project:cell.project,scenarioId:'ARM-TEACH01',scenarioRevision:1,seed:42,mode:'mock',access:'simulated',backendSetId:'mock-arm',sourceCommit:'test',armTask:{replayOf:{runId:r.id}}},{directory:dir,enabledBackends:['mock_arm'],teachReplay:{record}});
+ ids.push(replay);await replay.start();await act(replay,'step',{ticks:1000});expect(await replay.report()).toMatchObject({armTask:{replay:{match:true}}});
+});

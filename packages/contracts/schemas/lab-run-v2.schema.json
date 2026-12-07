@@ -295,11 +295,10 @@
         "armTask": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "receiverOffsetM"
-          ],
+          "minProperties": 1,
           "description": "A0 arm-only runs (a scenario with armTask) only: the receiver stand-in's offset from nominal, station frame (m), x, y, z. Admitted by the server against the handoff interface's envelope; outside it the run is refused, never clipped. Absent: nominal.",
           "properties": {
+            "replayOf": { "type":"object", "additionalProperties":false, "required":["runId"], "properties":{"runId":{"type":"string","pattern":"^[a-fA-F0-9-]{36}$"}} },
             "receiverOffsetM": {
               "type": "array",
               "minItems": 3,

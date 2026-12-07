@@ -285,6 +285,14 @@
             "gripperOpeningM": {
               "type": "number",
               "minimum": 0
+            },
+            "mockGripperAction": {
+              "description": "Discrete input of the event-based mock plant. Null for a manual aperture command, even at the pick pose.",
+              "enum": [
+                "grip",
+                "release",
+                null
+              ]
             }
           },
           "required": [

@@ -4093,6 +4093,31 @@ export interface ArmTaskHandoffClause {
  * via the `definition` "ArmTaskReportV1".
  */
 export interface ArmTaskReportV1 {
+  replay?: {
+    of: {
+      runId: string;
+      manifestSha256: string;
+      platform: string;
+    };
+    mode: 'exact' | 'tolerance';
+    tolerance: {
+      qRad: number;
+      dqRadS: number;
+      gripperM: number;
+      propM: number;
+    } | null;
+    ticks: number;
+    stateDigest: string;
+    recordedStateDigest: string;
+    match: boolean;
+    firstDivergence: {
+      tick: number;
+      quantity: 'q' | 'dq' | 'gripperOpeningM' | 'heldPropIds' | 'collisionIds' | 'props';
+      index: number | null;
+      recorded: any;
+      replayed: any;
+    } | null;
+  };
   teach?: {
     record: {
       manifestSha256: string;
@@ -4365,6 +4390,10 @@ export interface TeachTick {
      */
     q: number[];
     gripperOpeningM: number;
+    /**
+     * Discrete input of the event-based mock plant. Null for a manual aperture command, even at the pick pose.
+     */
+    mockGripperAction?: 'grip' | 'release' | null;
   };
   /**
    * @maxItems 32

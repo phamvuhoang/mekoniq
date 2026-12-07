@@ -413,10 +413,19 @@ const engineeringFailed=(response:ServerResponse,e:unknown)=>e instanceof Engine
    const readiness=await collectReadiness({scenarioId:r.scenarioId,backendSetId:r.backendSetId,project,...engineering?{engineering:engineering.ref}:{}},readinessOptions());
    if(!readiness.canStart)return deny(response,422,'BACKEND_UNAVAILABLE',readiness.checks.flatMap(c=>c.reasonCodes));
    if(runs.size+creating>=20)return deny(response,429,'RUN_LIMIT',[]);
+   let teachReplay:RunProviders['teachReplay'];
+   if(r.armTask?.replayOf){
+    const source=runs.get(r.armTask.replayOf.runId);
+    if(!source||!readable(source,sessionId)||!scenarioRegistry.get(r.scenarioId)?.armTask?.teach)return deny(response,404,'REPLAY_SOURCE_NOT_FOUND',[]);
+    if(!source.run.teachTrace)return deny(response,409,'TEACH_RECORD_INCOMPLETE',[]);
+    try{const record=await source.run.teachTrace();if(!record.manifest.coverage.complete)return deny(response,409,'TEACH_RECORD_INCOMPLETE',[]);teachReplay={record};}
+    catch(e){return deny(response,409,leadingCode(e),[]);}
+    if(runs.get(source.run.id)!==source||!readable(source,sessionId))return deny(response,404,'REPLAY_SOURCE_NOT_FOUND',[]);
+   }
    creating++;const directory=join(deps.directory,randomUUID());let run:ScenarioRun|undefined;
    try{
-    const input:RunManifestInput={project,...r.bench?{bench:r.bench as unknown as NonNullable<RunManifestInput['bench']>}:{},scenarioId:r.scenarioId,scenarioRevision:r.scenarioRevision,seed:r.seed,mode:r.mode,access:r.access,backendSetId:r.backendSetId,sourceCommit:deps.sourceCommit,...r.worldExperimentId?{worldExperimentId:r.worldExperimentId}:{},...r.driveExperimentId?{driveExperimentId:r.driveExperimentId}:{},...r.graspMode?{graspMode:r.graspMode}:{},...r.perceptionProfileId?{perceptionProfileId:r.perceptionProfileId}:{},...r.recoveryPolicyId?{recoveryPolicyId:r.recoveryPolicyId}:{},...r.graspProgramId?{graspProgramId:r.graspProgramId}:{},...r.driveFaultSchedule?.length?{driveFaultSchedule:r.driveFaultSchedule as FaultScheduleEntry[]}:{},...r.stopSchedule?.length?{stopSchedule:r.stopSchedule}:{},...r.armTask?{armTask:{receiverOffsetM:[...r.armTask.receiverOffsetM] as [number,number,number]}}:{},...engineering?{engineering}:{}};
-    run=await factoryOf(input)!(input,{directory,catalog,enabledBackends:[...enabled],...deps.wall?{wall:deps.wall}:{},...engineering?{assets:engineering.runtimeProjection.assets as never,bundleFile}:{}});
+    const input:RunManifestInput={project,...r.bench?{bench:r.bench as unknown as NonNullable<RunManifestInput['bench']>}:{},scenarioId:r.scenarioId,scenarioRevision:r.scenarioRevision,seed:r.seed,mode:r.mode,access:r.access,backendSetId:r.backendSetId,sourceCommit:deps.sourceCommit,...r.worldExperimentId?{worldExperimentId:r.worldExperimentId}:{},...r.driveExperimentId?{driveExperimentId:r.driveExperimentId}:{},...r.graspMode?{graspMode:r.graspMode}:{},...r.perceptionProfileId?{perceptionProfileId:r.perceptionProfileId}:{},...r.recoveryPolicyId?{recoveryPolicyId:r.recoveryPolicyId}:{},...r.graspProgramId?{graspProgramId:r.graspProgramId}:{},...r.driveFaultSchedule?.length?{driveFaultSchedule:r.driveFaultSchedule as FaultScheduleEntry[]}:{},...r.stopSchedule?.length?{stopSchedule:r.stopSchedule}:{},...r.armTask?{armTask:{...r.armTask.receiverOffsetM?{receiverOffsetM:[...r.armTask.receiverOffsetM] as [number,number,number]}:{},...r.armTask.replayOf?{replayOf:r.armTask.replayOf}:{}}}:{},...engineering?{engineering}:{}};
+    run=await factoryOf(input)!(input,{directory,...teachReplay?{teachReplay}:{},catalog,enabledBackends:[...enabled],...deps.wall?{wall:deps.wall}:{},...engineering?{assets:engineering.runtimeProjection.assets as never,bundleFile}:{}});
     const reclaimToken=token();await saveReclaim(directory,{runId:run.id,proofHash:proofHash(reclaimToken),schemaHash:deps.schemaHash,input});
     // the run → bundle association is durable before the client hears about the run
     if(engineering)await deps.engineering!.bindRun(run.id,engineering.ref);
