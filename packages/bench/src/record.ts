@@ -5,7 +5,7 @@
 // candidateId, sourceCommit. The directory is read as hostile: readback ends in
 // issues, never a throw, and opens only regular files strictly inside it (evidence.ts readers; part, kit and case directories are lstat-checked, never followed).
 import {existsSync,readFileSync} from 'node:fs';
-import {cp,lstat,mkdir,readdir,readFile,rm} from 'node:fs/promises';
+import {cp,lstat,mkdir,readdir,readFile,rename,rm} from 'node:fs/promises';
 import {arch,cpus,hostname,platform,release,version} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -81,22 +81,39 @@ const LEGACY_NOTE=(kind:string)=>`${kind}: written before P6, no provenance; sti
  +`the host and worker it stored; not verifiable: the source commit and tree state it ran on, the machine, the worker that ran (version, lock, kit bytes, role)`;
 
 /** One session's directory: session.json, bench-kit.json, policy.json, `<kind>.json` (extra), cases/<id>/{case.json, ticks-*, cycles-*}, then its own manifest.json.
- * Each stored trace is read back and must give the verdict the session saw (an impure evaluate is caught here). Case ids resolve against `cases`, the production
- * registry unless a test passes its own list; a part written with stand-ins is for that test only (readback and assembly know the production registry alone). */
-export async function writeBenchPart(dir:string,kind:PartKind,data:{session:BenchSessionV1;kit:BenchKitV1;policy:BenchPolicy;
- results:{caseId:string;trace:CaseTrace;verdict:CaseVerdict}[];extra?:Record<string,unknown>},cases:readonly BenchCase[]=BENCH_CASES):Promise<void>{
+ * P9: written as the session runs. `openBenchPart` writes the session files and the extra; `add` writes one case when it ends (beside, as cases/.<id>.partial,
+ * read back, then renamed into place) and returns it without its trace, so the caller holds no trace; `copy` takes a finished case of a stored part as it is;
+ * `close` writes the manifest. A part without its manifest is an interrupted session: the cases in it finished and read back, the one running had written nothing.
+ * Each stored trace must give the verdict the session saw (an impure evaluate is caught here). Case ids resolve against `cases`, the production registry unless a
+ * test passes its own list; a part written with stand-ins is for that test only (readback and assembly know the production registry alone). */
+export async function openBenchPart(dir:string,kind:PartKind,data:{session:BenchSessionV1;kit:BenchKitV1;policy:BenchPolicy;extra?:Record<string,unknown>},cases:readonly BenchCase[]=BENCH_CASES){
  await mkdir(dir,{recursive:true,mode:0o700});
  if((await readdir(dir)).length)throw refused('PART_DIRECTORY_NOT_EMPTY',dir);
- if(new Set(data.results.map(r=>r.caseId)).size!==data.results.length)throw refused('CASE_DUPLICATE',kind);
  await writeDurable(dir,'session.json',json(data.session));await writeDurable(dir,'bench-kit.json',json(data.kit));await writeDurable(dir,'policy.json',json(data.policy));
  if(data.extra)await writeDurable(dir,`${kind}.json`,json(data.extra));
- for(const r of data.results){
-  const c=cases.find(x=>x.id===r.caseId),d=join(dir,'cases',r.caseId);
-  if(!c)throw refused('CASE_UNKNOWN',r.caseId);
-  await mkdir(d,{recursive:true});await writeTrace(d,r.trace);
-  if(!same(verdictOf(c,await readTrace(d),data.kit,data.policy),r.verdict))throw refused('VERDICT_NOT_REPRODUCED',r.caseId);
- }
- await writeManifest(dir);
+ await mkdir(join(dir,'cases'));
+ const done=new Set<string>(),claim=(id:string)=>{if(done.has(id))throw refused('CASE_DUPLICATE',`${kind} ${id}`);done.add(id);};
+ return {
+  async add(r:{caseId:string;trace:CaseTrace;verdict:CaseVerdict}):Promise<{caseId:string;verdict:CaseVerdict}>{
+   const c=cases.find(x=>x.id===r.caseId);
+   if(!c)throw refused('CASE_UNKNOWN',r.caseId);
+   claim(r.caseId);
+   const tmp=join(dir,'cases',`.${r.caseId}.partial`);
+   try{
+    await mkdir(tmp);await writeTrace(tmp,r.trace);
+    if(!same(verdictOf(c,await readTrace(tmp),data.kit,data.policy),r.verdict))throw refused('VERDICT_NOT_REPRODUCED',r.caseId);
+    await rename(tmp,join(dir,'cases',r.caseId));
+   }catch(e){await rm(tmp,{recursive:true,force:true});throw e;}
+   return {caseId:r.caseId,verdict:r.verdict};
+  },
+  async copy(from:string,id:string){claim(id);await cp(join(from,'cases',id),join(dir,'cases',id),{recursive:true,errorOnExist:true,force:false});},
+  close:()=>writeManifest(dir)};
+}
+export async function writeBenchPart(dir:string,kind:PartKind,data:{session:BenchSessionV1;kit:BenchKitV1;policy:BenchPolicy;
+ results:{caseId:string;trace:CaseTrace;verdict:CaseVerdict}[];extra?:Record<string,unknown>},cases:readonly BenchCase[]=BENCH_CASES):Promise<void>{
+ const p=await openBenchPart(dir,kind,data,cases);
+ for(const r of data.results)await p.add(r);
+ await p.close();
 }
 
 const SOURCE=resolve(dirname(fileURLToPath(import.meta.url)),'../../..'),msg=(e:unknown)=>e instanceof Error?e.message:String(e);

@@ -8,6 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sealBench,type BenchKitV1,type BenchPolicy,type BenchRecordV1,type BenchSessionV1} from '../../packages/bench/src/contracts';
 import {HARDWARE_GATES_BENCH} from '../../scripts/bench-qualification.mjs';
+import {CONFORMANCE_CASES,benchCase,verdictOf} from '../../packages/bench/src/cases/index';
+import {checkManifest,readManifest,readTrace} from '../../packages/bench/src/evidence';
 import {sourceDirty} from '../../scripts/repo-identity.mjs';
 
 const ROOT=fileURLToPath(new URL('../..',import.meta.url)),FIXTURES=join(ROOT,'robotics/bench/fixtures');
@@ -156,6 +158,44 @@ describe('--from on another kit file (P6, review cbc3b36b)',()=>{
   const r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
   expect(r.status).toBe(1);expect(r.out).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*kitSha256/);expect(r.out).not.toMatch(/worker stopped/);expect(snap()).toBe(before);
  },120_000);
+});
+
+// P9: the CLI killed outright (SIGKILL) between two cases and while the next one runs. The finished case reads back from the part, the running one left nothing,
+// the part has no manifest; --from continues it on the same identity and refuses another kit file with the part byte-identical.
+describe('the CLI killed with SIGKILL (P9)',()=>{
+ const snap=(out:string)=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{try{return `${f}:${readFileSync(join(out,f),'base64')}`;}catch{return f;}}).join('\n');
+ /** The conformance suite, SIGKILLed once `when` matches the output (after `delayMs`); the output so far. */
+ async function killed(out:string,when:RegExp,delayMs:number){
+  const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))),BENCH_TEST_ARMING:'1'} as unknown as NodeJS.ProcessEnv;
+  const child=spawn(process.execPath,['scripts/bench.mjs','run',...common(),'--identity',identity,'--suite','conformance','--out',out],{cwd:ROOT,env,stdio:['pipe','pipe','pipe']});
+  let text='',sent=false;
+  child.stdout.on('data',(d:Buffer)=>{text+=String(d);if(!sent&&when.test(text)){sent=true;setTimeout(()=>child.kill('SIGKILL'),delayMs);}});
+  child.stderr.on('data',(d:Buffer)=>{text+=String(d);});
+  const bound=setTimeout(()=>child.kill('SIGKILL'),90_000);
+  const signal=await new Promise<NodeJS.Signals|null>(ok=>child.once('close',(_c,s)=>ok(s)));clearTimeout(bound);
+  expect(sent,text).toBe(true);expect(signal,text).toBe('SIGKILL');
+  return text;
+ }
+ const cases=(out:string)=>readdirSync(join(out,'cases')).sort();
+ it('between KCF02 and KCF03: KCF02 on disk and tested, nothing else, no manifest',async()=>{
+  const out=fresh('conformance'),text=await killed(out,/KCF02 tested/,0);
+  expect(text).not.toMatch(/conformance part written/);
+  expect(cases(out)).toEqual(['KCF02']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
+  expect(verdictOf(benchCase('KCF02')!,await readTrace(join(out,'cases','KCF02')),fixture<BenchKitV1>('kit-sim-v1.json'),POLICY).status).toBe('tested');
+ },120_000);
+ it('while KCF03 runs: KCF03 left nothing; --from KCF03 on another kit file is refused (the part byte-identical), on the same identity it continues with KCF02 kept',async()=>{
+  const out=fresh('conformance'),text=await killed(out,/KCF03 \.\.\./,400);
+  expect(text).not.toMatch(/KCF03 (tested|failed|not_run)/);
+  expect(cases(out)).toEqual(['KCF02']);expect(existsSync(join(out,'manifest.json'))).toBe(false);
+  const before=snap(out),kcf02=snap(join(out,'cases','KCF02'));
+  const other=join(dir,`kit-other-bytes-${++n}.json`);writeFileSync(other,`${readFileSync(KIT,'utf8')}\n`);cpSync(join(FIXTURES,'sim-esi.summary.json'),join(dir,'sim-esi.summary.json'));
+  let r=cli('bench',['run','--kit',other,'--policy',P,'--session',S,'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
+  expect(r.status,r.out).toBe(1);expect(r.out).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED: .*kitSha256/);expect(snap(out)).toBe(before);
+  r=cli('bench',['run',...common(),'--identity',identity,'--suite','conformance','--from','KCF03','--out',out],{BENCH_TEST_ARMING:'1'});
+  expect(r.out).toMatch(/no manifest: an interrupted session\. Its 1 finished case/);expect(r.out).toMatch(/conformance part written/);
+  expect(snap(join(out,'cases','KCF02'))).toBe(kcf02);expect(await checkManifest(out,await readManifest(out))).toEqual([]);
+  expect(cases(out)).toEqual(CONFORMANCE_CASES.map(c=>c.id).sort());
+ },300_000);
 });
 
 describe('refusals of record-bench.mjs',()=>{

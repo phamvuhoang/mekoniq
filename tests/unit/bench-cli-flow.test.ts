@@ -10,7 +10,7 @@ import {sealBench,type BenchKitV1,type BenchPolicy,type BenchSessionV1} from '..
 import {fakeClock} from '../../packages/bench/src/clock';
 import {BenchWorkerError,spawnBenchWorker,type BenchWorker} from '../../packages/bench/src/worker';
 import {runCase,startBenchSession} from '../../packages/bench/src/session';
-import {BENCH_CASES,CONFORMANCE_CASES,MEASURE_CASES,SENSOR_CASES,type BenchCase,type ScanSlave} from '../../packages/bench/src/cases/index';
+import {BENCH_CASES,CONFORMANCE_CASES,MEASURE_CASES,SENSOR_CASES,benchCase,verdictOf,type BenchCase,type ScanSlave} from '../../packages/bench/src/cases/index';
 import {checkManifest,readJsonFile,readManifest,readTrace,writeManifest} from '../../packages/bench/src/evidence';
 import {assembleBenchRecord,sessionExtra,verifyBenchRecord,writeBenchPart} from '../../packages/bench/src/record';
 import {armingFor,calibrationKind,casesOf,describeSession,identify,identityPart,outProblem,prompterFor,run,sensors,writeCalibration,type Loaded,type Spawn}
@@ -591,4 +591,51 @@ describe('PDO maps and R5 checklist rows through the CLI flow (P7, review cbc3b3
   rmSync(rf);doc.artifacts=(await writeManifest(rec)).filter(a=>a.path!=='manifest.json');writeFileSync(rf,JSON.stringify(doc,null,1));await writeManifest(rec);
   const v=await verifyBenchRecord(rec);expect(v.ok).toBe(false);expect(v.issues).toEqual([{code:'ELECTRICAL_DESIGN_MISMATCH',path:'identity/identity.json'}]);
  },120_000);
+});
+
+// P9 (plan 02): a case is on disk, read back, when it ends, and leaves memory; the part's manifest is written when the session closes. A copy of the part taken
+// at a case's start line is what a CLI killed at that moment leaves (the next case has written nothing): its finished cases read back, the case running is in
+// no form on disk, the part does not assemble, and --from continues it only on the identity it ran on.
+describe('each case on disk when it ends; an interrupted part (P9)',()=>{
+ const snap=(out:string)=>(readdirSync(out,{recursive:true}) as string[]).sort().map(f=>{const p=join(out,f);try{return `${f}:${readFileSync(p,'base64')}`;}catch{return f;}}).join('\n');
+ const caseDirs=(out:string)=>existsSync(join(out,'cases'))?readdirSync(join(out,'cases')).sort():[];
+ /** The conformance suite; at each `<id> ...` line: the case dirs and whether the manifest exists, and a copy of the part as of that line. */
+ async function interrupted(){
+  const identity=await identityOf(),out=fresh('conformance'),r=rig(),seen:{id:string;dirs:string[];manifest:boolean;copy:string}[]=[];
+  const log=r.io.log;r.io.log=x=>{log(x);const m=/^(KCF\w+) \.\.\.$/.exec(x);if(!m)return;const copy=fresh('killed');if(existsSync(out))cpSync(out,copy,{recursive:true});
+   seen.push({id:m[1]!,dirs:caseDirs(out),manifest:existsSync(join(out,'manifest.json')),copy});};
+  const code=await run(r.l,{identity,suite:'conformance',out},r.io);
+  return {identity,out,r,seen,code};
+ }
+ it('every finished case is on disk before the next one starts, the running one is not, and the manifest only at the end',async()=>{
+  const {out,seen}=await interrupted(),ids=CONFORMANCE_CASES.map(c=>c.id);
+  expect(seen.length).toBeGreaterThan(2);
+  for(const [i,s] of seen.entries()){expect(s.dirs,s.id).toEqual(ids.slice(0,i).sort());expect(s.manifest,s.id).toBe(false);}
+  expect(await clean(out)).toEqual([]);expect(caseDirs(out)).toEqual([...ids].sort());
+ },180_000);
+ it('the part a kill leaves at KCF05\'s start: KCF02 and KCF03 read back tested, nothing of KCF05, no manifest; it does not assemble',async()=>{
+  const {identity,seen}=await interrupted(),k=seen.find(s=>s.id==='KCF05')!.copy;
+  expect(caseDirs(k)).toEqual(['KCF02','KCF03']);expect(existsSync(join(k,'manifest.json'))).toBe(false);
+  for(const id of ['KCF02','KCF03'])expect(verdictOf(benchCase(id)!,await readTrace(join(k,'cases',id)),KIT,POLICY).status,id).toBe('tested');
+  await expect(assembleBenchRecord({identity,conformance:k},fresh('record'),{candidateId:'killed',sourceCommit:'abc1234'})).rejects.toMatchObject({code:'PART_MANIFEST_MISMATCH'});
+ },180_000);
+ it('--from KCF05 on it: the same identity continues (KCF02, KCF03 kept byte for byte), the part assembles and verifies; another identity is refused, the part byte-identical',async()=>{
+  const {identity,seen}=await interrupted(),k=seen.find(s=>s.id==='KCF05')!.copy,before=snap(k),kept=['KCF02','KCF03'].map(id=>snap(join(k,'cases',id)));
+  for(const o of [{describe:{bus:{version:'9.9.9'}}},{kitBytes:(t:string)=>`${t}\n`},{source:{sourceCommit:'def5678',sourceDirty:false}}]){
+   const r=rig(KIT,o);expect(await run(r.l,{identity,suite:'conformance',out:k,from:'KCF05'},r.io)).toBe(1);
+   expect(r.lines.join('\n')).toMatch(/REFUSED BENCH_PROVENANCE_CHANGED/);expect(r.ops).not.toContain('bus:scan');expect(snap(k)).toBe(before);
+  }
+  const r=rig();expect(await run(r.l,{identity,suite:'conformance',out:k,from:'KCF05'},r.io)).toBe(0);
+  expect(r.lines.join('\n')).toMatch(/no manifest.*interrupted/);
+  expect(['KCF02','KCF03'].map(id=>snap(join(k,'cases',id)))).toEqual(kept);
+  expect(await clean(k)).toEqual([]);
+  const rec=fresh('record');await assembleBenchRecord({identity,conformance:k},rec,{candidateId:'resumed',sourceCommit:'abc1234'});
+  expect(await verifyBenchRecord(rec)).toEqual({ok:true,issues:[]});
+ },240_000);
+ it('a case whose trace does not give its verdict back leaves no case directory, not even a partial one',async()=>{
+  const d=fresh('part'),trace={ticks:[],cycles:[],prompts:[],meta:{runner:{status:'not_run',reason:'X'}}};
+  await expect(writeBenchPart(d,'conformance',{session:SESSION,kit:KIT,policy:POLICY,results:[{caseId:'KCF02',trace,verdict:{status:'tested',reason:null,measurements:[]}}]}))
+   .rejects.toMatchObject({code:'VERDICT_NOT_REPRODUCED'});
+  expect(caseDirs(d)).toEqual([]);
+ });
 });
