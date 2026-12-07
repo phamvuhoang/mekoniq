@@ -90,7 +90,7 @@ export async function recordTrack(args,listing=loadListing()){
  const baseline=json(release,'sentinels.json');if(!baseline)throw Error('BASELINE_SENTINELS_MISSING'); // a release record before A0: no track record yet
  if(baseline.platform!==HOST_PLATFORM)throw Error('SENTINEL_PLATFORM_MISMATCH:baseline='+(baseline.platform??'unrecorded')+',host='+HOST_PLATFORM);
  const stage=o.suites.split(','),list=stageSuites(o.stage,stage,o.track,listing),compared=listing.sentinels.filter(s=>s.track!==o.track);
- validateA1Selectors({suites:list},{source:root,lab});
+ validateA1Selectors({suites:list},{source:root,lab},o.stage==='a2'?'A2':'A1');
  const bytecode=bytecodeUnder(root,PORTABLE_TOOL_PATHS);if(bytecode.length)throw Error('BYTECODE_UNDER_TOOL_ROOTS:'+bytecode.slice(0,3).join(','));
  const identity=()=>({sourceCommit:srcCommit(root),dirty:!!srcDirty(root),toolClosures:closureIdentity(),node:process.version}),before=identity();if(before.dirty)throw Error('SOURCE_DIRTY');
  const committed=listingAt(before.sourceCommit);if(committed?.sha256!==sha(readFileSync(LISTING)))throw Error('SENTINEL_LISTING_NOT_COMMITTED'); // the reader reads the listing at this commit
@@ -112,7 +112,7 @@ export async function recordTrack(args,listing=loadListing()){
   baseline:{file:BASELINE+'/qualification.json',sha256:sha(boundedEvidenceRead(out,BASELINE+'/qualification.json'))},stageSuites:stage,suites,...joint,...a2,
   ...a1,sentinelComparison:{listingSha256:committed.sha256,compared:compared.map(s=>s.id),baseline:baseline.values,current:current?.values??null,mismatches:compareSentinels(baseline,current??{values:{}},listing,o.track)}};
  m.artifacts=evidenceInventory(out);await writeFile(join(out,'qualification.json'),JSON.stringify(m,null,2)+'\n',{flag:'wx'});
- const problems=await verifyTrackDirectory(out);console.log(JSON.stringify({accepted:false,track:m.track,stage:m.stage,problems,'G-JOINT1':m.gates['G-JOINT1'].status,...m.a1?{a1:Object.fromEntries(Object.entries(m.a1.gates).map(([g,x])=>[g,x.status]))}:{},mismatches:m.sentinelComparison.mismatches}));return problems.length?1:0;
+ const problems=await verifyTrackDirectory(out);console.log(JSON.stringify({accepted:false,track:m.track,stage:m.stage,problems,'G-JOINT1':m.gates['G-JOINT1'].status,...m[m.stage]?.gates?{[m.stage]:Object.fromEntries(Object.entries(m[m.stage].gates).map(([g,x])=>[g,x.status]))}:{},mismatches:m.sentinelComparison.mismatches}));return problems.length?1:0;
 }
 const green=s=>{const x=s.result?.summary??{};return s.exitCode===0&&!(x.failed>0)&&!(x.skipped>0)&&x.passed>0;};
 /** Fail-closed reader of a track record: every tolerance of the listing fixed, never signed, the baseline a release record with sentinels, every suite green and its result intact, G-JOINT1 tested, the sentinel comparison

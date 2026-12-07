@@ -28,7 +28,7 @@ export const CASES_A2={
  CLD14:{notRun:'deploy_order_pending: replay the Mac record in the authorized x86-64 image and retain the measured differences and tolerance provenance'},
 };
 export const GATES_A2={'G-TCH1':['TCH01','TCH02','TCH03','TCH04','TCH05','TCH06','TCH07','TCH08'],'G-WEB7':['WEB23','WEB24','WEB25'],'G-CLOUD7':['CLD14']};
-export const checkA2Selectors=roots=>validateA1Selectors({suites:SUITES_A2},roots);
+export const checkA2Selectors=roots=>validateA1Selectors({suites:SUITES_A2},roots,'A2');
 export function qualifyA2Structure(input){
  const q=qualify(input,{cases:CASES_A2,gates:GATES_A2});
  const c=q.cases.TCH08;

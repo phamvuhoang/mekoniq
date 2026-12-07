@@ -15,6 +15,7 @@ test('all twelve cases have a gate and every fixed suite has runnable selectors'
  expect(Object.values(GATES_A2).flat().sort()).toEqual(Object.keys(CASES_A2).sort());
  expect(Object.keys(GATES_A2)).toEqual(['G-TCH1','G-WEB7','G-CLOUD7']);
  expect(()=>checkA2Selectors({source:resolve('.'),lab:resolve('apps/lab')})).not.toThrow();
+ expect(()=>checkA2Selectors({source:resolve('absent-a2-source'),lab:resolve('apps/lab')})).toThrow(/A2_SELECTOR_MISSING:source:tests\/unit\/mock-arm-jog/);
 });
 test('tested software gates remain unsigned and CLD14 stays unmeasured',()=>{
  const out=q('tested');

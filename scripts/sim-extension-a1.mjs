@@ -48,13 +48,13 @@ export function tableA1(){
 export const qualifyA1=input=>qualify(input,tableA1()),qualifyA1Structure=qualifyA1;
 export function checkA1Structure(m,read){try{return checkQualification(m,read,tableA1());}catch(e){return ['A1_STRUCTURE_INVALID:'+e.message];}}
 /** Every file a suite names must exist (`repo:path`; a pytest suite names paths under its cwd, a directory counts); all missing ones in one error. */
-export function validateA1Selectors(table,roots){
+export function validateA1Selectors(table,roots,stage='A1'){
  const missing=[];
  for(const suite of table.suites){
   const base=join(roots[suite.repo],suite.cwd??''),paths=suite.files??[suite.command[0],...suite.command.filter(x=>x.endsWith('.spec.ts')).map(x=>x.startsWith('tests/')?x:'tests/e2e/'+x)];
   for(const p of paths){const st=statSync(join(base,p),{throwIfNoEntry:false});if(!(suite.kind==='pytest'?st:st?.isFile()))missing.push(suite.repo+':'+join(suite.cwd??'',p));}
  }
- if(missing.length)throw Error('A1_SELECTOR_MISSING:'+[...new Set(missing)].join(','));
+ if(missing.length)throw Error(stage+'_SELECTOR_MISSING:'+[...new Set(missing)].join(','));
 }
 
 // ---- the A1 evidence of a stage-a1 track record (beside its suites, under a1/ of the record) ----
