@@ -76,7 +76,7 @@ export class TeachSession {
  context():JogContext{
   const {state}=this.plant.arm,{motion,collision}=this.plant.programs;
   if(motion.profile!=='quintic-sync-v1'||!collision)throw Error('ARM_TEACH_FIXTURE_INVALID');
-  return {commandedQ:state.commandedQ??state.q,model:XARM6_SI,policy:this.policy,world:[...state.collision!.world,...state.collision?.scene?.world??[]],...collision,maxAcceleration:motion.maxAccelerationRadS2,gripperRangeM:this.range,heldCup:state.holding!==null};
+  return {commandedQ:state.commandedQ??state.q,model:XARM6_SI,policy:this.policy,world:[...state.collision!.world,...state.collision?.scene?.world??[]],...collision,maxAcceleration:motion.maxAccelerationRadS2,gripperRangeM:this.range,heldCup:this.plant.arm.heldCupForSweep!==null};
  }
  reject(id:string,tick:number,code:string,detail=code):never{this.refusal={actionId:id,code,detail,tick};throw Error('INVALID_STATE:'+code);}
  action(a:LabActionV2,tick:number){

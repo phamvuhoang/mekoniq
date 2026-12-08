@@ -85,6 +85,8 @@ interface Program {commandId:string;payloadHash:string;controlEpoch:number;progr
 export type JogRefusal='ARM_STOP_LATCHED'|'ARM_RECONCILE_REQUIRED'|'ARM_BUSY'|'ARM_JOG_TARGET_INVALID';
 export interface ArmPlantState {
  jog?:{goal:number[];speedFraction:number};
+ /** Cup reported between the pads. Program custody (holding) is managed separately. */
+ observedHeldCupId?:string;
  /** Source shared-world derived caches only; full observations remain in the durable world stream. */historyRetention?:{mode:'world_durable_v1';limit:16;droppedTraceSamples:number;droppedPropsSamples:number;droppedDebugSamples:number};
  deviceId:string;q:number[];gripper:'open'|'closed';holding:string|null;bootId:string;seq:number;tick:number;programs:Program[];modifiers:ArmFault[];
  trace:{tick:number;q:number[];tcp:[number,number,number]}[];limitsOk:boolean;commandedQ?:number[];stop?:ArmStopState;tracking?:ArmTrackingState;
@@ -129,6 +131,7 @@ export class MockArmPlant {
   if(programs.modelId!==this.model.id)throw Error('ARM_PROGRAM_MODEL_MISMATCH');
   validatePrograms(programs,this.model);this.programs=programs;delete this.state.segment;
  }
+ get heldCupForSweep(){return this.state.observedHeldCupId??this.state.holding;}
  jogActive(){return this.state.jog!==undefined;}
  setGripperCommand(openingM:number):JogRefusal|null{
   const blocked=this.manualRefusal();if(blocked)return blocked;
@@ -206,8 +209,8 @@ export class MockArmPlant {
  private goalOf(p:Program|undefined,name:string){const g=this.state.grasp;return (p&&g?.commandId===p.commandId&&(g.status==='ready'||g.status==='retreating')?g.waypoints?.[name as 'pick']:undefined)??this.programs.waypoints[name]!;}
  setCollisionWorld(world:ArmObstacle[]){checkArmSweep(this.model,this.state.q,this.state.q,{world,...this.programs.collision});this.state.collision!.world=structuredClone(world);}
  setCollisionScene(scene:ArmSceneSnapshot){this.state.collision!.scene=scene;}
- private recordCollision(toQ:number[],world:ArmObstacle[],result:SweepResult){
-  const s=this.state,c=s.collision!,e=c.evidence!,worldRevision=hashJson(world),heldCupId=s.holding,sceneRevision=c.scene?.revision??null;
+ private recordCollision(toQ:number[],world:ArmObstacle[],result:SweepResult,heldCupId:string|null){
+  const s=this.state,c=s.collision!,e=c.evidence!,worldRevision=hashJson(world),sceneRevision=c.scene?.revision??null;
   const last=e.intervals.at(-1),same=(a:number[],b:number[])=>a.every((n,i)=>n===b[i]);
   // Identical stationary checks retain a closed tick interval; motion, attachment or scene geometry changes get a new record.
   // A tracked plant never rests exactly: an interval also absorbs ticks of a clear, nearly still arm (within TRACKED_REST_RAD of where the interval began, about 0.2 mm at 1 m reach, below the 0.5 mm sweep tolerance). Motion and every collision get their own record.
@@ -265,8 +268,9 @@ export class MockArmPlant {
   const from=t?t.gen:s.q,next=this.programs.motion.profile==='quintic-sync-v1'?this.quintic(from,goal):from.map((q,i)=>{const d=goal[i]!-q;return Math.abs(d)<=maxStep[i]!?goal[i]!:q+Math.sign(d)*maxStep[i]!;});
   s.commandedQ=next;
   if(t){t.gen=[...next];return;} // tracking: only the commanded joints are generated here; observe() applies what the plant did
-  const world=[...s.collision!.world,...scene?.world??[]],collision=checkArmSweep(this.model,s.q,next,{world,heldCup:s.holding!==null,...this.programs.collision});
-  this.recordCollision(next,world,collision);
+  const heldCupId=this.heldCupForSweep;
+  const world=[...s.collision!.world,...scene?.world??[]],collision=checkArmSweep(this.model,s.q,next,{world,heldCup:heldCupId!==null,...this.programs.collision});
+  this.recordCollision(next,world,collision,heldCupId);
   s.collision!.checks++;s.collision!.last=collision;
   if(!collision.ok){this.stop(collision.reason==='COLLISION'?'ARM_COLLISION':'ARM_SWEEP_UNCERTAIN');return;}
   if(!p&&!s.jog)return; // stationary arm/cup still participates when an AMR moves nearby
@@ -369,7 +373,12 @@ export class MockArmPlant {
   if(!this.tracking||!t)throw new Error('ARM_TRACKING_DISABLED: observe needs the tracking mode');
   if(this.programs.recovery)this.recoveryObservation=undefined;
   if(this.programs.contact)s.props=structuredClone(extras?.props??[]);
-  if(extras?.gripper)s.gripperOpeningM=extras.gripper.openingM;
+  const previousHeldCup=this.heldCupForSweep;
+  if(extras?.gripper){
+   s.gripperOpeningM=extras.gripper.openingM;
+   const held=extras.gripper.heldPropIds[0];
+   if(held!==undefined)s.observedHeldCupId=held;else delete s.observedHeldCupId;
+  }
   const finite=actualQ.length===s.q.length&&actualQ.every(Number.isFinite);
   // a stopped arm runs no program and no check, but its joints stay what the plant reports (it is held where it stopped, see hold())
   if(s.stop?.latched||s.stop?.reconcileRequired){if(finite)s.q=[...actualQ];return;}
@@ -377,8 +386,11 @@ export class MockArmPlant {
   const p=s.programs.find(x=>x.state==='running'),scene=s.collision!.scene;
   let swept:SweepResult|undefined;
   if(p||s.jog||scene?.available){
-   const world=[...s.collision!.world,...scene?.world??[]];swept=checkArmSweep(this.model,s.q,actualQ,{world,heldCup:s.holding!==null,...this.programs.collision});
-   this.recordCollision([...actualQ],world,swept);
+   // Programs track custody through their grip/release stages. A manual jog
+   // covers a pad-held cup observed at either end of the measured interval.
+   const heldCupId=p?s.holding:this.heldCupForSweep??previousHeldCup;
+   const world=[...s.collision!.world,...scene?.world??[]];swept=checkArmSweep(this.model,s.q,actualQ,{world,heldCup:heldCupId!==null,...this.programs.collision});
+   this.recordCollision([...actualQ],world,swept,heldCupId);
    s.collision!.checks++;s.collision!.last=swept;
   }
   s.q=[...actualQ]; // the plant is where it says it is, also in the tick that stops it
