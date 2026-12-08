@@ -85,14 +85,17 @@ export function reserveDecisionMovement(c:CommandEnvelope,s:Snapshot[],decision:
   for(const e of events)if(!work.some(x=>x.ref.kind===e.data.kind&&x.ref.id===e.data.id))work.push({ref:{organizationId:c.organizationId,venueId:c.venueId,kind:String(e.data.kind),id:String(e.data.id)},version:0,state:e.data.state as JsonObject});
   return work;
  };
- for(const e of decision.events.filter(e=>e.data.kind==='robot')) {
+ for(const e of decision.events) {
   const state=e.data.state as JsonObject;
-  if(state.availability==='idle'&&!state.missionId&&['completed','cancelled'].includes(String(state.goalState))) {
-   const work=view(),held=find(work,'reservation',`${VENUE_MOVEMENT_ZONE}@${String(e.data.id)}`);
-   if(held&&held.state.status!=='released'&&held.state.status!=='unknown') {
-    const released=release({...c,actorRef:`executor:${String(e.data.id)}`,payload:{reservationId:held.ref.id}},work);
-    if(released.ok)events.push(...released.events);
-   }
+  const idle=e.data.kind==='robot'&&state.availability==='idle'&&!state.missionId&&['completed','cancelled'].includes(String(state.goalState));
+  // A queued handoff ends the previous mission without an idle robot snapshot.
+  // Promote waiters before the new mission requests movement in this same decision.
+  if(!idle&&e.type!=='QueuedMissionAssigned')continue;
+  const robotId=String(idle?e.data.id:state.robotId);
+  const work=view(),held=find(work,'reservation',`${VENUE_MOVEMENT_ZONE}@${robotId}`);
+  if(held&&held.state.status!=='released'&&held.state.status!=='unknown') {
+   const released=release({...c,actorRef:`executor:${robotId}`,payload:{reservationId:held.ref.id}},work);
+   if(released.ok)events.push(...released.events);
   }
  }
  for(const effect of (decision.value.effects??[]) as JsonObject[])if(effect.type==='robot.execute') {
