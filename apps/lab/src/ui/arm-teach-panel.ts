@@ -36,8 +36,8 @@ export class ArmTeachPanel{
  private imported:ArmProgramSetV1|null=null;
  private installed=false;
  private suspended=false;
- private busy=false;
- private jogPending=false;
+ private activeCommand:string|null=null;
+ private stopAfterJog=false;
  private stepping:Promise<void>|null=null;
  private timer:ReturnType<typeof setTimeout>|undefined;
  private hold:ReturnType<typeof setInterval>|undefined;
@@ -76,7 +76,7 @@ export class ArmTeachPanel{
   ${b('teach-store',tr('Lưu chương trình vào dự án','プロジェクトに保存','Save program to project'),!this.steps.length)}
   ${this.projectProgram?b('teach-restore',tr('Nạp từ dự án','プロジェクトから読み込む','Load from project')+' · '+this.projectProgram.id):''}
   <label>${tr('Nạp chương trình đã niêm phong','封印済みプログラムを読み込む','Load a sealed program')} <input type="file" id="teach-import" accept="application/json,.json"></label>
-  ${b('teach-import-run',tr('Chạy chương trình đã nạp','読込済みのプログラムを実行','Run loaded program')+(this.imported?' · '+this.imported.id:''),!this.imported||this.busy||!this.running||this.replaying)}
+  ${b('teach-import-run',tr('Chạy chương trình đã nạp','読込済みのプログラムを実行','Run loaded program')+(this.imported?' · '+this.imported.id:''),!this.imported||!!this.activeCommand||!this.running||this.replaying)}
   </section>`;
  }
  html(){
@@ -122,7 +122,7 @@ export class ArmTeachPanel{
  }
  private schedule(){
   clearTimeout(this.timer);
-  if(this.installed&&!this.suspended&&!this.busy&&!this.stepping&&this.running)this.timer=setTimeout(()=>{this.stepping=this.step().finally(()=>{this.stepping=null;this.schedule();});},12);
+  if(this.installed&&!this.suspended&&!this.activeCommand&&!this.stepping&&this.running)this.timer=setTimeout(()=>{this.stepping=this.step().finally(()=>{this.stepping=null;this.schedule();});},12);
  }
  private async step(){
   try{await this.act('step',{ticks:5,pace:{factor:1}});this.paint();
@@ -133,8 +133,15 @@ export class ArmTeachPanel{
  private error(action:string,e:unknown){const msg=e instanceof TwinRuntimeError?e.reasonCodes.at(-1)??e.code:e instanceof Error?e.message:String(e);
   this.fault={action,code:msg.replace(/^INVALID_STATE:/,'')};this.render();}
  private async command(action:string,task:()=>Promise<void>){
-  if(this.busy)return;this.busy=true;clearTimeout(this.timer);
-  try{await this.stepping;this.fault={action:'',code:''};await task();}catch(e){this.error(action,e);}finally{this.busy=false;if(this.installed)this.render();this.schedule();}
+  if(this.activeCommand)return;this.activeCommand=action;clearTimeout(this.timer);
+  try{await this.stepping;this.fault={action:'',code:''};await task();}catch(e){this.error(action,e);}finally{
+   this.activeCommand=null;
+   if(this.stopAfterJog){
+    this.stopAfterJog=false;
+    this.click('teach-stop');
+   }
+   if(this.installed)this.render();this.schedule();
+  }
  }
  private async start(replayId?:string){
   const h=await this.rt.health(),p=presetById(this.preset)!;
@@ -187,9 +194,15 @@ export class ArmTeachPanel{
     if(!this.installed||this.suspended||!this.view!.armTask?.props.some(p=>p.at==='support'))throw Error('TAUGHT_FEED_NOT_READY');
    }}await this.act('runTaught',{programSet:doc,program:Object.keys(doc.programs)[0]});});
   if(a==='teach-open'||a==='teach-close')return void this.command(a,()=>this.act('gripper',{openingM:a==='teach-open'?.0889:this.opening}));
+  if(a==='teach-stop'){
+   this.stopHold();
+   if(this.activeCommand?.startsWith('teach-jog-')){this.stopAfterJog=true;return;}
+  }
   if(a==='teach-stop'||a==='teach-reset')return void this.command(a,()=>this.act('injectFault',{faultId:a==='teach-stop'?'arm-stop':'arm-reset'}));
   if(a==='teach-reconcile')return void this.command(a,()=>this.act('reconcile',{subjectId:'arm-1'}));
   const increment=levels[this.level]!,payload=jogPayload(a,this.mode,this.joint,{jointRad:increment,linearM:increment/5,angularRad:increment});
-  if(payload&&!this.jogPending&&!this.busy){this.jogPending=true;void this.command(a,async()=>{if(this.installed&&!this.suspended&&(holdEpoch===undefined||holdEpoch===this.holdEpoch))await this.act('jog',payload);}).finally(()=>{this.jogPending=false;});}
+  if(payload)void this.command(a,async()=>{
+   if(!this.stopAfterJog&&this.installed&&!this.suspended&&(holdEpoch===undefined||holdEpoch===this.holdEpoch))await this.act('jog',payload);
+  });
  }
 }
