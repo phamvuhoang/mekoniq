@@ -73,6 +73,7 @@ interface Confirmation {due:number|null;type:string;robotId:string}
 type SensorTransforms=NonNullable<import('./contracts').PhysicsTickRecord['sensorTransforms']>;
 interface PlantCheckpoint {status:'none'|'live'|'lost'|'stopped';reason:string|null;bootId:string|null;requests:number;snapshot:IRSimSnapshotV1|null;/** Mobile-only durable latch: create may have mutated the world, including tick-0 priming. */startupAttempt?:true}
 interface Checkpoint {
+ parkedPeerPlanning?:true;
  /** V08: the fault injections persisted before they were sent, tick by tick (the report reconciles them with the receipts). */
  driveFaultIntents?:{tick:number;injections:FaultInjection[]}[];
  /** R5: the stop intents of each tick that carried one, durable before the step leaves. */
@@ -120,7 +121,7 @@ export const createIRSimScenarioRun=(input:RunManifestInput,providers:IRSimRunPr
 
 /** The one fixed-step runner. `plant` says which engine it drives and what the report may claim about it; `runtime` is the operator's worker options. */
 export async function createFixedStepScenarioRun(input:RunManifestInput,providers:RunProviders&{plant:PlantPort;runtime:IRSimRuntimeOptions}):Promise<ScenarioRun>{
- const plant=providers.plant,amr=plant.identity.amr;
+ let plant=providers.plant;const amr=plant.identity.amr;
  const registered=(providers.scenarios??scenarioRegistry).get(input.scenarioId);if(!registered)throw new Error('SCENARIO_UNSUPPORTED');
  const catalog=providers.catalog??defaultCatalog,set=Object.hasOwn(catalog.sets,input.backendSetId)?catalog.sets[input.backendSetId]:undefined;
  if(!set)throw new Error('BACKEND_SET_UNKNOWN');
@@ -153,6 +154,9 @@ export async function createFixedStepScenarioRun(input:RunManifestInput,provider
  // a new run copies its locked scene out of the bundle; a reopened one reads (and re-verifies) only its own copy
  const read=fresh?(path:string)=>{if(!providers.bundleFile)throw new Error('ENGINEERING_CLOSURE_MISSING');return providers.bundleFile(input.engineering!.ref.bundleDigest,path);}:(path:string)=>readFile(join(bundleDir,path));
  const {scene,files}=await lockScene(input,project,roles,read,amr.id);
+ // Reopened runs keep their recorded controller, including checkpoints predating fleet detours.
+ const parkedPeerPlanning=amr.id==='irsim_2d'&&scene.robots.length>1&&!plant.identity.controller&&(!cp||cp.parkedPeerPlanning===true);
+ if(parkedPeerPlanning)plant={...plant,identity:{...plant.identity,controller:{identity:{id:'grid-diff-v1',version:'2+irsim-parked-peer-v1'},options:{planAroundParkedRobots:true}}}};
  const stopMonitor=await plant.prepareStopMonitor?.(scene,read);
  // a scene that names a drive model and a control profile runs its AMR through the diff-drive controller and the virtual drive; one that names neither is the R2b path, untouched
  const driveDocs=amr.id==='mujoco_3d'?await admitDriveDocuments(scene,read,providers.runtime.workerRoot,scene.robots[0]!.model.physicalModelDigest):undefined;
@@ -198,7 +202,7 @@ export async function createFixedStepScenarioRun(input:RunManifestInput,provider
   const runId=randomUUID(),draws=new Map<string,ReturnType<typeof actorStream>>();
   const draw=(actor:string,range:readonly [number,number])=>{const s=draws.get(actor)??actorStream(input.seed,actor);draws.set(actor,s);return s.int(range[0],range[1]);};
   const workload=scenario.orders.map((o,i)=>({actor:o.actor,tableId:roles.tables[o.table]!,quantity:o.quantity,atTick:draw(o.actor,o.atTick),sessionId:`lab-session-${i+1}`,status:'planned' as const}));
-  cp={schemaVersion:1,provider:amr.id,runId,manifestHash,manifest:{runId,...manifest},roles,trays,tick:0,started:false,paused:false,cancelled:false,suspended:false,revision:0,ordinal:0,dispatchDue:false,
+  cp={schemaVersion:1,...(parkedPeerPlanning?{parkedPeerPlanning:true as const}:{}),provider:amr.id,runId,manifestHash,manifest:{runId,...manifest},roles,trays,tick:0,started:false,paused:false,cancelled:false,suspended:false,revision:0,ordinal:0,dispatchDue:false,
    workload,confirmations:{},parking:{},attention:[],receipts:{},rejectedObservations:[],reconciliations:[],recoveredOps:[],confirmationLog:[],faults:[],pendingOps:[],inFlight:false,
    plant:{status:'none',reason:null,bootId:null,requests:0,snapshot:null},adapters:Object.fromEntries(roles.robots.map(r=>[r.id,initialAdapterState()])),distanceM:Object.fromEntries(roles.robots.map(r=>[r.id,0])),maxConcurrentMovers:0};
  }

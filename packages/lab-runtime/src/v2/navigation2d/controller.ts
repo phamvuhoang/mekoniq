@@ -45,7 +45,7 @@ class Heap{
  * grid-diff-v1: a known-map SE2 lattice planner (8 headings, forward and rotate edges, swept footprint plus margin) with a rotate-translate-rotate follower. The map is known; LiDAR
  * only adds dynamic obstacles. It sends bounded body velocities and never uses an engine goal behavior. Limits are the fixture policy, not a hardware braking certificate.
  */
-export interface NavigationControllerOptions {exhaustedRouteRevision?:1;ramp?:'previous-sent-command-v1';composition?:'single_world';worldBounds?:{minM:[number,number];maxM:[number,number]};worldTolerances?:{legM:number;positionM:number;yawRad:number};worldBraking?:{designBrakingDecelerationMps2:number;settleBeforeTranslationAdvance:true};worldTerminalApproachM?:number;worldTerminalApproachDirection?:'forward'|'reverse'}
+export interface NavigationControllerOptions {planAroundParkedRobots?:boolean;exhaustedRouteRevision?:1;ramp?:'previous-sent-command-v1';composition?:'single_world';worldBounds?:{minM:[number,number];maxM:[number,number]};worldTolerances?:{legM:number;positionM:number;yawRad:number};worldBraking?:{designBrakingDecelerationMps2:number;settleBeforeTranslationAdvance:true};worldTerminalApproachM?:number;worldTerminalApproachDirection?:'forward'|'reverse'}
 export function createNavigationController(scene:NavigationSceneV1,options:NavigationControllerOptions={}):NavigationController{
  const bounds=options.worldBounds;
  if(bounds&&(!Array.isArray(bounds.minM)||!Array.isArray(bounds.maxM)||bounds.minM.length!==2||bounds.maxM.length!==2||options.composition!=='single_world'||scene.engine.id!=='mujoco_3d'||![...bounds.minM,...bounds.maxM].every(Number.isFinite)||bounds.minM.some((v,i)=>v>0||v< -10||bounds.maxM[i]!<=v)||bounds.maxM[0]!==scene.world.widthM||bounds.maxM[1]!==scene.world.heightM))throw Error('WORLD_NAVIGATION_BOUNDS_INVALID');
@@ -100,15 +100,22 @@ export function createNavigationController(scene:NavigationSceneV1,options:Navig
   return {free,moveFree,discReach};
  }
  /** Every turn in place is swept (including the first turn from the actual yaw and the final one) and the goal pose itself must be free. */
- function verified(steps:Step[],from:Pose2,to:Pose2,moveFree:(a:Pose2,b:Pose2)=>boolean,free:(x:number,y:number,yaw:number)=>boolean):Plan{
+ function verified(steps:Step[],from:Pose2,to:Pose2,moveFree:(a:Pose2,b:Pose2)=>boolean,free:(x:number,y:number,yaw:number)=>boolean,checkTranslations=false):Plan{
   let x=from[0],y=from[1],yaw=from[2];
   for(const st of steps){
    if(st.kind==='rotate'){if(!moveFree([x,y,yaw],[x,y,st.yaw]))return {ok:false,reason:'no_path'};yaw=st.yaw;}
-   else{x=st.to[0];y=st.to[1];}
+   else{
+    if(checkTranslations){
+     const heading=Math.atan2(st.to[1]-y,st.to[0]-x);
+     if(!moveFree([x,y,yaw],[x,y,heading])||!moveFree([x,y,heading],[...st.to,heading]))return {ok:false,reason:'no_path'};
+     yaw=heading;
+    }
+    [x,y]=st.to;
+   }
   }
   return free(to[0],to[1],to[2])?{ok:true,steps}:{ok:false,reason:'no_path'};
  }
- function planDirect(robotId:string,from:Pose2,to:Pose2,obstacles:P[][]):Plan{
+ function planDirect(robotId:string,from:Pose2,to:Pose2,obstacles:P[][],parkedDetour=false):Plan{
   const {free,moveFree,discReach}=planner(robotId,obstacles),cache=new Map<number,boolean>();
   // already within the position tolerance: only the turn to the goal heading is needed (no drive away and back to a lattice cell)
   if(Math.hypot(to[0]-from[0],to[1]-from[1])<=pol.goalPositionToleranceM/2)return verified([{kind:'rotate',yaw:to[2]}],from,to,moveFree,free);
@@ -157,7 +164,9 @@ export function createNavigationController(scene:NavigationSceneV1,options:Navig
   states.reverse();
   const steps:Step[]=[];
   const start:[number,number]=[from[0],from[1]],first=states[0]!;
-  if(Math.hypot(wx(first.x)-start[0],wy(first.y)-start[1])>EPS){
+  // For a fleet detour already within the first cell's arrival tolerance, follow the first
+  // real edge from the measured pose. Verify that continuous sweep below.
+  if(Math.hypot(wx(first.x)-start[0],wy(first.y)-start[1])>(parkedDetour?legTolerance:EPS)){
    if(!legFree(start,[wx(first.x),wy(first.y)]))return {ok:false,reason:'no_path'};
    steps.push({kind:'rotate',yaw:Math.atan2(wy(first.y)-start[1],wx(first.x)-start[0])},{kind:'translate',to:[wx(first.x),wy(first.y)]});
   }
@@ -171,7 +180,7 @@ export function createNavigationController(scene:NavigationSceneV1,options:Navig
   const lastCell=states.at(-1)!;
   if(Math.hypot(to[0]-wx(lastCell.x),to[1]-wy(lastCell.y))>EPS)steps.push({kind:'rotate',yaw:Math.atan2(to[1]-wy(lastCell.y),to[0]-wx(lastCell.x))},{kind:'translate',to:[to[0],to[1]]});
   steps.push({kind:'rotate',yaw:to[2]});
-  return verified(steps,from,to,moveFree,free);
+  return verified(steps,from,to,moveFree,free,parkedDetour);
  }
 
  /** World v3 places the large terminal turn before the last feedback-driven translation. The staging point is only an internal step of the same goal. */
@@ -280,6 +289,13 @@ export function createNavigationController(scene:NavigationSceneV1,options:Navig
      // reachability is judged on the static map alone; a zone that is merely not granted yet is a wait, not a missing path
      if(global&&!goal.staticOk){const base=staticPlan(robotId,goal,pose);if(base.ok)goal.staticOk=true;if(!base.ok||!zoneObstacles.length)result=base;}
      result??=plan(robotId,pose,goal.target,global?fixed:[...fixed,...others,...dyn.map(p=>[[p[0]-0.1,p[1]-0.1],[p[0]+0.1,p[1]-0.1],[p[0]+0.1,p[1]+0.1],[p[0]-0.1,p[1]+0.1]] as P[])]);
+     if(global&&result.ok&&options.planAroundParkedRobots){
+      const parked=[...fleet.values()].filter(r=>r.robotId!==robotId&&!goals.has(r.robotId)&&
+       Math.abs(r.bodyVelocity[0])<=pol.stoppedLinearMps&&Math.abs(r.bodyVelocity[1])<=pol.stoppedAngularRadps)
+       .map(r=>grow(place(robots.get(r.robotId)!.hull,...r.poseDriveMap as Pose2),CORRIDOR_NEAR_M+legTolerance));
+      const route={...goal,steps:result.steps,stepIndex:0};
+      if(parked.some(peer=>routeNear(robotId,route,pose,peer)))result=planDirect(robotId,pose,goal.target,[...fixed,...parked],true);
+     }
      goal.lastPlanTick=tick;goal.zonesKey=zonesKey;
      if(result.ok){goal.steps=result.steps;goal.stepIndex=0;goal.waiting=false;goal.zoneWait=false;goal.best=revised&&!global?remaining(goal,pose,dist):Infinity;}
      else if(!goal.staticOk||result.reason==='PLANNER_BUDGET_EXCEEDED'){
