@@ -6,6 +6,8 @@
   },
   "mode": "exact",
   "tolerance": null,
+  "dqCompared": "instantaneous",
+  "dqInstantaneousMax": null,
   "ticks": 160,
   "stateDigest": "7085c263a1b6db7217f9db65161f46d2cc58dafa5bf9e6accd1fa62b70a66cdd",
   "recordedStateDigest": "7085c263a1b6db7217f9db65161f46d2cc58dafa5bf9e6accd1fa62b70a66cdd",

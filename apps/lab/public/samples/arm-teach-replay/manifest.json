@@ -4,7 +4,7 @@
   "accepted": false,
   "calibration": "not_calibrated",
   "provenance": "taught_in_simulation",
-  "sourceCommit": "49d06747e4bc443e3488edd71ed7ad26fbc26a8e",
+  "sourceCommit": "0f6414314369f3276f37111ad73fcb5f708a9a6a",
   "files": [
     {
       "path": "record/ticks-000001.ndjson.gz",
@@ -48,7 +48,7 @@
     },
     {
       "path": "replay-result.json",
-      "sha256": "478d91f2a9d535474dbbc06fa0763f32d3b06101818aee504c3408f31855abab"
+      "sha256": "03a978ff2cf882186944cce9264a2a08aa5d9945efb191d6d8e18176cee0292b"
     }
   ]
 }
