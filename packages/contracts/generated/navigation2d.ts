@@ -4166,6 +4166,18 @@ export interface ArmTaskReportV1 {
       platform: string;
     };
     mode: 'exact' | 'tolerance';
+    /**
+     * exact: the recorded dq bit for bit; tolerance: the tick-mean velocity (q_t - q_t-1)/tick against dqRadS
+     */
+    dqCompared: 'instantaneous' | 'tickMean';
+    /**
+     * tolerance mode: the largest difference of the instantaneous dq, an observation and never a verdict; null in exact mode
+     */
+    dqInstantaneousMax: {
+      value: number;
+      tick: number;
+      index: number;
+    } | null;
     tolerance: {
       qRad: number;
       dqRadS: number;
@@ -4178,7 +4190,7 @@ export interface ArmTaskReportV1 {
     match: boolean;
     firstDivergence: {
       tick: number;
-      quantity: 'q' | 'dq' | 'gripperOpeningM' | 'heldPropIds' | 'collisionIds' | 'props';
+      quantity: 'q' | 'dq' | 'dqTickMean' | 'gripperOpeningM' | 'heldPropIds' | 'collisionIds' | 'props';
       index: number | null;
       recorded: any;
       replayed: any;

@@ -1,0 +1,7 @@
+{
+  "purpose": "CLD14 record C, chosen before it is recorded: the verdict record under the P1 measure (dq compared as the tick-mean velocity; thresholds in tolerance.json unchanged)",
+  "reason": "measure changed after seeing record B's data (run 48550680001, diagnosis a2-cld14-b-diagnosis-20261210T130954Z); thresholds unchanged; the verdict is record C",
+  "seed": 11,
+  "teachChain": {"hook": "LAB_A2_SAMPLED_OUT", "jog": "1:-0.001", "meaning": "before each of the seven sampled waypoints the final jog is joint index 1 (J2) by -0.001 rad; record A: fixture route, record B: joint index 0 (J1) by +0.001 rad, both seed 7"},
+  "accepted": false
+}

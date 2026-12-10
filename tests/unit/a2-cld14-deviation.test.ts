@@ -13,9 +13,10 @@ afterAll(()=>rmSync(dir,{recursive:true,force:true}));
 test('the same platform replays the sample with zero difference at every tick',()=>{
  const out=join(dir,'same'),r=cli('--record',record,'--out',out,'--source','a'.repeat(40));expect(r.status,r.stderr).toBe(0);
  const s=JSON.parse(readFileSync(join(out,'summary.json'),'utf8')),rows=readFileSync(join(out,'deviation.ndjson'),'utf8').trim().split('\n').map(l=>JSON.parse(l));
- expect(s).toMatchObject({accepted:false,ticksCompared:s.record.ticks,stateDigestEqual:true,firstDiscreteDifference:null,replay:{mode:'tolerance',match:true}});
+ expect(s).toMatchObject({accepted:false,compared:{dq:'tickMean',dqRadS:'observation'},ticksCompared:s.record.ticks,stateDigestEqual:true,firstDiscreteDifference:null,replay:{mode:'tolerance',match:true,dqCompared:'tickMean'}});
+ expect(s.max.dqTickMeanRadS).toHaveLength(6);
  expect(rows.map(r=>r.tick)).toEqual(Array.from({length:s.record.ticks},(_,i)=>i+1));
- expect(rows.every(r=>[...r.qRad,...r.dqRadS,r.gripperM].every(v=>v===0)&&r.heldPropIdsEqual&&r.collisionIdsEqual&&r.propsEqual)).toBe(true);
+ expect(rows.every(r=>[...r.qRad,...r.dqTickMeanRadS,...r.dqRadS,r.gripperM].every(v=>v===0)&&r.heldPropIdsEqual&&r.collisionIdsEqual&&r.propsEqual)).toBe(true);
 },150000);
 
 test('an existing output directory is refused',()=>{expect(cli('--record',record,'--out',dir).status).toBe(2);});

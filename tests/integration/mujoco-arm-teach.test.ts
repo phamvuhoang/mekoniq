@@ -12,11 +12,15 @@ import type {ScenarioRun} from '../../packages/lab-runtime/src/v2/scenario-runne
 import {mujocoGateway,mujocoInput,mujocoProcessScope,mujocoReady,mujocoRoot,mujocoTemp,mujocoWorkers,removeMujocoDirs} from '../support/mujoco-arm';
 import {writeArtifact} from '../support/joint-handoff';
 const cell=readArmCellFixture(mujocoRoot),oracle=loadOracleProfile().profile.mujocoArm!,runs:ScenarioRun[]=[];
+// CLD14 record hooks: LAB_A2_SEED (default 7, the seed of records A and B) and LAB_A2_JOG='joint:deltaRad' (default '0:0.001', record B's teach chain) pick the seed and the
+// final jog before each sampled waypoint. With LAB_A2_SAMPLED_OUT the sampled job record is written and not replayed here: its first replay is the native one.
+const SEED=Number(process.env.LAB_A2_SEED??7),[JOG_JOINT,JOG_RAD]=(process.env.LAB_A2_JOG??'0:0.001').split(':').map(Number);
+if(!Number.isSafeInteger(SEED)||SEED<0||!Number.isInteger(JOG_JOINT)||JOG_JOINT!<0||JOG_JOINT!>5||!Number.isFinite(JOG_RAD)||Math.abs(JOG_RAD!)>.01)throw Error('LAB_A2_SEED_OR_JOG_INVALID');
 afterEach(async()=>{for(const r of runs.splice(0))await r.close();expect(mujocoWorkers()).toEqual([]);await removeMujocoDirs();});
 const directories=new WeakMap<ScenarioRun,string>();
 async function open(){
  const gw=await mujocoGateway(),directory=join(await mujocoTemp('mj-teach-'),'run');
- const r=mujocoProcessScope.observeRun(await gw.sim.simulationFactory(mujocoInput(cell.project,7,'MJ-ARM-TEACH01',ARM_ONLY_SET_ID),{directory,catalog:gw.sim.catalog,enabledBackends:['mujoco_arm']}));
+ const r=mujocoProcessScope.observeRun(await gw.sim.simulationFactory(mujocoInput(cell.project,SEED,'MJ-ARM-TEACH01',ARM_ONLY_SET_ID),{directory,catalog:gw.sim.catalog,enabledBackends:['mujoco_arm']}));
  runs.push(r);directories.set(r,directory);await r.start();await act(r,'step',{ticks:25});return r;
 }
 const act=async(r:ScenarioRun,kind:string,payload:object)=>{const v=await r.snapshot();return r.action({actionId:kind+'-'+v.run.runRevision,expectedRevision:v.run.runRevision,kind,payload});};
@@ -59,7 +63,7 @@ describe.skipIf(!mujocoReady)('MuJoCo teach, one worker per run',()=>{
   const saveTicks:{name:string;tick:number;actionId:string}[]=[];
   for(const name of ['home','high','placeApproach','place','lift','pickApproach','pick']){
    if(name==='lift')await move(['placeApproach','high','home','pickApproach','lift']);else if(name!=='home')await move([name]);
-   await act(r,'jog',{mode:'joint',joint:0,deltaRad:.001});await act(r,'step',{ticks:60});const saved=await act(r,'saveWaypoint',{name:'s-'+name});saveTicks.push({name:'s-'+name,tick:saved.tick,actionId:saved.armTask!.teach!.lastCommand!.actionId});
+   await act(r,'jog',{mode:'joint',joint:JOG_JOINT,deltaRad:JOG_RAD});await act(r,'step',{ticks:60});const saved=await act(r,'saveWaypoint',{name:'s-'+name});saveTicks.push({name:'s-'+name,tick:saved.tick,actionId:saved.armTask!.teach!.lastCommand!.actionId});
   }
   const sampled=(await r.snapshot()).armTask!.teach!.waypoints;expect(sampled).toHaveLength(7);
   expect(sampled.some(p=>p.q.some((q,i)=>q!==p.measuredQ[i]))).toBe(true);
@@ -80,8 +84,8 @@ describe.skipIf(!mujocoReady)('MuJoCo teach, one worker per run',()=>{
    await cp(teachingDir,process.env.LAB_A2_SAMPLED_OUT+'-teaching',{recursive:true,errorOnExist:true,force:false});
    await cp(dir,process.env.LAB_A2_SAMPLED_OUT,{recursive:true,errorOnExist:true,force:false});await writeFile(process.env.LAB_A2_SAMPLED_OUT+'-program.json',JSON.stringify(doc,null,2)+'\n',{flag:'wx'});
   }
-  writeArtifact('arm-teach-sampled.json',report);
-  const gw=await mujocoGateway(),input=mujocoInput(cell.project,7,'MJ-ARM-TEACH01',ARM_ONLY_SET_ID);input.armTask={replayOf:{runId:jobRun.id}};
+  writeArtifact('arm-teach-sampled.json',report);if(process.env.LAB_A2_SAMPLED_OUT)return;
+  const gw=await mujocoGateway(),input=mujocoInput(cell.project,SEED,'MJ-ARM-TEACH01',ARM_ONLY_SET_ID);input.armTask={replayOf:{runId:jobRun.id}};
   const replay=mujocoProcessScope.observeRun(await gw.sim.simulationFactory(input,{directory:join(await mujocoTemp('mj-replay-sampled-'),'run'),catalog:gw.sim.catalog,enabledBackends:['mujoco_arm'],teachReplay:{record}}));
   runs.push(replay);v=await replay.start();while(v.run.status==='running')v=await act(replay,'step',{ticks:500});
   const result=(await replay.report() as unknown as {armTask:{replay:object}}).armTask.replay;writeArtifact('arm-teach-sampled-replay.json',result);
@@ -95,7 +99,7 @@ describe.skipIf(!mujocoReady)('MuJoCo teach, one worker per run',()=>{
   expect(validateArmTaskReport(report).ok).toBe(true);writeArtifact('arm-teach-taught.json',report);
   await act(r,'cancel',{});const dir=join(directories.get(r)!,'teach-record'),record=await readTeachRecord(dir);
   if(process.env.LAB_A2_RECORD_OUT)await cp(dir,process.env.LAB_A2_RECORD_OUT,{recursive:true,errorOnExist:true,force:false});
-  const gw=await mujocoGateway(),input=mujocoInput(cell.project,7,'MJ-ARM-TEACH01',ARM_ONLY_SET_ID);input.armTask={replayOf:{runId:r.id}};
+  const gw=await mujocoGateway(),input=mujocoInput(cell.project,SEED,'MJ-ARM-TEACH01',ARM_ONLY_SET_ID);input.armTask={replayOf:{runId:r.id}};
   const replay=mujocoProcessScope.observeRun(await gw.sim.simulationFactory(input,{directory:join(await mujocoTemp('mj-replay-'),'run'),catalog:gw.sim.catalog,enabledBackends:['mujoco_arm'],teachReplay:{record}}));
   runs.push(replay);await replay.start();await act(replay,'step',{ticks:record.ticks.length+1});
   const result=(await replay.report() as unknown as {armTask:{replay:object}}).armTask.replay;
