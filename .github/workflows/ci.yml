@@ -39,6 +39,11 @@ jobs:
       - name: Restore and verify the published regression corpus
         run: bash scripts/restore-platform-ci-inputs.sh >> "$GITHUB_ENV"
       - run: pnpm contracts:check && pnpm typecheck && pnpm lint && pnpm build
+      # The A1 kinematic oracle (.venv-armkin, hashed lock): the A1 unit cases call it and fail closed without it; integration's arm-oracle cases need it too
+      - name: Provision the arm kinematic oracle from its lock and import its engines once
+        run: |
+          node scripts/bootstrap-portable-simulation.mjs armkin
+          .venv-armkin/bin/python -I -B -c "import pinocchio, mujoco; print('armkin', pinocchio.__version__, mujoco.__version__)"
       - run: pnpm test:unit && pnpm --filter mekoniq-robot-lab test:unit
       - run: pnpm test:contracts
       - run: pnpm test:adapters
