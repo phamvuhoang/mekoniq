@@ -1,4 +1,4 @@
-// Synced from source packages/contracts/generated/navigation2d.ts @ 49d06747e4bc443e3488edd71ed7ad26fbc26a8e (sha256 bfb33bd30dbc08e0f5d7983726660cfc36bfb41eb81da4ecee3e6f2d3977abeb). Run node scripts/sync-engineering-contracts.mjs; do not edit.
+// Synced from source packages/contracts/generated/navigation2d.ts @ 0f6414314369f3276f37111ad73fcb5f708a9a6a (sha256 1e4797d171462dc84f9ae875d58f3f1a356b4dbd94a01680860bcce4de2c6392). Run node scripts/sync-engineering-contracts.mjs; do not edit.
 /* Generated from the navigation/validation schemas. Run pnpm contracts:generate; do not edit. */
 import type { CalibrationResult, Digest, EngineeringId, Link, Joint, Pose, Scalar, SensorModel, SourceRef } from './engineering';
 /**
@@ -4167,6 +4167,18 @@ export interface ArmTaskReportV1 {
       platform: string;
     };
     mode: 'exact' | 'tolerance';
+    /**
+     * exact: the recorded dq bit for bit; tolerance: the tick-mean velocity (q_t - q_t-1)/tick against dqRadS
+     */
+    dqCompared: 'instantaneous' | 'tickMean';
+    /**
+     * tolerance mode: the largest difference of the instantaneous dq, an observation and never a verdict; null in exact mode
+     */
+    dqInstantaneousMax: {
+      value: number;
+      tick: number;
+      index: number;
+    } | null;
     tolerance: {
       qRad: number;
       dqRadS: number;
@@ -4179,7 +4191,7 @@ export interface ArmTaskReportV1 {
     match: boolean;
     firstDivergence: {
       tick: number;
-      quantity: 'q' | 'dq' | 'gripperOpeningM' | 'heldPropIds' | 'collisionIds' | 'props';
+      quantity: 'q' | 'dq' | 'dqTickMean' | 'gripperOpeningM' | 'heldPropIds' | 'collisionIds' | 'props';
       index: number | null;
       recorded: any;
       replayed: any;
