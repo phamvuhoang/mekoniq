@@ -160,7 +160,7 @@ test('a fork of an observed root, identical until exec and in its group, is that
 });
 for (const [name, child] of [['in another group', { pgid: 1002 }], ['with other arguments', { command: 'python -m mujoco_worker --run-id other --bundle-root /tmp/owned-fork/bundle' }]] as const) test(`a root's child that is a root itself (${name}) stays uncertain`, () => {
   const command = 'python -m mujoco_worker --run-id r --bundle-root /tmp/owned-fork/bundle';
-  const scope = new ownership.OwnedProcesses(() => [{ pid: 1001, ppid: process.pid, pgid: 1001, started: 'old', command }, { pid: 1002, ppid: 1001, pgid: 1001, started: 'old', command, ...child }]);
+  const scope = new ownership.OwnedProcesses(() => [{ pid: 1001, ppid: process.pid, pgid: 1001, started: 'old', command }, { ...{ pid: 1002, ppid: 1001, pgid: 1001, started: 'old', command }, ...child }]);
   scope.addDirectory('/tmp/owned-fork');
   expect(() => scope.processes()).toThrow('OWNED_PROCESS_OBSERVATION_UNCERTAIN: root created outside observed Node process: 1002');
 });
