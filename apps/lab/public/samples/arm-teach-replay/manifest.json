@@ -4,7 +4,7 @@
   "accepted": false,
   "calibration": "not_calibrated",
   "provenance": "taught_in_simulation",
-  "sourceCommit": "88e9b350b97b22e182c540c7dfd4c0145129423c",
+  "sourceCommit": "8b92890a7b900e35a72d54d5437ba8cf1bcd8f36",
   "files": [
     {
       "path": "record/ticks-000001.ndjson.gz",
