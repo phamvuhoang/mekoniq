@@ -3,7 +3,7 @@
 # tests/fixtures/a2-cld14/records/<name>/ inside that image (its Python 3.11 + MuJoCo 3.17.0 venv; the checkout mounted read-only, no network):
 #  - the product CLI `lab-armtask.mjs replay`, with tests/fixtures/a2-cld14/tolerance.json once it is committed. Without that file the CLI refuses another platform
 #    (REPLAY_PLATFORM_DIFFERS, exit 2): the expected outcome of the record-A measuring run. Exit codes are data (0 match, 1 diverged, 2 refused), never retried.
-#  - scripts/a2-cld14-deviation.mjs: the per-tick difference (q/dq per joint, gripper, props) for choosing the tolerance after seeing record A.
+#  - scripts/a2-cld14-deviation.mjs: the per-tick difference (q, tick-mean dq as compared and instantaneous dq as observed per joint, gripper, props) for choosing the tolerance after seeing record A.
 #    Exit 1 there means the run broke (e.g. PLANT_UNSTABLE) and the ticks up to that point were still written; the job then fails and no image is saved.
 # The image has no git and the CLI reads <root>/.venv-mujoco: a container-only `git` stand-in answers the one path-based source query, and a .venv-mujoco symlink to the image's
 # /opt/venv-mujoco is added for the run (excluded through the clone's info/exclude, removed at exit). Output: $RUNNER_TEMP/a2-cld14-native (SHA256SUMS last); the workflow saves image.tar.
@@ -37,14 +37,16 @@ record() {
   if [[ ${results[0]} != 0 ]]; then return "${results[0]}"; fi
   return "${results[1]}"
 }
-head=$(git rev-parse HEAD)
-sha=$(git log -1 --format=%H -- . ':(exclude)apps/lab')
+# the source commit by path (scripts/repo-identity.mjs); HEAD is only compared with it: no commit may sit on top (a Lab pin commit), so the checkout is the source commit
+sha=$(node --input-type=module -e "import {sourceCommit} from './scripts/repo-identity.mjs';console.log(sourceCommit('.'))")
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || die 'SOURCE_COMMIT_UNREADABLE'
+after=$(git rev-list --count "$sha..HEAD")
 run_url=local
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then
   run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
 fi
 {
-  printf 'source=%s\nhead=%s\ndry_run=%s\nrunner=%s\nrunner_arch=%s\nrunner_image=%s %s\n' "$sha" "$head" "$dry" "${RUNNER_NAME:-local}" "${RUNNER_ARCH:-local}" "${ImageOS:-local}" "${ImageVersion:-local}"
+  printf 'source=%s\ncommits_after_source=%s\ndry_run=%s\nrunner=%s\nrunner_arch=%s\nrunner_image=%s %s\n' "$sha" "$after" "$dry" "${RUNNER_NAME:-local}" "${RUNNER_ARCH:-local}" "${ImageOS:-local}" "${ImageVersion:-local}"
   printf 'event=%s\nref=%s\nrun=%s\nrun_attempt=%s\n' "${GITHUB_EVENT_NAME:-local}" "${GITHUB_REF:-local}" "$run_url" "${GITHUB_RUN_ATTEMPT:-local}"
   uname -a
 } | tee "$out/host.txt"
@@ -53,9 +55,9 @@ records=(tests/fixtures/a2-cld14/records/*/)
 [[ ! -e .venv-mujoco && ! -L .venv-mujoco ]] || die 'HOST_MUJOCO_VENV_PRESENT: the replay uses the image venv only'
 if [[ $dry != 1 ]]; then
   [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || die 'NATIVE_ARCH_REQUIRED: expected Linux x86_64'
-  [[ $head == "$sha" ]] || die 'HEAD_IS_NOT_THE_SOURCE_COMMIT: push the branch at the source commit, not at a Lab pin commit'
+  [[ $after == 0 ]] || die 'HEAD_IS_NOT_THE_SOURCE_COMMIT: push the branch at the source commit, not at a Lab pin commit'
   if [[ ${GITHUB_ACTIONS:-} == true ]]; then
-    [[ $RUNNER_ARCH == X64 && $GITHUB_SHA == "$head" ]] || die 'HOST_OR_SOURCE_MISMATCH'
+    [[ $RUNNER_ARCH == X64 && $GITHUB_SHA == "$sha" ]] || die 'HOST_OR_SOURCE_MISMATCH'
   fi
 fi
 [[ -z $(git status --porcelain --untracked-files=all) ]] || die 'DIRTY_SOURCE_TREE'
