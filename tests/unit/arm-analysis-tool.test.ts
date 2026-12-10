@@ -13,10 +13,12 @@ const run=(out:string)=>spawnSync('python3',['-B','-E','-s','-m','arm_analysis',
 const engines=spawnSync('python3',['-B','-E','-s','-c','import pinocchio,mujoco']).status===0;
 
 test('the bootstrap knows the tool and its venv',()=>{expect(WORKERS.armkin).toEqual({dir:'robotics/arm-analysis',venv:'.venv-armkin'});});
-test('CI verify provisions .venv-armkin from its lock before the unit run: the A1 cases there fail closed without it',()=>{
- const ci=readFileSync('.github/workflows/ci.yml','utf8'),verify=ci.slice(ci.indexOf('\n  verify:'),ci.indexOf('\n  macos-engines:'));
- const boot=verify.search(/^\s+(- run: )?node scripts\/bootstrap-portable-simulation\.mjs armkin$/m),unit=verify.indexOf('pnpm test:unit');
- expect(unit).toBeGreaterThan(0);expect(boot).toBeGreaterThan(0);expect(boot).toBeLessThan(unit);
+test('CI verify provisions every worker venv from its lock before the unit run: unit and integration reach all of them, and a missing one is not_run or blocked',()=>{
+ const ci=readFileSync('.github/workflows/ci.yml','utf8'),verify=ci.slice(ci.indexOf('\n  verify:'),ci.indexOf('\n  macos-engines:')),unit=verify.indexOf('pnpm test:unit');
+ const boots=[...verify.matchAll(/^\s+(?:- run: )?node scripts\/bootstrap-portable-simulation\.mjs ([a-z ]+)$/gm)];
+ expect(unit).toBeGreaterThan(0);expect(boots.length).toBeGreaterThan(0);
+ for(const b of boots)expect(b.index,b[0]).toBeLessThan(unit);
+ expect(boots.flatMap(b=>b[1]!.trim().split(/\s+/)).sort()).toEqual(Object.keys(WORKERS).sort());
 });
 test('the tool is outside the portable closure, the runtime export and the image',()=>{
  expect((PORTABLE_TOOL_PATHS as string[]).some(p=>p.startsWith('robotics/arm-analysis'))).toBe(false);
