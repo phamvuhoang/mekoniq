@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,symlinkSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,readFileSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {expect,test} from 'vitest';
@@ -79,4 +79,9 @@ test('no new HEAD reader stands in for the source commit',()=>{
   };
   let hits='';try{hits=execFileSync('git',['grep','-lE',"rev-parse(' *, *'| )HEAD",'--','scripts','packages','tests/support','deploy','apps/lab/scripts'],{encoding:'utf8'}).trim();}catch{/* none */}
   expect(hits.split('\n').filter(Boolean).filter(f=>!(f in allowed))).toEqual([]);
+});
+test('CI verify checks out the full history: identity is path-based, and a depth-1 clone makes HEAD the source commit and lets export-brand rewrite release.json',()=>{
+ // Measured on 110f6b0b (GitHub run 48668418648): depth 1 gave source 110f6b0b against the pin's ba3be4d8, and the dirty release.json made WEB25's export CLEAN_SOURCE_CHECKOUT_REQUIRED.
+ const ci=readFileSync('.github/workflows/ci.yml','utf8'),verify=ci.slice(ci.indexOf('\n  verify:'),ci.indexOf('\n  macos-engines:'));
+ expect(verify.match(/- uses: actions\/checkout@v4\n\s+with:\n\s+path: source\n\s+fetch-depth: 0\n/)?.[0]).toBeTruthy();
 });

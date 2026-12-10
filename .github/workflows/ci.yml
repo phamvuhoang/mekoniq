@@ -10,9 +10,12 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
       ENGINEERING_PYTHON: ${{ github.workspace }}/source/.venv/bin/python
     steps:
+      # Full history: source and Lab identity are path-based (the last commit outside or inside apps/lab), and the Lab pin names that commit.
+      # A depth-1 clone makes HEAD the source commit, so the WEB25 export no longer matches the pin and export-brand rewrites release.json.
       - uses: actions/checkout@v4
         with:
           path: source
+          fetch-depth: 0
       - name: Check out general CI selector compatibility input
         uses: actions/checkout@v4
         with:
