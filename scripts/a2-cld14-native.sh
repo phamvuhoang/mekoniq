@@ -4,6 +4,7 @@
 #  - the product CLI `lab-armtask.mjs replay`, with tests/fixtures/a2-cld14/tolerance.json once it is committed. Without that file the CLI refuses another platform
 #    (REPLAY_PLATFORM_DIFFERS, exit 2): the expected outcome of the record-A measuring run. Exit codes are data (0 match, 1 diverged, 2 refused), never retried.
 #  - scripts/a2-cld14-deviation.mjs: the per-tick difference (q/dq per joint, gripper, props) for choosing the tolerance after seeing record A.
+#    Exit 1 there means the run broke (e.g. PLANT_UNSTABLE) and the ticks up to that point were still written; the job then fails and no image is saved.
 # The image has no git and the CLI reads <root>/.venv-mujoco: a container-only `git` stand-in answers the one path-based source query, and a .venv-mujoco symlink to the image's
 # /opt/venv-mujoco is added for the run (excluded through the clone's info/exclude, removed at exit). Output: $RUNNER_TEMP/a2-cld14-native (SHA256SUMS last); the workflow saves image.tar.
 # A2_CLD14_DRY_RUN=1 skips the host checks for a pipeline rehearsal on another machine: its numbers are not evidence.

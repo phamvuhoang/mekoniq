@@ -4,7 +4,8 @@
 // The run is a tolerance-mode replay with a measuring bound (MEASURE) so a continuous difference never ends it; a discrete one (held props, collisions, prop count) still ends it at its tick.
 //   node scripts/a2-cld14-deviation.mjs --record DIR --out DIR [--python PATH] [--source SHA]
 // DIR/deviation.ndjson (one line per compared tick) and DIR/summary.json. --python defaults to <source>/.venv-mujoco/bin/python, --source to the path-based source commit.
-// Exit 0 written (whatever the differences), 2 bad usage, an existing DIR, a refused record or a missing prerequisite (nothing written). accepted:false everywhere.
+// Exit 0 written (whatever the differences), 1 written up to the tick where the run broke (e.g. PLANT_UNSTABLE; summary.runError), 2 bad usage, an existing DIR, a refused record or
+// a missing prerequisite (nothing written). accepted:false everywhere.
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {lstatSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -33,8 +34,8 @@ try{
  run=await createArmTaskRun(input,{runtime,catalog,directory:join(temp,'run'),enabledBackends:[identity.plant.id],teachReplay:{record,tolerance}});
  if(!run.st)throw Error('RUN_STATE_UNAVAILABLE');
  const rows=[],peak={q:Array(6).fill(null),dq:Array(6).fill(null)};let previous=record.manifest.initial.q,gripper=null,props=null,discrete=null,last=0;
- let v=await run.start();
- while(v.run.status==='running'){
+ let runError=null,v=await run.start();
+ try{while(v.run.status==='running'){
   v=await run.action({kind:'step',actionId:'deviation-'+v.run.runRevision,expectedRevision:v.run.runRevision,payload:{ticks:1}});
   const obs=run.st.obs;if(!obs||obs.tick===last)continue;
   if(obs.tick!==last+1)throw Error('TICK_SKIPPED:'+last+'->'+obs.tick);last=obs.tick;
@@ -47,14 +48,14 @@ try{
   for(let i=0;i<6;i++){peak.q[i]=max(peak.q[i]??{value:-1},{value:dq[i],tick:obs.tick});peak.dq[i]=max(peak.dq[i]??{value:-1},{value:ddq[i],tick:obs.tick});}
   gripper=max(gripper??{value:-1},{value:dg,tick:obs.tick});if(dp!==null)props=max(props??{value:-1},{value:dp,tick:obs.tick});
   if(!discrete&&(!row.heldPropIdsEqual||!row.collisionIdsEqual||!sameProps||a.dqBasis!==b.dqBasis))discrete={tick:obs.tick,heldPropIds:[a.heldPropIds,b.heldPropIds],collisionIds:[a.collisionIds,b.collisionIds],props:sameProps?null:[a.props,b.props],dqBasis:[a.dqBasis,b.dqBasis]};
- }
- const replay=(await run.report()).armTask.replay;if(!replay)throw Error('REPLAY_RESULT_MISSING');
+ }}catch(e){runError={message:e.message,lastComparedTick:last};}
+ const replay=runError?null:(await run.report()).armTask.replay;if(!runError&&!replay)throw Error('REPLAY_RESULT_MISSING');
  await mkdir(out);await writeFile(join(out,'deviation.ndjson'),rows.map(r=>JSON.stringify(r)).join('\n')+'\n',{flag:'wx'});
  const summary={schemaVersion:1,documentType:'a2-cld14-deviation',accepted:false,purpose:'measuring aid for choosing the CLD14 tolerance; not a CLD14 result',
   record:{runId:identity.runId,manifestSha256:record.manifestSha256,platform:identity.platform,scenario:identity.scenario.id,seed:identity.seed,engineVersion:identity.plant.engineVersion,ticks:record.ticks.length},
   replayedOn:{platform:process.platform+'-'+process.arch,engineVersion:runtime?.engineVersion??null,sourceCommit:input.sourceCommit},measuringBound:MEASURE,ticksCompared:rows.length,
-  stateDigestEqual:replay.stateDigest===replay.recordedStateDigest,firstDiscreteDifference:discrete,max:{qRad:peak.q,dqRadS:peak.dq,gripperM:gripper,propM:props},replay};
- await writeFile(join(out,'summary.json'),json(summary),{flag:'wx'});console.log(json({ticksCompared:rows.length,stateDigestEqual:summary.stateDigestEqual,firstDiscreteDifference:discrete?.tick??null}));
+  runError,stateDigestEqual:replay?replay.stateDigest===replay.recordedStateDigest:null,firstDiscreteDifference:discrete,max:{qRad:peak.q,dqRadS:peak.dq,gripperM:gripper,propM:props},replay};
+ await writeFile(join(out,'summary.json'),json(summary),{flag:'wx'});console.log(json({ticksCompared:rows.length,stateDigestEqual:summary.stateDigestEqual,firstDiscreteDifference:discrete?.tick??null,runError}));if(runError)process.exitCode=1;
 }catch(e){console.error(e.message);process.exitCode=2;}
 finally{await run?.close();if(temp)await rm(temp,{recursive:true,force:true});}
 process.exit(process.exitCode??0);
