@@ -35,7 +35,7 @@
     "id": "arm-teach-replay",
     "kind": "arm_teach_replay",
     "manifest": "samples/arm-teach-replay/manifest.json",
-    "sha256": "cc7bbfdf49e166fd41b1dd698e4f479e2dd0ee093d4dc4f1c8d6bbdcef096e32",
+    "sha256": "0b83cd0ffec12616af33edf90b302846d952d10a378075cc8d8ced318c5c22b1",
     "calibration": "not_calibrated",
     "accepted": false
   }
