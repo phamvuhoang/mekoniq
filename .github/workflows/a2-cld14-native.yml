@@ -1,0 +1,59 @@
+name: A2 CLD14 native x86-64
+# Push the A2 source commit (not a Lab pin commit) to the branch arm/a2-cld14-native, never from main. The job builds the linux/amd64 runtime image from that commit, replays the
+# Mac teach records committed under tests/fixtures/a2-cld14/records/ inside it (scripts/a2-cld14-native.sh), uploads the per-tick deviations, and saves the tested image by ID.
+# The tolerance is chosen after the record-A run (written as chosen after seeing the data), then committed as tests/fixtures/a2-cld14/tolerance.json with record B for the next push.
+on:
+  push:
+    branches: [arm/a2-cld14-native]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/arm/a2-cld14-native'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Record hosted run identity
+        run: |
+          mkdir "$RUNNER_TEMP/a2-cld14-native"
+          printf 'sha=%s\nrunner=%s\narch=%s\nos=%s\nimage=%s %s\nurl=%s/%s/actions/runs/%s/attempts/%s\n' \
+            "$GITHUB_SHA" "$RUNNER_NAME" "$RUNNER_ARCH" "$RUNNER_OS" "$ImageOS" "$ImageVersion" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/a2-cld14-native/run.txt"
+          { uname -a; nproc; lscpu | grep -E '^(Architecture|Model name|Flags)' | cut -c1-400; } >> "$RUNNER_TEMP/a2-cld14-native/run.txt"
+      - uses: actions/checkout@v4
+        with:
+          # the source commit is path-based (scripts/repo-identity.mjs): it needs the history
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Build the amd64 image and replay the committed Mac records in it
+        run: |
+          set -o pipefail
+          bash scripts/a2-cld14-native.sh 2>&1 | tee "$RUNNER_TEMP/a2-cld14-native/job.log"
+      - name: Checksum all available evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/a2-cld14-native"
+          find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a2-cld14-native-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2-cld14-native/
+          if-no-files-found: error
+      # the tested image itself, saved by configuration ID (image.tar + handoff.json with its digest): a later deploy uses exactly this ID
+      - name: Save the tested image by ID
+        if: success()
+        run: scripts/save-r4-native-image.sh "$RUNNER_TEMP/a2-cld14-native" "$RUNNER_TEMP/a2-cld14-image" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: a2-cld14-image-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2-cld14-image/
+          if-no-files-found: error
