@@ -146,3 +146,35 @@ test('a lifecycle callback observation error is latched without escaping the spa
   broken = false;
   expect(() => scope.processes()).toThrow('OWNED_PROCESS_OBSERVATION_UNCERTAIN');
 });
+
+// C2 (amr/ci-green): a root that runs a subprocess (the MuJoCo worker: sysctl at import on macOS, glfw's version probe on Linux) forks first; until exec the
+// child shows the root's own argv. That copy is the observed root's child in the root's group, not a root created outside this Node process.
+test('a fork of an observed root, identical until exec and in its group, is that root\'s child, not an external root', () => {
+  const command = 'python -m mujoco_worker --run-id r --bundle-root /tmp/owned-fork/bundle --schema-dir s';
+  const root = { pid: 1001, ppid: process.pid, pgid: 1001, started: 'old', command };
+  let rows: ownership.ProcessRow[] = [root, { pid: 1002, ppid: 1001, pgid: 1001, started: 'old', command }];
+  const scope = new ownership.OwnedProcesses(() => rows); scope.addDirectory('/tmp/owned-fork');
+  expect(scope.processes().map(p => p.pid)).toEqual([1001, 1002]);
+  rows = [root, { pid: 1002, ppid: 1001, pgid: 1001, started: 'old', command: '/usr/sbin/sysctl -n sysctl.proc_translated' }];
+  expect(scope.processes().map(p => p.pid)).toEqual([1001, 1002]);
+});
+for (const [name, child] of [['in another group', { pgid: 1002 }], ['with other arguments', { command: 'python -m mujoco_worker --run-id other --bundle-root /tmp/owned-fork/bundle' }]] as const) test(`a root's child that is a root itself (${name}) stays uncertain`, () => {
+  const command = 'python -m mujoco_worker --run-id r --bundle-root /tmp/owned-fork/bundle';
+  const scope = new ownership.OwnedProcesses(() => [{ pid: 1001, ppid: process.pid, pgid: 1001, started: 'old', command }, { pid: 1002, ppid: 1001, pgid: 1001, started: 'old', command, ...child }]);
+  scope.addDirectory('/tmp/owned-fork');
+  expect(() => scope.processes()).toThrow('OWNED_PROCESS_OBSERVATION_UNCERTAIN: root created outside observed Node process: 1002');
+});
+test('a real fork that has not exec\'d yet is sampled with the root\'s argv and group and keeps the observation certain', async () => {
+  const directory = await temp(), scope = new ownership.OwnedProcesses(); scope.addDirectory(directory);
+  // the child holds the pre-exec state (no exec, same argv) long enough for several samples, then exits
+  const code = 'import os,sys,time\npid=os.fork()\nif pid==0:\n time.sleep(0.6);os._exit(0)\nprint(pid,flush=True);os.waitpid(pid,0);time.sleep(0.2)';
+  let forked = 0;
+  await scope.observe(async () => {
+    const c = spawn('python3', ['-c', code, '--bundle-root', join(directory, 'bundle'), '--run-id', 'fork'], { detached: true, stdio: ['ignore', 'pipe', 'inherit'] }); children.push(c);
+    forked = Number(String((await once(c.stdout!, 'data'))[0]).trim());
+    const rows = scope.processes(), root = rows.find(p => p.pid === c.pid)!, copy = rows.find(p => p.pid === forked)!;
+    expect(copy).toMatchObject({ ppid: c.pid, pgid: root.pgid, command: root.command });
+    await once(c, 'exit');
+  });
+  expect(forked).toBeGreaterThan(0);
+});
