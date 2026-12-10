@@ -30,11 +30,12 @@ const KIT=join(FIXTURES,'kit-sim-v1.json');
 let P:string,S:string,K_SOEM:string,A:string,n=0;
 const fresh=(name:string)=>join(dir,`${name}-${++n}`);
 /** One CLI run, stdin a pipe; the test hooks only when asked; low CPU priority like the rest of this plan, except an armed run: its torque cases tick on the
- * real clock, and macOS background QoS (taskpolicy -b) starves the 20 ms tick into HOST_TICK_LATE / COMMAND_TIMEOUT / WORKER_TIMEOUT under load (seen at load 6-7). */
+ * real clock. Never macOS background QoS (taskpolicy -b): every run that starts a worker waits for its describe ACK on the real clock (5000 ms), and background
+ * QoS starved that into WORKER_TIMEOUT whenever another job held the CPU (the beforeAll identify of the full unit run beside a VM integration, 08/12). */
 function cli(script:'bench'|'record-bench',args:string[],env:Record<string,string>={}){
  const paced=env.BENCH_TEST_ARMING==='1';
  const base=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('BENCH_TEST_'))) as Record<string,string>;
- const low=paced?['nice','-n','0']:process.platform==='darwin'?['taskpolicy','-b','nice','-n','19']:['nice','-n','19'];
+ const low=paced?['nice','-n','0']:['nice','-n','19'];
  const answers=env.BENCH_TEST_ARMING?{BENCH_TEST_ANSWERS:A}:{};   // an armed run gets the simulated operator unless the test gives its own
  const r=spawnSync(low[0]!,[...low.slice(1),process.execPath,`scripts/${script}.mjs`,...args],{cwd:ROOT,encoding:'utf8',env:{...base,...answers,...env} as NodeJS.ProcessEnv,input:'',timeout:300_000});
  return {status:r.status,out:`${r.stdout}${r.stderr}`};
