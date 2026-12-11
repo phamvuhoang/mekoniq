@@ -7,6 +7,11 @@ import {stopRows} from '../../src/reports/stop';
 const root=join(__dirname,'../../public');
 const bytes=async(p:string)=>new Uint8Array(await readFile(join(root,p)));
 const catalog=async()=>JSON.parse(await readFile(join(root,'samples/catalog.json'),'utf8')) as SampleEntry[];
+// The arm cell report carries forward kinematics through V8's Math.sin/cos, whose arm64 and x64 builds differ in the last bit (measured on Node 24.22.2:
+// 144 numeric leaves, at most 6.47e-12 apart, same verdicts). The shipped report is the arm64 build. Each architecture keeps its own measured sha256 of the
+// report the product builds, compared exactly; an unmeasured one fails. Every other file is compared byte for byte on every architecture.
+const CELL_REPORT_SHA256:Record<string,string>={arm64:'33029d2b4bb509e52839c22805c6dee6c28039fa0d7cb5bcb3bb91e37a7fba4b',x64:'66fc16b5597faa9f627871522b299375b8baf637d5fca2ca5fc4fad4496331e5'};
+function cellReportSha256(arch:string){if(!Object.hasOwn(CELL_REPORT_SHA256,arch))throw new Error(`CELL_REPORT_SHA256_NOT_MEASURED: ${arch}`);return CELL_REPORT_SHA256[arch]!;}
 
 describe('shipped samples',()=>{
  test('the catalog has the five samples, each not calibrated and not accepted',async()=>{
@@ -53,11 +58,19 @@ describe('shipped samples',()=>{
   await expect(loadArmTaskSample(await resealed(),unlisted)).rejects.toThrow('SAMPLE_HASH_MISMATCH: arm-task-report.json');
   expect(validEntry({...arm,kind:'stop_report'})).toBe(false);
  });
+ test('A1 WEB22 keeps one measured report sha256 per architecture; an unmeasured one fails, never passes',()=>{
+  expect(cellReportSha256('arm64')).toBe('33029d2b4bb509e52839c22805c6dee6c28039fa0d7cb5bcb3bb91e37a7fba4b');expect(cellReportSha256('x64')).toBe('66fc16b5597faa9f627871522b299375b8baf637d5fca2ca5fc4fad4496331e5');
+  for(const arch of ['s390x','ia32','constructor','toString','__proto__','hasOwnProperty'])expect(()=>cellReportSha256(arch)).toThrow(`CELL_REPORT_SHA256_NOT_MEASURED: ${arch}`);
+ });
  test('A1 WEB22: the arm cell sample is what the product builds, and says what it is',async()=>{
-  const {spawnSync}=await import('node:child_process');const r=spawnSync('pnpm',['exec','tsx','scripts/build-arm-cell-sample.mts','--check'],{cwd:join(__dirname,'../..'),encoding:'utf8',timeout:120000});expect(r.status,r.stdout+r.stderr).toBe(0);
+  const {spawnSync}=await import('node:child_process'),{createHash}=await import('node:crypto');
+  const r=spawnSync('pnpm',['exec','tsx','scripts/build-arm-cell-sample.mts','--check','--digests'],{cwd:join(__dirname,'../..'),encoding:'utf8',timeout:120000});expect(r.status,r.stdout+r.stderr).toBe(0);
+  const built=JSON.parse(r.stdout.trim().split('\n').at(-1)!),shipped=async(f:string)=>createHash('sha256').update(await bytes(`samples/arm-cell-report/${f}`)).digest('hex');
+  expect(Object.keys(built)).toEqual(['layout.json','report.json']);
+  expect(built['layout.json']).toBe(await shipped('layout.json'));expect(built['report.json']).toBe(cellReportSha256(process.arch));
   const m=JSON.parse(await readFile(join(root,'samples/arm-cell-report/manifest.json'),'utf8'));
   expect(m).toMatchObject({documentType:'arm-cell-report-sample',accepted:false,calibration:'not_calibrated',provenance:'assumed'});expect(m.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
-  expect(m.files.map((f:{path:string})=>f.path)).toEqual(['layout.json','report.json']);
+  expect(m.files).toEqual([{path:'layout.json',sha256:await shipped('layout.json')},{path:'report.json',sha256:CELL_REPORT_SHA256.arm64}]);expect(await shipped('report.json')).toBe(CELL_REPORT_SHA256.arm64);
   const report=JSON.parse(await readFile(join(root,'samples/arm-cell-report/report.json'),'utf8'));expect(report.stations.map((s:{verdict:string})=>s.verdict)).toEqual(['reachable','needs_measurement']); // the handoff under the plan policyexpect(report.accepted).toBe(false);
  });
 });
