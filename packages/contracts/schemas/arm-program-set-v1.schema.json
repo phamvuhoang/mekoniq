@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mekoniq.arm-program-set.v1",
   "title": "ArmProgramSetV1",
   "type": "object",
   "additionalProperties": false,
