@@ -1,0 +1,13 @@
+{
+ "Id": "sha256:b38cc85a945509f9929465e8794b8d5fb696ceebfd412635dbc96509edf4d882",
+ "Os": "linux",
+ "Architecture": "amd64",
+ "RepoDigests": [
+  "asia-southeast1-docker.pkg.dev/mekoniq/lab/mekoniq-lab-runtime@sha256:fa69dce7a80cdb6dfe255827e1e9fc102fb963c47a3fbb4b1a658af1c1a449b6"
+ ],
+ "Config": {
+  "Labels": {
+   "org.opencontainers.image.revision": "9fba2c53d37a788a4c757a87055119279474d905"
+  }
+ }
+}

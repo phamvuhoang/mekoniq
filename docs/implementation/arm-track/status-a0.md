@@ -36,6 +36,11 @@ Ghi theo bước 2 trong lệnh của chủ dự án.
 - Sau đó là một lượt quét 111 suite. Sáu kết quả khác 0: ba lỗi của trình chạy lượt quét, và `MUJOCO_WORKER_LEFT_RUNNING` không tái hiện trong 6 lần chạy lại. Phân loại ở README bằng chứng.
 - Chưa có recorder, nên chưa có trong chuỗi: S-SCAN, A2 (teach / Cell), bench, S-LADDER.
 - Record `accepted:false`. Không có sidecar, không ai ký.
+- **Cloud Run (13/12, bước 3):** revision `mekoniq-lab-runtime-00013-dv9` phục vụ `9fba2c53`.
+  - Image CI `sha256:b38cc85a…` (run `49107868906`), digest registry `sha256:fa69dce7…`.
+  - CLD07, CLD08, CLD09 không có issue: [supplement](../evidence/cloud-run/mekoniq-r6-9fba2c53-2026-12-13/README.md).
+  - Đường lùi: `00012-4p8` (`e610ea0d`).
+  - G-CLOUD5 của `a0-candidate-02` vẫn `not_run`, vì `scripts/a0-cloud.mjs` còn ghim `a0-candidate-01`.
 
 ## Record phát hành `a0-candidate-01` (05–06/12/2026)
 
@@ -303,7 +308,8 @@ Không điểm nào xảy ra.
 
 0. **`a0-candidate-02` (13/12):**
    - Soát và ký nếu chấp nhận. Sidecar chưa có.
-   - Bước 3 (Cloud Run, cần image amd64 đã kiểm) và bước 4 (push `main`) chờ lệnh.
+   - Bước 3 (Cloud Run) xong ngày 13/12: `00013-dv9` phục vụ `9fba2c53`. Bước 4 (push `main`) theo lệnh cùng ngày.
+   - Supplement G-CLOUD5 cho `a0-candidate-02` cần đổi `scripts/a0-cloud.mjs`, ghim lại và một tuple mới. Việc đó do chủ dự án quyết.
    - Commit bằng chứng này đổi source commit theo đường dẫn. Pin và record vẫn ở `9fba2c53`.
 
 Các mục dưới đây là của `a0-candidate-01`, giữ như đã ghi.

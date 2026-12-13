@@ -47,7 +47,7 @@ Chỉ làm khi có lệnh deploy riêng của người dùng. Origin trình duy�
 4. `record-r5-cloud.mjs execute … --mac-reference <ref> --release-approved --out <dir>` (mục CLD06 ở trên); kết quả thất bại vẫn được ghi đầy đủ và đọc lại.
 5. Commit evidence, push `main` theo lệnh, smoke `lab.mekoniq.app` (pin) và `www.mekoniq.app/health/ready`.
 
-Hiện hành (03/12, R6): revision `mekoniq-lab-runtime-00009-9hr` phục vụ `75be1edb` (image CI `r6-75be1edb`); đường lùi `00008-dkf` (`e4dadcab`, 02/12; trước đó `00007-q9t`). Khi gõ tag trong zsh, viết `${R}:tag`, không viết `$R:tag`: zsh hiểu `:r` và `:l` là modifier. Lỗi này đã làm đẩy nhầm tên image hai lần.
+Hiện hành (13/12): revision `mekoniq-lab-runtime-00013-dv9` phục vụ `9fba2c53` (image CI `r6-9fba2c53`, [supplement](../implementation/evidence/cloud-run/mekoniq-r6-9fba2c53-2026-12-13/README.md)); đường lùi `00012-4p8` (`e610ea0d`, 07/12). Trước đó (03/12, R6): `00009-9hr` phục vụ `75be1edb`, đường lùi `00008-dkf`. Khi gõ tag trong zsh, viết `${R}:tag`, không viết `$R:tag`: zsh hiểu `:r` và `:l` là modifier. Lỗi này đã làm đẩy nhầm tên image hai lần.
 
 ## Lịch sử
 
