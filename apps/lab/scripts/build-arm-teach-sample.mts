@@ -20,16 +20,22 @@ const tmp=await mkdtemp(join(tmpdir(),'arm-teach-sample-'));
 const lock=JSON.parse(await readFile(join(lab,'config/source-runtime.lock.json'),'utf8'));
 let install=lab;
 // CI starts from a clean clone. Rebuild the exact pinned artifact into the temporary
-// directory when it is absent. checkedRuntime verifies its identity and bytes.
+// directory when it is absent: export from a detached worktree at the pinned source commit
+// (deps from the local pnpm store, --offline), never from HEAD. checkedRuntime verifies its identity and bytes.
 try{await access(join(lab,'.runtime',lock.artifactSha256,lock.entrypoint));}
 catch{
  install=tmp;await mkdir(join(install,'config'));await writeFile(join(install,'config/source-runtime.lock.json'),JSON.stringify(lock));
- execFileSync(process.execPath,[join(source,'scripts/export-lab-runtime.mjs'),join(install,'.runtime',lock.artifactSha256)],{cwd:source,stdio:'ignore',timeout:60000});
+ const pinned=join(tmp,'pinned-source');let added=false;
+ try{
+  execFileSync('git',['worktree','add','--detach',pinned,lock.sourceCommit],{cwd:source,stdio:'ignore'});added=true;
+  execFileSync('pnpm',['install','--frozen-lockfile','--offline'],{cwd:pinned,stdio:'ignore',timeout:120000});
+  execFileSync(process.execPath,[join(pinned,'scripts/export-lab-runtime.mjs'),join(install,'.runtime',lock.artifactSha256)],{cwd:pinned,stdio:'ignore',timeout:60000});
+ }finally{if(added)execFileSync('git',['worktree','remove','--force',pinned],{cwd:source,stdio:'ignore'});}
 }
 const {file}=await checkedRuntime(install),worker=await armTaskWorker(install,lock,source);
 // The replay CLI and its tracked source dependencies must be the pinned bytes.
- // Operator-created Python environments are outside this comparison.
-execFileSync('git',['diff','--quiet',lock.sourceCommit,'--',...SOURCE_PATHSPEC],{cwd:source});
+ // Operator-created Python environments are outside this comparison. docs/ holds no runtime or replay dependency.
+execFileSync('git',['diff','--quiet',lock.sourceCommit,'--',...SOURCE_PATHSPEC,':(exclude)docs'],{cwd:source});
 if(worker.note)throw Error(worker.note);
 const json=(v:unknown)=>Buffer.from(JSON.stringify(v,null,2)+'\n');
 const sha=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex');

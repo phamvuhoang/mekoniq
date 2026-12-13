@@ -97,3 +97,25 @@ test('WEB25 rebuilds the shipped bytes and the exact replay identifies its own r
  expect(replay).toMatchObject({of:{runId:record.identity.runId,manifestSha256:createHash('sha256').update(raw).digest('hex')},match:true,mode:'exact',ticks:record.coverage.lastTick,stateDigest:record.stateDigest});
  expect(record.chunks.reduce((sum:number,c:{bytes:number})=>sum+c.bytes,raw.length)).toBeLessThanOrEqual(256*1024);
 });
+
+// CI has no installed runtime, so the builder exports one. Commits after the pin must not change what it exports,
+// and only docs/ may differ from the pinned bytes. Runs the Lab scripts of this checkout in a clean detached worktree of HEAD, as a CI clone does.
+test('WEB25 builds at the pinned source commit: a later docs commit passes, a later scripts/ or packages/ commit fails',async()=>{
+ const {execFileSync,spawnSync}=await import('node:child_process'),{mkdtempSync,rmSync,appendFileSync,cpSync}=await import('node:fs'),{tmpdir}=await import('node:os');
+ const source=join(__dirname,'../../../..'),wt=mkdtempSync(join(tmpdir(),'web25-pin-'));
+ const git=(...a:string[])=>execFileSync('git',['-c','user.name=web25','-c','user.email=web25@invalid',...a],{cwd:wt,encoding:'utf8'});
+ const commit=(path:string)=>{appendFileSync(join(wt,path),'\n// web25 change after the pin\n');git('commit','-qam','after pin: '+path);};
+ const check=()=>spawnSync('pnpm',['exec','tsx','scripts/build-arm-teach-sample.mts','--check'],{cwd:join(wt,'apps/lab'),encoding:'utf8',timeout:180000});
+ let added=false;
+ try{
+  execFileSync('git',['worktree','add','--detach',wt,'HEAD'],{cwd:source,stdio:'ignore'});added=true;
+  execFileSync('pnpm',['install','--frozen-lockfile','--offline'],{cwd:wt,stdio:'ignore'});
+  cpSync(join(__dirname,'../../scripts'),join(wt,'apps/lab/scripts'),{recursive:true});
+  commit(git('ls-files','docs').split('\n').find(p=>p.endsWith('.md'))!);
+  const docs=check();expect(docs.status,docs.stderr+docs.stdout).toBe(0);
+  commit('scripts/lab-armtask.mjs');
+  const scripts=check();expect(scripts.status).not.toBe(0);expect(scripts.stderr).toMatch(/git diff --quiet/);
+  git('reset','-q','--hard','HEAD~1');commit('packages/lab-runtime/src/cli.ts');
+  const packages=check();expect(packages.status).not.toBe(0);expect(packages.stderr).toMatch(/git diff --quiet/);
+ }finally{if(added)execFileSync('git',['worktree','remove','--force',wt],{cwd:source});rmSync(wt,{recursive:true,force:true});}
+},600000);
