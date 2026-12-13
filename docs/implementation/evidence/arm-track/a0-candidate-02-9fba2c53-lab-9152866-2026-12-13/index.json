@@ -1,0 +1,783 @@
+{
+ "schemaVersion": 1,
+ "accepted": false,
+ "release": "a0",
+ "recordKind": "release",
+ "candidateId": "a0-candidate-02",
+ "sourceCommit": "9fba2c53d37a788a4c757a87055119279474d905",
+ "labCommit": "91528668af0ec60daa75f179bda465c11aa49c35",
+ "identityStable": true,
+ "guardCommit": "9fba2c53d37a788a4c757a87055119279474d905",
+ "rawArchive": "robot/evidence-archive/release-chain-9fba2c53/ (outside git; guards need the extracted archive)",
+ "cases": {
+  "total": 21,
+  "tested": 19,
+  "notRun": [
+   {
+    "id": "CLD10",
+    "reason": "artifact not_run: PUSH_ORDER_PENDING"
+   },
+   {
+    "id": "CLD11",
+    "reason": "artifact not_run: DEPLOY_ORDER_PENDING"
+   }
+  ]
+ },
+ "gates": {
+  "G-ARM1": "tested",
+  "G-HIF1": "tested",
+  "G-JOINT1": "tested",
+  "G-WEB5": "tested",
+  "G-REG8": "tested",
+  "G-CLOUD5": "not_run"
+ },
+ "externalGates": {
+  "G-ARM-HW": "blocked_external",
+  "G-HIF-HW": "blocked_external"
+ },
+ "suites": {
+  "ars-unit": {
+   "passed": 119,
+   "failed": 0,
+   "skipped": 0,
+   "total": 119,
+   "exitCode": 0
+  },
+  "ars-gateway": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "total": 9,
+   "exitCode": 0
+  },
+  "hif-unit": {
+   "passed": 87,
+   "failed": 0,
+   "skipped": 0,
+   "total": 87,
+   "exitCode": 0
+  },
+  "cell-contracts": {
+   "passed": 49,
+   "failed": 0,
+   "skipped": 0,
+   "total": 49,
+   "exitCode": 0
+  },
+  "cell-runtime": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "total": 19,
+   "exitCode": 0
+  },
+  "joint": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "total": 3,
+   "exitCode": 0
+  },
+  "ars-mujoco": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "total": 7,
+   "exitCode": 0
+  },
+  "hif-standin": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "total": 1,
+   "exitCode": 0
+  },
+  "track-unit": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "total": 16,
+   "exitCode": 0
+  },
+  "web-unit": {
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0,
+   "total": 30,
+   "exitCode": 0
+  },
+  "e2e-arm-journey": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "total": 1,
+   "exitCode": 0
+  },
+  "e2e-arm-groups": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "total": 10,
+   "exitCode": 0
+  },
+  "e2e-arm-sample": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "total": 5,
+   "exitCode": 0
+  }
+ },
+ "records": {
+  "a0-candidate-02": {
+   "file": "qualification.json",
+   "sha256": "84fa4b807772ca6b50de49fce7722bdb1978afe432971349b96be665639fbec3",
+   "rawPath": "a0-candidate-02/qualification.json"
+  },
+  "r6-7525e01f-chain": {
+   "file": "records/r6-qualification.json",
+   "sha256": "cc716baaf0816456b80c18ae026be90a9e5e6263127a8c8f91d5ee56e42dcb5d",
+   "rawPath": "r6-7525e01f-chain/qualification.json"
+  },
+  "r5-7525e01f-chain": {
+   "file": "records/r5-qualification.json",
+   "sha256": "a680dc4194bfcc505fc90489e38859d3627ca76b18c6c489034d81294145358e",
+   "rawPath": "r5-7525e01f-chain/qualification.json"
+  },
+  "r4-7525e01f-chain": {
+   "file": "records/r4-qualification.json",
+   "sha256": "a8962cc0360c5ffa0e0ffdc9ad2154a8c1c1159899b60b597b116e1451195ab9",
+   "rawPath": "r4-7525e01f-chain/qualification.json"
+  },
+  "irsim": {
+   "file": "records/irsim-qualification.json",
+   "sha256": "7f7ecd8fd716289da65a9122f79e8a7e972cc49ef220b94cde6a4b1196cb1a6f",
+   "rawPath": "irsim/qualification.json"
+  },
+  "r1": {
+   "file": "records/r1-qualification.json",
+   "sha256": "7144b14dddc568959fde0ffe3cf201e4f5e3e55db5d4a4616ef736471569f385",
+   "rawPath": "r1/qualification.json"
+  },
+  "r1.1": {
+   "file": "records/r11-qualification.json",
+   "sha256": "6abd515dd3a35848fee60452e2f9a81ca1afe4472d47c52e4c276727c9b84841",
+   "rawPath": "r11/qualification.json"
+  },
+  "r2a": {
+   "file": "records/r2a-qualification.json",
+   "sha256": "7cacb804f0c44a2b2c09998a2f9d84ae84ebd8baedee5970de5f842d5e6d704b",
+   "rawPath": "r2a/qualification.json"
+  },
+  "r2b": {
+   "file": "records/r2b-qualification.json",
+   "sha256": "e0b2f31220ad29535d4d55a531c0ae6349ba495395383215cff06aeb2628f93b",
+   "rawPath": "r2b/qualification.json"
+  }
+ },
+ "inputRecords": {
+  "r6-7525e01f-chain": {
+   "tested": 19,
+   "total": 22,
+   "gatesNotTested": {
+    "G-CLOUD4": "not_run"
+   },
+   "accepted": false
+  },
+  "r5-7525e01f-chain": {
+   "tested": 42,
+   "total": 48,
+   "gatesNotTested": {
+    "G-VIO1": "not_run",
+    "G-CLOUD3": "not_run"
+   },
+   "accepted": false
+  },
+  "r4-7525e01f-chain": {
+   "tested": 54,
+   "total": 56,
+   "gatesNotTested": {
+    "G-CLOUD2": "not_run"
+   },
+   "accepted": false
+  },
+  "irsim": {
+   "tested": 30,
+   "total": 30,
+   "gatesNotTested": {},
+   "accepted": false
+  },
+  "r1": {
+   "tested": 18,
+   "total": 19,
+   "gatesNotTested": {},
+   "accepted": false
+  },
+  "r1.1": {
+   "tested": 11,
+   "total": 11,
+   "gatesNotTested": {},
+   "accepted": false
+  },
+  "r2a": {
+   "tested": 21,
+   "total": 22,
+   "gatesNotTested": {
+    "G-CLOUD1": "blocked_external"
+   },
+   "accepted": false
+  },
+  "r2b": {
+   "tested": 20,
+   "total": 21,
+   "gatesNotTested": {
+    "G-HOST1": "blocked_external"
+   },
+   "accepted": false
+  }
+ },
+ "campaigns": {
+  "cil-v2": {
+   "file": "records/cil-v2-campaign.json",
+   "sha256": "920724df31307d6ecb329ee61e19cd33ede77b88529e0535d84097920a183f66",
+   "rawPath": "cil-v2/campaign.json"
+  },
+  "bench-v2": {
+   "file": "records/bench-v2-campaign.json",
+   "sha256": "64c8510ced6254cd8dbd2ebd4bf76817695b76a6316344c05c21bf4400447078",
+   "rawPath": "bench-v2/campaign.json"
+  },
+  "fault-v1": {
+   "file": "records/fault-v1-campaign.json",
+   "sha256": "863b86f21c1ece384032b82459c7e8b51efe35486694efdfb53ae3549cc3b7a0",
+   "rawPath": "fault-v1/campaign.json"
+  },
+  "tray-v1": {
+   "file": "records/tray-v1-campaign.json",
+   "sha256": "ce56a784f8e2e8df6953b7bce6118145ad391b05f0e041ec5c952ff782a0efa4",
+   "rawPath": "tray-v1/campaign.json"
+  },
+  "perception-gap-v1": {
+   "file": "records/perception-gap-v1-campaign.json",
+   "sha256": "cfc81cbb9ab8a2ac58597ea1a098419be5cb6da51e36b3730c28d66a3cb2fbfb",
+   "rawPath": "perception-gap-v1/campaign.json"
+  },
+  "mj-cell-recovery-v2": {
+   "file": "records/mj-cell-recovery-v2-campaign.json",
+   "sha256": "37170eb97650a486b4a21c0a48bd253544e8165c37d60f725acf4e3528964a0b",
+   "rawPath": "mj-cell-recovery-v2/campaign.json"
+  },
+  "stop-v1": {
+   "file": "records/stop-v1-campaign.json",
+   "sha256": "19b50d636027deeaa2a08564686f31dc03d55f375b4ac192653e6e9fee1ac812",
+   "rawPath": "stop-v1/campaign.json"
+  },
+  "stop-v1-summary": {
+   "file": "records/stop-v1-summary.json",
+   "sha256": "dbb392f1dbbbbae8cdc4fbad06b1c3419a07bad66bfdbce773cda0ab09d7e504",
+   "rawPath": "stop-v1/summary.json"
+  }
+ },
+ "other": {
+  "container": {
+   "file": "records/container.json",
+   "sha256": "3981bcd697116573ecd6d322e6a12145d8b7658fa6580a955403d8325536ebd1",
+   "rawPath": "container/container.json"
+  },
+  "containerR5": {
+   "file": "records/container-r5.json",
+   "sha256": "63109ea11f579e7d51464e4026bdc5ea1dd0c15c7bc225f1af337e88baad8cfa",
+   "rawPath": "container-r5/container.json"
+  },
+  "mockRegression": {
+   "file": "records/regression-manifest.json",
+   "sha256": "2840dcb871e14b06db2b217abe6ed47d8bd9a357a226149342418cd0256cf18b",
+   "rawPath": "regression/manifest.json"
+  },
+  "calibrationRecord": {
+   "file": "records/calibration-record.json",
+   "sha256": "8cc01259b6eef7d239d273775bd35a9b6abcaa1d399e3a129e5fb74e4561c9ad",
+   "rawPath": "calibration/calibration-record.json"
+  }
+ },
+ "armArtifacts": {
+  "arm-task-nominal": {
+   "file": "records/arm-task-nominal.json",
+   "sha256": "afebc939b23bc5b0ca5468137969dac49acf9097a3928f1b39a37a8e205fab26",
+   "rawPath": "a0-candidate-02/suites/ars-mujoco/artifacts/arm-task-nominal.json"
+  },
+  "arm-task-mock": {
+   "file": "records/arm-task-mock.json",
+   "sha256": "a0f2170fba29850233e9dc097a445c41812a58b98135f5738161ccc844e140f9",
+   "rawPath": "a0-candidate-02/suites/ars-gateway/artifacts/arm-task-mock.json"
+  },
+  "serve-mock": {
+   "file": "records/serve-mock.json",
+   "sha256": "2c02a89acf7a0d5428d7b5563e67543a3b5355f63f66cdc4d064c9f801140967",
+   "rawPath": "a0-candidate-02/suites/ars-gateway/artifacts/serve-mock.json"
+  },
+  "handoff-standin-v1": {
+   "file": "records/handoff-standin-v1.json",
+   "sha256": "27ffe31c59c0bc9bf5715b754fb41389151a216ab599c3142e13292ff61768c1",
+   "rawPath": "a0-candidate-02/suites/hif-standin/artifacts/handoff-standin-v1.json"
+  },
+  "joint-handoff-score": {
+   "file": "records/joint-handoff-score.json",
+   "sha256": "fd74b056698a912eaa0d3790fd9813fb17845a6ac69c0c5cb6f19609858d9b0f",
+   "rawPath": "a0-candidate-02/suites/joint/artifacts/joint-handoff-score.json"
+  }
+ },
+ "rawOnly": {
+  "joint-run-report": {
+   "rawPath": "a0-candidate-02/suites/joint/artifacts/joint-run-report.json",
+   "sha256": "c7bfc7ee89ebccc4c4c3f0f0d0fff25f25f7a010d7f9bcc3174304c97e97f52b"
+  }
+ },
+ "a1TrackRecord": {
+  "qualification": {
+   "file": "records/a1-track-qualification.json",
+   "sha256": "0f2c5d55dbd68f376c2fdb27b118a513de5c69de0d9e5a274d0842b9e4957dfd",
+   "rawPath": "a1-7525e01f/qualification.json"
+  },
+  "sentinels": {
+   "file": "records/a1-track-sentinels.json",
+   "sha256": "7a9d2333cfe0ab29c9d42970a182d18b5d6611c1c1b1b929f59b38e094ff73c3",
+   "rawPath": "a1-7525e01f/sentinels.json"
+  },
+  "feasibility": {
+   "file": "records/a1-feasibility-report.json",
+   "sha256": "17a9382b462c92e8ff02610b85c2fcd760ac1b854b1adb2692a7eaeaddada5c9",
+   "rawPath": "a1-7525e01f/a1/feasibility/report.json"
+  },
+  "rawPath": "a1-7525e01f/",
+  "note": "directory name a1-7525e01f is fixed in driver v3/v4; the record identity is source 9fba2c53 (identityStable true); track records are never signed",
+  "gates": {
+   "G-KIN1": "tested",
+   "G-FEA1": "failed",
+   "G-WEB6": "tested",
+   "G-CLOUD6": "not_run",
+   "G-JOINT1": "tested"
+  }
+ },
+ "containerImages": {
+  "r4": {
+   "imageId": "sha256:6955dd7bdf0f0e4c2aa6cbac34e57da0756194c8f5f669743315051883d9045e",
+   "tarSha256": "f30803af47057dc60c20412fc776a60c1ded72abea000124ac096d69d5535312",
+   "rawPath": "images/r4/image.tar"
+  },
+  "r5": {
+   "imageId": "sha256:6955dd7bdf0f0e4c2aa6cbac34e57da0756194c8f5f669743315051883d9045e",
+   "tarSha256": "a20d28459d40d7b7292d4739a74bc5d112bcbb7b5475201f52a904eb07d6744c",
+   "rawPath": "images/r5/image.tar"
+  }
+ },
+ "sentinels": {
+  "file": "sentinels.json",
+  "sha256": "65daa7050b097811fac5d081521a2a4fdc2e11ded75e3d6ea697b63f5f4a8b50",
+  "rawPath": "a0-candidate-02/sentinels.json",
+  "platform": "darwin-arm64",
+  "values": {
+   "arm.mock.jobsCompleted": 4,
+   "arm.mujoco.jobsCompleted": 4,
+   "arm.mujoco.endTick": 1319,
+   "arm.mujoco.maxPlaceOffsetM": 0.007890283949538963,
+   "serve.mock.fd01Served": 1,
+   "serve.mock.fd01EndTick": 1695,
+   "joint.served": 2,
+   "joint.handoffsPassed": 2,
+   "joint.endTick": 10844
+  }
+ },
+ "chain": {
+  "driver": "robot/evidence-archive/release-handover-7525e01f/run-release-chain-v4.sh",
+  "driverSha256": "43bc3fe8ae88dce2149d7a9752eb74358fd8766fc69b1a72796b9bcca0af6963",
+  "resumeDriver": "robot/evidence-archive/release-handover-7525e01f/run-release-chain-v4-resume.sh",
+  "resumeDriverSha256": "99032e575408e002d0500dafb7aa3b32dde07fbb7e14023d303b26b95596550d",
+  "startedAt": "2026-12-13T00:27:48.130Z",
+  "finishedAt": "2026-12-13T12:04:45.351Z",
+  "timeline": {
+   "file": "status.ndjson",
+   "sha256": "e0422bb73303e4001aeb598650a3ae09e638cf188eab9a3decca2da0866a875b"
+  },
+  "steps": [
+   {
+    "step": "00a-preload-cad",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "00b-preload-armkin",
+    "exit": 0,
+    "minutes": 0.0
+   },
+   {
+    "step": "00c-warm-cad",
+    "exit": 0,
+    "minutes": 0.0
+   },
+   {
+    "step": "00d-warm-armkin",
+    "exit": 0,
+    "minutes": 0.0
+   },
+   {
+    "step": "01-container",
+    "exit": 0,
+    "minutes": 4.9
+   },
+   {
+    "step": "01b-save-image",
+    "exit": 0,
+    "minutes": 0.2
+   },
+   {
+    "step": "02-regression",
+    "exit": 0,
+    "minutes": 33.9
+   },
+   {
+    "step": "03-irsim",
+    "exit": 0,
+    "minutes": 17.8
+   },
+   {
+    "step": "04-r1",
+    "exit": 0,
+    "minutes": 26.0
+   },
+   {
+    "step": "05-r11",
+    "exit": 0,
+    "minutes": 5.4
+   },
+   {
+    "step": "06-r2a",
+    "exit": 0,
+    "minutes": 14.9
+   },
+   {
+    "step": "07-build",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "08-web05",
+    "exit": 0,
+    "minutes": 3.5
+   },
+   {
+    "step": "09-web-capture",
+    "exit": 0,
+    "minutes": 3.8
+   },
+   {
+    "step": "10-web-verify",
+    "exit": 0,
+    "minutes": 0.3
+   },
+   {
+    "step": "11-physics",
+    "exit": 0,
+    "minutes": 8.2
+   },
+   {
+    "step": "12-physics-verify",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "13-cell",
+    "exit": 0,
+    "minutes": 10.2
+   },
+   {
+    "step": "14-cell-verify",
+    "exit": 0,
+    "minutes": 0.6
+   },
+   {
+    "step": "15-semantic-study",
+    "exit": 0,
+    "minutes": 0.9
+   },
+   {
+    "step": "16-supabase-stop",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "17a-full-source-ci",
+    "exit": 0,
+    "minutes": 156.9
+   },
+   {
+    "step": "17b-r2b",
+    "exit": 0,
+    "minutes": 21.2
+   },
+   {
+    "step": "17c-r2b-guard",
+    "exit": 0,
+    "minutes": 0.9
+   },
+   {
+    "step": "18-supabase-start",
+    "exit": 0,
+    "minutes": 0.4
+   },
+   {
+    "step": "campaign-cil-v2",
+    "exit": 0,
+    "minutes": 31.9
+   },
+   {
+    "step": "verify-cil-v2",
+    "exit": 0,
+    "minutes": 0.9
+   },
+   {
+    "step": "campaign-bench-v2",
+    "exit": 0,
+    "minutes": 0.4
+   },
+   {
+    "step": "verify-bench-v2",
+    "exit": 0,
+    "minutes": 0.1
+   },
+   {
+    "step": "campaign-fault-v1",
+    "exit": 0,
+    "minutes": 25.9
+   },
+   {
+    "step": "verify-fault-v1",
+    "exit": 0,
+    "minutes": 0.4
+   },
+   {
+    "step": "campaign-tray-v1",
+    "exit": 0,
+    "minutes": 9.7
+   },
+   {
+    "step": "verify-tray-v1",
+    "exit": 0,
+    "minutes": 0.2
+   },
+   {
+    "step": "campaign-perception-gap-v1",
+    "exit": 0,
+    "minutes": 96.1
+   },
+   {
+    "step": "verify-perception-gap-v1",
+    "exit": 0,
+    "minutes": 1.6
+   },
+   {
+    "step": "campaign-mj-cell-recovery-v2",
+    "exit": 0,
+    "minutes": 19.8
+   },
+   {
+    "step": "verify-mj-cell-recovery-v2",
+    "exit": 0,
+    "minutes": 1.1
+   },
+   {
+    "step": "25-calibration",
+    "exit": 0,
+    "minutes": 1.1
+   },
+   {
+    "step": "26-r4",
+    "exit": 0,
+    "minutes": 69.9
+   },
+   {
+    "step": "27-acceptance-guard",
+    "exit": 0,
+    "minutes": 5.5
+   },
+   {
+    "step": "campaign-stop-v1",
+    "exit": 0,
+    "minutes": 4.1
+   },
+   {
+    "step": "verify-stop-v1",
+    "exit": 0,
+    "minutes": 0.2
+   },
+   {
+    "step": "29-container-r5",
+    "exit": 0,
+    "minutes": 0.3
+   },
+   {
+    "step": "29b-save-image-r5",
+    "exit": 0,
+    "minutes": 0.2
+   },
+   {
+    "step": "30-r5",
+    "exit": 0,
+    "minutes": 14.0
+   },
+   {
+    "step": "31-r5-readback",
+    "exit": 0,
+    "minutes": 5.5
+   },
+   {
+    "step": "32-r6",
+    "exit": 0,
+    "minutes": 16.2
+   },
+   {
+    "step": "33-r6-readback",
+    "exit": 0,
+    "minutes": 5.7
+   },
+   {
+    "step": "34-r6-guard",
+    "exit": 0,
+    "minutes": 5.9
+   },
+   {
+    "step": "35-a0",
+    "exit": 0,
+    "minutes": 20.5
+   },
+   {
+    "step": "36-a0-readback",
+    "exit": 0,
+    "minutes": 5.9
+   },
+   {
+    "step": "37-a0-guard",
+    "exit": 0,
+    "minutes": 6.3
+   },
+   {
+    "step": "38-a1",
+    "exit": 0,
+    "minutes": 8.6
+   },
+   {
+    "step": "39-a1-readback",
+    "exit": 0,
+    "minutes": 0.1
+   }
+  ],
+  "resumeSkipped": [
+   "00a-preload-cad",
+   "00b-preload-armkin",
+   "00c-warm-cad",
+   "00d-warm-armkin",
+   "01-container",
+   "01b-save-image",
+   "02-regression",
+   "03-irsim"
+  ],
+  "reruns": [
+   {
+    "step": "04-r1",
+    "retry": "1/2 for the step, 1/4 for the chain",
+    "failedAt": "2026-12-13T01:50:10.025Z",
+    "failure": "R1 campaign 17/20 runs pass; 002-WB-FD01-serve-3d-v1-s5-r2 RUN_ERROR:PLANT_START_FAILED:WEBOTS_VERSION_MISMATCH (webots --version gave no R\\d{4}[a-z]); 001/003 of seed 5 failed only REPEATABLE because 002 had no trace",
+    "outOfTuple": "no diff 22af0505..9fba2c53 under robotics/simulation-3d or packages/lab-runtime/src/v2/simulation3d; chain 2 passed 04-r1 on the same Webots code; the other 19 runs started the same binary",
+    "probe": {
+     "file": "logs/04-r1-probe-results.ndjson",
+     "sha256": "f934f22c6de3a28bdfb279c59d118099c7ce57742b50d601f471be2d203ab883",
+     "rawPath": "04-r1-probe/results.ndjson",
+     "result": "20/20 exit 0, version R2025a, 148-407 ms"
+    },
+    "failedOutput": [
+     "r1.failed-1/",
+     "logs/04-r1.log.failed-1"
+    ],
+    "resumedAt": "2026-12-13T01:52:42.955Z",
+    "result": "exit 0, 18/19 cases tested (ALG04 not_run), all six gates tested"
+   }
+  ],
+  "notes": [
+   "run 1 of driver v4 failed at 04-r1 (finished [1, 0]); TQ-09 resume 1 with the copied driver run-release-chain-v4-resume.sh (resume mode only: skip steps before 04-r1, preamble files with a .resume-1 suffix); then every step exit 0 (finished [0, 1])",
+   "17a-full-source-ci (owned Supabase namespace): unit 284/284 files (3563 tests), contracts 19/19 files (170), integration 230 files passed and 1 skipped (1643 tests passed, 9 skipped)",
+   "r4-7525e01f-chain, r5-7525e01f-chain and r6-7525e01f-chain are inputs of the A0 record, not new R4/R5/R6 releases; their candidate ids carry 7525e01f from driver v2, their identity is source 9fba2c53",
+   "chains before this one on the same release: release-chain-7525e01f (failed at 02-regression, WEB24, fixed in Lab 22af0505) and release-chain-7525e01f-2 (failed at 06-r2a, three A2 schemas without $id, fixed in source 9fba2c53); both in-tuple, so the chain restarted from the start",
+   "stages without a recorder, not in this chain: S-SCAN, A2 (teach / Cell), bench, S-LADDER"
+  ],
+  "logs": {
+   "04-r1.log.failed-1": {
+    "file": "logs/04-r1.log.failed-1",
+    "sha256": "22c2312fc1ba818a7678aa5d023e61f72797bcdcccfa892e22d9bf046db69e8a"
+   },
+   "04-r1.log": {
+    "file": "logs/04-r1.log",
+    "sha256": "10630ded6d7184995ef01eec17e0d290525b93bae2d2a66bbdf0ba6bf1f69b40"
+   },
+   "17a-full-source-ci.log": {
+    "file": "logs/17a-full-source-ci.log",
+    "sha256": "7a9a965b3a8e546996f7f962993f8815410f6ec06c91887bab7ef154198a8910"
+   },
+   "17c-r2b-guard.log": {
+    "file": "logs/17c-r2b-guard.log",
+    "sha256": "10e30cdf8d896d487de064d6c9261102c6b4ca787a7ff289435a651c8c77bc38"
+   },
+   "26-r4.log": {
+    "file": "logs/26-r4.log",
+    "sha256": "fb97006c12f33fa29f2d1f1c520d42233b11ef69e12fe2c00aa24323d390ff61"
+   },
+   "27-acceptance-guard.log": {
+    "file": "logs/27-acceptance-guard.log",
+    "sha256": "46870e56bd098642e08daf15f7678481a8409b8c0a13cee3bf2cac529b6a305c"
+   },
+   "29-container-r5.log": {
+    "file": "logs/29-container-r5.log",
+    "sha256": "0179db77cca2ce6a4d6a235fbd5b1c6d2af74d4dc11662aab683367c655ff89c"
+   },
+   "30-r5.log": {
+    "file": "logs/30-r5.log",
+    "sha256": "989819b3419461ab6908922035ae83333a03349a2e0d0f17cc244601111877f6"
+   },
+   "31-r5-readback.log": {
+    "file": "logs/31-r5-readback.log",
+    "sha256": "af454c4ee37aabbab6b6d4da4ba3680c77ba22d39f8809ed96001ce599de555a"
+   },
+   "32-r6.log": {
+    "file": "logs/32-r6.log",
+    "sha256": "3905b89d29801ccf13b7eab73af6998ce6bf68de8833cb64ce1c7bbc6f705aeb"
+   },
+   "33-r6-readback.log": {
+    "file": "logs/33-r6-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   },
+   "34-r6-guard.log": {
+    "file": "logs/34-r6-guard.log",
+    "sha256": "127c9fc23623e0b510b09dc424136521d4a99d55cd40c6f741f4887bb55b724f"
+   },
+   "35-a0.log": {
+    "file": "logs/35-a0.log",
+    "sha256": "50bbeb0a5310da9fcde70d991c61393d9586066c18e44341e939c44c94b33a8c"
+   },
+   "36-a0-readback.log": {
+    "file": "logs/36-a0-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   },
+   "37-a0-guard.log": {
+    "file": "logs/37-a0-guard.log",
+    "sha256": "c24c64294a3e5b31881fa3f7e8dc547b2f42a84a1c51b72aec832abd7a441b01"
+   },
+   "38-a1.log": {
+    "file": "logs/38-a1.log",
+    "sha256": "6cafc646a3f5e919fc58f7977e6bc33fb449caf8c733310df5b6b7d294966a1d"
+   },
+   "39-a1-readback.log": {
+    "file": "logs/39-a1-readback.log",
+    "sha256": "6f13b514531ecb546633079c271bdb3ef893ae3c0063b14e6e27e8288a229dc3"
+   }
+  }
+ }
+}

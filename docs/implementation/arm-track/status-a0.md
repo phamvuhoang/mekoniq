@@ -1,8 +1,46 @@
 # Trạng thái A0 + X0 — tay máy đứng riêng và hợp đồng bàn giao
 
-**Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/01-a0-x0-arm-standalone-handoff.md`. Làm trực tiếp trên `main` local theo lệnh người dùng (không worktree, không nhánh). Record phát hành `a0-candidate-01` ghi ngày 05–06/12/2026. Không push, không deploy, chưa ký, `accepted:false`.
+**Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/01-a0-x0-arm-standalone-handoff.md`. Làm trực tiếp trên `main` local theo lệnh người dùng (không worktree, không nhánh). Record phát hành `a0-candidate-01` ghi ngày 05–06/12/2026. Record hiện hành là `a0-candidate-02`, ghi ngày 13/12/2026 trên `main` local. Cả hai chưa ký, `accepted:false`. `a0-candidate-02` chưa push, chưa deploy.
+
+## Record phát hành `a0-candidate-02` (13/12/2026)
+
+Ghi theo bước 2 trong lệnh của chủ dự án.
+- Tuple: source `9fba2c53d37a788a4c757a87055119279474d905`, Lab `91528668af0ec60daa75f179bda465c11aa49c35`, pin `9fba2c53` (artifact `2b5ab80d…`, schema `cba488d7…`), nền tảng `darwin-arm64`.
+- Bằng chứng: [`evidence/arm-track/a0-candidate-02-9fba2c53-lab-9152866-2026-12-13/`](../evidence/arm-track/a0-candidate-02-9fba2c53-lab-9152866-2026-12-13/README.md).
+- Archive thô: `robot/evidence-archive/release-chain-9fba2c53/` (25 GB, ngoài Git).
+
+| Gate | Trạng thái trong record |
+|---|---|
+| G-ARM1, G-HIF1, G-JOINT1, G-WEB5 | `tested` |
+| G-REG8 (record R6 cùng tuple `r6-7525e01f-chain`) | `tested` |
+| G-CLOUD5 (CLD10, CLD11) | `not_run`: `PUSH_ORDER_PENDING`, `DEPLOY_ORDER_PENDING` |
+| G-ARM-HW, G-HIF-HW | `blocked_external` |
+
+- Case: 19/21 `tested`, 2 `not_run`, 0 `failed`. Reader không báo lỗi nào. Guard `sim-extension` 13/13.
+- Chín giá trị canh trùng `a0-candidate-01`.
+- Record đầu vào cùng tuple:
+  - IR-SIM 30/30, R1 18/19, R1.1 11/11, R2a 21/22, R2b 20/21;
+  - `r4-7525e01f-chain` 54/56, `r5-7525e01f-chain` 42/48, `r6-7525e01f-chain` 19/22.
+- Record tuyến A1 của cùng chuỗi: G-FEA1 `failed`, đúng như mốc. Xem [status-a1.md](status-a1.md#record-tuyến-a1-trong-chuỗi-phát-hành-13122026).
+- Chuỗi chạy từ 13/12 00:27:47Z tới 12:04:45Z. 54 bước đều exit 0 ở lần chạy cuối.
+- **Chạy tiếp theo TQ-09: 1 lần.**
+  - `04-r1` hỏng vì `WEBOTS_VERSION_MISMATCH` ở 1 trong 20 run campaign R1. Lỗi nằm ngoài tuple.
+  - Thăm dò `webots --version` 20/20 sạch.
+  - Lần thử lại 1/2 của bước (1/4 của chuỗi) đạt.
+  - Output hỏng giữ ở `r1.failed-1/`.
+- `17a`: unit 284/284 file (3563 test), contracts 19/19 file (170 test), integration 230 file qua và 1 bỏ qua (1643 test qua, 9 bỏ qua).
+- Image arm64 đã kiểm được lưu lại, `sha256:6955dd7b…`. Chi tiết ở README bằng chứng.
+- Trước lượt này có hai chuỗi hỏng vì lỗi trong tuple:
+  - WEB24, sửa ở Lab `22af0505`;
+  - `$id` của ba schema A2, sửa ở source `9fba2c53`.
+- Sau đó là một lượt quét 111 suite. Sáu kết quả khác 0: ba lỗi của trình chạy lượt quét, và `MUJOCO_WORKER_LEFT_RUNNING` không tái hiện trong 6 lần chạy lại. Phân loại ở README bằng chứng.
+- Chưa có recorder, nên chưa có trong chuỗi: S-SCAN, A2 (teach / Cell), bench, S-LADDER.
+- Record `accepted:false`. Không có sidecar, không ai ký.
 
 ## Record phát hành `a0-candidate-01` (05–06/12/2026)
+
+Mục này giữ nguyên như đã ghi. Record hiện hành là [`a0-candidate-02`](#record-phát-hành-a0-candidate-02-13122026).
+
 
 Theo lệnh ghi record của người dùng. Tuple: source `1386e5c56b790114a283349c434561799d23eef6`, Lab `a3dc57cb5373d86bbe3d2298275baba6150ebd05`, nền tảng `darwin-arm64`. Bằng chứng: [`evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/`](../evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/README.md); archive thô `robot/evidence-archive/a0-chain-1386e5c5/` (ngoài Git).
 
@@ -262,6 +300,13 @@ Không điểm nào xảy ra.
 - Các lệch tên và chữ ký khác: `robot/evidence-archive/arm-a0-plan01-4b0a843d/deviations.md` (ngoài Git).
 
 ## Còn lại cho người dùng
+
+0. **`a0-candidate-02` (13/12):**
+   - Soát và ký nếu chấp nhận. Sidecar chưa có.
+   - Bước 3 (Cloud Run, cần image amd64 đã kiểm) và bước 4 (push `main`) chờ lệnh.
+   - Commit bằng chứng này đổi source commit theo đường dẫn. Pin và record vẫn ở `9fba2c53`.
+
+Các mục dưới đây là của `a0-candidate-01`, giữ như đã ghi.
 
 1. **Soát record và ký** nếu chấp nhận (sidecar `acceptance.json` do người viết; chưa có).
 2. **Phát hành:** deploy Cloud Run theo lệnh của người dùng **trước**, rồi mới push `main` (push deploy Lab với pin `1386e5c5` và schema hash mới trong khi Cloud Run vẫn phục vụ runtime cũ, `50d8b63d` theo lần kiểm ở Task 15). CLD10, CLD11 (G-CLOUD5) chỉ chạy được sau lệnh push nhánh và lệnh deploy. Tooling của G-CLOUD5 (producer `record-a0-cloud.mjs`, reader `a0-cloud.mjs`, guard `cloud-run` nhánh A0, quy tắc CLD10 chốt 06/12) và trình tự traffic, điều kiện trước push `main`, rollback cặp Lab–runtime: [`a0-qualification.md`](../../operations/a0-qualification.md#phần-cloud-g-cloud5). Smoke producer trên loopback với runtime đã ghim ngày 06/12: CLD10 không lỗi, tick 1319. Commit bằng chứng này làm source commit theo đường dẫn đổi; pin và record vẫn ở `1386e5c5`.

@@ -1,0 +1,1 @@
+{"schemaVersion":1,"accepted":false,"platform":"darwin-arm64","values":{"arm.mock.jobsCompleted":4,"arm.mujoco.jobsCompleted":4,"arm.mujoco.endTick":1319,"arm.mujoco.maxPlaceOffsetM":0.007890283949538963,"serve.mock.fd01Served":1,"serve.mock.fd01EndTick":1695,"joint.served":2,"joint.handoffsPassed":2,"joint.endTick":10844}}

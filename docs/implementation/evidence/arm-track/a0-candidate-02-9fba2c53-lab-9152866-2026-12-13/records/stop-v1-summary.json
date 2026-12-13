@@ -1,0 +1,2025 @@
+{
+  "accepted": false,
+  "expectedRuns": 16,
+  "completedCases": 16,
+  "missingArtifacts": [],
+  "issues": [],
+  "reports": [
+    {
+      "caseId": "s1-normal",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "943b22f9d34c2d368f8913d8eec701d60ee4b853b6463a4e707362dc8a5d1f25",
+        "runId": "c26bb34b-5083-489a-a634-f0b105599cee",
+        "function": "normal",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "normal",
+          "appliedBy": "controller",
+          "appliedTick": 412,
+          "runId": "c26bb34b-5083-489a-a634-f0b105599cee",
+          "bootId": "a14645e8-f209-4f30-b43a-e935953769de",
+          "sceneDigest": "051cba6f12b72e141c73131c7d551c9b8d4f1264026fd254666bbfe3164a3922",
+          "requestDigest": "4a49ce7473f23fe58ebd26eae368ab06ca503a74ac505f96dbbb485cf6211bff"
+        },
+        "metrics": {
+          "stopTimeMs": 640,
+          "stopDistanceM": 0.1670112815044357,
+          "peakDecelerationMps2": 1.1125460694738842,
+          "torqueZeroTick": {
+            "unavailable": "NOT_APPLICABLE"
+          },
+          "cupMaxSlipMm": 0.951535309094048,
+          "cupTipped": false,
+          "postStopDriftMm": 0.02468001143403355,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "enabled",
+            "fault": null
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "enabled",
+            "fault": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "not_applicable",
+            "detail": "only an emergency stop cuts torque"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "not_applicable",
+            "detail": "a normal stop keeps the drive enabled"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "not_applicable",
+            "detail": "a normal stop is not latched"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the controller"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s1-protective",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "91cb6e12a824df1650a75594b75ba4297bf8b49f64b567d91fafd4490190b115",
+        "runId": "f8c167ad-8052-45be-a35c-04091ff7c4bb",
+        "function": "protective",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "protective",
+          "appliedBy": "controller",
+          "appliedTick": 412,
+          "runId": "f8c167ad-8052-45be-a35c-04091ff7c4bb",
+          "bootId": "8f177b82-f581-45e2-9bb0-df0d2a800b8b",
+          "sceneDigest": "051cba6f12b72e141c73131c7d551c9b8d4f1264026fd254666bbfe3164a3922",
+          "requestDigest": "29936d4959c6734eb5a262ab97c703090afa9d7aaabdc193e4a117546aff3160"
+        },
+        "metrics": {
+          "stopTimeMs": 200,
+          "stopDistanceM": 0.02734326623708332,
+          "peakDecelerationMps2": 3.1828844659684887,
+          "torqueZeroTick": {
+            "unavailable": "NOT_APPLICABLE"
+          },
+          "cupMaxSlipMm": 2.1948742231752845,
+          "cupTipped": false,
+          "postStopDriftMm": 0.007161808635045964,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "disabled",
+            "fault": null
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "disabled",
+            "fault": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "not_applicable",
+            "detail": "only an emergency stop cuts torque"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with PROTECTIVE_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the controller"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s1-emergency-coast",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "f277af82aee386cd1713aafe503dc09c8f8b02fe4758e0ae712aa66aec154fab",
+        "runId": "be199c5a-78e8-4767-ba0c-3771da91e75a",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "be199c5a-78e8-4767-ba0c-3771da91e75a",
+          "bootId": "c9627c26-8fb7-40a9-a7cd-e4cee67bb987",
+          "sceneDigest": "dd646f2e7595203d967d893beb695df70c53fe206aa6ed8881a0c861d9cd8386",
+          "requestDigest": "ecce81c49ddb5d0b48a3fc3e7242d904b4905dbbd9e68d801659384aae1891e0"
+        },
+        "metrics": {
+          "stopTimeMs": 3200,
+          "stopDistanceM": 0.7956733931729532,
+          "peakDecelerationMps2": 0.1783236330667436,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 2.8149523070944285,
+          "cupTipped": false,
+          "postStopDriftMm": 0.1635081752062841,
+          "wheelSlip": false
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (905 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "coast",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": null,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s1-emergency-brake",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "59c745e215e2cadcd817c44bc765fe7f03c4f2ad0ce0c2139e52e1d9a6ab9814",
+        "runId": "d776f324-7995-4604-a6e3-279f97c84e3f",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "d776f324-7995-4604-a6e3-279f97c84e3f",
+          "bootId": "0df599b8-17ae-4ffd-8668-b5eb2a1aeb74",
+          "sceneDigest": "051cba6f12b72e141c73131c7d551c9b8d4f1264026fd254666bbfe3164a3922",
+          "requestDigest": "6ca63f2e6e20423510354ae7f848835cf1ab88f81f3355a137d6f51c6bbbdc50"
+        },
+        "metrics": {
+          "stopTimeMs": 120,
+          "stopDistanceM": 0.019551448125211698,
+          "peakDecelerationMps2": 3.888558109550509,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 3.0906389883545153,
+          "cupTipped": false,
+          "postStopDriftMm": 0.03220878624206532,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (756 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s2-normal",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "2a935e698d9f3dabd65521b14a24e525b2319e99503c5ef047390f5c60784d10",
+        "runId": "8ad71ba5-b85b-4207-b49e-45357097a680",
+        "function": "normal",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "normal",
+          "appliedBy": "controller",
+          "appliedTick": 412,
+          "runId": "8ad71ba5-b85b-4207-b49e-45357097a680",
+          "bootId": "7f0e9d79-c918-4825-b71e-0938d9ffe386",
+          "sceneDigest": "a1cb5ff8ce7482b10fd8db6fafcb802b6988ee708c3c168c8c606f1b0f7213d3",
+          "requestDigest": "d278e92850153da68ee584e812d38161d44c3ab8e41cdedd1b12dc33123de996"
+        },
+        "metrics": {
+          "stopTimeMs": 400,
+          "stopDistanceM": 0.049532279233200124,
+          "peakDecelerationMps2": 0.8543480715268981,
+          "torqueZeroTick": {
+            "unavailable": "NOT_APPLICABLE"
+          },
+          "cupMaxSlipMm": 0.370937926931354,
+          "cupTipped": false,
+          "postStopDriftMm": 0.07419436678109063,
+          "wheelSlip": false
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "enabled",
+            "fault": null
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "enabled",
+            "fault": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "not_applicable",
+            "detail": "only an emergency stop cuts torque"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "not_applicable",
+            "detail": "a normal stop keeps the drive enabled"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "not_applicable",
+            "detail": "a normal stop is not latched"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the controller"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s2-protective",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "3349b5bd4a7b6a64bf9653d6328eda6d8bf7b801eca6049e10ea3ecdd2dc7f4a",
+        "runId": "afbef850-de49-4768-b897-012ad9b57ec2",
+        "function": "protective",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "protective",
+          "appliedBy": "controller",
+          "appliedTick": 412,
+          "runId": "afbef850-de49-4768-b897-012ad9b57ec2",
+          "bootId": "06e6bacd-ae21-490a-bc78-9dd3917a33b8",
+          "sceneDigest": "a1cb5ff8ce7482b10fd8db6fafcb802b6988ee708c3c168c8c606f1b0f7213d3",
+          "requestDigest": "29936d4959c6734eb5a262ab97c703090afa9d7aaabdc193e4a117546aff3160"
+        },
+        "metrics": {
+          "stopTimeMs": 140,
+          "stopDistanceM": 0.008199715679564366,
+          "peakDecelerationMps2": 1.8232065317439954,
+          "torqueZeroTick": {
+            "unavailable": "NOT_APPLICABLE"
+          },
+          "cupMaxSlipMm": 0.5599962039603513,
+          "cupTipped": false,
+          "postStopDriftMm": 0.0861689609321157,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "disabled",
+            "fault": null
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "disabled",
+            "fault": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "not_applicable",
+            "detail": "only an emergency stop cuts torque"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with PROTECTIVE_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the controller"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s2-emergency-coast",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "6889e0e695ebe229aa1599659421dd759bf59c934ccbc714de867adb1a60aa05",
+        "runId": "f8406e65-560f-4c58-b7a7-e30c3533feeb",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "f8406e65-560f-4c58-b7a7-e30c3533feeb",
+          "bootId": "09fe35e3-43cc-4707-bb7e-8c71aec7e0fe",
+          "sceneDigest": "b9f76550fe2e83575cdf304c5961d9e05f8c5b72eb4f77e68d759ad059df1d4d",
+          "requestDigest": "54045bb084e3b3a63f794a7c835dce55cc4dc538d82625044ab17554a7d4b9cb"
+        },
+        "metrics": {
+          "stopTimeMs": 1500,
+          "stopDistanceM": 0.17984839428882618,
+          "peakDecelerationMps2": 0.17534059309049577,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 0.7010514061780325,
+          "cupTipped": false,
+          "postStopDriftMm": 0.15392443733200425,
+          "wheelSlip": false
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (813 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "coast",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": null,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s2-emergency-brake",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "16b758124bde65f4766cf7c949c308c2391ed59034dbef8698c8976eee9c43e5",
+        "runId": "78b9f894-41b1-411c-a1a9-92d1ce4d537e",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "78b9f894-41b1-411c-a1a9-92d1ce4d537e",
+          "bootId": "47c73248-e48d-4548-8134-43001338834b",
+          "sceneDigest": "a1cb5ff8ce7482b10fd8db6fafcb802b6988ee708c3c168c8c606f1b0f7213d3",
+          "requestDigest": "9284a2e37e38218487c84816df4f5b06a71f0208840e964a707b7f66275100d0"
+        },
+        "metrics": {
+          "stopTimeMs": 60,
+          "stopDistanceM": 0.0031681714425960583,
+          "peakDecelerationMps2": {
+            "unavailable": "TOO_FEW_SAMPLES"
+          },
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 1.3759533118488816,
+          "cupTipped": false,
+          "postStopDriftMm": 0.037296615793460046,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (752 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s3-normal",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "e4aaed50bee7a2e29eabaca9e7d14641bd8a3f29e4777873645c8b4619d2164d",
+        "runId": "dabe058f-7d1d-4993-9dfe-56fb3ed116d3",
+        "function": "normal",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "normal",
+          "appliedBy": "controller",
+          "appliedTick": 412,
+          "runId": "dabe058f-7d1d-4993-9dfe-56fb3ed116d3",
+          "bootId": "ea6bf5a6-8b98-4147-8dec-39a1901d099c",
+          "sceneDigest": "5881e087ba71527b887bb7eb6eb22b87d8ccf1eb3cc2f8b1232ce5663176e21c",
+          "requestDigest": "26c3aec80065aab014c98a31f2b7d30b22cd81780a0e01b199b3160f9b729878"
+        },
+        "metrics": {
+          "stopTimeMs": 640,
+          "stopDistanceM": 0.17206542251865717,
+          "peakDecelerationMps2": 1.040807680784575,
+          "torqueZeroTick": {
+            "unavailable": "NOT_APPLICABLE"
+          },
+          "cupMaxSlipMm": 10.447620280189371,
+          "cupTipped": false,
+          "postStopDriftMm": 0.09725660811695469,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "enabled",
+            "fault": null
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "enabled",
+            "fault": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "not_applicable",
+            "detail": "only an emergency stop cuts torque"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "not_applicable",
+            "detail": "a normal stop keeps the drive enabled"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "not_applicable",
+            "detail": "a normal stop is not latched"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the controller"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.15,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s3-protective",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "5acc1a4666a00ed2cd15a2ee3df959301a10bead554d7d1531a82c4d3defe59c",
+        "runId": "d9fee6ad-4f8d-4fe2-9d15-5cb1b3e26ed0",
+        "function": "protective",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "protective",
+          "appliedBy": "controller",
+          "appliedTick": 412,
+          "runId": "d9fee6ad-4f8d-4fe2-9d15-5cb1b3e26ed0",
+          "bootId": "bf3fb70c-893b-4c5a-9e1c-c3a754e4a59a",
+          "sceneDigest": "5881e087ba71527b887bb7eb6eb22b87d8ccf1eb3cc2f8b1232ce5663176e21c",
+          "requestDigest": "29936d4959c6734eb5a262ab97c703090afa9d7aaabdc193e4a117546aff3160"
+        },
+        "metrics": {
+          "stopTimeMs": 200,
+          "stopDistanceM": 0.026274025331847754,
+          "peakDecelerationMps2": 3.1059493393437565,
+          "torqueZeroTick": {
+            "unavailable": "NOT_APPLICABLE"
+          },
+          "cupMaxSlipMm": 41.53693333630161,
+          "cupTipped": false,
+          "postStopDriftMm": 0.017597514359339383,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "disabled",
+            "fault": null
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "disabled",
+            "fault": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "not_applicable",
+            "detail": "only an emergency stop cuts torque"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with PROTECTIVE_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the controller"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.15,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s3-emergency-coast",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "ed583d850b661dc502641709cc9e65fa8b214553ed38702d82433bc3927bebc7",
+        "runId": "d621c446-9d96-4204-9466-3647989675d4",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "d621c446-9d96-4204-9466-3647989675d4",
+          "bootId": "e03fe658-9485-4ca8-aa7b-164409c78bb7",
+          "sceneDigest": "9b1ab8bcc8f8030644f57a908f4f8bcd66b7b5dee977339758e6c4712a6dcfe7",
+          "requestDigest": "e1c5854d5a9f7f8de8e777b6d0295a740f43b25f430da0b3aa0b6e1d5162e388"
+        },
+        "metrics": {
+          "stopTimeMs": 0,
+          "stopDistanceM": 0,
+          "peakDecelerationMps2": {
+            "unavailable": "TOO_FEW_SAMPLES"
+          },
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 0.5052001744284258,
+          "cupTipped": false,
+          "postStopDriftMm": 0.5353161289283516,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (777 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.15,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "coast",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": null,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s3-emergency-brake",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "ec178efdc28c4424864553db50efb5fbc69590b80fe36294e7aa83272232675f",
+        "runId": "7d5f090c-0a8a-4ea1-a7d8-da4f3a5ac973",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "7d5f090c-0a8a-4ea1-a7d8-da4f3a5ac973",
+          "bootId": "0f3fb7cf-cfa7-4e76-b74a-673fec1f4ee4",
+          "sceneDigest": "5881e087ba71527b887bb7eb6eb22b87d8ccf1eb3cc2f8b1232ce5663176e21c",
+          "requestDigest": "a050fe71fd543b36392c03196113819335026fe1bd9fd88b7bf0bad3a548c7b2"
+        },
+        "metrics": {
+          "stopTimeMs": 100,
+          "stopDistanceM": 0.013974680131685962,
+          "peakDecelerationMps2": 4.145772648717963,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 53.40159800127434,
+          "cupTipped": false,
+          "postStopDriftMm": 0.028423578528522828,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (754 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.15,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s4-emergency-brake-command-loss",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "0b4ab3f05e72707ace511449be04fb9177ec1a5f724d1094cb2843c705289349",
+        "runId": "6e5d543d-91e0-40ba-af1f-a82cdb63a18f",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "6e5d543d-91e0-40ba-af1f-a82cdb63a18f",
+          "bootId": "5dd04bc1-a011-4169-b784-ec9dc59ddccb",
+          "sceneDigest": "051cba6f12b72e141c73131c7d551c9b8d4f1264026fd254666bbfe3164a3922",
+          "requestDigest": "00217a9a7fc3fd360255fe080c0cb943ede1ea42c5bfa7ac5dd82918d166d784"
+        },
+        "metrics": {
+          "stopTimeMs": 120,
+          "stopDistanceM": 0.01882236093730612,
+          "peakDecelerationMps2": 3.9603101648947745,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 3.135568780230144,
+          "cupTipped": false,
+          "postStopDriftMm": 0.012371490371485432,
+          "wheelSlip": true
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (756 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "brake",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": 6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s5-emergency-coast-r1",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "42105f67c3c1f4061a71dd86552569cb69243b62ce274e88388c6364281219de",
+        "runId": "04e146bd-aa00-45af-a2f1-9f996279f417",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "04e146bd-aa00-45af-a2f1-9f996279f417",
+          "bootId": "6fee69a8-78b7-427e-b5bf-e31b5c21abaa",
+          "sceneDigest": "dd646f2e7595203d967d893beb695df70c53fe206aa6ed8881a0c861d9cd8386",
+          "requestDigest": "ecce81c49ddb5d0b48a3fc3e7242d904b4905dbbd9e68d801659384aae1891e0"
+        },
+        "metrics": {
+          "stopTimeMs": 3200,
+          "stopDistanceM": 0.7956733931729532,
+          "peakDecelerationMps2": 0.1783236330667436,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 2.8149523070944285,
+          "cupTipped": false,
+          "postStopDriftMm": 0.1635081752062841,
+          "wheelSlip": false
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (905 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "coast",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": null,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s5-emergency-coast-r2",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "80dccd2d3123974dc2750b7020df75bc54d3046e382195acb080d3b768a19441",
+        "runId": "ad9fc2e5-9905-40aa-8c19-e0d9d69094fd",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "ad9fc2e5-9905-40aa-8c19-e0d9d69094fd",
+          "bootId": "dc1e09f1-4b82-47a5-b8fe-ee823fba88e4",
+          "sceneDigest": "dd646f2e7595203d967d893beb695df70c53fe206aa6ed8881a0c861d9cd8386",
+          "requestDigest": "ecce81c49ddb5d0b48a3fc3e7242d904b4905dbbd9e68d801659384aae1891e0"
+        },
+        "metrics": {
+          "stopTimeMs": 3200,
+          "stopDistanceM": 0.7956733931729532,
+          "peakDecelerationMps2": 0.1783236330667436,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 2.8149523070944285,
+          "cupTipped": false,
+          "postStopDriftMm": 0.1635081752062841,
+          "wheelSlip": false
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (905 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "coast",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": null,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    },
+    {
+      "caseId": "s5-emergency-coast-r3",
+      "report": {
+        "schemaVersion": 1,
+        "documentType": "stop-report",
+        "accepted": false,
+        "calibration": "not_calibrated",
+        "digest": "c0ecb979674f077dee416fa4a17a1c8e13f94adf5e45aa3e001b4c4ee057c9ba",
+        "runId": "6b303622-147d-4573-82ae-4dcfd6aebc2c",
+        "function": "emergency",
+        "entryId": "s1",
+        "verdict": "fired",
+        "appliedTick": 412,
+        "receipt": {
+          "entryId": "s1",
+          "function": "emergency",
+          "appliedBy": "worker",
+          "appliedTick": 412,
+          "runId": "6b303622-147d-4573-82ae-4dcfd6aebc2c",
+          "bootId": "87b221f0-1d18-46a4-9697-77afe73a1c56",
+          "sceneDigest": "dd646f2e7595203d967d893beb695df70c53fe206aa6ed8881a0c861d9cd8386",
+          "requestDigest": "ecce81c49ddb5d0b48a3fc3e7242d904b4905dbbd9e68d801659384aae1891e0"
+        },
+        "metrics": {
+          "stopTimeMs": 3200,
+          "stopDistanceM": 0.7956733931729532,
+          "peakDecelerationMps2": 0.1783236330667436,
+          "torqueZeroTick": 412,
+          "cupMaxSlipMm": 2.8149523070944285,
+          "cupTipped": false,
+          "postStopDriftMm": 0.1635081752062841,
+          "wheelSlip": false
+        },
+        "drives": [
+          {
+            "axisId": "amr-1/wheel-left",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          },
+          {
+            "axisId": "amr-1/wheel-right",
+            "state": "fault",
+            "fault": "EXTERNAL_TRIP"
+          }
+        ],
+        "invariants": [
+          {
+            "id": "TORQUE_ZERO_AT_EMERGENCY",
+            "result": "pass",
+            "detail": "zero torque on every chain axis from tick 412 to the end of the evidence (905 ticks)"
+          },
+          {
+            "id": "NO_MOTION_ACCEPTED_AFTER_STOP",
+            "result": "pass",
+            "detail": "no axis of the chain was enabled again after the stop"
+          },
+          {
+            "id": "NO_AUTO_RESTART",
+            "result": "pass",
+            "detail": "needs_attention with EMERGENCY_STOP at tick 412; the chain stayed latched to the end"
+          },
+          {
+            "id": "RECEIPT_MATCHES_INTENT",
+            "result": "pass",
+            "detail": "one receipt for tick 412, applied by the worker"
+          },
+          {
+            "id": "NO_FALSE_SERVE",
+            "result": "pass",
+            "detail": "served 0, status needs_attention; nothing was served after the stop"
+          }
+        ],
+        "decidingParameters": [
+          {
+            "id": "rollingResistanceM",
+            "value": 0.0001,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "floorContactSliding",
+            "value": 0.6,
+            "source": {
+              "kind": "assumed",
+              "documentId": "serve-payload-v1/assumptions.json",
+              "revision": "1",
+              "locator": "drive, contact, solver: explicit uncalibrated starting assumptions",
+              "contentSha256": "5e3017f78f5743beae617f7ecc7a50577fe11a42348e8372cbd3e5aa1d7bec9e"
+            }
+          },
+          {
+            "id": "onDisable",
+            "value": "coast",
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          },
+          {
+            "id": "brakeTorqueNm",
+            "value": null,
+            "source": {
+              "kind": "assumed",
+              "documentId": "docs/research/virtual-drive-spike/results.json",
+              "revision": "1",
+              "locator": "case 3: group-bit switch-off and brake softness",
+              "contentSha256": "25c92aea038c35306cd9f89850d4821dd15f662771a69d3a50db119946800e35"
+            }
+          }
+        ],
+        "limits": [
+          "Every number is an observation in an assumed, not calibrated model; none is the stopping distance, stopping time or safety of a robot.",
+          "Rolling resistance, caster friction and brake torque decide these numbers and have not been measured; a coast-down test on the real robot is needed before they are used.",
+          "A simulated torque cut does not show that the torque-off circuit of a particular drive meets any safety requirement."
+        ]
+      }
+    }
+  ]
+}
