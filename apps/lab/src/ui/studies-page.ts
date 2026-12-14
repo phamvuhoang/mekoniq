@@ -73,7 +73,9 @@ export class StudiesWorkspace {
    else if(min===null||max===null)return this.refuse(name,`RANGE_INCOMPLETE:${name}`);
    else next.range={min,max};
   }else{
-   const x=num(value);
+   let x=num(value);
+   // A slider steps in floating point: 12 significant digits, and never past the end of its own range.
+   if(field==='slide'&&x!==null&&old?.range)x=Math.min(old.range.max,Math.max(old.range.min,Number(x.toPrecision(12))));
    if(x===null&&!old)return this.commit(name,null);
    if(old&&x!==old.value){
     // ES-83, P14: a changed value is no longer the sourced value, nor the one a note of the Lab describes (noteText translates only those codes).

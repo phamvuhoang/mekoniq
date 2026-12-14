@@ -85,3 +85,9 @@ test('no stored draft, or no storage, still starts fresh',async()=>{
  const a=new AssemblyWorkspace(()=>{},{} as never);Object.assign(a,{repository:{loadActive:async()=>{throw new Error('NO_STORAGE');}}});
  await expect(a.restoreDraft()).resolves.toBeUndefined();
 });
+test('a slider writes 12 significant digits and never leaves its range',()=>{
+ const w=ws();w.change('study-slide-massKg','55.25000000000001');expect(w.study().parameters.massKg!.value).toBe(55.25);
+ const p=w.study().parameters.massKg!;p.range={min:35,max:59.99999999999999};
+ w.change('study-slide-massKg','59.99999999999999');expect(w.fieldError('massKg')).toBeNull();expect(w.study().parameters.massKg!.value).toBe(59.99999999999999);
+ w.change('study-p-massKg','50.00000000000001');expect(w.study().parameters.massKg!.value).toBe(50.00000000000001);   // a typed value is kept as typed
+});
