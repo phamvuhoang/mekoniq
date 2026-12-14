@@ -1,6 +1,6 @@
 // WEB40: #studies without a runtime. Three samples; a keyboard edit moves the result, the measure-first list and the ladder in one render; the line that this is
 // neither a simulation nor a measurement stays visible. Needs no pairing token: it belongs to the default Playwright run.
-import {test,expect,type Page} from '@playwright/test';
+import {test,expect,type Locator,type Page} from '@playwright/test';
 const offline=async(page:Page,baseURL:string|undefined)=>{
  const origin=new URL(baseURL!).origin,answered:string[]=[];
  page.on('response',r=>{if(new URL(r.url()).pathname.startsWith('/lab/'))answered.push(r.url());});
@@ -18,6 +18,27 @@ test('WEB40 the drive sample: a keyboard edit moves the outputs, the list and th
  await expect(first).toHaveAttribute('data-parameter','slopeRadians');await expect(first).toHaveAttribute('data-group','2');
  await type(page,'study-p-massKg','59');await expect(page.getByTestId('study-out-motorTorqueNm')).toContainText('0.109');
  await type(page,'study-p-continuousMotorTorqueNm','0.1');                                                           // 59 kg needs 0.109 N·m
+ await expect(req).toHaveAttribute('data-status','failed');await expect(ladder).toHaveAttribute('data-claim','1');
+ await expect(ladder.locator('li[data-rung="3"]')).toHaveAttribute('data-status','failed');await expect(first).toHaveAttribute('data-group','1');
+ await expect(always).toBeVisible();expect(await always.locator('xpath=ancestor::details').count()).toBe(0);
+ await expect(page.locator('.nav-item[href="#studies"]')).toHaveAttribute('aria-current','page');await expect(page.locator('.nav-item[href="#studies"] .nav-number')).toHaveText('10');
+ expect(answered).toEqual([]);
+});
+// The same walk on the two other samples: an edit moves the outputs and the list, a lower or higher limit moves the check and the ladder.
+for(const c of [
+ {name:'energy',version:'energy-v1',out:'study-out-runtimeHours',before:'9.65',edit:['study-p-drivePowerW','70'],after:'8.79',limit:['study-p-requiredHours','10'],first:'drivePowerW',
+  list:async(rows:Locator)=>[rows.nth(1),'data-group','2','1'] as const},
+ {name:'stop distance',version:'stop-distance-v1',out:'study-out-distanceM',before:'0.507',edit:['study-p-speedMps','0.85'],after:'0.556',limit:['study-p-clearanceM','0.5'],first:'speedMps',
+  list:async(rows:Locator)=>[rows.nth(1).locator('td').first(),'text','0.32','0.34'] as const},
+] as const)test(`WEB40 the ${c.name} sample: a keyboard edit moves the outputs, the list and the ladder together`,async({page,baseURL})=>{
+ const answered=await offline(page,baseURL);await page.goto('/#studies');await page.getByRole('button',{name:'VI',exact:true}).click();await page.locator('#study-model').selectOption(c.version);
+ const always=page.getByTestId('study-always'),req=page.getByTestId('study-requirement'),ladder=page.getByTestId('study-ladder'),rows=page.getByTestId('study-measure-first').locator('tbody tr'),first=rows.first();
+ const [moving,what,was,now]=await c.list(rows),shows=(v:string)=>what==='text'?expect(moving).toContainText(v):expect(moving).toHaveAttribute(what,v);
+ await expect(always).toHaveText(ALWAYS);await expect(page.getByTestId(c.out)).toContainText(c.before);
+ await expect(req).toHaveAttribute('data-status','tested');await expect(ladder).toHaveAttribute('data-claim','3');
+ await expect(first).toHaveAttribute('data-parameter',c.first);await expect(first).toHaveAttribute('data-group','1');await shows(was);
+ await type(page,c.edit[0],c.edit[1]);await expect(page.getByTestId(c.out)).toContainText(c.after);await shows(now);
+ await type(page,c.limit[0],c.limit[1]);
  await expect(req).toHaveAttribute('data-status','failed');await expect(ladder).toHaveAttribute('data-claim','1');
  await expect(ladder.locator('li[data-rung="3"]')).toHaveAttribute('data-status','failed');await expect(first).toHaveAttribute('data-group','1');
  await expect(always).toBeVisible();expect(await always.locator('xpath=ancestor::details').count()).toBe(0);
