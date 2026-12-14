@@ -28,7 +28,7 @@ test('VL-10 a not_applicable rung from the table is skipped when the claim is co
  expect(ladderOf('drive',[t(1),{rung:2,status:'not_applicable'},t(3)]).rungs[1]!.reason).toBe('NOTHING_TO_DRAW');
 });
 test('LAD07 not_applicable outside the table is refused; evidence cannot declare it',()=>{
- expect(NOT_APPLICABLE).toEqual([{subject:'drive',rung:2,reason:'NOTHING_TO_DRAW'}]);
+ expect(NOT_APPLICABLE).toEqual([{subject:'drive',rung:2,reason:'NOTHING_TO_DRAW'},{subject:'study',rung:2,reason:'STUDY_NOT_DRAWN'}]);
  expect(()=>ladderOf('arm_task',[t(1),{rung:4,status:'not_applicable'}])).toThrow('LADDER_NOT_APPLICABLE_REFUSED:arm_task:4');
  expect(()=>ladderOf('venue',[{rung:2,status:'not_applicable'}])).toThrow('LADDER_NOT_APPLICABLE_REFUSED:venue:2');
 });
