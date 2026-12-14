@@ -64,3 +64,9 @@ test('EMS10 seek: the last scan point is max itself; a midpoint outside the doma
  const hole:StudyModel={...WAVE,constraints:[{id:'HOLE',params:['x'],holds:v=>Math.abs(v.x!-2)>0.01}]};             // between two scan points
  expect(seekBoundary(wave(0,10),'x',[hole])).toEqual({status:'outside_domain'});
 });
+test('ES-55 an end outside the domain is group one even when the check result does not change',()=>{
+ const e=sampleStudy('energy-v1');delete e.requirement;e.parameters.driveDuty!.range={min:0.1,max:0.9};               // both ends: NO_REQUIREMENT
+ expect(sensitivity(e,[]).ranked[0]).toMatchObject({parameter:'driveDuty',group:1,swing:null,atMax:{reason:'NO_REQUIREMENT',outputs:null}});
+ const b=sampleStudy('energy-v1');b.parameters.driveDuty={...b.parameters.driveDuty!,value:0.8,range:{min:0.1,max:0.9}};   // 0.8 + 0.25 > 1 already
+ expect(sensitivity(b,[]).ranked.find(x=>x.parameter==='derating')).toMatchObject({group:1,atMin:{reason:'OUTSIDE_MODEL_DOMAIN'},atMax:{reason:'OUTSIDE_MODEL_DOMAIN'}});
+});

@@ -4,7 +4,7 @@ import type {EngineeringStudyV1,SourceKind} from './document';
 import {evaluateStudy,type Quantity,type RequirementReason,type RequirementStatus} from './evaluate';
 import {MODELS,modelOf,type StudyModel} from './models';
 export interface EndResult {status:RequirementStatus;reason:RequirementReason|null;margin:number|null;outputs:Quantity[]|null}
-// Group 1: an end of the range changes the result of the requirement check. Group 2: the rest.
+// Group 1: an end of the range changes the result of the requirement check or leaves the domain of the model. Group 2: the rest.
 export interface SensitivityRow {parameter:string;unit:string;effective:SourceKind;group:1|2;atMin:EndResult;atMax:EndResult;swing:number|null;
  outputSwings:{name:string;value:number|null;unit:string}[]}
 export interface Sensitivity {method:'one_at_a_time';basis:{kind:'margin'|'output';name:string;unit:string}|null;ranked:SensitivityRow[];measureFirst:string[];unranged:string[]}
@@ -33,8 +33,9 @@ export function sensitivity(document:EngineeringStudyV1,designSources:readonly S
   const p=document.parameters[parameter];
   if(!p?.range)return [];
   const atMin=end(parameter,p.range.min),atMax=end(parameter,p.range.max);
-  const changed=[atMin,atMax].some(e=>e.status!==base.requirement.status||e.reason!==base.requirement.reason);
-  return [{parameter,unit:p.unit,effective:base.sources.find(s=>s.parameter===parameter)!.effective,group:changed?1:2,atMin,atMax,
+  // Every function input has a value here, so no outputs means the end is outside the domain of the model (ES-55).
+  const one=[atMin,atMax].some(e=>!e.outputs||e.status!==base.requirement.status||e.reason!==base.requirement.reason);
+  return [{parameter,unit:p.unit,effective:base.sources.find(s=>s.parameter===parameter)!.effective,group:one?1:2,atMin,atMax,
    swing:distance(measure(atMin),measure(atMax)),
    outputSwings:model.outputs.map((o,i)=>({name:o.name,value:distance(atMin.outputs?.[i]!.value??null,atMax.outputs?.[i]!.value??null),unit:o.unit}))}];
  });
