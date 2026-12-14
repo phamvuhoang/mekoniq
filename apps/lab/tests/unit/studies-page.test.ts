@@ -1,6 +1,7 @@
 import {expect,test,vi} from 'vitest';
 vi.hoisted(()=>{(globalThis as Record<string,unknown>).localStorage={getItem:()=>'vi',setItem:()=>{}};(globalThis as Record<string,unknown>).document={documentElement:{lang:'vi'}};});
-import {StudiesWorkspace} from '../../src/ui/studies-page';
+import {exportName,StudiesWorkspace} from '../../src/ui/studies-page';
+import {MAX_STUDY_BYTES,studyDigest} from '../../src/studies/document';
 
 const ws=()=>new StudiesWorkspace(()=>{},()=>{},()=>null);
 test('the page opens on the drive sample; choosing a model loads its sample',()=>{
@@ -39,4 +40,30 @@ test('a value typed into an input the design did not state is entered, not edite
 test('ES-86 seek shows a status and never edits the parameter; ES-92 page studies carry the default requirement',()=>{
  const w=ws();w.click('study-seek','massKg');expect(w.html()).toMatch(/data-testid="study-seek-massKg"[^>]*data-status="met_at_both_ends"/);expect(w.study().parameters.massKg!.value).toBe(45);
  w.click('study-from-design');expect(w.study().requirement).toEqual({output:'motorTorqueNm',op:'<=',limit:'continuousMotorTorqueNm'});
+});
+const asFile=(text:string)=>({size:new TextEncoder().encode(text).length,text:async()=>text}) as unknown as File;
+test('ES-89 the export is the document on screen, with its digest in the file name',()=>{
+ const saved:[string,string][]=[],w=new StudiesWorkspace(()=>{},(n,d)=>saved.push([n,String(d)]),()=>null);
+ w.change('study-p-massKg','50');w.click('study-export');
+ expect(saved[0]![0]).toBe(`study-drive-example-r1-${studyDigest(w.study()).slice(0,12)}.json`);expect(exportName(w.study())).toBe(saved[0]![0]);
+ expect(studyDigest(JSON.parse(saved[0]![1]))).toBe(studyDigest(w.study()));expect(saved[0]![0]).toMatch(/^study-[a-z0-9-]+-r\d+-[0-9a-f]{12}\.json$/);   // Review Focus 4
+});
+test('ES-89 an accepted file that would outgrow the limit when indented is exported compact, so it imports again',async()=>{
+ const saved:string[]=[],w=new StudiesWorkspace(()=>{},(_n,d)=>saved.push(String(d)),()=>null),doc=w.study();
+ doc.parameters.massKg!.source.designPaths=Array<string>(10000).fill('a');
+ const text=JSON.stringify(doc);expect(text.length).toBeLessThan(MAX_STUDY_BYTES);expect(JSON.stringify(doc,null,1).length).toBeGreaterThan(MAX_STUDY_BYTES);
+ w.click('study-export');w.change('study-model','energy-v1');await w.file(asFile(saved[0]!));expect(studyDigest(w.study())).toBe(studyDigest(doc));
+});
+test('ES-88 import: the same digest back; a bad file keeps the study on screen; a tool-drafted file keeps its label',async()=>{
+ const w=ws(),before=studyDigest(w.study()),text=JSON.stringify(w.study());
+ w.change('study-model','energy-v1');await w.file(asFile(text));expect(studyDigest(w.study())).toBe(before);
+ await w.file(asFile(text.replace('"unit":"kg"','"unit":"lb"')));expect(studyDigest(w.study())).toBe(before);expect(w.html()).toContain('UNIT_UNKNOWN:massKg');expect(w.html()).toContain('/parameters/massKg/unit');
+ await w.file({size:64*1024+1,text:async()=>{throw new Error('must not be read');}} as unknown as File);expect(w.html()).toContain('FILE_TOO_LARGE');
+ await w.file(asFile(text.replace('"draftedBy":"person"','"draftedBy":"tool"')));expect(w.study().draftedBy).toBe('tool');expect(w.html()).not.toContain('study-import-problems');
+ w.change('study-p-massKg','50');w.click('study-export');expect(w.study().draftedBy).toBe('tool');
+});
+test('a file that cannot be read is a problem code, not a rejection',async()=>{
+ const w=ws(),before=studyDigest(w.study());
+ await w.file({size:10,text:()=>Promise.reject(new Error('NotReadableError'))} as unknown as File);
+ expect(studyDigest(w.study())).toBe(before);expect(w.html()).toContain('FILE_UNREADABLE');
 });

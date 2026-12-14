@@ -4,7 +4,7 @@ import {evidenceLadder} from '../reports/ladder';
 import {ladderStripHtml} from '../reports/ladder-view';
 import type {EngineeringArchiveFiles} from '../project/engineering-archive';
 import type {EngineeringProject} from '../shared/engineering';
-import {checkStudy,type EngineeringStudyV1,type StudyParameter,type StudyProblem} from '../studies/document';
+import {checkStudy,MAX_STUDY_BYTES,parseStudy,studyDigest,type EngineeringStudyV1,type StudyParameter,type StudyProblem} from '../studies/document';
 import {evaluateStudy,type StudyResult} from '../studies/evaluate';
 import {designSources,studyFromDesign} from '../studies/from-design';
 import {modelOf,paramOf} from '../studies/models';
@@ -14,6 +14,7 @@ import {noteText,studiesPageHtml,type StudyViewState} from '../studies/study-vie
 
 type Design={project:EngineeringProject;archive:EngineeringArchiveFiles};
 const num=(text:string)=>text.trim()?Number(text):null;   // an empty box is a missing input, never zero; other text gives NaN, which the check refuses
+export const exportName=(s:EngineeringStudyV1):string=>`study-${s.id}-r${s.revision}-${studyDigest(s).slice(0,12)}.json`;   // ES-89; checkStudy keeps id to [a-z0-9-]
 
 export class StudiesWorkspace {
  private doc=sampleStudy('drive-v1');
@@ -46,7 +47,13 @@ export class StudiesWorkspace {
  click(action:string,value?:string):void {
   if(action==='study-sample')this.open(sampleStudy(this.doc.model.version),'sample');
   else if(action==='study-from-design')this.fromDesign();
+  else if(action==='study-export')this.export();
   else if(action==='study-seek'&&value){this.seek={...this.seek,[value]:seekBoundary(this.doc,value)};this.rerender();}
+ }
+ /** Indented, unless that would outgrow what the import takes (an accepted file can be close to the limit): every export imports again. */
+ private export():void {
+  const pretty=JSON.stringify(this.doc,null,1);
+  this.download(exportName(this.doc),new TextEncoder().encode(pretty).length>MAX_STUDY_BYTES?JSON.stringify(this.doc):pretty);
  }
  change(id:string,value:string):void {
   if(id==='study-model'){if(modelOf(value))this.open(sampleStudy(value),'sample');return;}
@@ -89,5 +96,12 @@ export class StudiesWorkspace {
   delete this.fieldErrors[name];delete this.pendingRange[name];
   this.rerender();
  }
- async file(_f:File):Promise<void> {}   // Task 10
+ /** ES-88: a refused file leaves the study on screen and shows why. draftedBy stays as the file says. */
+ async file(f:File):Promise<void> {
+  const fail=(code:string)=>({study:null,problems:[{code,path:'',detail:code}]});
+  // The catch covers a failed read and a throw of the check itself (nesting too deep to print).
+  const {study,problems}=f.size>MAX_STUDY_BYTES?fail('FILE_TOO_LARGE'):await f.text().then(t=>parseStudy(t)).catch(()=>fail('FILE_UNREADABLE'));
+  if(study)return this.open(study,'file');
+  this.importProblems=problems;this.rerender();
+ }
 }

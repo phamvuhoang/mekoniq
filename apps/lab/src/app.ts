@@ -1167,7 +1167,8 @@ ${this.deploymentLadders()}
       if (input.id === "arm-cell-import" && input.files?.[0]) return void this.armCell.file(input.id, input.files[0]);
       if (input.id.startsWith("arm-cell-")) return this.armCell.change(input.id, input.value);
       if (input.id.startsWith("venue-")) return this.venue.change(input.id, input.value);
-      if (input.id === "study-import" && input.files?.[0]) return void this.studies.file(input.files[0]);
+      // ES-88: this page keeps its nodes, so the input is cleared by hand; choosing the same file again is then a change again.
+      if (input.id === "study-import" && input.files?.[0]) { void this.studies.file(input.files[0]); input.value = ""; return; }
       if (input.id.startsWith("study-")) return this.studies.change(input.id, input.value);
       if (input.id === "import-project" && input.files?.[0]) {
         const file = input.files[0];
