@@ -17,7 +17,7 @@ const isObj=(v:unknown):v is Obj=>typeof v==='object'&&v!==null&&!Array.isArray(
 const finite=(v:unknown):v is number=>Number.isFinite(v);
 const KINDS:readonly unknown[]=['manufacturer','measured','derived','assumed'] satisfies SourceKind[];
 // The same limits as SourceRef in engineering-component.schema.json.
-const isRef=(r:unknown)=>isObj(r)&&KINDS.includes(r.kind)&&[r.documentId,r.revision,r.locator].every(v=>typeof v==='string'&&v.length>0&&v.length<=200)
+export const isRef=(r:unknown):r is SourceRef=>isObj(r)&&KINDS.includes(r.kind)&&[r.documentId,r.revision,r.locator].every(v=>typeof v==='string'&&v.length>0&&v.length<=200)
  &&typeof r.contentSha256==='string'&&/^[0-9a-f]{64}$/.test(r.contentSha256)&&(r.uncertaintyAbs===undefined||finite(r.uncertaintyAbs)&&r.uncertaintyAbs>=0);
 // ES-31: an assumed value says why in a note; every other kind cites at least one complete reference.
 function isSource(s:unknown):boolean{
