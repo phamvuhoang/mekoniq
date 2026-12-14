@@ -19,7 +19,7 @@ test('EMS03 units: unknown, wrong dimension, deg for an efficiency, and the two 
  expect(codes(edit(d=>{d.parameters.gearEfficiency.unit='deg';}))).toEqual(['UNIT_DIMENSION_MISMATCH:gearEfficiency']);
  expect(codes(edit(d=>{Object.assign(d.parameters.wheelRadiusM,{value:85,unit:'mm',range:{min:80,max:90}});}))).toEqual([]);
  expect(convert(85,'mm','m')).toBeCloseTo(0.085,12);expect(convert(5,'deg','rad')).toBeCloseTo(Math.PI/36,12);expect(convert(2,'h','s')).toBe(7200);
- expect(codes(edit(d=>{Object.assign(d.parameters.continuousMotorTorqueNm,{value:0.0001,unit:'Wh'});}))).toEqual([]);   // P18: same dimension as N·m
+ expect(codes(edit(d=>{Object.assign(d.parameters.continuousMotorTorqueNm,{value:0.0001,unit:'Wh'});}))).toEqual(['UNIT_DIMENSION_MISMATCH:continuousMotorTorqueNm']);   // P18: N·m is per angle, energy is not
  for(const u of ['N*m','Nm','m/s^2'])expect(codes(edit(d=>{d.parameters.continuousMotorTorqueNm.unit=u;}))).toEqual(['UNIT_UNKNOWN:continuousMotorTorqueNm']);
 });
 test('EMS04 names, missing inputs, a result field, ranges',()=>{

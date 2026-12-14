@@ -18,10 +18,10 @@ function inhomogeneous(m:StudyModel,seed:number):string[]{
 test('ES-10 the catalogue is closed: three models in a fixed order',()=>{expect(MODELS.map(m=>m.version)).toEqual(['drive-v1','energy-v1','stop-distance-v1']);});
 test('ES-20 the unit table has exactly the seventeen units of the spec',()=>{
  expect(Object.keys(UNITS).sort()).toEqual(['1','A','Ah','N','N·m','V','W','Wh','deg','h','kg','m','m/s','m/s²','mm','rad','s'].sort());
- expect(UNITS.rad!.dim[4]).toBe(1);expect(UNITS.deg!.dim[4]).toBe(1);expect(UNITS['1']!.dim).toEqual([0,0,0,0,0]);
+ expect(UNITS.rad!.dim[4]).toBe(1);expect(UNITS['N·m']!.dim).toEqual([1,2,-2,0,-1]);expect(UNITS.deg!.dim[4]).toBe(1);expect(UNITS['1']!.dim).toEqual([0,0,0,0,0]);
 });
 test('ES-21…23 convert uses the table factors and throws for an unknown unit or another dimension',()=>{
- expect(convert(85,'mm','m')).toBeCloseTo(0.085,12);expect(convert(180,'deg','rad')).toBeCloseTo(Math.PI,12);expect(convert(2,'Wh','N·m')).toBe(7200);
+ expect(convert(85,'mm','m')).toBeCloseTo(0.085,12);expect(convert(180,'deg','rad')).toBeCloseTo(Math.PI,12);expect(()=>convert(2,'Wh','N·m')).toThrow('UNIT_DIMENSION_MISMATCH');expect(()=>convert(2,'N·m','Wh')).toThrow('UNIT_DIMENSION_MISMATCH');
  for(const u of ['Nm','toString','constructor','__proto__'])expect(()=>convert(1,u,'m'),u).toThrow('UNIT_UNKNOWN');
  expect(()=>convert(1,'m','toString')).toThrow('UNIT_UNKNOWN');expect(()=>convert(1,'deg','1')).toThrow('UNIT_DIMENSION_MISMATCH');
  expect([dimText(UNITS.Wh!.dim),dimText(UNITS['1']!.dim),dimText(UNITS.deg!.dim),dimText(UNITS.V!.dim)]).toEqual(['M·L^2·T^-2','1','angle','M·L^2·T^-3·I^-1']);
