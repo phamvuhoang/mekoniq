@@ -4,10 +4,10 @@ export interface DriveInput {
   continuousMotorTorqueNm?:number;peakMotorTorqueNm?:number;
 }
 const finite=(...values:number[])=>values.every(Number.isFinite);
-export function estimateDrive(input:DriveInput) {
+export function estimateDrive(input:DriveInput,gravityMps2=9.81) {
   const {massKg,accelerationMps2,rollingResistance,slopeRadians,wheelRadiusM,drivenWheels,gearRatio,gearEfficiency}=input;
   if (!finite(massKg,accelerationMps2,rollingResistance,slopeRadians,wheelRadiusM,drivenWheels,gearRatio,gearEfficiency) || massKg<=0 || accelerationMps2<0 || rollingResistance<0 || wheelRadiusM<=0 || !Number.isInteger(drivenWheels) || drivenWheels<=0 || gearRatio<=0 || gearEfficiency<=0 || gearEfficiency>1 || Math.abs(slopeRadians)>=Math.PI/2) return null;
-  const forceN=massKg*accelerationMps2+rollingResistance*massKg*9.81*Math.cos(slopeRadians)+massKg*9.81*Math.sin(slopeRadians);
+  const forceN=massKg*accelerationMps2+rollingResistance*massKg*gravityMps2*Math.cos(slopeRadians)+massKg*gravityMps2*Math.sin(slopeRadians);
   const wheelTorqueNm=Math.abs(forceN)*wheelRadiusM/drivenWheels;
   const motorTorqueNm=wheelTorqueNm/(gearRatio*gearEfficiency);
   const continuous=input.continuousMotorTorqueNm;
