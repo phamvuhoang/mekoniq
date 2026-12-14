@@ -30,3 +30,7 @@ test.each(['vi','ja','en'] as const)('the strip of a study has every string in %
  }
  setLocale('vi');expect(subjectName('study')).toBe('Nghiên cứu kỹ thuật');
 });
+test('rung 3 carries no level label when no output can be computed',()=>{
+ expect(ladder().rungs[2]!.labels).toEqual([{kind:'model',value:'assumed'}]);
+ expect(ladder(d=>{delete d.parameters.massKg;}).rungs[2]!.labels).toEqual([]);
+});

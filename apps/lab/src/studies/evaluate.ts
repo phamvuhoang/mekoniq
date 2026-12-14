@@ -52,7 +52,7 @@ export function evaluateStudy(document:EngineeringStudyV1,designSources:readonly
   }
   sources.push({parameter:name,declared:kind,effective});
  }
- // The level covers what was used: the function inputs and the limit of the requirement (ES-43).
+ // The level covers what was used: the function inputs and the limit of the requirement (ES-43); with no output there is none.
  const used=sources.filter(s=>s.parameter===document.requirement?.limit||model.inputs.some(p=>p.name===s.parameter));
  const missing=model.inputs.filter(p=>values[p.name]===undefined).map(p=>p.name);
  const computed=!missing.length&&model.constraints.every(c=>c.holds(values))
@@ -61,6 +61,6 @@ export function evaluateStudy(document:EngineeringStudyV1,designSources:readonly
  const outputs=computed&&Object.values(computed).every(Number.isFinite)?model.outputs.map(o=>({name:o.name,value:computed[o.name]!,unit:o.unit})):null;
  return {documentDigest:studyDigest(document),model:{id:model.id,version:model.version,constants:model.constants.map(({name,value,unit})=>({name,value,unit}))},
   outputs,assumptions:[...model.assumptions],sources,problems,
-  level:used.length?LEVEL_OF_KIND[KIND_ORDER[Math.min(...used.map(s=>rank(s.effective)))]!]:null,
+  level:outputs&&used.length?LEVEL_OF_KIND[KIND_ORDER[Math.min(...used.map(s=>rank(s.effective)))]!]:null,
   requirement:checkRequirement(document,model,values,missing,outputs)};
 }

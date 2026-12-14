@@ -78,3 +78,9 @@ test('ES-33 a limit that is also a function input is named once when it is missi
  const d=sampleStudy('energy-v1');d.requirement={output:'averagePowerW',op:'<=',limit:'drivePowerW'};delete d.parameters.drivePowerW;
  expect(evaluateStudy(d,[]).requirement).toEqual({status:'not_run',reason:'MISSING_INPUT',missing:['drivePowerW'],margin:null});
 });
+test('no parameter level when no output can be computed; a missing limit alone keeps it',()=>{
+ const noInput=drive();delete noInput.parameters.massKg;expect(evaluateStudy(noInput,[]).level).toBeNull();
+ const over=sampleStudy('energy-v1');over.parameters.driveDuty!.value=0.9;over.parameters.taskDuty!.value=0.9;
+ const o=evaluateStudy(over,[]);expect(o.outputs).toBeNull();expect(o.level).toBeNull();
+ const noLimit=drive();delete noLimit.parameters.continuousMotorTorqueNm;expect(evaluateStudy(noLimit,[]).level).toBe('assumed');
+});
