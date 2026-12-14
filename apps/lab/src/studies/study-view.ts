@@ -68,6 +68,8 @@ export const outputName=(name:string):string=>word({forceN:tr('Lực kéo','駆�
  distanceM:tr('Quãng đường dừng','停止距離','Stopping distance')},name);
 const MODEL_NAMES:Readonly<Record<string,()=>string>>={drive:()=>subjectName('drive'),energy:()=>tr('Năng lượng','エネルギー','Energy'),'stop-distance':()=>tr('Quãng đường dừng','停止距離','Stopping distance')};
 
+const sampleWord=()=>tr('Mẫu','サンプル','Sample'),designWord=()=>tr('Từ thiết kế đang mở','開いている設計から','From the open design');
+
 function parameterHtml(s:StudyViewState,d:ParamDecl):string{
  const n=d.name,p=s.study.parameters[n],real=d.numeric==='real',range=p?.range,seek=s.seek[n],error=s.fieldErrors[n],title=`study-name-${n}`;
  const unit=esc(p?.unit??d.unit),described=error?` aria-describedby="study-err-${n}" aria-invalid="true"`:'';
@@ -125,8 +127,10 @@ const problemsHtml=(testid:string,title:string,list:readonly StudyProblem[])=>li
 export function studiesPageHtml(s:StudyViewState):string{
  const model=modelOf(s.modelVersion)!,{result,study}=s,importWord=tr('Nhập tệp','ファイルを読み込む','Import file');
  const button=(action:string,label:string)=>`<button type="button" class="button quiet" data-action="${action}">${label}</button>`;
- const bar=`<div class="study-bar"><label for="study-model">${tr('Model','モデル','Model')}</label><select id="study-model">${MODELS.map(m=>`<option value="${m.version}"${m.version===s.modelVersion?' selected':''}>${esc(MODEL_NAMES[m.id]!())}</option>`).join('')}</select>${button('study-sample',tr('Mẫu','サンプル','Sample'))}${button('study-from-design',tr('Từ thiết kế đang mở','開いている設計から','From the open design'))}<label for="study-import">${importWord}</label><input id="study-import" type="file" accept="application/json,.json">${button('study-export',tr('Xuất tệp','ファイルを書き出す','Export file'))}</div>`;
- const head=`<p class="study-title">${esc(study.title)} · r${esc(study.revision)}</p>${study.draftedBy==='tool'?`<p data-testid="study-tool-label">${tr('do công cụ soạn','ツールが作成','drafted by a tool')}</p>`:''}`;
+ const bar=`<div class="study-bar"><label for="study-model">${tr('Model','モデル','Model')}</label><select id="study-model">${MODELS.map(m=>`<option value="${m.version}"${m.version===s.modelVersion?' selected':''}>${esc(MODEL_NAMES[m.id]!())}</option>`).join('')}</select>${button('study-sample',sampleWord())}${button('study-from-design',designWord())}<label for="study-import">${importWord}</label><input id="study-import" type="file" accept="application/json,.json">${button('study-export',tr('Xuất tệp','ファイルを書き出す','Export file'))}</div>`;
+ // The Lab writes its titles in English only, so a title shows as it is only for a file.
+ const title=s.origin==='file'?study.title:`${s.origin==='sample'?sampleWord():designWord()} · ${MODEL_NAMES[model.id]!()}`;
+ const head=`<p class="study-title">${esc(title)} · r${esc(study.revision)}</p>${study.draftedBy==='tool'?`<p data-testid="study-tool-label">${tr('do công cụ soạn','ツールが作成','drafted by a tool')}</p>`:''}`;
  const outputs=`<dl class="study-outputs">${model.outputs.map(o=>{const v=result.outputs?.find(x=>x.name===o.name);return `<dt>${esc(outputName(o.name))}</dt><dd data-testid="study-out-${o.name}">${v?esc(amount(v.value,v.unit)):'—'}</dd>`;}).join('')}</dl>`;
  const level=`<p data-testid="study-level" data-level="${result.level??''}">${tr('Mức tham số','パラメーターのレベル','Parameter level')}: ${result.level?LEVEL_WORDS[result.level]():'—'}</p>`;
  const assumptions=`<details class="study-assumptions"><summary>${tr('Giả định của model','モデルの前提','Model assumptions')}: ${result.assumptions.length}</summary><ul>${result.assumptions.map(a=>`<li>${esc(assumptionText(a))}</li>`).join('')}${result.model.constants.map(c=>`<li><code>${esc(c.name)}</code> = ${esc(c.value)} ${esc(c.unit)}</li>`).join('')}</ul></details>`;

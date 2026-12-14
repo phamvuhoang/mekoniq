@@ -157,3 +157,9 @@ test('a parameter without a unit prints no unit label',()=>{
  const html=render();expect(html).not.toContain('<span class="study-unit">1</span>');
  expect(html).toContain('<span class="study-unit">kg</span>');
 });
+test('the results card names a sample and a study from the design in the page language; only an imported file shows its title',()=>{
+ const d=sampleStudy('energy-v1'),digest=studyDigest(d),head=(origin:StudyViewState['origin'])=>/<p class="study-title">([^<]*)<\/p>/.exec(render(d,{origin}))![1];
+ const want={vi:['Mẫu · Năng lượng · r1','Từ thiết kế đang mở · Năng lượng · r1'],ja:['サンプル · エネルギー · r1','開いている設計から · エネルギー · r1'],en:['Sample · Energy · r1','From the open design · Energy · r1']};
+ for(const lang of LANGS){setLocale(lang);expect([head('sample'),head('design')],lang).toEqual(want[lang]);expect(head('file'),lang).toBe('Energy example · r1');}
+ setLocale('vi');expect(studyDigest(d)).toBe(digest);expect(d.title).toBe('Energy example');
+});
