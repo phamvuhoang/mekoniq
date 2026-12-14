@@ -1,6 +1,7 @@
 import {expect,test,vi} from 'vitest';
 vi.hoisted(()=>{(globalThis as Record<string,unknown>).localStorage={getItem:()=>'vi',setItem:()=>{}};(globalThis as Record<string,unknown>).document={documentElement:{lang:'vi'}};});
 import {exportName,StudiesWorkspace} from '../../src/ui/studies-page';
+import {AssemblyWorkspace} from '../../src/ui/assembly-page';
 import {MAX_STUDY_BYTES,studyDigest} from '../../src/studies/document';
 
 const ws=()=>new StudiesWorkspace(()=>{},()=>{},()=>null);
@@ -71,4 +72,16 @@ test('a note longer than 500 characters typed on the page is refused and the old
  const w=ws();w.change('study-note-massKg','x'.repeat(500));expect(w.fieldError('massKg')).toBeNull();
  w.change('study-note-massKg','y'.repeat(501));
  expect(w.fieldError('massKg')).toBe('SOURCE_INVALID:massKg');expect(w.study().parameters.massKg!.source.note).toBe('x'.repeat(500));
+});
+test('a draft that opens but cannot be drawn is not swallowed with the storage errors',async()=>{
+ vi.useFakeTimers();   // the autosave after the open must not draw again
+ const saved=new AssemblyWorkspace(()=>{},{} as never).studyInput().archive;
+ const a=new AssemblyWorkspace(()=>{throw new Error('DRAW_FAILED');},{} as never);
+ Object.assign(a,{repository:{loadActive:async()=>saved}});
+ await expect(a.restoreDraft()).rejects.toThrow('DRAW_FAILED');
+ vi.useRealTimers();
+});
+test('no stored draft, or no storage, still starts fresh',async()=>{
+ const a=new AssemblyWorkspace(()=>{},{} as never);Object.assign(a,{repository:{loadActive:async()=>{throw new Error('NO_STORAGE');}}});
+ await expect(a.restoreDraft()).resolves.toBeUndefined();
 });

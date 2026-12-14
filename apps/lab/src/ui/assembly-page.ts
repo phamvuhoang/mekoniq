@@ -84,10 +84,12 @@ export class AssemblyWorkspace {
   restoreDraft():Promise<void> {return this.restoring??=this.openSaved();}
   private async openSaved():Promise<void> {
     const changesAtStart=this.designChanges;
+    let opened=false;
     try {
       const saved=await this.repository.loadActive();
-      if (saved&&this.designChanges===changesAtStart&&checkArchive(saved).ok) {this.open(saved,'reset');this.rerender();}
+      if (saved&&this.designChanges===changesAtStart&&checkArchive(saved).ok) {this.open(saved,'reset');opened=true;}
     } catch {/* no stored draft, or storage unavailable: start fresh */}
+    if (opened) this.rerender();   // outside the catch: a drawing error must show
   }
   private async restore():Promise<void> {
     if (this.restored) return;
