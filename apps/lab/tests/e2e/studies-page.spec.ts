@@ -22,6 +22,7 @@ test('WEB40 the drive sample: a keyboard edit moves the outputs, the list and th
  await expect(ladder.locator('li[data-rung="3"]')).toHaveAttribute('data-status','failed');await expect(first).toHaveAttribute('data-group','1');
  await expect(always).toBeVisible();expect(await always.locator('xpath=ancestor::details').count()).toBe(0);
  await expect(page.locator('.nav-item[href="#studies"]')).toHaveAttribute('aria-current','page');await expect(page.locator('.nav-item[href="#studies"] .nav-number')).toHaveText('10');
+ await page.getByRole('button',{name:'JA',exact:true}).click();await expect(page.getByText('今ある数値で設計が足りるか、そしてどの数値を先に測るべきかを確認します。')).toBeVisible();
  expect(answered).toEqual([]);
 });
 // The same walk on the two other samples: an edit moves the outputs and the list, a lower or higher limit moves the check and the ladder.
