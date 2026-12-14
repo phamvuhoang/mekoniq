@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {engineeringEstimateInputs} from '../../src/design/engineering-estimates';
+import {engineeringEstimateInputs,estimateSummary} from '../../src/design/engineering-estimates';
 import {estimateDrive} from '../../src/estimates/drive';
 import {makeEngineeringArchive} from '../support/engineering';
 import {sha256Hex} from '../../src/twin/hash';
@@ -91,4 +91,193 @@ test('the estimate summary shows mass and nominal usable energy when the design 
   const bare=makeEngineeringArchive(),b=estimateSummary(bare.manifest.project,bare);
   expect(b.nominalUsableWh).toBeNull();                       // never a number the design did not state
   expect(b.missing.map(m=>m.code)).toContain('ENERGY_CAPACITY_UNAVAILABLE');
+});
+test('characterisation: estimate inputs and summary on a full, a blobless and two battery-rated archives',()=>{
+  const rating=(portId:string)=>({portId,capacityAh:{value:20,unit:'Ah',source:assumedSource},usableFraction:{value:0.8,unit:'1',source:assumedSource}});
+  const all=[makeEngineeringArchive(),makeEngineeringArchive({omitBlobs:true}),withBattery(rating('out')),withBattery(rating('mount'))];
+  expect(all.map(a=>({inputs:engineeringEstimateInputs(a.manifest.project,a),summary:estimateSummary(a.manifest.project,a)}))).toMatchInlineSnapshot(`
+    [
+      {
+        "inputs": {
+          "drive": {
+            "drivenWheels": 2,
+            "gearEfficiency": 0.8,
+            "gearRatio": 10,
+            "massKg": 30.599999999999998,
+            "peakMotorTorqueNm": 0.375,
+            "wheelRadiusM": 0.1,
+          },
+          "energy": {
+            "volts": 25.5,
+          },
+          "problems": [
+            {
+              "blocking": false,
+              "code": "ENERGY_CAPACITY_UNAVAILABLE",
+              "detail": "no battery rating (capacity in Ah and usable fraction) names the supplying power port; the runtime estimate stays unavailable",
+              "path": "/components",
+            },
+            {
+              "blocking": false,
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+              "path": "/components",
+            },
+          ],
+          "stability": null,
+        },
+        "summary": {
+          "massKg": 30.599999999999998,
+          "missing": [
+            {
+              "code": "ENERGY_CAPACITY_UNAVAILABLE",
+              "detail": "no battery rating (capacity in Ah and usable fraction) names the supplying power port; the runtime estimate stays unavailable",
+            },
+            {
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+            },
+          ],
+          "nominalUsableWh": null,
+        },
+      },
+      {
+        "inputs": {
+          "drive": null,
+          "energy": {
+            "volts": 25.5,
+          },
+          "problems": [
+            {
+              "blocking": false,
+              "code": "MODEL_BLOB_MISSING",
+              "detail": "de22b420bcb6d7d6a313ddf208b87d0fb0901d67f50a7979c180d8646f6d4acc",
+              "path": "/components/amr-chassis/models/fixture-drive",
+            },
+            {
+              "blocking": false,
+              "code": "DRIVE_MODEL_UNAVAILABLE",
+              "detail": "no drive model with explicit wheel radius is available",
+              "path": "/entityBindings/amr-1",
+            },
+            {
+              "blocking": false,
+              "code": "ENERGY_CAPACITY_UNAVAILABLE",
+              "detail": "no battery rating (capacity in Ah and usable fraction) names the supplying power port; the runtime estimate stays unavailable",
+              "path": "/components",
+            },
+            {
+              "blocking": false,
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+              "path": "/components",
+            },
+          ],
+          "stability": null,
+        },
+        "summary": {
+          "massKg": null,
+          "missing": [
+            {
+              "code": "MODEL_BLOB_MISSING",
+              "detail": "de22b420bcb6d7d6a313ddf208b87d0fb0901d67f50a7979c180d8646f6d4acc",
+            },
+            {
+              "code": "DRIVE_MODEL_UNAVAILABLE",
+              "detail": "no drive model with explicit wheel radius is available",
+            },
+            {
+              "code": "ENERGY_CAPACITY_UNAVAILABLE",
+              "detail": "no battery rating (capacity in Ah and usable fraction) names the supplying power port; the runtime estimate stays unavailable",
+            },
+            {
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+            },
+          ],
+          "nominalUsableWh": null,
+        },
+      },
+      {
+        "inputs": {
+          "drive": {
+            "drivenWheels": 2,
+            "gearEfficiency": 0.8,
+            "gearRatio": 10,
+            "massKg": 30.599999999999998,
+            "peakMotorTorqueNm": 0.375,
+            "wheelRadiusM": 0.1,
+          },
+          "energy": {
+            "ampHours": 20,
+            "usable": 0.8,
+            "volts": 25.5,
+          },
+          "problems": [
+            {
+              "blocking": false,
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+              "path": "/components",
+            },
+          ],
+          "stability": null,
+        },
+        "summary": {
+          "massKg": 30.599999999999998,
+          "missing": [
+            {
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+            },
+          ],
+          "nominalUsableWh": 408,
+        },
+      },
+      {
+        "inputs": {
+          "drive": {
+            "drivenWheels": 2,
+            "gearEfficiency": 0.8,
+            "gearRatio": 10,
+            "massKg": 30.599999999999998,
+            "peakMotorTorqueNm": 0.375,
+            "wheelRadiusM": 0.1,
+          },
+          "energy": {
+            "volts": 25.5,
+          },
+          "problems": [
+            {
+              "blocking": false,
+              "code": "ENERGY_CAPACITY_UNAVAILABLE",
+              "detail": "no battery rating (capacity in Ah and usable fraction) names the supplying power port; the runtime estimate stays unavailable",
+              "path": "/components",
+            },
+            {
+              "blocking": false,
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+              "path": "/components",
+            },
+          ],
+          "stability": null,
+        },
+        "summary": {
+          "massKg": 30.599999999999998,
+          "missing": [
+            {
+              "code": "ENERGY_CAPACITY_UNAVAILABLE",
+              "detail": "no battery rating (capacity in Ah and usable fraction) names the supplying power port; the runtime estimate stays unavailable",
+            },
+            {
+              "code": "STABILITY_UNAVAILABLE",
+              "detail": "support points are catalog data, but world positions come from the compiled assembly; stability stays unavailable until a bundle supplies placements",
+            },
+          ],
+          "nominalUsableWh": null,
+        },
+      },
+    ]
+  `);
 });
