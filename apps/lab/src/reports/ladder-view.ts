@@ -67,6 +67,7 @@ const MODEL_ORDER:readonly string[]=['illustrative','assumed','nominal','calibra
 
 export const rungName=(rung:Rung):string=>NAMES()[rung];
 export const subjectName=(s:LadderSubject):string=>SUBJECT()[s];
+export const reasonText=(r:ReasonCode):string=>REASON()[r];
 const modelWord=(v:string)=>`${tr('model','モデル','model')} ${(LEVEL_WORDS[v as MaturityLevel]?.()??v).toLocaleLowerCase()}`;
 const labelText=(l:RungLabel)=>l.kind==='model'?modelWord(l.value):l.value;
 const lowest=(vs:string[],order:readonly string[])=>vs.length?[...vs].sort((a,b)=>order.indexOf(a)-order.indexOf(b))[0]:undefined;
