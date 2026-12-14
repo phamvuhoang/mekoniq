@@ -73,7 +73,7 @@ function parameterHtml(s:StudyViewState,d:ParamDecl):string{
  const unit=esc(p?.unit??d.unit),described=error?` aria-describedby="study-err-${n}" aria-invalid="true"`:'';
  const box=(id:string,value:unknown,extra='')=>`<input id="${id}-${n}" type="text" inputmode="decimal" autocomplete="off" value="${esc(value??'')}"${extra}${described}>`;
  const absent=s.origin==='design'&&!p;
- const value=`<div class="study-value"><label id="${title}" for="study-p-${n}">${esc(parameterName(n))}</label>${box('study-p',p?.value,absent?' data-missing="design"':'')}<span class="study-unit">${unit}</span>${absent?`<span class="study-missing">${tr('thiết kế chưa khai','設計に記載なし','not stated by the design')}</span>`:''}</div>`;
+ const value=`<div class="study-value"><label id="${title}" for="study-p-${n}">${esc(parameterName(n))}</label>${box('study-p',p?.value,absent?' data-missing="design"':'')}<span class="study-unit">${unit==='1'?'':unit}</span>${absent?`<span class="study-missing">${tr('thiết kế chưa khai','設計に記載なし','not stated by the design')}</span>`:''}</div>`;
  const end=(id:'min'|'max',label:string)=>`<label for="study-${id}-${n}">${label}</label>${box(`study-${id}`,s.pendingRange[n]?.[id]??range?.[id])}`;
  const ranges=!real?'':`${end('min',tr('Khoảng từ','範囲の下限','Range from'))}${end('max',tr('tới','上限','to'))}${range?`<label class="visually-hidden" for="study-slide-${n}">${esc(parameterName(n))}</label><input id="study-slide-${n}" type="range" min="${range.min}" max="${range.max}" step="${(range.max-range.min)/100}" value="${esc(p.value??'')}">`:''}`;
  // ES-83: the level in words, then the documents it cites, or its note when it cites none.

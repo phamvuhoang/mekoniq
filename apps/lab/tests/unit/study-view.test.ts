@@ -153,3 +153,7 @@ test('the sentence of an empty measure-first list says it is the assumed paramet
  for(const lang of LANGS){setLocale(lang);expect(block(render(d),'study-measure-first-none'),lang).toContain(want[lang]);}
  setLocale('vi');
 });
+test('a parameter without a unit prints no unit label',()=>{
+ const html=render();expect(html).not.toContain('<span class="study-unit">1</span>');
+ expect(html).toContain('<span class="study-unit">kg</span>');
+});
