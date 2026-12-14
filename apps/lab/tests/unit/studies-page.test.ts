@@ -67,3 +67,8 @@ test('a file that cannot be read is a problem code, not a rejection',async()=>{
  await w.file({size:10,text:()=>Promise.reject(new Error('NotReadableError'))} as unknown as File);
  expect(studyDigest(w.study())).toBe(before);expect(w.html()).toContain('FILE_UNREADABLE');
 });
+test('a note longer than 500 characters typed on the page is refused and the old note stays',()=>{
+ const w=ws();w.change('study-note-massKg','x'.repeat(500));expect(w.fieldError('massKg')).toBeNull();
+ w.change('study-note-massKg','y'.repeat(501));
+ expect(w.fieldError('massKg')).toBe('SOURCE_INVALID:massKg');expect(w.study().parameters.massKg!.source.note).toBe('x'.repeat(500));
+});

@@ -12,6 +12,7 @@ export interface EngineeringStudyV1 {schemaVersion:1;documentType:'engineering-s
 export interface StudyProblem {code:string;path:string;detail:string}
 export interface StudyCheck {study:EngineeringStudyV1|null;problems:StudyProblem[]}   // study is null exactly when there is a problem
 export const MAX_STUDY_BYTES=64*1024;
+const MAX_NOTE=500;
 type Obj=Record<string,unknown>;
 const isObj=(v:unknown):v is Obj=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 const finite=(v:unknown):v is number=>Number.isFinite(v);
@@ -23,7 +24,7 @@ export const isRef=(r:unknown):r is SourceRef=>isObj(r)&&KINDS.includes(r.kind)&
 function isSource(s:unknown):boolean{
  if(!isObj(s)||!KINDS.includes(s.kind))return false;
  const {kind,note,refs,designPaths}=s;
- if(note!==undefined&&typeof note!=='string')return false;
+ if(note!==undefined&&!(typeof note==='string'&&note.length<=MAX_NOTE))return false;
  if(refs!==undefined&&!(Array.isArray(refs)&&refs.every(isRef)))return false;
  if(designPaths!==undefined&&!(Array.isArray(designPaths)&&designPaths.every(p=>typeof p==='string')))return false;
  return kind==='assumed'?!!note?.trim():!!refs?.length;

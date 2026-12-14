@@ -66,3 +66,8 @@ test('Review Focus 1: a value that is not finite, outside its domain or not an i
  expect(parseStudy(JSON.stringify({...drive(),title:'x'.repeat(MAX_STUDY_BYTES)})).problems.map(p=>p.code)).toEqual(['FILE_TOO_LARGE']);
  for(const raw of [null,[],'x',42])expect(checkStudy(raw).study).toBeNull();
 });
+test('a note has at most 500 characters; an imported file with a longer one is refused', ()=>{
+ const noted=(n:number)=>JSON.stringify(edit(d=>{d.parameters.massKg.source.note='x'.repeat(n);}));
+ expect(parseStudy(noted(500)).problems).toEqual([]);
+ expect(parseStudy(noted(501)).problems).toMatchObject([{code:'SOURCE_INVALID:massKg',path:'/parameters/massKg/source'}]);
+});
