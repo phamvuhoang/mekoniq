@@ -942,6 +942,7 @@ ${this.deploymentLadders()}
     else this.twin.leave();
     if (this.page === "assembly") this.assembly.mounted();
     else this.assembly.leave();
+    if (this.page === "studies") void this.assembly.restoreDraft();
     if (this.page === "arm-cell") { this.armCell.mounted(); void this.assembly.ensureCapabilities().then((changed) => changed && this.render()); }
     else this.armCell.leave();
     if (this.page === "venue") { this.venue.mounted(); void this.assembly.ensureCapabilities().then((changed) => changed && this.render()); }
@@ -1009,6 +1010,11 @@ ${this.deploymentLadders()}
       if (a?.startsWith("venue-")) return this.venue.click(a, v);
       if (a?.startsWith("teach-")) { if (e.detail && a.startsWith("teach-jog-")) return; return this.armCell.teach.click(a); }
       if (a?.startsWith("arm-cell-")) return this.armCell.click(a);
+      // ES-87: pressed before the saved draft is back, this waits for it, and yields to a study chosen in the meantime.
+      if (a === "study-from-design") {
+        const shown = this.studies.study();
+        return void this.assembly.restoreDraft().then(() => { if (this.studies.study() === shown) this.studies.click(a, v); });
+      }
       if (a?.startsWith("study-")) return this.studies.click(a, v);
       if (a === "locale") {
         setLocale(v as Locale);

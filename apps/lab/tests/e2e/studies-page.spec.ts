@@ -62,3 +62,36 @@ test('WEB40 the Assembly page links to #studies from its estimates',async({page,
  await expect(page.locator('[data-parameter="massKg"] .study-source')).not.toBeEmpty();await expect(page.getByTestId('studies')).not.toContainText('SOURCE_NOT_IN_DESIGN');
  await expect(page.getByTestId('studies')).not.toContainText('SOURCE_KIND_LOWERED');
 });
+// ES-87: the open design is the saved draft, on this page too. Nothing here visits Assembly between the reload and the button.
+const saveReference=async(page:Page)=>{
+ await page.goto('/#assembly');await page.locator('[data-action="asm-reference"]').click();await expect(page.getByTestId('asm-save-state')).toHaveAttribute('data-state','saved');
+ await page.goto('/#studies');
+};
+test('WEB40 after a reload on #studies, a study from the open design reads the saved draft',async({page,baseURL})=>{
+ const answered=await offline(page,baseURL);await saveReference(page);await page.reload();
+ await page.locator('[data-action="study-from-design"]').click();
+ await expect(page.locator('#study-p-massKg')).toHaveValue(/^29\.(4|39999)/);
+ await expect(page.locator('[data-missing="design"]')).toHaveCount(4);
+ expect(await page.locator('[data-missing="design"]').evaluateAll(boxes=>boxes.map(b=>b.id.replace('study-p-','')))).toEqual(['accelerationMps2','rollingResistance','slopeRadians','continuousMotorTorqueNm']);
+ expect(answered).toEqual([]);
+});
+test('WEB40 the button pressed before the saved draft is back waits for it; a study chosen meanwhile stays',async({page,baseURL})=>{
+ await offline(page,baseURL);await saveReference(page);
+ // The draft database answers only when the test lets it.
+ await page.addInitScript(()=>{
+  const open=indexedDB.open.bind(indexedDB),gate=new Promise<void>(r=>{(window as unknown as {letDraft:()=>void}).letDraft=r;});
+  indexedDB.open=(name,version)=>{
+   const request=open(name,version);
+   if(name==='mekoniq-robot-lab-engineering')Object.defineProperty(request,'onsuccess',{set:(f:(e:Event)=>void)=>request.addEventListener('success',e=>void gate.then(()=>f(e)))});
+   return request;
+  };
+ });
+ const letDraft=()=>page.evaluate(()=>(window as unknown as {letDraft:()=>void}).letDraft());
+ const button=page.locator('[data-action="study-from-design"]'),mass=page.locator('#study-p-massKg'),digest=page.getByTestId('study-digest');
+ await page.reload();await button.click();await expect(mass).toHaveValue('45');          // still the sample: nothing was built from an empty draft
+ await letDraft();await expect(mass).toHaveValue(/^29\.(4|39999)/);
+ await page.reload();await button.click();await page.locator('#study-model').selectOption('energy-v1');
+ const chosen=(await digest.getAttribute('data-digest'))!;await letDraft();
+ await page.locator('.nav-item[href="#assembly"]').click();await expect(page.getByTestId('asm-instances').locator('tr')).toHaveCount(7);   // the draft is back
+ await page.locator('.nav-item[href="#studies"]').click();await expect(digest).toHaveAttribute('data-digest',chosen);
+});

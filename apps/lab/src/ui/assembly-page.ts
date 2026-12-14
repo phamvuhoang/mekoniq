@@ -36,7 +36,7 @@ export class AssemblyWorkspace {
   private saveState:SaveState='idle';
   private message='';
   private busy=false;
-  private restored=false;
+  private restored=false;private restoring:Promise<void>|null=null;
   private designChanges=0;
   private disposeScene:(()=>void)|null=null;
   private validation:ValidationState|null=null;
@@ -80,14 +80,19 @@ export class AssemblyWorkspace {
     catch (e) {this.saveState='error';this.message=e instanceof Error?e.message:String(e);}
     this.rerender();
   }
-  private async restore():Promise<void> {
-    if (this.restored) return;
-    this.restored=true;
+  /** The saved draft, opened once a session and with no runtime call; the Studies page reads it too (ES-87). */
+  restoreDraft():Promise<void> {return this.restoring??=this.openSaved();}
+  private async openSaved():Promise<void> {
     const changesAtStart=this.designChanges;
     try {
       const saved=await this.repository.loadActive();
-      if (saved&&this.designChanges===changesAtStart&&checkArchive(saved).ok) this.open(saved,'reset');
+      if (saved&&this.designChanges===changesAtStart&&checkArchive(saved).ok) {this.open(saved,'reset');this.rerender();}
     } catch {/* no stored draft, or storage unavailable: start fresh */}
+  }
+  private async restore():Promise<void> {
+    if (this.restored) return;
+    this.restored=true;
+    await this.restoreDraft();
     // only a loopback page asks its own runtime by itself; any other runtime is asked when the user presses Compile (D52)
     if (this.autoProbe()) await this.probe();
     this.rerender();
