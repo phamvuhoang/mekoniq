@@ -2,14 +2,14 @@
 
 Spec: `robot/docs/2026-12-11-roadmap-v9/04-engineering-studies-spec.md`. Plan: `plans/02-engineering-studies.md` cạnh đó, Task 0–12.
 
-- Nhánh `eng/em-studies`, worktree `robot/worktrees/em-studies`, tách từ `main` `be16d253` (bằng `origin/main`). Lượt chạy đủ dùng SHA `d50c1244`; commit chứa file này đến sau lượt đó.
+- Nhánh `eng/em-studies`, worktree `robot/worktrees/em-studies`, tách từ `main` `be16d253` (bằng `origin/main`). Ba lượt chạy ngày 15/12 dùng SHA `767f5e3d`; commit chứa file này đến sau các lượt đó.
 - Chỉ sửa `apps/lab/`. Pin giữ nguyên: `config/source-runtime.lock.json` vẫn ở source `9fba2c53`, artifact `2b5ab80d…`.
 - **K1:** chủ dự án duyệt cột tiếng Việt của "Bảng câu chữ" ngày 14/12/2026, như plan viết.
 - **Chưa merge, chưa push, chưa deploy, chưa ai accepted.** Không có recorder, record hay sidecar nào được ghi.
 
 ## Case
 
-`tested` nghĩa là test nêu tên đã đạt trong `lab-vitest.json` hoặc `lab-pw-browser.json` của lượt trên `d50c1244`. Đường dẫn tính từ `apps/lab/`.
+`tested` nghĩa là test nêu tên đã đạt trong `lab-vitest.json` hoặc `lab-pw-browser.json` của lượt trên `767f5e3d`. Đường dẫn tính từ `apps/lab/`.
 
 | Case | Trạng thái | Chứng bằng |
 |---|---|---|
@@ -27,11 +27,28 @@ Spec: `robot/docs/2026-12-11-roadmap-v9/04-engineering-studies-spec.md`. Plan: `
 | EMS12 nguồn chỉ được giữ khi thiết kế đang mở trích; digest không đổi | tested (vế digest đúng theo cách dựng: digest chỉ tính từ tài liệu) | `study-evaluate.test.ts` |
 | EMS13 thang của `study`; LAD07 thêm một dòng, là thay đổi duy nhất trong test cũ của thang | tested | `study-ladder.test.ts`, `ladder.test.ts` |
 | EMS14 `energy-v1`, pha chờ, `OUTSIDE_MODEL_DOMAIN`, `continuousTorqueStatus` | tested | `study-evaluate.test.ts` |
-| WEB40 `#studies` không runtime: sửa bằng bàn phím thì kết quả, "cần đo trước" và thang cùng đổi | tested, **trừ một phần:** sửa tham số bằng bàn phím chỉ được khẳng định trên mẫu truyền động. Mẫu năng lượng và quãng dừng chỉ được kiểm đầu ra ban đầu và dòng luôn hiện | `tests/e2e/studies-page.spec.ts` |
+| WEB40 `#studies` không runtime: sửa bằng bàn phím thì kết quả, "cần đo trước" và thang cùng đổi | tested (sửa bằng bàn phím được khẳng định trên cả ba mẫu từ 15/12) | `tests/e2e/studies-page.spec.ts` |
 | WEB41 xuất rồi nhập cùng digest; tệp sai đơn vị hiện mã và đường dẫn; thẻ HTML hiện thành chữ | tested | `tests/e2e/studies-file.spec.ts` |
 | WEB42 ba ngôn ngữ, ba bề rộng, axe, Tab | tested, **trừ hai phần:** "axe không báo lỗi" chỉ khẳng định mọi mức bên trong `[data-testid=studies]`, phần còn lại của trang chỉ serious và critical; Tab chỉ được kiểm ở một trạng thái (mẫu truyền động, EN, viewport mặc định) và chỉ với điều khiển bên trong trang nghiên cứu | `tests/e2e/studies-a11y.spec.ts` |
 
 `G-EM1` và `G-WEB13`: các case đã chạy trên Mac này; chưa đóng, chưa accepted. Chưa merge, chưa push, chưa deploy.
+
+## Quyết định ngày 15/12/2026 (chủ dự án)
+
+| Số | Quyết định | Commit |
+|---|---|---|
+| 1 | Chuỗi tiếng Việt chưa duyệt được duyệt như viết, trừ hai câu (mục dưới), sửa cả bản Nhật và Anh cho khớp | `68e78b4c`, `767f5e3d` |
+| 2 | Không tính được đầu ra nào thì mức tham số để trống (—) và bậc 3 không mang nhãn mức | `da475ce8` |
+| 3 | `Wh` không còn được nhận cho mô-men: `N·m` mang −1 trên trục góc. Thay P18 của plan | `448ba5fc` |
+| 4 | Tệp nhập được dùng mã ghi chú của Lab; ghi chú tối đa 500 ký tự, mã `SOURCE_INVALID` | `9278547b` |
+| 5 | Không sửa `engineeringEstimateInputs` trong EM | — |
+| 6 | Thêm test bàn phím cho mẫu năng lượng và quãng dừng; giữ phạm vi axe của WEB42 | `3b0b456b` |
+| thêm a | Lỗi khi vẽ lại sau khi mở bản nháp không còn bị `catch` rỗng nuốt | `cc8e4aee` |
+| thêm b | Không in nhãn đơn vị khi đơn vị là `1` | `e759ef0b` |
+| thêm c | Thẻ Kết quả hiện nhãn đã dịch cho mẫu và cho "Từ thiết kế đang mở"; tiêu đề chỉ hiện với tệp nhập | `69b5f83c` |
+| thêm d | Giá trị thanh trượt làm tròn 12 chữ số có nghĩa, rồi kẹp trong khoảng của nó | `aee635a3` |
+
+`ES-20` của spec chưa ghi thứ nguyên góc của `N·m`; spec không được sửa trong lượt này.
 
 ## Câu chữ đã duyệt (tiếng Việt), kèm Nhật và Anh như trong code
 
@@ -64,52 +81,66 @@ Bản Nhật và Anh chưa ai soát. `{v}` là giá trị kèm đơn vị; đơn
 | Nút | Tìm biên | 境界を探す | Find the boundary |
 | Tên đối tượng của thang | Nghiên cứu kỹ thuật | 技術検討 | Engineering study |
 
-## Chuỗi tiếng Việt chưa duyệt
+## Chuỗi tiếng Việt duyệt ngày 15/12/2026
 
-Không có trong bảng đã duyệt. Chủ dự án chưa duyệt chuỗi nào dưới đây.
+Không nằm trong bảng trên. Chủ dự án duyệt như viết ngày 15/12, với hai câu đã sửa dưới đây. Bản Nhật và Anh chưa ai soát.
 
-- Điều hướng và liên kết: `Nghiên cứu kỹ thuật` (tên mục điều hướng và tiêu đề trang; cùng chữ với tên đối tượng đã duyệt, nhưng chỗ dùng này không có trong bảng), `Thiết kế này có đủ không với các con số đang có, và con số nào đáng đo trước.` (câu dẫn của trang), `Mở trong Nghiên cứu kỹ thuật` (liên kết ở trang Lắp ráp).
+- Điều hướng và liên kết: `Nghiên cứu kỹ thuật` (tên mục điều hướng và tiêu đề trang; cùng chữ với tên đối tượng đã duyệt, nhưng chỗ dùng này không có trong bảng), `Xem thiết kế có đủ không với các con số đang có, và con số nào đáng đo trước.` (câu dẫn của trang), `Mở trong Nghiên cứu kỹ thuật` (liên kết ở trang Lắp ráp).
 - Ô bằng chứng của thang: `Nghiên cứu`, `Model`, `Biên dư`.
-- Thanh công cụ và bố cục: `Model`, `Năng lượng`, `Quãng đường dừng` (tên model; model truyền động dùng lại `Truyền động` của thang), `Mẫu`, `Từ thiết kế đang mở`, `Nhập tệp`, `Xuất tệp`, `Tham số`, `Kết quả`, `Yêu cầu`, `Khoảng từ`, `tới`, `Ghi chú`, `Mức tham số`, `Giả định của model`, `Biên dư`, `Độ lệch`, `Yêu cầu ở hai đầu khoảng`, `Không có tham số nào để xếp hạng`, `Vấn đề` (cũng ghép thành `Nhập tệp · Vấn đề`).
+- Thanh công cụ và bố cục: `Model`, `Năng lượng`, `Quãng đường dừng` (tên model; model truyền động dùng lại `Truyền động` của thang), `Mẫu`, `Từ thiết kế đang mở`, `Nhập tệp`, `Xuất tệp`, `Tham số`, `Kết quả`, `Yêu cầu`, `Khoảng từ`, `tới`, `Ghi chú`, `Mức tham số`, `Giả định của model`, `Biên dư`, `Độ lệch`, `Yêu cầu ở hai đầu khoảng`, `Không có tham số giả định nào có khoảng để xếp hạng`, `Vấn đề` (cũng ghép thành `Nhập tệp · Vấn đề`).
 - Tên tham số: `Khối lượng`, `Gia tốc`, `Hệ số cản lăn`, `Độ dốc`, `Bán kính bánh`, `Số bánh dẫn động`, `Tỉ số truyền`, `Hiệu suất truyền động`, `Mô-men liên tục của motor`, `Điện áp pin`, `Dung lượng pin`, `Phần dung lượng dùng được`, `Hệ số suy giảm`, `Tỉ lệ thời gian di chuyển`, `Tỉ lệ thời gian làm việc`, `Công suất khi di chuyển`, `Công suất khi làm việc`, `Công suất khi chờ`, `Số giờ cần chạy`, `Tốc độ`, `Thời gian phản ứng`, `Gia tốc hãm`, `Khoảng trống cho phép`.
 - Tên đầu ra: `Lực kéo`, `Mô-men bánh`, `Mô-men motor`, `Năng lượng dùng được`, `Công suất trung bình`, `Thời gian chạy`, `Quãng đường dừng`.
 - Ghi chú của Lab: `đã nhập tay trên trang`, `giả định của thiết kế`, `tổng khối lượng các link`, `trung điểm khoảng điện áp của cổng`, `không đọc được nguồn trong thiết kế`, `đặt cứng trong design/engineering-estimates.ts`.
 - Câu giả định của model: `Model lực kéo ở bánh xe, coi như gần tĩnh`; `Mô-men đỉnh không chứng minh được khả năng chạy liên tục`; `Không khẳng định gì về độ bám, nhiệt hay nghiệm thu phần cứng`; `Công suất đo tại pin`; `Chu kỳ làm việc không đổi; chưa kiểm chứng trên phần cứng`; `Tốc độ không đổi trong thời gian phản ứng`; `Hãm với gia tốc không đổi tới khi dừng`; `Không khẳng định gì về độ dốc, tải hay mặt sàn`.
 
-Mã vấn đề hiện nguyên mã, không có câu tiếng Việt: `UNIT_UNKNOWN`, `UNIT_DIMENSION_MISMATCH`, `VALUE_NOT_FINITE`, `VALUE_NOT_INTEGER`, `VALUE_OUT_OF_DOMAIN`, `RANGE_NOT_ALLOWED`, `RANGE_INVALID`, `RANGE_INCOMPLETE`, `SOURCE_INVALID`, `SOURCE_NOT_IN_DESIGN`, `SOURCE_KIND_LOWERED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `NOT_AN_OBJECT`, `MODEL_UNKNOWN`, `PARAMETER_UNKNOWN`, `REQUIREMENT_INVALID`, `JSON_INVALID`, `FILE_TOO_LARGE`, `FILE_UNREADABLE`, `DESIGN_UNIT_UNUSABLE`. Câu chi tiết đi kèm mã và tiêu đề tài liệu do Lab viết chỉ có tiếng Anh.
+Mã vấn đề hiện nguyên mã, không có câu tiếng Việt: `UNIT_UNKNOWN`, `UNIT_DIMENSION_MISMATCH`, `VALUE_NOT_FINITE`, `VALUE_NOT_INTEGER`, `VALUE_OUT_OF_DOMAIN`, `RANGE_NOT_ALLOWED`, `RANGE_INVALID`, `RANGE_INCOMPLETE`, `SOURCE_INVALID`, `SOURCE_NOT_IN_DESIGN`, `SOURCE_KIND_LOWERED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `NOT_AN_OBJECT`, `MODEL_UNKNOWN`, `PARAMETER_UNKNOWN`, `REQUIREMENT_INVALID`, `JSON_INVALID`, `FILE_TOO_LARGE`, `FILE_UNREADABLE`, `DESIGN_UNIT_UNUSABLE`. Câu chi tiết đi kèm mã chỉ có tiếng Anh. Tiêu đề tài liệu chỉ hiện với tệp nhập.
 
-## Lệnh đã chạy (14/12/2026, Mac, Node 24.22.2, SHA `d50c1244`)
+## Lệnh đã chạy (15/12/2026, Mac, Node 24.22.2, SHA `767f5e3d`)
 
 | Lệnh | Kết quả |
 |---|---|
-| typecheck, `pnpm -C apps/lab build` | exit 0 |
-| `pnpm -C apps/lab check:source` | lần đầu `RUNTIME_NOT_INSTALLED`; sau khi cài artifact `2b5ab80d` export từ một worktree tạm ở `9fba2c53` (đã xoá) thì exit 0 |
-| `vitest run tests/unit tests/integration` (có runtime, không loại tệp nào) | 1136 đạt, 1 skip, 0 hỏng, 137 tệp |
-| `playwright test` (cấu hình mặc định) | 218 đạt, 45 skip, 0 unexpected, 0 flaky |
+| typecheck, build, `check:source` | exit 0 |
+| `vitest run tests/unit tests/integration` | 1146 đạt, 1 skip, 0 hỏng, 137 tệp |
+| `playwright test` (cấu hình mặc định) | 220 đạt, 45 skip, 0 hỏng |
+| `node scripts/test-mock-e2e.mjs` với 17 tệp mà lượt mặc định skip | 16 tệp đạt, 1 tệp hỏng; 46 test đạt, 1 hỏng |
 
-Hai lượt cuối chạy trong một lượt nặng `em-studies`: TAKE 13:29:16Z, RELEASE 13:33:36Z, exit 0.
+Ba lượt cuối chạy trong một lượt nặng `em-studies`: TAKE 2026-12-14T22:21:16Z, RELEASE 22:33:18Z (UTC), exit 1 vì tệp hỏng.
 
-So với lượt phát hành `9fba2c53`:
+So với các lượt trước:
 
-| Bộ | `9fba2c53` | Lượt này | Chênh |
+| Bộ | `9fba2c53` | 14/12 (`d50c1244`) | 15/12 (`767f5e3d`) |
 |---|---|---|---|
-| vitest | 1061 đạt, 1 skip, 129 tệp | 1136 đạt, 1 skip, 137 tệp | +75: 74 test của EM (`study-models` 15, `study-view` 14, `studies-page` 10, `study-evaluate` 9, `study-sensitivity` 7, `study-from-design` 7, `study-document` 6, `study-ladder` 5, `engineering-estimates` 1) và 1 test `samples.test.ts` đến từ `main` `be16d253` |
-| Playwright | 199 đạt, 45 skip | 218 đạt, 45 skip | +19: `studies-page` 6, `studies-file` 3, `studies-a11y` 10. 45 skip trùng theo từng tệp; không test nào đổi trạng thái |
+| vitest đạt / skip | 1061 / 1 | 1136 / 1 | 1146 / 1 |
+| Playwright mặc định đạt / skip | 199 / 45 | 218 / 45 | 220 / 45 |
+
+Tăng so với `9fba2c53`: vitest +85 (84 test của EM, 1 test `samples.test.ts` từ `main` `be16d253`); Playwright +21 (test `studies-*`). Skip trùng theo từng tệp.
+
+### 17 tệp cần mã ghép
+
+| Tệp | Test | Kết quả |
+|---|---|---|
+| `twin-polish` | 10 | đạt |
+| `twin-layout` | 9 | đạt |
+| `twin-transport` | 7 | đạt |
+| `twin-workspace` | 6 | đạt |
+| `legacy-campaign` | 3 | đạt |
+| `arm-simulation`, `arm-teach-i18n`, `coffee-journey`, `fault-schedule`, `ladder-mock`, `remote-origin`, `service-journey`, `twin-inputs`, `twin-plan01`, `twin-recovery`, `twin-runbar-layout` | 1 mỗi tệp | đạt |
+| `twin-replay-inplace` | 1 | **hỏng** |
+
+Không tệp nào tự skip.
+
+### `twin-replay-inplace` hỏng: nguyên nhân
+
+- Bấm "Xem lại" thì trang cuộn từ 0 xuống 378 px (viewport 1280×640, trang cao 1380 px), nên nút "Chi tiết" nằm trên mép màn hình. Test nhấn chuột theo toạ độ (`hold()`) mà không cuộn tới nút, nên cú nhấn trượt và `aria-expanded` không đổi.
+- Không do nhánh này: chạy với mã giao diện của `main` cũng hỏng y hệt; bỏ mục điều hướng thứ 10 cũng vậy.
+- Bản sao tạm của test chỉ thêm một lệnh cuộn nút vào tầm nhìn thì cả test đạt. Test trong Git không bị sửa.
+- Chuỗi phát hành `9fba2c53` không chạy test này (README của chuỗi ghi vậy). Tôi không tìm thấy log nào trong `evidence-archive/` cho thấy nó từng đạt.
+- Chrome trên máy tự cập nhật từ 158 lên 159 lúc 05:26 giờ máy, giữa đợt chạy; test này chạy sau đó. Chưa loại được việc Chrome đổi có vai trò, vì không có bản 158 chạy được để so.
 
 ## Không chạy (`not_run`) và vì sao
 
 - 1 skip của vitest: `tests/integration/twin-telemetry-measure.test.ts` là phép đo tự chọn, chỉ chạy khi có `LAB_TWIN_MEASURE`.
-- 45 skip của Playwright: mọi spec đó cần runtime đã ghim và mã ghép do launcher cấp (`scripts/test-mock-e2e.mjs`), lượt mặc định không cấp. Riêng `offline-bv01` còn cần gói offline.
-
-| Tệp | Skip |
-|---|---|
-| `twin-polish` | 10 |
-| `twin-layout` | 9 |
-| `twin-transport`, `twin-workspace` | 5, 5 |
-| `legacy-campaign` | 3 |
-| `arm-simulation`, `arm-teach-i18n`, `coffee-journey`, `fault-schedule`, `ladder-mock`, `offline-bv01`, `remote-origin`, `service-journey`, `twin-inputs`, `twin-plan01`, `twin-recovery`, `twin-replay-inplace`, `twin-runbar-layout` | 1 mỗi tệp |
-
-- EM sửa `app.ts` và `ladder.ts`, nên nên biết: `ladder-mock`, `twin-workspace` và các spec khác ở bảng trên chưa chạy với runtime trên nhánh này.
+- `offline-bv01`: cần gói offline, ngoài lệnh này.
 - `irsim-*`, `webots-*`, `mujoco-*`, `native-run-report`, `arm-teach-journey` nằm ngoài cấu hình mặc định (`testIgnore`).
 - `ci.yml` chưa chạy vì nhánh chưa push. Không có record phát hành, không deploy, chưa mở trang trên `lab.mekoniq.app`.
 - Trình đọc màn hình chưa thử. Bản Nhật, Anh và bố cục chưa có người soát.
@@ -128,6 +159,7 @@ So với lượt phát hành `9fba2c53`:
 | WEB42 | Thêm khẳng định axe không vi phạm ở mọi mức trong trang nghiên cứu | Spec chặt hơn plan |
 | Số test | 19 test `studies-*`, plan ghi 16 | Thêm case bàn phím và hai case bản nháp |
 | Thứ tự Task 12 | Trang status (Step 7) viết trước bước niêm (Step 6) | Để trang nằm trong sổ đã niêm |
+| Đơn vị mô-men | `Wh` bị từ chối | Quyết định 15/12, thay P18 |
 | Quy trình | Hai lượt soát độc lập theo lệnh của chủ dự án; các lượt chạy lại của Task 1–5 không chạy trước hai lệnh kiểm lượt nặng và chuỗi record | Sơ suất đã ghi trong sổ; từ Task 6 đã kiểm trước mỗi lượt |
 
 ## Soát độc lập
@@ -136,17 +168,13 @@ So với lượt phát hành `9fba2c53`:
 |---|---|---|
 | 1 | `main..00eb152e` (phần tính) | 0 Critical, 0 Important, 13 Minor. Không sửa mã |
 | 2 | `main..0f09476f` (thang, trang, xuất nhập, spec e2e) | 0 Critical, 1 Important, 9 Minor. Important I1: sau khi tải lại ở `#studies`, "Từ thiết kế đang mở" đọc bản nháp rỗng. Đã sửa ở `d50c1244`, hai case mới đỏ trước khi sửa |
-
-Commit sửa I1 không có lượt soát độc lập riêng.
+| 3 (15/12) | `d50c1244^..aee635a3` (commit sửa I1 và lượt sửa nhỏ) | 0 Critical, 0 Important, 4 Minor. Một Minor (câu Nhật) sửa ở `767f5e3d`, commit này không được soát lại |
 
 ## Để lại (minor)
 
 Phần tính:
-- Vẫn báo mức tham số (và nhãn ở bậc 3) khi không tính được đầu ra nào (`MISSING_INPUT`, `OUTSIDE_MODEL_DOMAIN`).
 - Thiếu một đầu vào của hàm thì tham số có khoảng không nằm ở danh sách nào; trang chỉ nói còn thiếu đầu vào nào.
-- `Wh` được nhận cho mô-men và nhân 3600 (đúng P18).
 - `kind` ghi trong chính `SourceRef` của tệp không chặn nguồn hiệu lực; chỉ mức của thiết kế chặn.
-- Tệp ngoài mang được mã ghi chú của Lab (trang dịch như chữ của Lab) và ghi chú dài không giới hạn. Gõ vài chục KB vào ô ghi chú thì tệp xuất bị chính phép nhập từ chối.
 - Đường dẫn trong vấn đề không thoát theo JSON Pointer, nên khoá chứa `/` cho đường dẫn mơ hồ (chuỗi đã được `esc()`).
 - Thiếu hẳn khoá `value` bị từ chối bằng `VALUE_NOT_FINITE`, trong khi `value: null` là đầu vào thiếu; chưa có test ghim.
 - Đường dẫn thiết kế của khối lượng (`/assembly/instances/…/links/…`) không trỏ tới gì trong thiết kế.
@@ -157,32 +185,31 @@ Phần tính:
 
 Trang:
 - Gõ đủ một khoảng rồi Tab thì bỏ qua thanh trượt vừa tạo (Shift+Tab vẫn tới được).
-- Ô giá trị, tài liệu và tệp xuất mang số thực thô (`29.399999999999995`); thanh trượt cũng ghi được số như vậy.
-- Lệch ES-91: tiêu đề tài liệu do Lab viết và câu chi tiết của vấn đề là tiếng Anh ở cả ba ngôn ngữ; lỗi ô chỉ có mã. Ô chọn tệp gốc hiện chữ theo ngôn ngữ trình duyệt.
+- Giá trị nạp từ thiết kế giữ số thực thô (`29.399999999999995`) trong ô, tài liệu và tệp xuất. Thanh trượt đã làm tròn.
+- Lệch ES-91: câu chi tiết của vấn đề là tiếng Anh ở cả ba ngôn ngữ; lỗi ô chỉ có mã. Ô chọn tệp gốc hiện chữ theo ngôn ngữ trình duyệt.
 - Giá trị trong miền nhưng ngoài khoảng bị từ chối bằng `RANGE_INVALID`, mã nói về khoảng trong khi người dùng sửa giá trị.
 - Khoảng gõ một phía bị bỏ không báo khi sửa giá trị của cùng tham số.
 - Lỗi ở một ô còn lại sau khi sửa ô khác, cạnh một giá trị đang hợp lệ.
 - `Number()` nhận `0x10`, `0b11`; `1,5` bị từ chối.
-- Khi mọi tham số có khoảng đều là `manufacturer` hoặc `measured`, trang nói "Không có tham số nào để xếp hạng" dù đã xếp.
 - Có bản nháp đã lưu thì trang vẽ lại hai lần ngay sau khi tải; chữ gõ dở trong khoảnh khắc đó bị đặt lại.
 - axe không bắt được việc mất `aria-label` của `<meter>`.
 - Cửa sổ 1024 px vẫn một cột (điều kiện tính theo bề rộng khung trang); ở 390 px bảng "cần đo trước" cuộn ngang; `<details>` đóng lại sau mỗi lần vẽ.
+- Lỗi vẽ lại khi mở bản nháp giữ promise bị từ chối, nên nút "Từ thiết kế đang mở" không làm gì tới hết phiên (chỉ khi `render()` ném lỗi).
+- `studies-page.test.ts`: `vi.useRealTimers()` không nằm trong `finally`.
 
 Có sẵn từ trước, không sửa:
+- `tests/e2e/twin-replay-inplace.spec.ts` hỏng ở 1280×640 (mục trên).
 - Các trang khác của Lab cũng mất focus khi Tab sau một thay đổi.
 - `engineeringEstimateInputs` bỏ qua `Scalar.unit` (bán kính 100 mm đọc thành 100 m). Trang nghiên cứu đọc đúng đơn vị; khối ước tính ở trang Lắp ráp thì không.
 
 ## Câu hỏi cho chủ dự án
 
-1. Các chuỗi tiếng Việt ở mục "chưa duyệt" có được duyệt không, hay sửa câu nào? Ai soát bản Nhật và Anh?
-2. Đầu vào thiếu hoặc ngoài miền thì mức tham số có nên để trống không?
-3. Có giữ việc nhận `Wh` cho mô-men (P18), hay giới hạn đơn vị theo từng tham số?
-4. Tệp nhập có được dùng mã ghi chú của Lab không, và ghi chú có cần giới hạn độ dài không?
-5. Có sửa `engineeringEstimateInputs` để đọc `Scalar.unit` không? Đó là đổi hành vi mà ES-70 đang giữ.
-6. Có cần bổ sung test cho hai phần còn hở của WEB40 và WEB42 trước khi gộp không?
-7. Có chạy các spec cần mã ghép (ít nhất `ladder-mock`, `twin-workspace`) trước khi gộp không?
-8. Có ra lệnh push nhánh `eng/em-studies` để `ci.yml` chạy không? Merge vào `main` và push `main` (deploy Lab lên production) là hai lệnh riêng sau đó.
+1. Ai soát bản Nhật và Anh?
+2. Có sửa `twin-replay-inplace` (thêm một lệnh cuộn nút vào tầm nhìn trước khi nhấn giữ) không, và ở nhánh nào? Lỗi có sẵn trên `main`.
+3. Có ra lệnh push nhánh `eng/em-studies` để `ci.yml` chạy không? Merge vào `main` và push `main` (deploy Lab lên production) là hai lệnh riêng sau đó.
 
 ## Bằng chứng
 
 `robot/evidence-archive/em-studies-20261214T121552Z/` (ngoài Git): sổ `progress.md`, `review1.md`, `review2.md`, `tasks/`, `git-state.txt`, log và JSON của lượt đủ, `vitest-compare.txt`, `playwright-compare.txt`.
+
+Lượt sửa ngày 15/12: `robot/evidence-archive/em-studies-followup-20261214T220901Z/`: sổ `progress.md`, `review1.md`, `review-diff.txt`, log và JSON của ba lượt, các log `diag-*`, ảnh lỗi trong `pw-mock-output/`.
