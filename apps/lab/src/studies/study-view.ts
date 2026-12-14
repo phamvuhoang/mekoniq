@@ -114,7 +114,7 @@ function measureHtml(s:StudyViewState):string{
  }else{
   // Without a basis a function input has no value: nothing can be ranked, ranged or not.
   const missing=basis?[]:modelOf(s.modelVersion)!.inputs.filter(p=>(s.study.parameters[p.name]?.value??null)===null).map(p=>parameterName(p.name));
-  body=`<p data-testid="study-measure-first-none">${missing.length?`${esc(reasonWord('MISSING_INPUT'))}: ${esc(missing.join(', '))}`:tr('Không có tham số nào để xếp hạng','順位を付けるパラメーターがありません','No parameter to rank')}</p>`;
+  body=`<p data-testid="study-measure-first-none">${missing.length?`${esc(reasonWord('MISSING_INPUT'))}: ${esc(missing.join(', '))}`:tr('Không có tham số giả định nào có khoảng để xếp hạng','順位を付けられる、範囲のある仮定パラメーターがありません','No assumed parameter has a range to rank')}</p>`;
  }
  return `<section class="study-measure"><h2 id="study-measure-h">${tr('Cần đo trước','先に測定する項目','Measure first')}</h2>${body}<p data-testid="study-unranged">${NO_RANGE()}: ${esc(unranged.map(parameterName).join(', '))||'—'}</p><p data-testid="study-method-limit">${METHOD_LIMIT()}</p></section>`;
 }

@@ -13,6 +13,7 @@ test('WEB40 the drive sample: a keyboard edit moves the outputs, the list and th
  const answered=await offline(page,baseURL);await page.goto('/#studies');await page.getByRole('button',{name:'VI',exact:true}).click();
  const always=page.getByTestId('study-always'),req=page.getByTestId('study-requirement'),ladder=page.getByTestId('study-ladder'),first=page.getByTestId('study-measure-first').locator('tbody tr').first();
  await expect(always).toHaveText(ALWAYS);await expect(page.getByTestId('study-out-motorTorqueNm')).toContainText('0.0832');
+ await expect(page.getByText('Xem thiết kế có đủ không với các con số đang có, và con số nào đáng đo trước.')).toBeVisible();
  await expect(req).toHaveAttribute('data-status','tested');await expect(ladder).toHaveAttribute('data-claim','3');
  await expect(first).toHaveAttribute('data-parameter','slopeRadians');await expect(first).toHaveAttribute('data-group','2');
  await type(page,'study-p-massKg','59');await expect(page.getByTestId('study-out-motorTorqueNm')).toContainText('0.109');

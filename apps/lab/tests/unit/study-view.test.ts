@@ -147,3 +147,9 @@ test('the language is read when the page is built; the document digest does not 
  setLocale('vi');expect(new Set(html).size).toBe(3);expect(digests.size).toBe(1);expect(render(d)).toBe(html[0]);
  expect(html[1]).toContain('検討');
 });
+test('the sentence of an empty measure-first list says it is the assumed parameters with a range that are missing, in three languages',()=>{
+ const d=sampleStudy('drive-v1');for(const p of Object.values(d.parameters))delete p.range;
+ const want={vi:'Không có tham số giả định nào có khoảng để xếp hạng',ja:'順位を付けられる、範囲のある仮定パラメーターがありません',en:'No assumed parameter has a range to rank'};
+ for(const lang of LANGS){setLocale(lang);expect(block(render(d),'study-measure-first-none'),lang).toContain(want[lang]);}
+ setLocale('vi');
+});
