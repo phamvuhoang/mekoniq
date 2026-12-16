@@ -1013,7 +1013,8 @@ ${this.deploymentLadders()}
       // ES-87: pressed before the saved draft is back, this waits for it, and yields to a study chosen in the meantime.
       if (a === "study-from-design") {
         const shown = this.studies.study();
-        return void this.assembly.restoreDraft().then(() => { if (this.studies.study() === shown) this.studies.click(a, v); });
+        const go = () => { if (this.studies.study() === shown) this.studies.click(a, v); };
+        return void this.assembly.restoreDraft().then(go, go);   // a failed redraw must not leave the button dead
       }
       if (a?.startsWith("study-")) return this.studies.click(a, v);
       if (a === "locale") {

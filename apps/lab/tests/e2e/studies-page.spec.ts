@@ -118,3 +118,20 @@ test('WEB40 the button pressed before the saved draft is back waits for it; a st
  await page.locator('.nav-item[href="#assembly"]').click();await expect(page.getByTestId('asm-instances').locator('tr')).toHaveCount(7);   // the draft is back
  await page.locator('.nav-item[href="#studies"]').click();await expect(digest).toHaveAttribute('data-digest',chosen);
 });
+test('WEB40 a redraw that fails when the draft comes back does not leave the button dead',async({page,baseURL})=>{
+ await offline(page,baseURL);await saveReference(page);
+ await page.addInitScript(()=>{
+  const w=window as unknown as {letDraft:()=>void;failNext:boolean};
+  const open=indexedDB.open.bind(indexedDB),gate=new Promise<void>(r=>{w.letDraft=r;});
+  indexedDB.open=(name,version)=>{
+   const request=open(name,version);
+   if(name==='mekoniq-robot-lab-engineering')Object.defineProperty(request,'onsuccess',{set:(f:(e:Event)=>void)=>request.addEventListener('success',e=>void gate.then(()=>f(e)))});
+   return request;
+  };
+  const set=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML')!.set!;   // one drawing error, on the studies page only
+  Object.defineProperty(Element.prototype,'innerHTML',{...Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML'),set(v:string){if(w.failNext&&String(v).includes('data-testid="studies"')){w.failNext=false;throw new Error('DRAW_FAILED');}set.call(this,v);}});
+ });
+ await page.reload();await page.locator('[data-action="study-from-design"]').click();
+ await page.evaluate(()=>{const w=window as unknown as {letDraft:()=>void;failNext:boolean};w.failNext=true;w.letDraft();});
+ await expect(page.locator('#study-p-massKg')).toHaveValue(/^29\.(4|39999)/);
+});
