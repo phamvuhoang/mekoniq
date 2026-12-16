@@ -2,7 +2,7 @@
 
 Spec: `robot/docs/2026-12-11-roadmap-v9/04-engineering-studies-spec.md`. Plan: `plans/02-engineering-studies.md` cạnh đó, Task 0–12.
 
-- Nhánh `eng/em-studies`, worktree `robot/worktrees/em-studies`, tách từ `main` `be16d253` (bằng `origin/main`). Ba lượt chạy ngày 15/12 dùng SHA `767f5e3d`; commit chứa file này đến sau các lượt đó.
+- Nhánh `eng/em-studies`, worktree `robot/worktrees/em-studies`, tách từ `main` `be16d253` (bằng `origin/main`). Ba lượt chạy ngày 15/12 dùng SHA `767f5e3d`; ba lượt ngày 16/12 dùng SHA `70663828`. Commit chứa file này đến sau các lượt đó.
 - Chỉ sửa `apps/lab/`. Pin giữ nguyên: `config/source-runtime.lock.json` vẫn ở source `9fba2c53`, artifact `2b5ab80d…`.
 - **K1:** chủ dự án duyệt cột tiếng Việt của "Bảng câu chữ" ngày 14/12/2026, như plan viết.
 - **Chưa merge, chưa push, chưa deploy, chưa ai accepted.** Không có recorder, record hay sidecar nào được ghi.
@@ -137,12 +137,33 @@ Không tệp nào tự skip.
 - Chuỗi phát hành `9fba2c53` không chạy test này (README của chuỗi ghi vậy). Tôi không tìm thấy log nào trong `evidence-archive/` cho thấy nó từng đạt.
 - Chrome trên máy tự cập nhật từ 158 lên 159 lúc 05:26 giờ máy, giữa đợt chạy; test này chạy sau đó. Chưa loại được việc Chrome đổi có vai trò, vì không có bản 158 chạy được để so.
 
+## Quyết định ngày 16/12/2026 (chủ dự án) và lượt chạy
+
+| # | Quyết định | Commit |
+|---|---|---|
+| 1 | Sửa `twin-replay-inplace.spec.ts`: `hold()` gọi `scrollIntoViewIfNeeded()` trước `boundingBox()`; không đổi viewport, thời gian giữ hay khẳng định | `d7979136` |
+| 2 | Minor 1 của lượt soát 3: `restoreDraft().then(go, go)` ở nút "Từ thiết kế đang mở"; test đỏ trước (ô giữ 45, sau sửa thành 29.4) | `70663828` |
+| 3 | Không sửa gì khác; Minor 4 và các Minor còn lại giữ trong danh sách | — |
+
+Phiên lập kế hoạch đã chạy `twin-replay-inplace` trên `main` `be16d253` nguyên bản (Chrome 159.0.8154.60) và nó hỏng cùng dòng 44 (theo chủ dự án). Lỗi có sẵn trên `main`, không do EM; số đo: trang cuộn 378 px, mép trên nút −296 px.
+
+Ba lượt chạy trong một lượt nặng `em-studies`, SHA `70663828` (TAKE 2026-12-16T11:02:24Z, RELEASE 11:09:29Z, exit 0), Chrome 159.0.8154.60 trước và sau, không đổi giữa chừng:
+
+| Lệnh | Kết quả |
+|---|---|
+| typecheck, build, `check:source` | exit 0 |
+| `vitest run tests/unit tests/integration` | 1146 đạt, 1 skip, 0 hỏng, 137 tệp |
+| `playwright test` (mặc định) | 221 đạt, 45 skip, 0 hỏng (thêm 1 test WEB40) |
+| `test-mock-e2e.mjs` với 17 tệp | 47 đạt, 0 hỏng, 0 skip; `twin-replay-inplace` đạt |
+
+Bảng 17 tệp ở trên là của lượt 15/12 (`767f5e3d`); lượt 16/12 cả 17 tệp đạt. Bằng chứng: `em-studies-followup2-20261216T110158Z`.
+
 ## Không chạy (`not_run`) và vì sao
 
 - 1 skip của vitest: `tests/integration/twin-telemetry-measure.test.ts` là phép đo tự chọn, chỉ chạy khi có `LAB_TWIN_MEASURE`.
 - `offline-bv01`: cần gói offline, ngoài lệnh này.
 - `irsim-*`, `webots-*`, `mujoco-*`, `native-run-report`, `arm-teach-journey` nằm ngoài cấu hình mặc định (`testIgnore`).
-- `ci.yml` chưa chạy vì nhánh chưa push. Không có record phát hành, không deploy, chưa mở trang trên `lab.mekoniq.app`.
+- `ci.yml` chưa chạy vì nhánh chưa push (lúc ghi trang này; kết quả sau push ghi ở báo cáo). Không có record phát hành, không deploy, chưa mở trang trên `lab.mekoniq.app`.
 - Trình đọc màn hình chưa thử. Bản Nhật, Anh và bố cục chưa có người soát.
 
 ## Khác plan
@@ -194,22 +215,22 @@ Trang:
 - Có bản nháp đã lưu thì trang vẽ lại hai lần ngay sau khi tải; chữ gõ dở trong khoảnh khắc đó bị đặt lại.
 - axe không bắt được việc mất `aria-label` của `<meter>`.
 - Cửa sổ 1024 px vẫn một cột (điều kiện tính theo bề rộng khung trang); ở 390 px bảng "cần đo trước" cuộn ngang; `<details>` đóng lại sau mỗi lần vẽ.
-- Lỗi vẽ lại khi mở bản nháp giữ promise bị từ chối, nên nút "Từ thiết kế đang mở" không làm gì tới hết phiên (chỉ khi `render()` ném lỗi).
 - `studies-page.test.ts`: `vi.useRealTimers()` không nằm trong `finally`.
 
 Có sẵn từ trước, không sửa:
-- `tests/e2e/twin-replay-inplace.spec.ts` hỏng ở 1280×640 (mục trên).
+- `tests/e2e/twin-replay-inplace.spec.ts` hỏng ở 1280×640: đã sửa ngày 16/12 (`d7979136`).
 - Các trang khác của Lab cũng mất focus khi Tab sau một thay đổi.
 - `engineeringEstimateInputs` bỏ qua `Scalar.unit` (bán kính 100 mm đọc thành 100 m). Trang nghiên cứu đọc đúng đơn vị; khối ước tính ở trang Lắp ráp thì không.
 
 ## Câu hỏi cho chủ dự án
 
 1. Ai soát bản Nhật và Anh?
-2. Có sửa `twin-replay-inplace` (thêm một lệnh cuộn nút vào tầm nhìn trước khi nhấn giữ) không, và ở nhánh nào? Lỗi có sẵn trên `main`.
-3. Có ra lệnh push nhánh `eng/em-studies` để `ci.yml` chạy không? Merge vào `main` và push `main` (deploy Lab lên production) là hai lệnh riêng sau đó.
+2. Merge `eng/em-studies` vào `main` và push `main` (deploy Lab lên production) là hai lệnh riêng, chưa có.
 
 ## Bằng chứng
 
 `robot/evidence-archive/em-studies-20261214T121552Z/` (ngoài Git): sổ `progress.md`, `review1.md`, `review2.md`, `tasks/`, `git-state.txt`, log và JSON của lượt đủ, `vitest-compare.txt`, `playwright-compare.txt`.
+
+Lượt sửa ngày 16/12: `robot/evidence-archive/em-studies-followup2-20261216T110158Z/`: `README.md`, `heavy.zsh`, log và JSON của ba lượt, `chrome-before.txt`, `chrome-versions.txt`.
 
 Lượt sửa ngày 15/12: `robot/evidence-archive/em-studies-followup-20261214T220901Z/`: sổ `progress.md`, `review1.md`, `review-diff.txt`, log và JSON của ba lượt, các log `diag-*`, ảnh lỗi trong `pw-mock-output/`.
