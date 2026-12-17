@@ -9,7 +9,7 @@ import {dirname,join} from 'node:path';
 // @ts-expect-error plain ESM script
 import {A0_CANDIDATES,a0Base,checkA0Candidate,checkMacBaseline,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues,indexedQualificationIssues} from '../../scripts/a0-cloud.mjs';
 // @ts-expect-error plain ESM script
-import {smoke,writeCloudSupplement} from '../../scripts/record-a0-cloud.mjs';
+import {smoke,writeCloudSupplement,toolIdentity} from '../../scripts/record-a0-cloud.mjs';
 import {createServer} from 'node:http';
 
 type Doc=Record<string,any>;// eslint-disable-line @typescript-eslint/no-explicit-any
@@ -264,4 +264,20 @@ test('record-a0-cloud takes --candidate-id: missing and unknown stop by name bef
  const run=(...x:string[])=>spawnSync('node',['scripts/record-a0-cloud.mjs','plan','--candidate','/nonexistent','--endpoint','https://x-y.a.run.app','--origin','https://lab.mekoniq.app',...x],{encoding:'utf8'});
  const a=run(),b=run('--candidate-id','a0-candidate-09');
  expect([a.status,a.stderr.trim()]).toEqual([1,'A0_CANDIDATE_REQUIRED']);expect([b.status,b.stderr.trim()]).toEqual([1,'A0_CANDIDATE_UNKNOWN']);
+});
+
+// Q4 follow-up: the producer's own call of the toolCommit check. The row's source commit used to be a default of toolCommitIssues; once it became a parameter, record-a0-cloud.mjs
+// called the check without it and every mode was refused as TOOL_COMMIT_NOT_DESCENDANT.
+test('the producer passes the candidate\'s source commit to the toolCommit check; a missing one is refused by name, never read as "no commit"',()=>{
+ const repo=mkdtempSync(join(tmpdir(),'a0-tool-id-'));dirs.push(repo);
+ const git=(...a:string[])=>execFileSync('git',['-C',repo,...a],{encoding:'utf8',env:{...process.env,GIT_AUTHOR_NAME:'t',GIT_AUTHOR_EMAIL:'t@t',GIT_COMMITTER_NAME:'t',GIT_COMMITTER_EMAIL:'t@t'}}).trim();
+ const put=(p:string,s:string)=>{mkdirSync(dirname(join(repo,p)),{recursive:true});writeFileSync(join(repo,p),s);},commit=(m:string)=>{git('add','-A');git('commit','-qm',m);return git('rev-parse','HEAD');};
+ git('init','-q');put('packages/runtime.ts','1');const row=commit('source');put('apps/lab/config/source-runtime.lock.json',JSON.stringify(pin));put('scripts/a0-cloud.mjs','tool');const tool=commit('tool');
+ put('packages/runtime.ts','2');const touched=commit('runtime');
+ const at=(head:string,clean=true)=>({root:repo,clean:()=>clean,head:()=>head});
+ expect(toolIdentity(pin,row,at(tool))).toBe(tool);
+ expect(()=>toolIdentity(pin,row,at(touched))).toThrow('TOOL_COMMIT_CHANGES_RUNTIME:packages/runtime.ts');
+ expect(()=>toolIdentity(pin,row,at(tool,false))).toThrow('CLEAN_TOOL_TREE_REQUIRED');
+ for(const none of [undefined,'','nope'])expect(()=>toolIdentity(pin,none,at(tool))).toThrow('TOOL_SOURCE_COMMIT_INVALID');
+ expect(toolCommitIssues(repo,tool,pin)).toEqual(['TOOL_SOURCE_COMMIT_INVALID']);
 });

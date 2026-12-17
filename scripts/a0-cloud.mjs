@@ -59,6 +59,7 @@ export function checkMacBaseline(s,candidate){
 }
 /** toolCommit: descends from the source commit, touches no runtime path, and its Lab pin is the record's. Issues ([] = fine). */
 export function toolCommitIssues(root,toolCommit,pin,sourceCommit){
+ if(!/^[a-f0-9]{40}$/.test(sourceCommit??''))return ['TOOL_SOURCE_COMMIT_INVALID'];
  if(!/^[a-f0-9]{40}$/.test(toolCommit??''))return ['TOOL_COMMIT_INVALID'];
  const git=(...a)=>execFileSync('git',['-C',root,...a],{encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:64*1024*1024});
  try{git('merge-base','--is-ancestor',sourceCommit,toolCommit);}catch{return ['TOOL_COMMIT_NOT_DESCENDANT'];}

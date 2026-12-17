@@ -34,10 +34,11 @@ async function readCandidate(dir,id){
  const problems=await verifyA0Directory(dir);must(!problems.length,'CANDIDATE_INVALID:'+String(problems[0]).replace(/[^A-Za-z0-9_./:-]/g,'_').slice(0,120));
  return {q,qBytes,sentinelsBytes};
 }
-/** toolCommit is the path-based source commit of this clean tree (repo-identity), the commit whose scripts produce the evidence. */
-function toolIdentity(pin){
- must(!sourceDirty(source)&&!labDirty(source),'CLEAN_TOOL_TREE_REQUIRED');
- const toolCommit=sourceCommit(source),issues=toolCommitIssues(source,toolCommit,pin);must(!issues.length,issues[0]);
+/** toolCommit is the path-based source commit of this clean tree (repo-identity), the commit whose scripts produce the evidence. It must descend from `candidateSource`, the source commit of the
+ * candidate's row, which the caller always names (a missing one is TOOL_SOURCE_COMMIT_INVALID). `clean` and `head` are seams for the tests. */
+export function toolIdentity(pin,candidateSource,{root=source,clean=()=>!sourceDirty(root)&&!labDirty(root),head=()=>sourceCommit(root)}={}){
+ must(clean(),'CLEAN_TOOL_TREE_REQUIRED');
+ const toolCommit=head(),issues=toolCommitIssues(root,toolCommit,pin,candidateSource);must(!issues.length,issues[0]);
  return toolCommit;
 }
 /** health → pairing → readiness → create → start → steps → report → archive, filling `docs` as it goes so a failure keeps what was collected; `summary.failedStep` names the step that
@@ -95,7 +96,7 @@ async function main(){
  const [mode]=positionals,local=mode==='reference';must(positionals.length===1&&['plan','reference','execute'].includes(mode),'MODE_REQUIRED');
  const cr=a0Base(v['candidate-id']);
  must(v.candidate&&v.endpoint&&v.origin,'CANDIDATE_ENDPOINT_AND_ORIGIN_REQUIRED');endpointCheck(v.endpoint,v.origin,local);
- const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await readCandidate(cand,cr.candidateId),pin=q.lab.pin,toolCommit=toolIdentity(pin);
+ const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await readCandidate(cand,cr.candidateId),pin=q.lab.pin,toolCommit=toolIdentity(pin,cr.sourceCommit);
  const iface=interfaceAt(cr.sourceCommit);must(iface,'HANDOFF_INTERFACE_UNREADABLE');
  let native=null;
  if(mode!=='reference'){must(v.native,'NATIVE_ARTIFACT_REQUIRED');const p=readNativeProvenance(resolve(v.native),pin.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}
