@@ -28,9 +28,13 @@ const source=fileURLToPath(new URL('../',import.meta.url));
 const STEP=250,MAX_STEPS=40;
 const failure=e=>{const m=e?.message??'';return /^[A-Z][A-Z0-9_]*(?::[A-Za-z0-9_./-]+)*$/.test(m)&&m.length<=200?m:'RECORDER_OPERATION_FAILED';};
 
+/** The candidate's record and sentinels are the named row's: tuple, Mac baseline, and the bytes index.json (at the row's commit) names in full. Throws by name. */
+export function checkCandidateBytes(qBytes,sentinelsBytes,id,root=source){
+ checkA0Candidate(JSON.parse(qBytes),id);checkMacBaseline(JSON.parse(sentinelsBytes),id);{const x=indexedQualificationIssues(root,qBytes,id);must(!x.length,x[0]);}
+}
 async function readCandidate(dir,id){
  const read=p=>boundedEvidenceRead(dir,p),qBytes=read('qualification.json'),q=JSON.parse(qBytes),sentinelsBytes=read('sentinels.json');
- checkA0Candidate(q,id);checkMacBaseline(JSON.parse(sentinelsBytes),id);{const x=indexedQualificationIssues(source,qBytes,id);must(!x.length,x[0]);}
+ checkCandidateBytes(qBytes,sentinelsBytes,id);
  const problems=await verifyA0Directory(dir);must(!problems.length,'CANDIDATE_INVALID:'+String(problems[0]).replace(/[^A-Za-z0-9_./:-]/g,'_').slice(0,120));
  return {q,qBytes,sentinelsBytes};
 }
@@ -91,16 +95,22 @@ export async function writeCloudSupplement({out,docs,summary,nativeDir,q,qBytes,
  summary.cases=await scoreCloud(new Map(Object.keys(docs).map(k=>[`cloud/${k}.json`,boundedEvidenceRead(out,`cloud/${k}.json`)])),q,qBytes,imageId,iface);
  sealDirectory(out,summary);
 }
+/** What plan, reference and execute all do before they touch a run or the cloud: the candidate's row from --candidate-id (no default), its record and Mac baseline, the tool commit against the row's
+ * source commit, the handoff interface at that commit, and, off the Mac, the native artifact against the pin. The readers and the host are seams for the tests; main passes none. */
+export async function bindCandidate(mode,v,{read=readCandidate,tool=toolIdentity,iface:ifaceAt=interfaceAt,provenance=readNativeProvenance,host=process}={}){
+ const cr=a0Base(v['candidate-id']),local=mode==='reference';
+ must(v.candidate&&v.endpoint&&v.origin,'CANDIDATE_ENDPOINT_AND_ORIGIN_REQUIRED');endpointCheck(v.endpoint,v.origin,local);
+ const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await read(cand,cr.candidateId),pin=q.lab.pin,toolCommit=tool(pin,cr.sourceCommit);
+ const iface=ifaceAt(cr.sourceCommit);must(iface,'HANDOFF_INTERFACE_UNREADABLE');
+ let native=null;
+ if(!local){must(v.native,'NATIVE_ARTIFACT_REQUIRED');const p=provenance(resolve(v.native),pin.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}
+ else must(host.platform==='darwin'&&host.arch==='arm64'&&!v.native&&!v['release-approved'],'MAC_REFERENCE_HOST');
+ return {cr,cand,q,qBytes,sentinelsBytes,pin,toolCommit,iface,native};
+}
 async function main(){
  const {positionals,values:v}=parseArgs({allowPositionals:true,options:Object.fromEntries([...['candidate','candidate-id','native','endpoint','origin','out'].map(k=>[k,{type:'string'}]),['release-approved',{type:'boolean'}]])});
- const [mode]=positionals,local=mode==='reference';must(positionals.length===1&&['plan','reference','execute'].includes(mode),'MODE_REQUIRED');
- const cr=a0Base(v['candidate-id']);
- must(v.candidate&&v.endpoint&&v.origin,'CANDIDATE_ENDPOINT_AND_ORIGIN_REQUIRED');endpointCheck(v.endpoint,v.origin,local);
- const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await readCandidate(cand,cr.candidateId),pin=q.lab.pin,toolCommit=toolIdentity(pin,cr.sourceCommit);
- const iface=interfaceAt(cr.sourceCommit);must(iface,'HANDOFF_INTERFACE_UNREADABLE');
- let native=null;
- if(mode!=='reference'){must(v.native,'NATIVE_ARTIFACT_REQUIRED');const p=readNativeProvenance(resolve(v.native),pin.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}
- else must(process.platform==='darwin'&&process.arch==='arm64'&&!v.native&&!v['release-approved'],'MAC_REFERENCE_HOST');
+ const [mode]=positionals;must(positionals.length===1&&['plan','reference','execute'].includes(mode),'MODE_REQUIRED');
+ const {cr,cand,q,qBytes,sentinelsBytes,pin,toolCommit,iface,native}=await bindCandidate(mode,v);
  if(mode==='plan'){console.log(JSON.stringify({mode,candidateId:q.candidateId,qualificationSha256:sha(qBytes),sourceCommit:pin.sourceCommit,labCommit:q.lab.commit,schemaHash:pin.schemaHash,
   artifactSha256:pin.artifactSha256,toolCommit,native,service,project,region,endpoint:v.endpoint,origin:v.origin,cld10:{...CLD10,macEndTick:cr.macEndTick,placeToleranceM:iface.giver.placeToleranceM},accepted:false}));return;}
  must(mode==='reference'||v['release-approved']===true,'RELEASE_APPROVAL_REQUIRED');

@@ -3,13 +3,13 @@
 import {afterEach,expect,test} from 'vitest';
 import {createHash} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 // @ts-expect-error plain ESM script
 import {A0_CANDIDATES,a0Base,checkA0Candidate,checkMacBaseline,endTickWithin,checkCld10,scoreCloud,readA0Supplement,toolCommitIssues,indexedQualificationIssues} from '../../scripts/a0-cloud.mjs';
 // @ts-expect-error plain ESM script
-import {smoke,writeCloudSupplement,toolIdentity} from '../../scripts/record-a0-cloud.mjs';
+import {smoke,writeCloudSupplement,toolIdentity,bindCandidate,checkCandidateBytes} from '../../scripts/record-a0-cloud.mjs';
 import {createServer} from 'node:http';
 
 type Doc=Record<string,any>;// eslint-disable-line @typescript-eslint/no-explicit-any
@@ -280,4 +280,55 @@ test('the producer passes the candidate\'s source commit to the toolCommit check
  expect(()=>toolIdentity(pin,row,at(tool,false))).toThrow('CLEAN_TOOL_TREE_REQUIRED');
  for(const none of [undefined,'','nope'])expect(()=>toolIdentity(pin,none,at(tool))).toThrow('TOOL_SOURCE_COMMIT_INVALID');
  expect(toolCommitIssues(repo,tool,pin)).toEqual(['TOOL_SOURCE_COMMIT_INVALID']);
+});
+
+// Producer path: bindCandidate is what plan, reference and execute all run before they touch a run or the cloud (record-a0-cloud.mjs main). Its readers are seams; nothing here
+// reads a record directory, calls gcloud or opens a network connection.
+const gitBytes=(c:string,path:string)=>execFileSync('git',['show',`${c}:${path}`],{encoding:'buffer',maxBuffer:64*1024*1024});
+const rowBytes=(id:string)=>{const r=a0Base(id),d=dirname(r.indexPath);return {qBytes:gitBytes(r.indexCommit,d+'/qualification.json'),sentinelsBytes:gitBytes(r.indexCommit,d+'/sentinels.json')};};
+const bindFor=(id:string)=>{const r=a0Base(id),p={...pin,sourceCommit:r.sourceCommit},calls:Doc[]=[];
+ const seams={read:async(dir:string,i:string)=>{calls.push({read:[dir,i]});return {q:{candidateId:i,lab:{commit:r.labCommit,pin:p}},qBytes:Buffer.from('q'),sentinelsBytes:Buffer.from('s')};},
+  tool:(pn:Doc,cs:string)=>{calls.push({tool:[pn.sourceCommit,cs]});return 'e'.repeat(40);},iface:(cs:string)=>{calls.push({iface:cs});return iface;},
+  provenance:(dir:string,cs:string)=>{calls.push({provenance:[dir,cs]});return {image:{Id:imageId},url:runUrl,sums:Buffer.from('x')};}};
+ return {r,calls,seams};};
+const candDir=()=>{const d=mkdtempSync(join(tmpdir(),'a0-cand-'));dirs.push(d);return d;};
+const cloudArgs=(id:string)=>({'candidate-id':id,candidate:candDir(),native:'/x/native',endpoint:'https://mekoniq-lab-runtime-x-as.a.run.app',origin:'https://lab.mekoniq.app'});
+const macHost={platform:'darwin',arch:'arm64'};
+
+test('plan, reference and execute each bind the candidate\'s own row: its id to the record read, its source commit to the tool check and the handoff interface, its pin to the native artifact',async()=>{
+ for(const id of Object.keys(A0_CANDIDATES))for(const mode of ['plan','reference','execute']){
+  const {r,calls,seams}=bindFor(id),v:Doc=mode==='reference'?{'candidate-id':id,candidate:candDir(),endpoint:'http://127.0.0.1:4176',origin:'http://127.0.0.1:4175'}:cloudArgs(id);
+  const b=await bindCandidate(mode,v,{...seams,host:macHost});
+  expect(b.cr,id+mode).toBe(r);expect(b.toolCommit).toBe('e'.repeat(40));
+  expect(calls[0],id+mode).toEqual({read:[realpathSync(v.candidate),id]});
+  expect(calls.find(c=>c.tool)?.tool,id+mode).toEqual([r.sourceCommit,r.sourceCommit]);
+  expect(calls.find(c=>c.iface)?.iface,id+mode).toBe(r.sourceCommit);
+  const prov=calls.find(c=>c.provenance);
+  if(mode==='reference'){expect(prov,id).toBeUndefined();expect(b.native).toBeNull();}
+  else{expect(prov?.provenance[1],id+mode).toBe(r.sourceCommit);expect(b.native).toEqual({imageId,workflowRun:runUrl,resultSha256:sha('x')});}
+ }
+});
+test('the producer binds nothing for a missing or unknown candidate id, and never falls back to a row',async()=>{
+ for(const [id,code] of [[undefined,'A0_CANDIDATE_REQUIRED'],['','A0_CANDIDATE_REQUIRED'],['a0-candidate-03','A0_CANDIDATE_UNKNOWN'],['__proto__','A0_CANDIDATE_UNKNOWN'],['constructor','A0_CANDIDATE_UNKNOWN']] as const){
+  const {calls,seams}=bindFor('a0-candidate-02');
+  await expect(bindCandidate('plan',{...cloudArgs('a0-candidate-02'),'candidate-id':id},{...seams,host:macHost}),String(id)).rejects.toThrow(code);expect(calls,String(id)).toEqual([]);}
+});
+test('the producer\'s record check refuses a record that is not the named candidate\'s, and the named one passes, for both rows',()=>{
+ const one=rowBytes('a0-candidate-01'),two=rowBytes('a0-candidate-02');
+ for(const [id,own,other] of [['a0-candidate-01',one,two],['a0-candidate-02',two,one]] as const){
+  expect(()=>checkCandidateBytes(own.qBytes,own.sentinelsBytes,id,process.cwd()),id).not.toThrow();
+  expect(()=>checkCandidateBytes(other.qBytes,other.sentinelsBytes,id,process.cwd()),id).toThrow('A0_TUPLE_MISMATCH');
+  expect(()=>checkCandidateBytes(Buffer.from(JSON.stringify({...JSON.parse(own.qBytes.toString()),accepted:true})),own.sentinelsBytes,id,process.cwd()),id).toThrow('A0_RECORD_NOT_SUPPLEMENTABLE');
+  const changed=Buffer.from(own.qBytes.toString().replace('"accepted": false','"accepted": false ').replace(/\n/,'\n '));
+  expect(()=>checkCandidateBytes(changed,own.sentinelsBytes,id,process.cwd()),id).toThrow('QUALIFICATION_NOT_INDEXED');}
+});
+test('the tool check on the real history: the reviewer\'s case for candidate-02, the same for candidate-01, and what each refusal is called',()=>{
+ const rev=(c:string)=>execFileSync('git',['rev-parse',c],{encoding:'utf8'}).trim(),lock=(c:string)=>JSON.parse(gitBytes(c,'apps/lab/config/source-runtime.lock.json').toString());
+ const t2=rev('4bd73121'),t1=rev('fcb16dbf'),r1=a0Base('a0-candidate-01'),r2=a0Base('a0-candidate-02'),root=process.cwd();
+ expect(toolCommitIssues(root,t2,lock(t2),r2.sourceCommit)).toEqual([]);                       // candidate-02 recorded at 4bd73121
+ expect(toolCommitIssues(root,t1,lock(t1),r1.sourceCommit)).toEqual([]);                       // candidate-01 supplement was produced at fcb16dbf
+ expect(toolCommitIssues(root,t2,lock(t2))).toEqual(['TOOL_SOURCE_COMMIT_INVALID']);         // the producer's old three-argument call
+ expect(toolCommitIssues(root,t1,lock(t1),r2.sourceCommit)).toEqual(['TOOL_COMMIT_NOT_DESCENDANT']);   // a tool older than the row's source
+ expect(toolCommitIssues(root,t2,{...lock(t2),artifactSha256:'0'.repeat(64)},r2.sourceCommit)).toEqual(['TOOL_COMMIT_PIN_MISMATCH']);
+ expect(toolCommitIssues(root,t2,lock(t2),r1.sourceCommit).some((i:string)=>i.startsWith('TOOL_COMMIT_CHANGES_RUNTIME:'))).toBe(true);   // 1386e5c5 → 4bd73121 changed runtime paths
 });
