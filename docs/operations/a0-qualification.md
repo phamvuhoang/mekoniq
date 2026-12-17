@@ -89,7 +89,7 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
   - 0 va chạm (`disallowedContacts`, `sweepHits`);
   - từng lần đặt nằm trên `tray`, `insideMargin` và `offsetFromStationM ≤ giver.placeToleranceM` của giao diện bàn giao ở source commit của record (0,04228 m);
   - |endTick − 1319| ≤ 2 % × 1319. Kết quả: 1293..1345 đạt, 1292 và 1346 trượt.
-  - Mốc 1319 là `arm.mujoco.endTick` trong `sentinels.json` của record (`darwin-arm64`), viết cứng trong `A0_BASE`. Candidate mới cần một hàng mới, chốt trước khi đo.
+  - Mốc 1319 là `arm.mujoco.endTick` trong `sentinels.json` của record (`darwin-arm64`), viết cứng trong hàng của candidate ở `A0_CANDIDATES` (`scripts/a0-cloud.mjs`; có hàng cho `a0-candidate-01` và `a0-candidate-02`). Người gọi nêu candidate bằng `--candidate-id`; không có giá trị mặc định. Candidate mới cần một hàng mới, chốt trước khi đo.
 - **CLD11**:
   - revision đang nhận 100 % traffic chạy đúng image CI x86-64 của `1386e5c5` (digest registry, `Id` của image, nhãn revision);
   - health trả đúng pin và schema (`1386e5c5`, `30e144b0…`), bind `public`, có `MJ-ARM-PP01` và `mujoco_arm`;
@@ -115,7 +115,7 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
    - **Dừng nếu** job đỏ, hoặc `node scripts/record-a0-cloud.mjs plan --native <artifact> …` báo `CLD10_NATIVE_*`.
 2. **Mốc Mac (tùy chọn, smoke producer):**
    - Chạy runtime đã ghim trên loopback, khóa truyền qua `MEKONIQ_LAB_ACCESS_KEY`. Launcher bỏ khóa, nên gọi thẳng `apps/lab/.runtime/<artifactSha256>/runtime.mjs` với các cờ MuJoCo của `pnpm lab:mujoco`.
-   - Chạy `record-a0-cloud.mjs reference --candidate <A0 đã giải nén> --endpoint http://127.0.0.1:4176 --origin http://127.0.0.1:4175 --out <mới>`.
+   - Chạy `record-a0-cloud.mjs reference --candidate-id <id> --candidate <A0 đã giải nén> --endpoint http://127.0.0.1:4176 --origin http://127.0.0.1:4175 --out <mới>`.
    - Phải `recorded`: CLD10 không lỗi và endTick lệch ≤ 1 tick so với record (TQ-04).
    - Bước này không thuộc bằng chứng bổ sung. Đo 06/12: tick 1319, lệch đặt 0,007890 m, khoảng 8 phút (phần lớn là `verifyA0Directory`).
 3. **Ghi đường lùi trước khi deploy:**
@@ -135,7 +135,7 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
 6. **Ghi bằng chứng bổ sung:**
 
    ```sh
-   MEKONIQ_LAB_ACCESS_KEY=… node scripts/record-a0-cloud.mjs execute --candidate <A0 đã giải nén> --native <artifact r6-cld-native> \
+   MEKONIQ_LAB_ACCESS_KEY=… node scripts/record-a0-cloud.mjs execute --candidate-id <id> --candidate <A0 đã giải nén> --native <artifact r6-cld-native> \
      --endpoint https://mekoniq-lab-runtime-ojykcqdkja-as.a.run.app --origin https://lab.mekoniq.app --release-approved --out <mới, ngoài cây>
    LAB_SIMEXT_EVIDENCE_DIR=<A0 đã giải nén> LAB_CLOUD_EVIDENCE_DIR=<bằng chứng bổ sung> pnpm test:acceptance -- cloud-run
    ```

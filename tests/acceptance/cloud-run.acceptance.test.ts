@@ -30,7 +30,7 @@ test('a Cloud Run supplement passes its own release and base qualification check
   // G-CLOUD5: the A0 record keeps CLD10/CLD11 not_run; the supplement binds its exact bytes and the Mac baseline in its sentinels.json, and both cases are recomputed from the artifacts.
   // CLD11 tested with CLD10 failed is a recorded result, never a pass of the gate.
   expect(await verifyA0Directory(base!)).toEqual([]);
-  expect(await readA0Supplement(cloud!,bytes,readBase('sentinels.json'))).toEqual({CLD10:[],CLD11:[]});
+  expect(await readA0Supplement(cloud!,bytes,readBase('sentinels.json'),{candidate:record.candidateId})).toEqual({CLD10:[],CLD11:[]});
  }else if(record.release==='r6'){
   // G-CLOUD4: the R6 record keeps CLD07–CLD09 not_run; CLD07/CLD09 from the native artifact, CLD08 only once cloud/ is recorded (LAB_R6_EXPECT_CLD08=1 requires it)
   expect(await verifyR6Directory(base!)).toEqual([]);

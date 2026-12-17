@@ -1,6 +1,6 @@
 // G-CLOUD5 (A0) supplement reader and the CLD10/CLD11 rules, fixed before any x86-64 measurement (user decision 2026-12-06). The A0 record keeps CLD10/CLD11 not_run; this evidence sits beside
-// it (never inside) and binds to the SHA-256 of its exact qualification.json bytes, which must be the full digest index.json names at A0_BASE.indexCommit. One Cloud Run run of MJ-ARM-PP01 seed 7 is scored twice:
-//   CLD10  the x86-64 image's arm task result against the Mac (A0_BASE.macEndTick, the record's own sentinel): four jobs completed, every handoff clause pass, no collision, every place on the tray
+// it (never inside) and binds to the SHA-256 of its exact qualification.json bytes, which must be the full digest index.json names at the candidate row's indexCommit. One Cloud Run run of MJ-ARM-PP01 seed 7 is scored twice:
+//   CLD10  the x86-64 image's arm task result against the Mac (the row's macEndTick, the record's own sentinel): four jobs completed, every handoff clause pass, no collision, every place on the tray
 //          inside its margin and within giver.placeToleranceM of the handoff interface at the record's source commit, |endTick − 1319| ≤ 2 % of 1319 (1293..1345 pass, 1292 and 1346 fail)
 //   CLD11  the serving revision is the CI image of the record's source commit (deployment readback), health names the pin and schema, the arm-only set is ready, and the run really completed
 // Layout: native/ (the r6-cld-native.yml artifact at the source commit: image provenance), cloud/ (deployment, service, revision, promotion as read before the run, the same four under
@@ -22,10 +22,17 @@ import {interfaceAt} from './a0-readback.mjs';
 
 const sha=b=>createHash('sha256').update(b).digest('hex'),root0=resolve(dirname(fileURLToPath(import.meta.url)),'..'),ENGINE=join(root0,'packages/lab-runtime/src/');
 const must=(ok,code)=>{if(!ok)throw Error(code);},hex=/^[a-f0-9]{64}$/,uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,empty=x=>Array.isArray(x)&&x.length===0;
-/** The only candidate this supplement may bind to, and its Mac baseline (sentinels.json, darwin-arm64). A new candidate needs its own row, fixed before it is measured. */
-export const A0_BASE=Object.freeze({candidateId:'a0-candidate-01',sourceCommit:'1386e5c56b790114a283349c434561799d23eef6',labCommit:'a3dc57cb5373d86bbe3d2298275baba6150ebd05',macPlatform:'darwin-arm64',macEndTick:1319,
- // the evidence commit whose index.json names the record's qualification.json by its full SHA-256
- indexCommit:'beeb4e43f9eb576198594dcdea21acb16b56121d',indexPath:'docs/implementation/evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/index.json'});
+/** The candidates this supplement may bind to, one fixed row each: identity, the Mac baseline (sentinels.json, darwin-arm64) and the commit whose index.json names the record by its full
+ * SHA-256. A new candidate needs its own row, fixed before it is measured; the caller names the candidate, nothing is chosen by default. */
+const row=(candidateId,sourceCommit,labCommit,indexCommit,dir)=>Object.freeze({candidateId,sourceCommit,labCommit,macPlatform:'darwin-arm64',macEndTick:1319,indexCommit,indexPath:`docs/implementation/evidence/arm-track/${dir}/index.json`});
+export const A0_CANDIDATES=Object.freeze({
+ 'a0-candidate-01':row('a0-candidate-01','1386e5c56b790114a283349c434561799d23eef6','a3dc57cb5373d86bbe3d2298275baba6150ebd05','beeb4e43f9eb576198594dcdea21acb16b56121d','a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06'),
+ 'a0-candidate-02':row('a0-candidate-02','9fba2c53d37a788a4c757a87055119279474d905','91528668af0ec60daa75f179bda465c11aa49c35','3d552dc4129eaeafe10e01e57ae51e4dc9513ea7','a0-candidate-02-9fba2c53-lab-9152866-2026-12-13')});
+/** The row of a candidate id; a missing id and an id without a row are refused by name. */
+export function a0Base(candidateId){
+ must(typeof candidateId==='string'&&candidateId!=='','A0_CANDIDATE_REQUIRED');must(Object.hasOwn(A0_CANDIDATES,candidateId),'A0_CANDIDATE_UNKNOWN');
+ return A0_CANDIDATES[candidateId];
+}
 export const CLD10=Object.freeze({scenarioId:'MJ-ARM-PP01',scenarioRevision:1,seed:7,backendSetId:'engineering-mujoco-arm-only-v1',jobs:4,handoffs:2,endTickRelative:0.02});
 export const SUMMARY_SCHEMA='mekoniq-a0-cloud/1';
 /** The producer's smoke steps (scripts/record-a0-cloud.mjs smoke); a failure in one of them is charged to CLD11 only. */
@@ -34,21 +41,23 @@ export const RUN_STEPS=Object.freeze(['health','pairing','readiness','create','s
 const RUNTIME_PATHS=/^(?:packages\/|robotics\/|deploy\/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|scripts\/export-lab-runtime\.mjs$)/;
 const PIN='apps/lab/config/source-runtime.lock.json',PIN_KEYS=['sourceCommit','schemaHash','artifactSha256','portableToolsDigest'];
 
-/** The fixed endTick rule: within 2 % of the Mac's 1319 ticks (|Δ| ≤ 26.38). */
-export const endTickWithin=(t,mac=A0_BASE.macEndTick)=>Number.isSafeInteger(t)&&Math.abs(t-mac)<=CLD10.endTickRelative*mac;
+/** The fixed endTick rule: within 2 % of the Mac's end tick (1319 for both rows: |Δ| ≤ 26.38). */
+export const endTickWithin=(t,mac)=>Number.isSafeInteger(mac)&&Number.isSafeInteger(t)&&Math.abs(t-mac)<=CLD10.endTickRelative*mac;
 
-/** The A0 record this supplement may bind to: the exact tuple, a release record, nothing accepted, CLD10/CLD11 still not_run. */
-export function checkA0Candidate(q){
- must(q?.release==='a0'&&q.recordKind==='release'&&q.candidateId===A0_BASE.candidateId&&q.identity?.before?.sourceCommit===A0_BASE.sourceCommit&&q.identity.identityStable===true&&
-  q.lab?.commit===A0_BASE.labCommit&&q.lab.pin?.sourceCommit===A0_BASE.sourceCommit&&hex.test(q.lab.pin.schemaHash??'')&&hex.test(q.lab.pin.artifactSha256??''),'A0_TUPLE_MISMATCH');
+/** The A0 record this supplement may bind to: the exact tuple of the named candidate, a release record, nothing accepted, CLD10/CLD11 still not_run. */
+export function checkA0Candidate(q,candidate){
+ const base=a0Base(candidate);
+ must(q?.release==='a0'&&q.recordKind==='release'&&q.candidateId===base.candidateId&&q.identity?.before?.sourceCommit===base.sourceCommit&&q.identity.identityStable===true&&
+  q.lab?.commit===base.labCommit&&q.lab.pin?.sourceCommit===base.sourceCommit&&hex.test(q.lab.pin.schemaHash??'')&&hex.test(q.lab.pin.artifactSha256??''),'A0_TUPLE_MISMATCH');
  must(q.accepted===false&&q.acceptedBy===null&&['CLD10','CLD11'].every(k=>q.cases?.[k]?.status==='not_run')&&q.gates?.['G-CLOUD5']?.status==='not_run'&&q.gates['G-CLOUD5'].accepted===false,'A0_RECORD_NOT_SUPPLEMENTABLE');
 }
 /** The record's sentinels.json: the Mac baseline CLD10 compares with (TQ-04: recorded on darwin-arm64). */
-export function checkMacBaseline(s){
- must(s?.accepted===false&&s.platform===A0_BASE.macPlatform&&s.values?.['arm.mujoco.endTick']===A0_BASE.macEndTick&&s.values['arm.mujoco.jobsCompleted']===CLD10.jobs,'MAC_BASELINE_MISMATCH');
+export function checkMacBaseline(s,candidate){
+ const base=a0Base(candidate);
+ must(s?.accepted===false&&s.platform===base.macPlatform&&s.values?.['arm.mujoco.endTick']===base.macEndTick&&s.values['arm.mujoco.jobsCompleted']===CLD10.jobs,'MAC_BASELINE_MISMATCH');
 }
 /** toolCommit: descends from the source commit, touches no runtime path, and its Lab pin is the record's. Issues ([] = fine). */
-export function toolCommitIssues(root,toolCommit,pin,sourceCommit=A0_BASE.sourceCommit){
+export function toolCommitIssues(root,toolCommit,pin,sourceCommit){
  if(!/^[a-f0-9]{40}$/.test(toolCommit??''))return ['TOOL_COMMIT_INVALID'];
  const git=(...a)=>execFileSync('git',['-C',root,...a],{encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:64*1024*1024});
  try{git('merge-base','--is-ancestor',sourceCommit,toolCommit);}catch{return ['TOOL_COMMIT_NOT_DESCENDANT'];}
@@ -58,10 +67,11 @@ export function toolCommitIssues(root,toolCommit,pin,sourceCommit=A0_BASE.source
  return r;
 }
 /** The record bytes are the ones index.json, as committed at `commit`, names in full for this candidate and tuple. Issues ([] = indexed). */
-export function indexedQualificationIssues(root,qBytes,commit=A0_BASE.indexCommit,path=A0_BASE.indexPath){
+export function indexedQualificationIssues(root,qBytes,candidate,commit,path){
+ const base=a0Base(candidate);commit??=base.indexCommit;path??=base.indexPath;
  let x;try{x=JSON.parse(execFileSync('git',['-C',root,'show',`${commit}:${path}`],{encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:64*1024*1024}));}catch{return ['QUALIFICATION_INDEX_UNREADABLE'];}
- const r=x?.records?.[A0_BASE.candidateId];
- return x?.accepted===false&&x.candidateId===A0_BASE.candidateId&&x.sourceCommit===A0_BASE.sourceCommit&&x.labCommit===A0_BASE.labCommit&&r?.file==='qualification.json'&&hex.test(r.sha256??'')&&r.sha256===sha(qBytes)?[]:['QUALIFICATION_NOT_INDEXED'];
+ const r=x?.records?.[base.candidateId];
+ return x?.accepted===false&&x.candidateId===base.candidateId&&x.sourceCommit===base.sourceCommit&&x.labCommit===base.labCommit&&r?.file==='qualification.json'&&hex.test(r.sha256??'')&&r.sha256===sha(qBytes)?[]:['QUALIFICATION_NOT_INDEXED'];
 }
 /** What the producer keeps of /health (no credential-bearing field). */
 export const projectHealth=(h,allowOrigin)=>({sourceCommit:h.sourceCommit,schemaHash:h.schemaHash,protocolMajor:h.protocolMajor,allowOrigin,features:{bearer:h.features?.bearer},
@@ -96,7 +106,7 @@ export function checkRunCompleted(report,actions,pin){
  must(o?.status==='completed'&&Number.isSafeInteger(o.tick)&&o.tick===checkActions(actions,m.runId)&&report.armTask&&typeof report.armTask==='object','RUN_NOT_COMPLETED');
 }
 /** CLD10 on one run report (RunReport with `armTask`, which must be this run's: armTask.runId = manifest.runId) against the handoff interface of the record's source commit. Never throws. */
-export async function checkCld10(report,iface){
+export async function checkCld10(report,iface,base){
  const a=report?.armTask,tick=report?.outcome?.tick;
  if(!a||typeof a!=='object')return {issues:['CLD10_ARM_TASK_MISSING'],measured:null};
  const {validateArmTaskReport}=await tsImport(ENGINE+'v2/navigation2d/contracts.ts',import.meta.url),{HANDOFF_CLAUSES}=await tsImport(ENGINE+'v2/simulation3d/handoff-score.ts',import.meta.url);
@@ -113,9 +123,9 @@ export async function checkCld10(report,iface){
  if(a.collisions?.disallowedContacts!==0||a.collisions?.sweepHits!==0)r.push('CLD10_COLLISIONS');
  if(places.length!==CLD10.handoffs)r.push('CLD10_PLACE_COUNT');
  for(const j of places)if(j.place?.restingOn!=='tray'||j.place.insideMargin!==true||!Number.isFinite(j.place.offsetFromStationM)||!(j.place.offsetFromStationM<=limit))r.push('CLD10_PLACE_OUTSIDE_LIMIT:'+j.jobId);
- if(!endTickWithin(tick))r.push('CLD10_END_TICK:'+tick);
- return {issues:r,measured:{endTick:Number.isSafeInteger(tick)?tick:null,macEndTick:A0_BASE.macEndTick,relativeTolerance:CLD10.endTickRelative,
-  endTickDeltaRatio:Number.isSafeInteger(tick)?(tick-A0_BASE.macEndTick)/A0_BASE.macEndTick:null,jobsCompleted:a.jobs.filter(j=>j.status==='completed').length,
+ if(!endTickWithin(tick,base.macEndTick))r.push('CLD10_END_TICK:'+tick);
+ return {issues:r,measured:{endTick:Number.isSafeInteger(tick)?tick:null,macEndTick:base.macEndTick,relativeTolerance:CLD10.endTickRelative,
+  endTickDeltaRatio:Number.isSafeInteger(tick)?(tick-base.macEndTick)/base.macEndTick:null,jobsCompleted:a.jobs.filter(j=>j.status==='completed').length,
   maxPlaceOffsetM:offsets.every(Number.isFinite)&&offsets.length?Math.max(...offsets):null,placeToleranceM:Number.isFinite(limit)?limit:null}};
 }
 /** Both verdicts from the cloud/ documents (a Map of path → bytes); the deployment, its binding and a deployment that changed during the run fail both, the run's completion fails CLD11, the arm task rule fails CLD10. */
@@ -133,19 +143,21 @@ export async function scoreCloud(files,q,qBytes,imageId,iface){
  const cld11=[];
  try{checkArmHealth(j('health'),pin,origin,true);checkArmReadiness(j('readiness'));checkRunCompleted(report,j('actions'),pin);
   const ar=j('archive');must(ar.runId===report.manifest.runId&&ar.archived===true,'ARCHIVE_RECEIPT_INVALID');}catch(e){cld11.push(e.message);}
- return {CLD10:await checkCld10(report,iface),CLD11:{issues:cld11}};
+ return {CLD10:await checkCld10(report,iface,a0Base(q.candidateId)),CLD11:{issues:cld11}};
 }
 /** Reads a whole supplement back. Per-case issues ([] = tested); never throws. `iface`, `tool` and `index` are seams for the tests (defaults: the interface at the record's commit, git). */
-export async function readA0Supplement(dir,qBytes,sentinelsBytes,{iface=interfaceAt(A0_BASE.sourceCommit),tool=toolCommitIssues,index=indexedQualificationIssues,root=root0}={}){
+export async function readA0Supplement(dir,qBytes,sentinelsBytes,{candidate,iface,tool=toolCommitIssues,index=indexedQualificationIssues,root=root0}={}){
  const fail=code=>({CLD10:[code],CLD11:[code]});
+ let base;try{base=a0Base(candidate);}catch(e){return fail(e.message);}
+ iface??=interfaceAt(base.sourceCommit);
  const {files,issues,q}=checkedSupplementFiles(p=>boundedEvidenceRead(dir,p),qBytes);
  if(issues.length)return fail(issues.join(';'));
- try{checkA0Candidate(q);checkMacBaseline(JSON.parse(sentinelsBytes));}catch(e){return fail(e instanceof SyntaxError?'MAC_BASELINE_MISMATCH':e.message);}
- {const x=index(root,qBytes);if(x.length)return fail(x.join(';'));}
+ try{checkA0Candidate(q,candidate);checkMacBaseline(JSON.parse(sentinelsBytes),candidate);}catch(e){return fail(e instanceof SyntaxError?'MAC_BASELINE_MISMATCH':e.message);}
+ {const x=index(root,qBytes,candidate);if(x.length)return fail(x.join(';'));}
  let s;try{s=JSON.parse(files.get('summary.json'));}catch{return fail('SUMMARY_MISSING');}
- if(s.schema!==SUMMARY_SCHEMA||s.accepted!==false||s.qualification?.sha256!==sha(qBytes)||s.qualification.candidateId!==q.candidateId||s.sourceCommit!==A0_BASE.sourceCommit||s.labCommit!==A0_BASE.labCommit)return fail('CANDIDATE_BINDING');
- const t=tool(root,s.toolCommit,q.lab.pin);if(t.length)return fail(t.join(';'));
- let native;try{const p=readNativeProvenance(join(dir,'native'),A0_BASE.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}catch(e){return fail(e.message);}
+ if(s.schema!==SUMMARY_SCHEMA||s.accepted!==false||s.qualification?.sha256!==sha(qBytes)||s.qualification.candidateId!==q.candidateId||s.sourceCommit!==base.sourceCommit||s.labCommit!==base.labCommit)return fail('CANDIDATE_BINDING');
+ const t=tool(root,s.toolCommit,q.lab.pin,base.sourceCommit);if(t.length)return fail(t.join(';'));
+ let native;try{const p=readNativeProvenance(join(dir,'native'),base.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}catch(e){return fail(e.message);}
  if(!same(s.native,native))return fail('NATIVE_SUMMARY_MISMATCH');
  const v=await scoreCloud(files,q,qBytes,native.imageId,iface),failed=s.failure===undefined?[]:['PRODUCER_FAILURE:'+(s.failedStep?s.failedStep+':':'')+s.failure];
  // a step of the run is CLD11's evidence (serving and completing it); CLD10 is judged on the report it left, if any. The deployment readback after the run, or a failure without a known

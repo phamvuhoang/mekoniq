@@ -1,9 +1,9 @@
 // G-CLOUD5 (A0) producer: CLD10 and CLD11 scored separately from ONE run of MJ-ARM-PP01 seed 7 on the Cloud Run service, written as a supplement beside (never inside) the immutable A0 record;
-// reader and rules scripts/a0-cloud.mjs (A0_BASE, CLD10).
-//   plan      --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint https://…run.app --origin https://lab.mekoniq.app        reads everything back; prints what execute would bind to
-//   reference --candidate A0_DIR --endpoint http://127.0.0.1:PORT --origin http://127.0.0.1:4175 --out FRESH_DIR             the same HTTP flow against the pinned runtime on this Mac
+// reader and rules scripts/a0-cloud.mjs (A0_CANDIDATES, CLD10). Every mode names the candidate it binds to with --candidate-id (a row of A0_CANDIDATES); the record directory must be that candidate's.
+//   plan      --candidate-id ID --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint https://…run.app --origin https://lab.mekoniq.app        reads everything back; prints what execute would bind to
+//   reference --candidate-id ID --candidate A0_DIR --endpoint http://127.0.0.1:PORT --origin http://127.0.0.1:4175 --out FRESH_DIR             the same HTTP flow against the pinned runtime on this Mac
 //             (loopback, MEKONIQ_LAB_ACCESS_KEY): a smoke of the producer; the CLD10 rule applied and the end tick compared with the record's sentinel (1 tick, TQ-04). Not part of the supplement.
-//   execute   --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint … --origin … --release-approved --out FRESH_DIR
+//   execute   --candidate-id ID --candidate A0_DIR --native CI_ARTIFACT_DIR --endpoint … --origin … --release-approved --out FRESH_DIR
 //             after ONE Cloud Run deploy of that CI image (the artifact of .github/workflows/r6-cld-native.yml pushed at the record's source commit) the user ordered and traffic moved to it:
 //             gcloud/docker readback of the deployment before and after, health, readiness, the run, its report; both verdicts recomputed from disk by the reader. A failing CLD10 is recorded too.
 // A0_DIR is the extracted record (robot/evidence-archive/a0-chain-1386e5c5/a0-candidate-01): verifyA0Directory must read it back clean. The producer's own tree must be clean; its path-based source
@@ -17,7 +17,7 @@ import {randomUUID} from 'node:crypto';
 import {tsImport} from 'tsx/esm/api';
 import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
 import {verifyA0Directory,interfaceAt} from './a0-readback.mjs';
-import {A0_BASE,CLD10,SUMMARY_SCHEMA,indexedQualificationIssues,checkA0Candidate,checkMacBaseline,toolCommitIssues,projectHealth,projectReadiness,checkArmHealth,checkArmReadiness,checkRunCompleted,checkCld10,scoreCloud,readA0Supplement} from './a0-cloud.mjs';
+import {a0Base,CLD10,SUMMARY_SCHEMA,indexedQualificationIssues,checkA0Candidate,checkMacBaseline,toolCommitIssues,projectHealth,projectReadiness,checkArmHealth,checkArmReadiness,checkRunCompleted,checkCld10,scoreCloud,readA0Supplement} from './a0-cloud.mjs';
 import {readNativeProvenance} from './r6-cloud.mjs';
 import {sha,must,project,region,service} from './r4-cloud-evidence.mjs';
 import {secrets,safeBytes,endpointCheck,deploymentReadback,readDeployment} from './record-r4-cloud.mjs';
@@ -28,9 +28,9 @@ const source=fileURLToPath(new URL('../',import.meta.url));
 const STEP=250,MAX_STEPS=40;
 const failure=e=>{const m=e?.message??'';return /^[A-Z][A-Z0-9_]*(?::[A-Za-z0-9_./-]+)*$/.test(m)&&m.length<=200?m:'RECORDER_OPERATION_FAILED';};
 
-async function readCandidate(dir){
+async function readCandidate(dir,id){
  const read=p=>boundedEvidenceRead(dir,p),qBytes=read('qualification.json'),q=JSON.parse(qBytes),sentinelsBytes=read('sentinels.json');
- checkA0Candidate(q);checkMacBaseline(JSON.parse(sentinelsBytes));{const x=indexedQualificationIssues(source,qBytes);must(!x.length,x[0]);}
+ checkA0Candidate(q,id);checkMacBaseline(JSON.parse(sentinelsBytes),id);{const x=indexedQualificationIssues(source,qBytes,id);must(!x.length,x[0]);}
  const problems=await verifyA0Directory(dir);must(!problems.length,'CANDIDATE_INVALID:'+String(problems[0]).replace(/[^A-Za-z0-9_./:-]/g,'_').slice(0,120));
  return {q,qBytes,sentinelsBytes};
 }
@@ -91,23 +91,24 @@ export async function writeCloudSupplement({out,docs,summary,nativeDir,q,qBytes,
  sealDirectory(out,summary);
 }
 async function main(){
- const {positionals,values:v}=parseArgs({allowPositionals:true,options:Object.fromEntries([...['candidate','native','endpoint','origin','out'].map(k=>[k,{type:'string'}]),['release-approved',{type:'boolean'}]])});
+ const {positionals,values:v}=parseArgs({allowPositionals:true,options:Object.fromEntries([...['candidate','candidate-id','native','endpoint','origin','out'].map(k=>[k,{type:'string'}]),['release-approved',{type:'boolean'}]])});
  const [mode]=positionals,local=mode==='reference';must(positionals.length===1&&['plan','reference','execute'].includes(mode),'MODE_REQUIRED');
+ const cr=a0Base(v['candidate-id']);
  must(v.candidate&&v.endpoint&&v.origin,'CANDIDATE_ENDPOINT_AND_ORIGIN_REQUIRED');endpointCheck(v.endpoint,v.origin,local);
- const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await readCandidate(cand),pin=q.lab.pin,toolCommit=toolIdentity(pin);
- const iface=interfaceAt(A0_BASE.sourceCommit);must(iface,'HANDOFF_INTERFACE_UNREADABLE');
+ const cand=realpathSync(resolve(v.candidate)),{q,qBytes,sentinelsBytes}=await readCandidate(cand,cr.candidateId),pin=q.lab.pin,toolCommit=toolIdentity(pin);
+ const iface=interfaceAt(cr.sourceCommit);must(iface,'HANDOFF_INTERFACE_UNREADABLE');
  let native=null;
  if(mode!=='reference'){must(v.native,'NATIVE_ARTIFACT_REQUIRED');const p=readNativeProvenance(resolve(v.native),pin.sourceCommit,'CLD10_NATIVE_');native={imageId:p.image.Id,workflowRun:p.url,resultSha256:sha(p.sums)};}
  else must(process.platform==='darwin'&&process.arch==='arm64'&&!v.native&&!v['release-approved'],'MAC_REFERENCE_HOST');
  if(mode==='plan'){console.log(JSON.stringify({mode,candidateId:q.candidateId,qualificationSha256:sha(qBytes),sourceCommit:pin.sourceCommit,labCommit:q.lab.commit,schemaHash:pin.schemaHash,
-  artifactSha256:pin.artifactSha256,toolCommit,native,service,project,region,endpoint:v.endpoint,origin:v.origin,cld10:{...CLD10,macEndTick:A0_BASE.macEndTick,placeToleranceM:iface.giver.placeToleranceM},accepted:false}));return;}
+  artifactSha256:pin.artifactSha256,toolCommit,native,service,project,region,endpoint:v.endpoint,origin:v.origin,cld10:{...CLD10,macEndTick:cr.macEndTick,placeToleranceM:iface.giver.placeToleranceM},accepted:false}));return;}
  must(mode==='reference'||v['release-approved']===true,'RELEASE_APPROVAL_REQUIRED');
  must(v.out&&!existsSync(v.out),'FRESH_OUT_REQUIRED');const out=join(realpathSync(dirname(resolve(v.out))),basename(resolve(v.out)));must(out!==cand&&!out.startsWith(cand+'/'),'OUTPUT_IN_CANDIDATE');
  const base={accepted:false,project,region,service,url:v.endpoint,origin:v.origin,platform:'linux/amd64',sourceCommit:pin.sourceCommit,labCommit:q.lab.commit,schemaHash:pin.schemaHash,artifactSha256:pin.artifactSha256,
   qualification:{sha256:sha(qBytes),candidateId:q.candidateId}};
  // before the run: must match, or nothing runs; after it: stored as read (cloud/after/), the reader judges it
  const metadata=mode==='execute'?deploymentReadback({schema:'mekoniq-cloud-run-deployment/2',...base},{imageId:native.imageId}):null;
- const summary={schema:mode==='execute'?SUMMARY_SCHEMA:'mekoniq-a0-mac-reference/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:A0_BASE.sourceCommit,labCommit:A0_BASE.labCommit,
+ const summary={schema:mode==='execute'?SUMMARY_SCHEMA:'mekoniq-a0-mac-reference/1',accepted:false,qualification:{sha256:sha(qBytes),candidateId:q.candidateId},sourceCommit:cr.sourceCommit,labCommit:cr.labCommit,
   toolCommit,endpoint:v.endpoint,origin:v.origin,...native?{native}:{hostArch:process.arch}};
  const docs={};
  try{await smoke({endpoint:v.endpoint,origin:v.origin,pin,cloud:mode==='execute',summary,docs});}catch(e){summary.failure=failure(e);}
@@ -115,13 +116,13 @@ async function main(){
   for(const [k,doc] of Object.entries(metadata))docs[k]=doc;
   try{for(const [k,doc] of Object.entries(readDeployment(metadata.deployment)))docs['after/'+k]=doc;}catch(e){if(!summary.failure){summary.failedStep='deployment-after';summary.failure=failure(e);}}
   await writeCloudSupplement({out,docs,summary,nativeDir:resolve(v.native),q,qBytes,imageId:native.imageId,iface});
-  const back=await readA0Supplement(out,qBytes,sentinelsBytes,{iface});
+  const back=await readA0Supplement(out,qBytes,sentinelsBytes,{candidate:cr.candidateId,iface});
   console.log(JSON.stringify({mode,out,accepted:false,cases:back,measured:summary.cases.CLD10.measured,failedStep:summary.failedStep??null,failure:summary.failure??null}));
   must(!back.CLD10.length&&!back.CLD11.length,'G_CLOUD5_NOT_TESTED');return;
  }
  mkdirSync(out,{mode:0o700});for(const [k,doc] of Object.entries(docs))writeJson(join(out,k+'.json'),doc);
- summary.cld10=docs.report?await checkCld10(docs.report,iface):{issues:[summary.failure??'RUN_MISSING'],measured:null};
- summary.sameAsRecord=Number.isSafeInteger(docs.report?.outcome?.tick)&&Math.abs(docs.report.outcome.tick-A0_BASE.macEndTick)<=1;
+ summary.cld10=docs.report?await checkCld10(docs.report,iface,cr):{issues:[summary.failure??'RUN_MISSING'],measured:null};
+ summary.sameAsRecord=Number.isSafeInteger(docs.report?.outcome?.tick)&&Math.abs(docs.report.outcome.tick-cr.macEndTick)<=1;
  summary.status=!summary.failure&&!summary.cld10.issues.length&&summary.sameAsRecord?'recorded':'failed';
  sealDirectory(out,summary);
  console.log(JSON.stringify({mode,out,accepted:false,status:summary.status,failure:summary.failure??null,cld10:summary.cld10,sameAsRecord:summary.sameAsRecord}));must(summary.status==='recorded','REFERENCE_FAILED');

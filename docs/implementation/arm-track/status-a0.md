@@ -40,7 +40,7 @@ Ghi theo bước 2 trong lệnh của chủ dự án.
   - Image CI `sha256:b38cc85a…` (run `49107868906`), digest registry `sha256:fa69dce7…`.
   - CLD07, CLD08, CLD09 không có issue: [supplement](../evidence/cloud-run/mekoniq-r6-9fba2c53-2026-12-13/README.md).
   - Đường lùi: `00012-4p8` (`e610ea0d`).
-  - G-CLOUD5 của `a0-candidate-02` vẫn `not_run`, vì `scripts/a0-cloud.mjs` còn ghim `a0-candidate-01`.
+  - G-CLOUD5 của `a0-candidate-02` vẫn `not_run`: chưa chạy với image x86-64. `scripts/a0-cloud.mjs` nhận candidate theo tham số `--candidate-id` và đã có hàng của `a0-candidate-02`; việc chạy thuộc phát hành kế tiếp (PH-2).
 
 ## Record phát hành `a0-candidate-01` (05–06/12/2026)
 
