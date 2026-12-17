@@ -47,7 +47,7 @@ Ghi theo bước 2 trong lệnh của chủ dự án.
 Mục này giữ nguyên như đã ghi. Record hiện hành là [`a0-candidate-02`](#record-phát-hành-a0-candidate-02-13122026).
 
 
-Theo lệnh ghi record của người dùng. Tuple: source `1386e5c56b790114a283349c434561799d23eef6`, Lab `a3dc57cb5373d86bbe3d2298275baba6150ebd05`, nền tảng `darwin-arm64`. Bằng chứng: [`evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/`](../evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/README.md); archive thô `robot/evidence-archive/a0-chain-1386e5c5/` (ngoài Git).
+Theo lệnh ghi record của người dùng. Tuple: source `1386e5c56b790114a283349c434561799d23eef6`, Lab `a3dc57cb5373d86bbe3d2298275baba6150ebd05`, nền tảng `darwin-arm64`. Bằng chứng: `evidence/arm-track/a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06/` (đã gỡ khỏi cây vì `a0-candidate-02` thay thế; còn trong lịch sử Git: `git show beeb4e43:<đường dẫn>`); archive thô `robot/evidence-archive/a0-chain-1386e5c5/` (ngoài Git).
 
 | Gate | Trạng thái trong record |
 |---|---|

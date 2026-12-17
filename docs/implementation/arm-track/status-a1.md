@@ -2,7 +2,7 @@
 
 **Plan:** `robot/docs/2026-12-03-arm-amr-tracks/plans/02-a1-arm-cell-analysis.md`. **Spec:** `04-arm-analysis-and-teach-spec.md`. Task 1–4 (oracle động học, G-KIN1) đã có trên `main` trước đợt này. Task 5–12 làm trên nhánh local `arm/a1-feasibility` (worktree `worktrees/arm-a1-feasibility`), bắt đầu từ `main` local `beeb4e43`.
 
-**Nhánh chưa được gộp, chưa push và chưa deploy. Chưa có ai ký.** Record tuyến A1 đã ghi theo lệnh ở source `8da6b3fb` / Lab `958cb321`, làm mốc trước khi đo: [chỉ mục](../evidence/arm-track/a1-track-8da6b3fb-lab-958cb321-2026-12-06/README.md). Mọi giá trị chính sách và bố trí đều là `assumed`, trừ ngưỡng so chu kỳ 0,15 (`derived`, người dùng chốt sau khi thấy dữ liệu). Record phát hành `a0-candidate-01` giữ nguyên, không sửa.
+**Nhánh chưa được gộp, chưa push và chưa deploy. Chưa có ai ký.** Record tuyến A1 đã ghi theo lệnh ở source `8da6b3fb` / Lab `958cb321`, làm mốc trước khi đo: chỉ mục (`evidence/arm-track/a1-track-8da6b3fb-lab-958cb321-2026-12-06/README.md`, đã gỡ khỏi cây vì record A1 trong `a0-candidate-02` thay thế; còn trong lịch sử Git: `git show 21506aea:<đường dẫn>`). Mọi giá trị chính sách và bố trí đều là `assumed`, trừ ngưỡng so chu kỳ 0,15 (`derived`, người dùng chốt sau khi thấy dữ liệu). Record phát hành `a0-candidate-01` giữ nguyên, không sửa.
 
 **FEA03 chưa đạt.** Với chính sách của plan (1 rad, 0,02 m) mà người dùng giữ, trạm `handoff` của `coffee-bar-cell-v1` là `needs_measurement`: link 6 đi cách khay 13,7 mm trên đoạn tiếp cận chỗ giao, ngưỡng là 20 mm. Vì vậy G-FEA1 tính ra `failed`. Hình học fixture giữ nguyên.
 
@@ -457,7 +457,7 @@ Ghi theo lệnh của người dùng, với fixture và chính sách như trên.
 - Năm canh khớp baseline `a0-candidate-01`.
 - Gate: G-KIN1 `tested`, **G-FEA1 `failed`** (FEA03 vì `CLEARANCE_LOW` trên trạm giao; FEA04 `tested`), G-WEB6 `tested`, G-JOINT1 `tested`, G-CLOUD6 `not_run`. `accepted:false`.
 
-Chi tiết nằm trong [chỉ mục bằng chứng](../evidence/arm-track/a1-track-8da6b3fb-lab-958cb321-2026-12-06/README.md).
+Chi tiết nằm trong chỉ mục bằng chứng (đã gỡ khỏi cây, xem dòng đầu tệp này; archive thô vẫn ở `robot/evidence-archive/arm-a1-track-8da6b3fb/`).
 
 Commit tài liệu này đổi source commit theo đường dẫn, nên không còn trùng pin `8da6b3fb`. Tuple của record vẫn là `8da6b3fb` / `958cb321`. Pin không đổi trong commit này. Trước khi gộp hoặc phát hành cần pin lại theo quy trình.
 

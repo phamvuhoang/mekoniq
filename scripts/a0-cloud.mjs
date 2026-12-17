@@ -23,7 +23,8 @@ import {interfaceAt} from './a0-readback.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),root0=resolve(dirname(fileURLToPath(import.meta.url)),'..'),ENGINE=join(root0,'packages/lab-runtime/src/');
 const must=(ok,code)=>{if(!ok)throw Error(code);},hex=/^[a-f0-9]{64}$/,uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,empty=x=>Array.isArray(x)&&x.length===0;
 /** The candidates this supplement may bind to, one fixed row each: identity, the Mac baseline (sentinels.json, darwin-arm64) and the commit whose index.json names the record by its full
- * SHA-256. A new candidate needs its own row, fixed before it is measured; the caller names the candidate, nothing is chosen by default. */
+ * SHA-256. A new candidate needs its own row, fixed before it is measured; the caller names the candidate, nothing is chosen by default.
+ * A record directory that left the tree (a0-candidate-01) is read at its indexCommit from Git history, which is why a row names a commit. */
 const row=(candidateId,sourceCommit,labCommit,indexCommit,dir)=>Object.freeze({candidateId,sourceCommit,labCommit,macPlatform:'darwin-arm64',macEndTick:1319,indexCommit,indexPath:`docs/implementation/evidence/arm-track/${dir}/index.json`});
 export const A0_CANDIDATES=Object.freeze({
  'a0-candidate-01':row('a0-candidate-01','1386e5c56b790114a283349c434561799d23eef6','a3dc57cb5373d86bbe3d2298275baba6150ebd05','beeb4e43f9eb576198594dcdea21acb16b56121d','a0-candidate-01-1386e5c5-lab-a3dc57c-2026-12-06'),
