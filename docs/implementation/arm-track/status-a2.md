@@ -19,10 +19,10 @@
 |---|---|---|
 | G-TCH1 | `tested` | TCH01, TCH02, TCH03, TCH04, TCH05, TCH06, TCH07, TCH08 |
 | G-WEB7 | `tested` | WEB23, WEB24, WEB25 |
-| G-CLOUD7 | `not_run` | CLD14 |
+| G-CLOUD7 | `not_run` (ứng viên này; bằng chứng 10/12 trên tuple cũ, xem mục CLD14) | CLD14 |
 | G-JOINT1 | `tested` | JNT01, JNT02, JNT03, JNT04 |
 
-TCH08 lấy kết quả G-JOINT1 của chính thư mục này. JNT02 kiểm lại score của lần chạy ghép, gồm 2 ly, 2 lượt giao đạt, tick kết thúc 10844. G-CLOUD7 còn chờ phép chạy image x86-64.
+TCH08 lấy kết quả G-JOINT1 của chính thư mục này. JNT02 kiểm lại score của lần chạy ghép, gồm 2 ly, 2 lượt giao đạt, tick kết thúc 10844. G-CLOUD7 còn chờ phép chạy image x86-64 trên tuple của ứng viên (mục CLD14 dưới đây nêu cái đã có và giới hạn).
 
 | Suite | Qua | Hỏng | Bỏ qua |
 |---|---:|---:|---:|
@@ -107,6 +107,24 @@ Commit `456cc22b` ghi lại lý do đổi hai trần. Case `every largest joint 
 | P13 | MuJoCo ghi `velocitiesRadS` của engine, nhãn `engine`. Mock ghi sai phân q theo 20 ms, nhãn `derived`. |
 | P14 | Phiên bản này hỗ trợ bàn phím và nút trên màn hình. Gamepad được hoãn. |
 | P15 | Mẫu offline kiểm hash file và hiện replay receipt do runtime tính. Thanh tua cấp tư thế đã ghi cho `Twin3d.update`. WEB25 kiểm trạng thái cuối và tên khối sai hash. |
+
+## CLD14 và G-CLOUD7: bằng chứng ngày 10/12/2026 và giới hạn
+
+G-CLOUD7 chỉ gồm CLD14: phát lại một bản ghi dạy thu trên darwin-arm64 bên trong image linux/amd64, so với bản ghi theo dung sai đã khóa. **Trạng thái cho ứng viên hiện tại giữ `not_run` và `accepted:false`.** Các dòng dưới ghi cái đã đo, trên tuple nào, và vì sao chưa chuyển sang tuple này. Mọi số là mô phỏng, `not_calibrated`. Bằng chứng thô nằm ngoài Git, trong `evidence-archive/`; bản ghi A, B, C và `tolerance.json` nằm trong cây ở `tests/fixtures/a2-cld14/` (sha256 `tolerance.json` = `0f55f97a…c438a55`, manifest C = `fa3247ec…fda43`, khớp hồ sơ).
+
+| Bản | Source đã chạy (run GitHub X64, MuJoCo 3.17.0) | Phép đo dq | Kết quả | Phạm vi |
+|---|---|---|---|---|
+| A (seed 7, 725 tick) | `e6473664` (run 48548787038) | tức thời | khác nền tảng nên `REPLAY_PLATFORM_DIFFERS` khi chưa có dung sai; công cụ đo: 725/725 tick, không khác biệt rời rạc; cực đại qRad 2,78e-6, dqRadS 4,37e-5, kẹp 4,1e-7, ly 9,53e-5 | Dữ liệu dùng để **chọn** dung sai, nên không phải kiểm độc lập. Với dung sai: khớp (run 48550680001) |
+| B (J1 +0,001 rad, 705 tick) | `49d06747` (run 48550680001) | tức thời | **trượt**, phân kỳ ở tick 173: dq J3 ghi −0,0026902, phát lại −0,0046350, lệch 1,94e-3 > 5e-4. Chỉ một tick; mọi tick khác ≤ 7,9e-5 | Kiểm độc lập đầu tiên với dung sai đã khóa. **Kết quả trượt giữ nguyên trong lịch sử.** |
+| C (seed 11, J2 −0,001 rad, 705 tick) | `2a91a96d` (run 48583601990) | trung bình tick | **khớp**, exit 0, 705 tick, không khác biệt rời rạc; q 2,16e-6, dq trung bình tick 1,22e-4, kẹp 1,1e-6, ly 3,0e-5 | Bản phán quyết theo P1. Seed và chuỗi dạy cố định trong `record-c-plan.json` (commit `0f641431`) trước khi ghi C |
+
+- **Dung sai (khóa 10/12, không đổi):** qRad 3e-5, dqRadS 5e-4, gripperM 5e-6, propM 1e-3. Chọn khoảng 10 lần cực đại của bản A rồi khóa trước khi chạy B.
+- **Chẩn đoán B (offline):** tick 172 hai má kẹp chạm cốc, cốc rời giá và nảy trên giá ở tick 173–174. Xung lực tiếp xúc kéo dq tức thời của J3 nhảy vài e-3 trong một bước vật lý 2 ms, nên giá trị cuối tick phụ thuộc bước nào chạm cuối. Cốc native lệch Mac cỡ 1 µm, lớn hơn độ lún 0,31 µm. Bản A cũng chạm biên ở tick 173 và chỉ qua vì xung lực rơi đúng bước, không phải vì có biên an toàn.
+- **Phép đo P1 (đổi sau khi thấy dữ liệu B):** dq so theo trung bình tick, |(q_t − q_{t−1})/0,02 ghi − phát lại|, ngưỡng 5e-4 giữ nguyên; chủ dự án duyệt hướng P1 và C là lượt độc lập sau khi đổi (AGENTS.md §6). dq tức thời của C là 6,86e-4, cũng vượt 5e-4: **C sẽ trượt nếu dùng phép đo cũ.** Vì vậy "đạt" chỉ đúng theo P1, không đúng theo phép đo ban đầu.
+- **Giới hạn:** chỉ một bản độc lập (C) cho phán quyết; một cặp nền tảng (darwin-arm64 → linux-x64 trên runner GitHub, không phải Cloud Run); chưa có biên an toàn đã chứng minh quanh va chạm kẹp–cốc; không suy ra kết luận phần cứng.
+- **Danh tính, vì sao không chuyển sang tuple mới:** C đạt trên image dựng từ `2a91a96d`. Từ đó source theo đường dẫn đã đổi (`d156df6c` sửa guard danh tính, rồi gộp `main` và A1-B). Trong các đường runtime, ba schema thêm `$id` (`arm-program-set`, `arm-teach-policy`, `arm-teach-record`) và ba tệp của bố trí B đã đổi, nên schemaHash, artifact và image không còn là của `2a91a96d`. Quy tắc danh tính không cho mang kết quả sang. **Không kết luận G-CLOUD7 đạt cho ứng viên này.**
+- **Cần kiểm lại trên tuple cuối:** đẩy commit source cuối (không phải commit pin) lên `arm/a2-cld14-native` để workflow phát lại A, B, C; phán quyết là `replay-c`, A và B chỉ để chẩn đoán. Việc đẩy cần lệnh riêng của chủ dự án; sau đó mới ghi G-CLOUD7 vào bảng gate của record A2. Chủ dự án cũng nên quyết có cần thêm một bản độc lập thứ hai, và có chấp nhận P1 làm phép đo chính thức hay không.
+- Dòng "CLD14 và G-CLOUD7 có trạng thái `not_run`" ở mục "Điểm dừng bàn giao" là trạng thái ngày 08/12; mục này bổ sung bằng chứng 10/12 mà không đổi trạng thái của ứng viên.
 
 ## Điểm dừng bàn giao
 
