@@ -5,7 +5,7 @@ Spec: `robot/docs/2026-12-11-roadmap-v9/04-engineering-studies-spec.md`. Plan: `
 - Nhánh `eng/em-studies`, worktree `robot/worktrees/em-studies`, tách từ `main` `be16d253` (bằng `origin/main`). Ba lượt chạy ngày 15/12 dùng SHA `767f5e3d`; ba lượt ngày 16/12 dùng SHA `70663828`. Commit chứa file này đến sau các lượt đó.
 - Chỉ sửa `apps/lab/`. Pin giữ nguyên: `config/source-runtime.lock.json` vẫn ở source `9fba2c53`, artifact `2b5ab80d…`.
 - **K1:** chủ dự án duyệt cột tiếng Việt của "Bảng câu chữ" ngày 14/12/2026, như plan viết.
-- **Chưa merge, chưa push, chưa deploy, chưa ai accepted.** Không có recorder, record hay sidecar nào được ghi.
+- **Đã merge fast-forward vào `main` ở `f5256ffd` ngày 17/12/2026 (push lúc 2026-12-17T08:50:16Z; kết quả kiểm production ở mục "Quyết định ngày 17/12/2026 và phát hành"). Không cần record phát hành (TQ-02). Chưa ai accepted.** Không có recorder, record hay sidecar nào được ghi.
 
 ## Case
 
@@ -31,7 +31,7 @@ Spec: `robot/docs/2026-12-11-roadmap-v9/04-engineering-studies-spec.md`. Plan: `
 | WEB41 xuất rồi nhập cùng digest; tệp sai đơn vị hiện mã và đường dẫn; thẻ HTML hiện thành chữ | tested | `tests/e2e/studies-file.spec.ts` |
 | WEB42 ba ngôn ngữ, ba bề rộng, axe, Tab | tested, **trừ hai phần:** "axe không báo lỗi" chỉ khẳng định mọi mức bên trong `[data-testid=studies]`, phần còn lại của trang chỉ serious và critical; Tab chỉ được kiểm ở một trạng thái (mẫu truyền động, EN, viewport mặc định) và chỉ với điều khiển bên trong trang nghiên cứu | `tests/e2e/studies-a11y.spec.ts` |
 
-`G-EM1` và `G-WEB13`: các case đã chạy trên Mac này; chưa đóng, chưa accepted. Chưa merge, chưa push, chưa deploy.
+`G-EM1` và `G-WEB13`: **đạt theo chủ dự án, 17/12/2026.** Căn cứ: 17 case `tested` trên `70663828` (`em-studies-followup2-20261216T110158Z`) và `ci.yml` xanh trên nhánh ở `f5256ffd` (lượt 49782739393, attempt 2; `em-studies-ci-20261217T064559Z`). Không có record, không có sidecar, không ai accepted.
 
 ## Quyết định ngày 15/12/2026 (chủ dự án)
 
@@ -158,12 +158,22 @@ Ba lượt chạy trong một lượt nặng `em-studies`, SHA `70663828` (TAKE 
 
 Bảng 17 tệp ở trên là của lượt 15/12 (`767f5e3d`); lượt 16/12 cả 17 tệp đạt. Bằng chứng: `em-studies-followup2-20261216T110158Z`.
 
+## Quyết định ngày 17/12/2026 và phát hành
+
+- **Lượt `ci.yml` 49782739393 trên nhánh, SHA `f5256ffd`:** attempt 1 (16/12) failure vì `macos-engines` bị huỷ, 0 bước, 15 phút ("The job was not acquired by Runner of type hosted even after multiple attempts"; sáu job còn lại success). Chủ dự án cho chạy lại riêng job đó (`gh run rerun 49782739393 --job 153369898976`); attempt 2 (17/12) success, `macos-engines` 17 bước, 23 phút 47 giây. Bằng chứng: `em-studies-ci-20261217T064559Z`.
+- **Phiên lập kế hoạch tự kiểm ngày 17/12 trên `f5256ffd`:** `twin-replay-inplace` đạt; `studies-page.spec.ts` 9/9; bỏ `, go` khỏi `app.ts` thì test restoreDraft đỏ với "45". Log: `planning-20261217T084250Z/checks/`.
+- **Quyết định:** G-EM1 và G-WEB13 đạt theo chủ dự án (xem mục gate). Lệnh dứt điểm gồm: merge fast-forward, hai lần push `main`, ba commit kết thúc trong `apps/lab`, sửa `AGENTS.md` §2, dọn worktree. Không gồm: pin lại, deploy Cloud Run, record, ký, sửa `ci.yml`, sửa spec hay plan.
+- **Khối B:** `main` fast-forward vào `f5256ffd`, `check:source` đạt (pin `9fba2c53` không đổi); push lần một lúc 2026-12-17T08:50:16Z.
+- **Khối C (production):** hai bản build Vercel của `f5256ffd` đều success (`mekoniq-lab` 08:51:06Z, `mekoniq` 08:51:31Z); `/health/live` `{"live":true}`, `/health/ready` `{"ready":true}`; Cloud Run `sourceCommit` vẫn `9fba2c53`. Playwright trên `https://lab.mekoniq.app` (Chrome 159.0.8154.60): `studies-page`, `studies-file` và `studies-a11y` cho 13 đạt, 9 hỏng; 9 hỏng đều là WEB42 axe, do dòng 10 của test chặn mọi địa chỉ ngoài `localhost` nên `page.goto` bị `net::ERR_FAILED`; kết quả này được giữ nguyên. Đổi phép đo theo lệnh chủ dự án: chạy riêng `studies-a11y.spec.ts` bằng bản sao tạm ngoài Git, bộ lọc chỉ thêm gốc `https://lab.mekoniq.app/`, không đổi khẳng định nào: 10/10 đạt (phiên lập kế hoạch cũng chạy độc lập: 10/10 trên production, `planning-20261217T104605Z/checks/`). Sáu ảnh `#studies` (VI, JA, EN; 1440 và 390 px) nằm trong bằng chứng.
+- **Khối D:** `5108ebfa` test: khẳng định `failNext` về false ở test restoreDraft (đỏ khi đổi chuỗi dấu hiệu thành chuỗi không có trên trang, xanh khi trả lại); `d32da187` test: `vi.useRealTimers()` vào `finally`; commit này. Kiểm local trước commit: typecheck exit 0; `tests/unit/studies-page.test.ts` 14 đạt; `tests/e2e/studies-page.spec.ts` 9 đạt.
+- **Push lần hai và `ci.yml` trên `main`** (lượt của `f5256ffd` và của SHA cuối): ghi ở README của `em-studies-release-20261217T084959Z`.
+
 ## Không chạy (`not_run`) và vì sao
 
 - 1 skip của vitest: `tests/integration/twin-telemetry-measure.test.ts` là phép đo tự chọn, chỉ chạy khi có `LAB_TWIN_MEASURE`.
 - `offline-bv01`: cần gói offline, ngoài lệnh này.
 - `irsim-*`, `webots-*`, `mujoco-*`, `native-run-report`, `arm-teach-journey` nằm ngoài cấu hình mặc định (`testIgnore`).
-- `ci.yml` chưa chạy vì nhánh chưa push (lúc ghi trang này; kết quả sau push ghi ở báo cáo). Không có record phát hành, không deploy, chưa mở trang trên `lab.mekoniq.app`.
+- Không có record phát hành, không deploy Cloud Run, không pin lại. `ci.yml` đã chạy: xanh trên nhánh ở `f5256ffd`, và kết quả trên `main` ghi ở README của `em-studies-release-20261217T084959Z`. Trang `lab.mekoniq.app` đã được mở bằng Playwright và chụp ngày 17/12 (đọc, không ghi). Trình đọc màn hình và bản Nhật, Anh chưa có người soát.
 - Trình đọc màn hình chưa thử. Bản Nhật, Anh và bố cục chưa có người soát.
 
 ## Khác plan
@@ -215,7 +225,7 @@ Trang:
 - Có bản nháp đã lưu thì trang vẽ lại hai lần ngay sau khi tải; chữ gõ dở trong khoảnh khắc đó bị đặt lại.
 - axe không bắt được việc mất `aria-label` của `<meter>`.
 - Cửa sổ 1024 px vẫn một cột (điều kiện tính theo bề rộng khung trang); ở 390 px bảng "cần đo trước" cuộn ngang; `<details>` đóng lại sau mỗi lần vẽ.
-- `studies-page.test.ts`: `vi.useRealTimers()` không nằm trong `finally`.
+- `studies-a11y.spec.ts` ghi cứng `localhost` trong bộ lọc chặn mạng (dòng 10), nên chỉ chạy được trên máy; ngày 17/12 chạy trên production bằng bản sao tạm ngoài Git (thêm đúng một gốc `https://lab.mekoniq.app/`).
 
 Có sẵn từ trước, không sửa:
 - `tests/e2e/twin-replay-inplace.spec.ts` hỏng ở 1280×640: đã sửa ngày 16/12 (`d7979136`).
@@ -225,11 +235,14 @@ Có sẵn từ trước, không sửa:
 ## Câu hỏi cho chủ dự án
 
 1. Ai soát bản Nhật và Anh?
-2. Merge `eng/em-studies` vào `main` và push `main` (deploy Lab lên production) là hai lệnh riêng, chưa có.
+
+Spec chưa ghi các quyết định ngày 15/12 (ES-20, ES-31, ES-43, ES-91, WEB42); phiên lập kế hoạch sửa theo lệnh riêng.
 
 ## Bằng chứng
 
 `robot/evidence-archive/em-studies-20261214T121552Z/` (ngoài Git): sổ `progress.md`, `review1.md`, `review2.md`, `tasks/`, `git-state.txt`, log và JSON của lượt đủ, `vitest-compare.txt`, `playwright-compare.txt`.
+
+Lượt phát hành ngày 17/12: `robot/evidence-archive/em-studies-release-20261217T084959Z/` (kết quả `ci.yml` trên `main` và lần push thứ hai nằm ở README của thư mục này); `robot/evidence-archive/em-studies-ci-20261217T064559Z/`; các lần tự kiểm của phiên lập kế hoạch `robot/evidence-archive/planning-20261217T084250Z/` (và `planning-20261217T104605Z/checks/` cho axe trên production).
 
 Lượt sửa ngày 16/12: `robot/evidence-archive/em-studies-followup2-20261216T110158Z/`: `README.md`, `heavy.zsh`, log và JSON của ba lượt, `chrome-before.txt`, `chrome-versions.txt`.
 
