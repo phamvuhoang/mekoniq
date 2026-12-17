@@ -1,6 +1,8 @@
 // Deterministic generator for robotics/simulation-mujoco/fixtures/coffee-bar-cell-v1 (A1 spec §4.2, plan Task 5): the arm cell layout of the feasibility report, every number read from
 // arm-cell-v1 (the cell MJ-ARM-PP01 runs), xarm6-g2-v1, the oracle profile or a runtime function; none typed in except the nozzle stand tolerance and the policy, both labelled assumed.
 // Run: pnpm exec tsx scripts/generate-arm-cell-layout.mts [--check]   (--check: generate in memory, compare with the committed directory, exit 1 naming each differing file)
+// It also writes layout B (robotics/arm-analysis/layouts/coffee-bar-cell-b-v1): coffee-bar-cell-v1 with the release pose moved along the tool axis towards the arm. Layout B lies outside
+// the portable tool roots, so the runtime pin does not change; the route and `lab-arm.mjs feasibility --layout` take it as any layout.
 import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
@@ -9,7 +11,7 @@ import {loadOracleProfile} from '../packages/lab-runtime/src/v2/algorithm/checke
 import {sealArmCellLayout,sealFeasibilityPolicy} from '../packages/lab-runtime/src/v2/armcell/layout';
 import {readArmCellFixture} from '../packages/lab-runtime/src/v2/armtask/fixture';
 import {armTaskProgramSet,baseBox} from '../packages/lab-runtime/src/v2/armtask/plant';
-import {composePose,qconj,qmul,quaternionFromYaw,type Pose,type Quat,type Vec3} from '../packages/lab-runtime/src/v2/frames';
+import {composePose,qconj,qmul,qrotate,quaternionFromYaw,type Pose,type Quat,type Vec3} from '../packages/lab-runtime/src/v2/frames';
 import {forwardKinematics,XARM6_SI} from '../packages/lab-runtime/src/v2/models/arm-kinematics';
 import {toStation} from '../packages/lab-runtime/src/v2/simulation3d/handoff-interface';
 import {cellSupports} from '../packages/lab-runtime/src/v2/simulation3d/mujoco-arm-ports';
@@ -59,6 +61,32 @@ export function generateArmCellLayout(root:string):Map<string,Uint8Array>{
   files:[...files].sort(([a],[b])=>a<b?-1:1).map(([path,b])=>({path,sha256:sha(b),bytes:b.byteLength}))}));
  return files;
 }
+/** Layout B, chosen 2026-12-10 after seeing the v1 report (link 6 13.7 mm from the tray at release, policy 20 mm): the release TCP sits this far from the tray centre along the
+ * horizontal tool axis (negative: towards the arm; v1 has +0.022 m). Picked so the nominal clearance margin over 20 mm (17.1 mm) and the place slack left to
+ * giver.placeToleranceM (42.3 - 25 = 17.3 mm) are about equal, rounded to 5 mm. Assumed, before any measurement and before U. */
+export const LAYOUT_B_RELEASE_ALONG_TOOL_M=-0.025;
+export const LAYOUT_B_ID='coffee-bar-cell-b-v1',LAYOUT_B_DIR=`robotics/arm-analysis/layouts/${LAYOUT_B_ID}`;
+export function generateArmCellLayoutB(root:string):Map<string,Uint8Array>{
+ const v1=JSON.parse(Buffer.from(generateArmCellLayout(root).get('layout.json')!).toString('utf8')),h=v1.stations[1];delete v1.digest;
+ if(h?.id!=='handoff')throw Error('ARM_CELL_LAYOUT_B_NO_HANDOFF');
+ const axis=qrotate(h.tcp.quaternionXyzw as Quat,[0,0,1]);if(Math.abs(axis[2])>1e-9)throw Error('ARM_CELL_LAYOUT_B_TOOL_NOT_HORIZONTAL');
+ const n=Math.hypot(axis[0],axis[1]),s=LAYOUT_B_RELEASE_ALONG_TOOL_M;
+ h.tcp.position=[axis[0]/n*s,axis[1]/n*s,h.tcp.position[2]];
+ const layout=sealArmCellLayout({...v1,id:LAYOUT_B_ID});
+ const files=new Map<string,Uint8Array>([['layout.json',text(layout)],['README.md',Buffer.from(README_B)]]);
+ files.set('manifest.json',text({schemaVersion:1,id:LAYOUT_B_ID,revision:1,accepted:false,calibration:'not_calibrated',derivedFrom:{layout:{id:ID,revision:v1.revision},...layout.derivedFrom},
+  files:[...files].sort(([a],[b])=>a<b?-1:1).map(([path,b])=>({path,sha256:sha(b),bytes:b.byteLength}))}));
+ return files;
+}
+const README_B=`# coffee-bar-cell-b-v1 (bố trí B)
+
+Revision bảo thủ của \`coffee-bar-cell-v1\` cho báo cáo khả thi A1. Sinh cùng \`scripts/generate-arm-cell-layout.mts\` (\`--check\` so byte). \`accepted:false\`, \`calibration:not_calibrated\`, mọi \`basis\` là \`assumed\`.
+
+- Chỉ khác \`coffee-bar-cell-v1\` ở \`id\` và \`/stations/1/tcp/position\`: pose nhả dời dọc trục dụng cụ (nằm ngang) về phía tay máy, tới ${-LAYOUT_B_RELEASE_ALONG_TOOL_M*1000} mm kể từ tâm khay (v1: 22 mm về phía xa tay máy). Độ cao, hướng, khay, bên nhận giả và chính sách giữ nguyên.
+- Dời khay không giúp: TCP và trục dụng cụ khai trong hệ trạm, nên khoảng cách link 6 tới khay không đổi khi dời mount.
+- Chính sách là \`coffee-bar-cell-v1/arm-feasibility-policy-v1.json\`; ngưỡng 20 mm không đổi.
+- Nằm ngoài gốc portable, nên không đổi pin runtime. \`arm-cell-v1\`, \`coffee-bar-cell-v1\` và giao diện \`coffee-bar-handoff-v1\` không đổi. Muốn chạy bố trí này trong MuJoCo hay trên cell thật thì \`giver.placeInStation\` của giao diện phải có revision mới; việc đó chờ chủ dự án.
+`;
 const README=`# coffee-bar-cell-v1
 
 Bố trí cell tay máy cho báo cáo khả thi A1 (spec MKQ-ENG-A1-01 §4.2). Sinh bằng \`pnpm exec tsx scripts/generate-arm-cell-layout.mts\`; \`--check\` so byte. \`accepted:false\`, \`calibration:not_calibrated\`; mọi \`basis\` là \`assumed\`, trừ ngưỡng so chu kỳ (\`derived\`, người dùng chốt 0,15 ngày 06/12/2026 sau năm run \`MJ-ARM-PP01\`, \`chosenAfterData:true\`).
@@ -75,13 +103,12 @@ Bố trí cell tay máy cho báo cáo khả thi A1 (spec MKQ-ENG-A1-01 §4.2). S
 | \`arm-feasibility-policy-v1.json\` | bảng giá trị của plan 02 (người dùng giữ 1 rad và 0,02 m), mỗi ngưỡng có lý do; ngưỡng so chu kỳ 0,15 |
 `;
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const dir=join(WORKER,'fixtures',ID),out=generateArmCellLayout(WORKER);
+ const sets:[string,Map<string,Uint8Array>][]=[[join(WORKER,'fixtures',ID),generateArmCellLayout(WORKER)],[join(ROOT,LAYOUT_B_DIR),generateArmCellLayoutB(WORKER)]];
  if(process.argv.includes('--check')){
-  let present:string[]=[];try{present=readdirSync(dir);}catch{/* no directory: every file differs */}
-  const differ=[...new Set([...out.keys(),...present])].sort().filter(p=>{try{return !out.has(p)||!Buffer.from(out.get(p)!).equals(readFileSync(join(dir,p)));}catch{return true;}});
+  const differ=sets.flatMap(([dir,out])=>{let present:string[]=[];try{present=readdirSync(dir);}catch{/* no directory: every file differs */}
+   return [...new Set([...out.keys(),...present])].sort().filter(p=>{try{return !out.has(p)||!Buffer.from(out.get(p)!).equals(readFileSync(join(dir,p)));}catch{return true;}}).map(p=>join(dir,p));});
   for(const p of differ)console.error(`ARM_CELL_LAYOUT_STALE: ${p}`);
   process.exit(differ.length?1:0);
  }
- mkdirSync(dir,{recursive:true});for(const [p,b] of out)writeFileSync(join(dir,p),b);
- console.log(`${dir}: ${out.size} files`);
+ for(const [dir,out] of sets){mkdirSync(dir,{recursive:true});for(const [p,b] of out)writeFileSync(join(dir,p),b);console.log(`${dir}: ${out.size} files`);}
 }
