@@ -134,4 +134,5 @@ test('WEB40 a redraw that fails when the draft comes back does not leave the but
  await page.reload();await page.locator('[data-action="study-from-design"]').click();
  await page.evaluate(()=>{const w=window as unknown as {letDraft:()=>void;failNext:boolean};w.failNext=true;w.letDraft();});
  await expect(page.locator('#study-p-massKg')).toHaveValue(/^29\.(4|39999)/);
+ expect(await page.evaluate(()=>(window as unknown as {failNext:boolean}).failNext),'the drawing error was thrown').toBe(false);
 });
