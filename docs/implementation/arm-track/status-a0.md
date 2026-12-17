@@ -309,7 +309,7 @@ Không điểm nào xảy ra.
 0. **`a0-candidate-02` (13/12):**
    - Soát và ký nếu chấp nhận. Sidecar chưa có.
    - Bước 3 (Cloud Run) xong ngày 13/12: `00013-dv9` phục vụ `9fba2c53`. Bước 4 (push `main`) theo lệnh cùng ngày.
-   - Supplement G-CLOUD5 cho `a0-candidate-02` cần đổi `scripts/a0-cloud.mjs`, ghim lại và một tuple mới. Việc đó do chủ dự án quyết.
+   - Supplement G-CLOUD5 cho `a0-candidate-02`: `scripts/a0-cloud.mjs` đã nhận candidate theo tham số (E3, hai commit `fix:`), nên không cần đổi lại hằng. Còn lại là một hàng `A0_CANDIDATES` cho candidate của phát hành kế tiếp, chốt trước khi đo, và tuple mới của phát hành đó. Việc đó do chủ dự án quyết.
    - Commit bằng chứng này đổi source commit theo đường dẫn. Pin và record vẫn ở `9fba2c53`.
 
 Các mục dưới đây là của `a0-candidate-01`, giữ như đã ghi.

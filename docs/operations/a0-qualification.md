@@ -24,7 +24,7 @@ Tiền điều kiện (recorder kiểm tất cả trước khi chạy suite nào
 ```sh
 export PATH="$HOME/.nvm/versions/node/v24.22.2/bin:$PATH"
 node scripts/record-sim-extension-a0.mjs --plan                                   # bảng suite/case/gate, missingSelectors, missingPrerequisites; không ghi gì
-node scripts/record-sim-extension-a0.mjs --out $OUT/a0 --candidate-id a0-candidate-01 --r6-record $OUT/r6-…   # bước cuối của chuỗi, sau R6 cùng tuple
+node scripts/record-sim-extension-a0.mjs --out $OUT/a0 --candidate-id <candidate-id> --r6-record $OUT/r6-…   # bước cuối của chuỗi, sau R6 cùng tuple
 node scripts/a0-readback.mjs $OUT/a0                                              # đọc lại toàn thư mục
 LAB_SIMEXT_EVIDENCE_DIR=$OUT/a0 pnpm test:acceptance -- sim-extension             # guard
 ```
@@ -77,7 +77,7 @@ Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong lis
 
 ## Phần cloud (G-CLOUD5)
 
-Bằng chứng bổ sung nằm **cạnh** record `a0-candidate-01`, không bao giờ nằm trong nó. Nó gắn với SHA-256 `df1121389f18…` của `qualification.json`; record giữ nguyên CLD10/CLD11 `not_run`. Producer và reader đều đối chiếu SHA-256 này với digest đầy đủ mà `index.json` ghi tại commit bằng chứng `beeb4e43` (`QUALIFICATION_NOT_INDEXED`). Producer: [`scripts/record-a0-cloud.mjs`](../../scripts/record-a0-cloud.mjs). Reader và quy tắc: [`scripts/a0-cloud.mjs`](../../scripts/a0-cloud.mjs). Guard: `cloud-run`.
+Bằng chứng bổ sung nằm **cạnh** record của candidate được nêu bằng `--candidate-id`, không bao giờ nằm trong nó. Nó gắn với SHA-256 của `qualification.json`; record giữ nguyên CLD10/CLD11 `not_run`. Producer và reader đều đối chiếu SHA-256 này với digest đầy đủ mà `index.json` ghi tại `indexCommit` của hàng candidate trong `A0_CANDIDATES` (`QUALIFICATION_NOT_INDEXED`). Ví dụ lịch sử (06/12/2026): `a0-candidate-01`, SHA-256 `df1121389f18…`, `indexCommit` `beeb4e43`. Hàng của `a0-candidate-02` (`9fba2c53`, `indexCommit` `3d552dc4`) có sẵn; G-CLOUD5 của nó vẫn `not_run`. Producer: [`scripts/record-a0-cloud.mjs`](../../scripts/record-a0-cloud.mjs). Reader và quy tắc: [`scripts/a0-cloud.mjs`](../../scripts/a0-cloud.mjs). Guard: `cloud-run`.
 
 ### Quy tắc (người dùng chốt 06/12/2026, trước mọi phép đo x86-64)
 
@@ -89,30 +89,30 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
   - 0 va chạm (`disallowedContacts`, `sweepHits`);
   - từng lần đặt nằm trên `tray`, `insideMargin` và `offsetFromStationM ≤ giver.placeToleranceM` của giao diện bàn giao ở source commit của record (0,04228 m);
   - |endTick − 1319| ≤ 2 % × 1319. Kết quả: 1293..1345 đạt, 1292 và 1346 trượt.
-  - Mốc 1319 là `arm.mujoco.endTick` trong `sentinels.json` của record (`darwin-arm64`), viết cứng trong hàng của candidate ở `A0_CANDIDATES` (`scripts/a0-cloud.mjs`; có hàng cho `a0-candidate-01` và `a0-candidate-02`). Người gọi nêu candidate bằng `--candidate-id`; không có giá trị mặc định. Candidate mới cần một hàng mới, chốt trước khi đo.
+  - Mốc 1319 là `arm.mujoco.endTick` trong `sentinels.json` của record (`darwin-arm64`), viết cứng trong hàng của candidate ở `A0_CANDIDATES` (`scripts/a0-cloud.mjs`; có hàng cho `a0-candidate-01` và `a0-candidate-02`). Người gọi nêu candidate bằng `--candidate-id`; không có giá trị mặc định. Candidate mới cần một hàng mới, chốt trước khi đo. Bản của producer kiểm thêm `toolCommit` (commit đường dẫn của cây sạch đang chạy): nó phải là hậu duệ của `sourceCommit` của hàng và không đổi đường dẫn runtime nào so với commit đó. Vì vậy hàng của candidate phát hành kế tiếp có `sourceCommit` của chính tuple phát hành, và một cây có thay đổi runtime sau record (như nhánh A2 so với `a0-candidate-02`) bị từ chối `TOOL_COMMIT_CHANGES_RUNTIME`.
 - **CLD11**:
-  - revision đang nhận 100 % traffic chạy đúng image CI x86-64 của `1386e5c5` (digest registry, `Id` của image, nhãn revision);
-  - health trả đúng pin và schema (`1386e5c5`, `30e144b0…`), bind `public`, có `MJ-ARM-PP01` và `mujoco_arm`;
+  - revision đang nhận 100 % traffic chạy đúng image CI x86-64 của `sourceCommit` của hàng (06/12: `1386e5c5`; digest registry, `Id` của image, nhãn revision);
+  - health trả đúng pin và schema của record (06/12: `1386e5c5`, `30e144b0…`), bind `public`, có `MJ-ARM-PP01` và `mujoco_arm`;
   - readiness `canStart`;
   - run `completed` ở đúng tick của lệnh bước cuối, rồi được archive.
 - **Một run:** `armTask.runId`, `manifest.runId`, mọi biên nhận lệnh và biên nhận archive (`cloud/archive.json`) phải cùng một run. `armTask` của run khác làm CLD10 hỏng (`CLD10_RUN_MISMATCH`) và CLD11 hỏng (`RUN_IDENTITY`). Biên nhận lệnh hoặc archive sai chỉ làm CLD11 hỏng.
 - **Deployment trước/sau:** producer ghi bản đọc deployment trước run (`cloud/`) và sau run (`cloud/after/`, lưu đúng như đọc được). Reader kiểm cả hai, và đòi cùng revision, image, traffic, promotion; nếu khác thì báo `DEPLOYMENT_CHANGED` cho cả hai case.
 - **Smoke hỏng giữa chừng:** artifact đã thu được giữ lại; `summary.json` ghi `failedStep` (`health`, `pairing`, `readiness`, `create`, `start`, `step`, `report`, `archive`, `deployment-after`) và mã lỗi. Reader báo `PRODUCER_FAILURE:<bước>:<mã>` cho cả hai case. Run vẫn được archive trong `finally`.
 - **Hỏng chung:** deployment sai, binding hỏng, tuple sai, image khác nguồn, `toolCommit` chạm runtime, hoặc artifact thiếu/sai digest. Khi đó cả hai case hỏng. CLD11 đạt mà CLD10 trượt vẫn là kết quả được ghi; G-CLOUD5 khi đó chưa `tested`.
-- **`toolCommit`** (HEAD sạch của cây chạy producer):
-  - là hậu duệ của `1386e5c5`;
-  - không đổi `packages/`, `robotics/`, `deploy/`, `package.json`, lockfile, `.node-version`, `scripts/export-lab-runtime.mjs`;
-  - pin Lab giữ nguyên.
+- **`toolCommit`** (commit theo đường dẫn của cây sạch chạy producer; producer truyền `sourceCommit` của hàng candidate được chọn, không có giá trị mặc định, thiếu thì `TOOL_SOURCE_COMMIT_INVALID`):
+  - là hậu duệ của `sourceCommit` của hàng (`TOOL_COMMIT_NOT_DESCENDANT`);
+  - không đổi `packages/`, `robotics/`, `deploy/`, `package.json`, lockfile, `.node-version`, `scripts/export-lab-runtime.mjs` so với commit đó (`TOOL_COMMIT_CHANGES_RUNTIME:<đường dẫn>`);
+  - pin Lab tại `toolCommit` bằng pin của record (`TOOL_COMMIT_PIN_MISMATCH`).
 
-  Vì vậy image và pin vẫn là `1386e5c5`, dù source commit tính theo đường dẫn của nhánh đã đổi.
+  Vì vậy image và pin vẫn là của record, dù source commit tính theo đường dẫn của nhánh đã đổi. Ví dụ 06/12: record `1386e5c5`, producer chạy ở `fcb16dbf`. Với `a0-candidate-02`, `4bd73121` (commit ghi bằng chứng) đạt. Một cây có thay đổi runtime sau `9fba2c53`, như `arm/a2-integration`, **không** chạy được producer `reference`/`execute` cho `a0-candidate-02`: phải có candidate mới với hàng riêng (PH-2). Chế độ `plan` cũng đi qua kiểm tra này.
 
 ### Trình tự (mỗi bước có lệnh riêng của người dùng)
 
-1. **Push nhánh CI** (dựng image native): `git -C source push origin 1386e5c56b790114a283349c434561799d23eef6:refs/heads/r6/cld-native`.
-   - Fast-forward từ `75be1edb`. Workflow `r6-cld-native.yml` ở `1386e5c5` dựng image amd64, chạy test container R6, rồi lưu image theo ID.
+1. **Push nhánh CI** (dựng image native): `git -C source push origin <sourceCommit của hàng>:refs/heads/r6/cld-native` (06/12: `1386e5c5…`, fast-forward từ `75be1edb`).
+   - Workflow `r6-cld-native.yml` ở commit đó dựng image amd64, chạy test container R6, rồi lưu image theo ID.
    - Tải hai artifact: `r6-cld-native-…` (provenance) và `r6-image-…` (`image.tar` + `handoff.json`).
    - Push nhánh có thể tạo preview Vercel.
-   - **Dừng nếu** job đỏ, hoặc `node scripts/record-a0-cloud.mjs plan --native <artifact> …` báo `CLD10_NATIVE_*`.
+   - **Dừng nếu** job đỏ, hoặc `node scripts/record-a0-cloud.mjs plan --candidate-id <id> --candidate <A0 đã giải nén> --native <artifact> --endpoint <url> --origin <origin>` báo `CLD10_NATIVE_*`.
 2. **Mốc Mac (tùy chọn, smoke producer):**
    - Chạy runtime đã ghim trên loopback, khóa truyền qua `MEKONIQ_LAB_ACCESS_KEY`. Launcher bỏ khóa, nên gọi thẳng `apps/lab/.runtime/<artifactSha256>/runtime.mjs` với các cờ MuJoCo của `pnpm lab:mujoco`.
    - Chạy `record-a0-cloud.mjs reference --candidate-id <id> --candidate <A0 đã giải nén> --endpoint http://127.0.0.1:4176 --origin http://127.0.0.1:4175 --out <mới>`.
@@ -124,14 +124,14 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
    - `main` trên GitHub hiện ghim `50d8b63d`, khớp `00010-z2w`. Đó là **cặp Lab–runtime** đang chạy.
 4. **Deploy Cloud Run** theo [r5-qualification.md](r5-qualification.md#cld06-quy-trình-phát-hành-hiện-hành) bước 2–3:
    - kiểm ba digest trong `handoff.json`;
-   - `docker load`, tag `${R}:a0-1386e5c`, push, ghi digest registry;
+   - `docker load`, tag `${R}:a0-<sha8>` (06/12: `a0-1386e5c`), push, ghi digest registry;
    - `IMAGE=<registry>@sha256:… deploy/lab-runtime/cloud-run.sh` (dry-run), rồi `--execute`;
    - giữ image vừa đẩy trong Docker cục bộ: producer đọc nó bằng `docker image inspect`.
 5. **Chuyển traffic** là một bước có tên riêng trong lệnh deploy:
    - Kiểm `gcloud run services describe mekoniq-lab-runtime --region=asia-southeast1 --project=mekoniq --format='value(status.traffic)'`.
    - Revision mới chưa nhận 100 % thì chạy `gcloud run services update-traffic mekoniq-lab-runtime --to-latest --region=asia-southeast1 --project=mekoniq`.
    - Producer từ chối mọi trạng thái chia traffic (`SERVICE_TRAFFIC_OR_IDENTITY`).
-   - **Dừng và lùi ngay** (bước 8) nếu `GET /lab/v2/health` không trả `sourceCommit` `1386e5c5…` và `schemaHash` `30e144b0…`.
+   - **Dừng và lùi ngay** (bước 8) nếu `GET /lab/v2/health` không trả `sourceCommit` và `schemaHash` của record (06/12: `1386e5c5…`, `30e144b0…`).
 6. **Ghi bằng chứng bổ sung:**
 
    ```sh
@@ -142,9 +142,9 @@ Một run `MJ-ARM-PP01` seed 7 trên Cloud Run, bộ `engineering-mujoco-arm-onl
 
    - Producer đọc deployment trước và sau run (`DEPLOYMENT_CHANGED`) và ghi cả khi CLD10 trượt.
    - Exit 0 chỉ khi reader trả CLD10 và CLD11 đều rỗng.
-   - Commit bằng chứng vào `docs/implementation/evidence/cloud-run/mekoniq-a0-1386e5c5-<ngày>/`.
+   - Commit bằng chứng vào `docs/implementation/evidence/cloud-run/mekoniq-a0-<sha8>-<ngày>/` (06/12: `mekoniq-a0-1386e5c5-2026-12-06`).
 7. **Điều kiện trước khi push `main`.** Thiếu một điều kiện thì không push:
-   - (a) health của revision đang nhận 100 % traffic trả đúng `1386e5c5` và `30e144b0…`;
+   - (a) health của revision đang nhận 100 % traffic trả đúng `sourceCommit` và `schemaHash` của record (06/12: `1386e5c5`, `30e144b0…`);
    - (b) reader cho CLD11 `[]`;
    - (c) `record-a0-cloud.mjs` đã đọc deployment sau run và revision không đổi;
    - (d) bằng chứng bổ sung đã commit;
