@@ -90,7 +90,7 @@ run('lab-plan01-e2e','lab',process.execPath,['scripts/test-mock-e2e.mjs','--evid
 run('lab-ui-performance','lab',process.execPath,['scripts/measure-twin-ui.mjs','--duration-ms','60000','--output',`${OUT}/lab-ui-performance.json`],{kind:'measurement',files:['lab-ui-performance.json']});
 }else{
  // physical-robot-lab: every browser suite, none of them through the launcher's --evidence flag (that writes into the historical digital-twin-v2 evidence)
- const MOCK_SPECS=['twin-workspace','coffee-journey','twin-recovery','twin-inputs','fault-schedule','arm-simulation','twin-plan01','legacy-campaign'];
+ const MOCK_SPECS=['twin-workspace','coffee-journey','twin-recovery','twin-inputs','fault-schedule','arm-simulation','twin-plan01','legacy-campaign','arm-teach-i18n'];
  const plan=physicalPlan(OUT),mockPlan=physicalPlan(OUT,'lab-mock-e2e'),screens={LAB_EVIDENCE_DIR:mockPlan.browserEnv.LAB_EVIDENCE_DIR,LAB_PW_OUTPUT_DIR:mockPlan.browserEnv.LAB_PW_OUTPUT_DIR};
  for(const id of PHYSICAL_BROWSER_RUNS)for(const d of physicalPlan(OUT,id).dirs)mkdirSync(d,{recursive:true});
  // the brand screenshots land inside this recording too (LAB_BRAND_EVIDENCE_DIR), so the committed brand-ui-v1 evidence is never rewritten

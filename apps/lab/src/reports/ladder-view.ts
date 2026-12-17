@@ -17,7 +17,7 @@ const NOT_PROVEN=():Record<Exclude<Rung,7>,string>=>({1:tr('Con số trong tài 
 const STATUS=():Record<RungStatus|'floating'|'stale',string>=>({tested:tr('đạt','合格','tested'),failed:tr('không đạt','不合格','failed'),not_run:tr('chưa chạy','未実行','not run'),
  blocked_external:tr('bị chặn bởi bên ngoài','外部要因で保留','blocked externally'),not_applicable:tr('không áp dụng','対象外','not applicable'),
  floating:tr('đạt nhưng chưa nối xuống','合格(下の段と未接続)','tested, not connected downward'),stale:tr('đạt trên revision khác','別リビジョンで合格','tested on another revision')});
-const SUBJECT=():Record<LadderSubject,string>=>({arm_task:tr('Việc của tay máy','アームの作業','Arm task'),venue:tr('Mặt bằng','会場','Venue'),drive:tr('Truyền động','駆動','Drive')});
+const SUBJECT=():Record<LadderSubject,string>=>({arm_task:tr('Việc của tay máy','アームの作業','Arm task'),venue:tr('Mặt bằng','会場','Venue'),drive:tr('Truyền động','駆動','Drive'),study:tr('Nghiên cứu kỹ thuật','技術検討','Engineering study')});
 const REASON=():Record<ReasonCode,string>=>({
  NO_EVIDENCE:tr('Chưa có bằng chứng','証拠がまだありません','No evidence yet'),
  LAB_NOT_LOADED:tr('Lab chưa đọc được bằng chứng này trên trang này','このページではLabがこの証拠をまだ読み込んでいません','The Lab has not loaded this evidence on this page'),
@@ -45,7 +45,13 @@ const REASON=():Record<ReasonCode,string>=>({
  NOT_MEASURED:tr('Nguồn số đo không phải measured','測定値の出所がmeasuredではありません','The numbers are not measured'),
  NO_SIDECAR:tr('Không có sidecar chấp nhận','承認サイドカーがありません','No acceptance sidecar'),
  SIDECAR_SHA_MISMATCH:tr('Sidecar gắn với sha256 khác của record','サイドカーが別の記録sha256に紐づいています','The sidecar is bound to another record sha256'),
- SIDECAR_INVALID:tr('Sidecar sai hình','サイドカーの形式が不正です','The sidecar is malformed')});
+ SIDECAR_INVALID:tr('Sidecar sai hình','サイドカーの形式が不正です','The sidecar is malformed'),
+ STUDY_NOT_DRAWN:tr('Nghiên cứu là phép tính, không có gì để vẽ','検討は計算であり、描画するものがありません','A study is a calculation; there is nothing to draw'),
+ NO_REQUIREMENT:tr('Nghiên cứu chưa có yêu cầu, nên chưa có gì để kiểm','検討に要求がないため、検査するものがありません','The study has no requirement yet, so there is nothing to check'),
+ MISSING_INPUT:tr('Còn đầu vào thiếu','不足している入力があります','Some inputs are missing'),
+ OUTSIDE_MODEL_DOMAIN:tr('Tham số nằm ngoài miền của model','パラメーターがモデルの適用範囲外です','A parameter is outside the domain of the model'),
+ REQUIREMENT_NOT_MET:tr('Yêu cầu không đạt trong model này','このモデルでは要求を満たしません','The requirement is not met in this model'),
+ NO_LINKED_RUN:tr('Chưa có run nào nối với nghiên cứu này','この検討に紐づく実行はまだありません','No run is linked to this study yet')});
 const FACT=():Record<FactKey,string>=>({run:tr('Run','実行','Run'),scenario:tr('Kịch bản','シナリオ','Scenario'),seed:tr('Seed','シード','Seed'),scene:tr('Cảnh','シーン','Scene'),
  programs:tr('Chương trình','プログラム','Programs'),handoffInterface:tr('Giao diện bàn giao','受け渡しインターフェース','Handoff interface'),fixture:tr('Fixture','フィクスチャ','Fixture'),
  engine:tr('Engine','エンジン','Engine'),grip:tr('Kiểu kẹp','把持','Grip'),armModel:tr('Hình tay máy','アームの描画','Arm drawing'),sweepHits:tr('Đoạn quét va chạm','スイープ衝突','Swept hits'),
@@ -54,12 +60,14 @@ const FACT=():Record<FactKey,string>=>({run:tr('Run','実行','Run'),scenario:tr
  stations:tr('Trạm tới được','到達可能な地点','Reachable stations'),driveModel:tr('Drive model','駆動モデル','Drive model'),controlProfile:tr('Hồ sơ điều khiển','制御プロファイル','Control profile'),
  electricalBundle:tr('Gói điện','電気バンドル','Electrical bundle'),ercState:tr('Trạng thái ERC','ERC状態','ERC state'),benchStatus:tr('Kết quả bench','ベンチ結果','Bench result'),
  stops:tr('Hàm dừng kích hoạt','作動した停止機能','Stops fired'),invariants:tr('Bất biến đạt','合格した不変条件','Invariants passed'),measurementRef:tr('Bản ghi đo','測定記録','Measurement record'),
- recordSha256:tr('sha256 của record','記録のsha256','Record sha256'),acceptedBy:tr('Người chấp nhận','承認者','Accepted by'),acceptedAt:tr('Lúc chấp nhận','承認日時','Accepted at'),gates:tr('Gate','ゲート','Gates')});
+ recordSha256:tr('sha256 của record','記録のsha256','Record sha256'),acceptedBy:tr('Người chấp nhận','承認者','Accepted by'),acceptedAt:tr('Lúc chấp nhận','承認日時','Accepted at'),gates:tr('Gate','ゲート','Gates'),
+ study:tr('Nghiên cứu','検討','Study'),studyModel:tr('Model','モデル','Model'),margin:tr('Biên dư','余裕','Margin')});
 const ICON:Record<RungStatus,string>={tested:'check',failed:'cross',blocked_external:'lock',not_run:'circle',not_applicable:'minus'};
 const MODEL_ORDER:readonly string[]=['illustrative','assumed','nominal','calibrated'],LINK_ORDER:readonly string[]=['in_process','protocol_double','controller_in_the_loop','hardware'];
 
 export const rungName=(rung:Rung):string=>NAMES()[rung];
 export const subjectName=(s:LadderSubject):string=>SUBJECT()[s];
+export const reasonText=(r:ReasonCode):string=>REASON()[r];
 const modelWord=(v:string)=>`${tr('model','モデル','model')} ${(LEVEL_WORDS[v as MaturityLevel]?.()??v).toLocaleLowerCase()}`;
 const labelText=(l:RungLabel)=>l.kind==='model'?modelWord(l.value):l.value;
 const lowest=(vs:string[],order:readonly string[])=>vs.length?[...vs].sort((a,b)=>order.indexOf(a)-order.indexOf(b))[0]:undefined;

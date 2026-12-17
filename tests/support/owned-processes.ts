@@ -74,8 +74,11 @@ export class OwnedProcesses {
       const bundle = /(?:^| )--bundle-root (.+?)(?= --[a-z-]+(?: |$)|$)/.exec(p.command)?.[1];
       if (bundle && [...this.directories].some(d => under(bundle, d)) && descendant(p)) {
         // Lifecycle events cover roots created in this Node process only. An
-        // external creator cannot be certified by some other sampled root.
-        if (p.ppid !== process.pid) this.uncertainty ??= `root created outside observed Node process: ${p.pid}`;
+        // external creator cannot be certified by some other sampled root. A root
+        // that runs a subprocess forks first: until exec the child shows the root's
+        // own argv in the root's group. That copy is the root's child, not a root.
+        const parent = byPid.get(p.ppid), preExecFork = parent?.ppid === process.pid && parent.command === p.command && parent.pgid === p.pgid;
+        if (p.ppid !== process.pid && !preExecFork) this.uncertainty ??= `root created outside observed Node process: ${p.pid}`;
         owned.set(p.pid, { row: p, bundle });
         if (p.pgid === p.pid) this.groups.set(p.pgid, { leader: identity(p), bundle });
       }

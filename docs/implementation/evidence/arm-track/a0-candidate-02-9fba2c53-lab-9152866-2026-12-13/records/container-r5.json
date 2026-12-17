@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "accepted": false,
+  "sourceCommit": "9fba2c53d37a788a4c757a87055119279474d905",
+  "cld04": {
+    "status": "tested",
+    "platform": "linux/arm64",
+    "imageTag": "mekoniq-lab-runtime:r5-9fba2c53",
+    "imageId": "sha256:6955dd7bdf0f0e4c2aa6cbac34e57da0756194c8f5f669743315051883d9045e",
+    "sourceCommit": "9fba2c53d37a788a4c757a87055119279474d905",
+    "evidence": {
+      "file": "cld04.json",
+      "sha256": "ba9bab023d45055b825e495bce0e5a045eed188bf8a86270afe11953cc104850"
+    },
+    "testLog": {
+      "file": "cld04-test.json",
+      "sha256": "89e91a73990f65567ac2037c12cb8730ba5113c1e46bb5d91b28a6fa1d2ff674"
+    }
+  },
+  "cld05": {
+    "status": "not_run",
+    "reason": "native_linux_x86_64_host_required (.github/workflows/r5-cld05.yml on a pushed r5/cld05 branch); amd64 build skipped"
+  },
+  "cld06": {
+    "status": "not_run",
+    "reason": "deploy_order_pending"
+  }
+}

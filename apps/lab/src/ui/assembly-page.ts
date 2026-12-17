@@ -36,7 +36,7 @@ export class AssemblyWorkspace {
   private saveState:SaveState='idle';
   private message='';
   private busy=false;
-  private restored=false;
+  private restored=false;private restoring:Promise<void>|null=null;
   private designChanges=0;
   private disposeScene:(()=>void)|null=null;
   private validation:ValidationState|null=null;
@@ -59,6 +59,8 @@ export class AssemblyWorkspace {
   private stale():boolean {return !!this.receipt&&this.receipt.projectDigest!==hashJson(this.design());}
   /** The design and its receipt as they are now, for an engineering twin preset (the twin re-checks that the receipt is for exactly this draft). */
   engineeringInput():{project:EngineeringProject;receipt:BundleReceipt|null} {return {project:this.design(),receipt:this.receipt};}
+  /** The design and its archive, for the Studies page. */
+  studyInput():{project:EngineeringProject;archive:ReturnType<typeof archiveFor>} {const project=this.design();return {project,archive:archiveFor(project,this.catalog,this.store.archiveMetadata())};}
   /** The compiled electrical design of an engineering project (by its digest, as a run's manifest names it): the selected option first, else any compiled for it; null when none is. */
   electricalFor(projectDigest:string):{bundle:ElectricalBundleV1;design:ElectricalDesignV1}|null {
     for (const id of [this.elOption,...this.elBundles.keys()]) {const bundle=this.elBundles.get(id),design=this.elDesigns.get(id);if (bundle&&design&&bundle.inputs.project.digest===projectDigest) return {bundle,design};}
@@ -78,14 +80,21 @@ export class AssemblyWorkspace {
     catch (e) {this.saveState='error';this.message=e instanceof Error?e.message:String(e);}
     this.rerender();
   }
+  /** The saved draft, opened once a session and with no runtime call; the Studies page reads it too (ES-87). */
+  restoreDraft():Promise<void> {return this.restoring??=this.openSaved();}
+  private async openSaved():Promise<void> {
+    const changesAtStart=this.designChanges;
+    let opened=false;
+    try {
+      const saved=await this.repository.loadActive();
+      if (saved&&this.designChanges===changesAtStart&&checkArchive(saved).ok) {this.open(saved,'reset');opened=true;}
+    } catch {/* no stored draft, or storage unavailable: start fresh */}
+    if (opened) this.rerender();   // outside the catch: a drawing error must show
+  }
   private async restore():Promise<void> {
     if (this.restored) return;
     this.restored=true;
-    const changesAtStart=this.designChanges;
-    try {
-      const saved=await this.repository.loadActive();
-      if (saved&&this.designChanges===changesAtStart&&checkArchive(saved).ok) this.open(saved,'reset');
-    } catch {/* no stored draft, or storage unavailable: start fresh */}
+    await this.restoreDraft();
     // only a loopback page asks its own runtime by itself; any other runtime is asked when the user presses Compile (D52)
     if (this.autoProbe()) await this.probe();
     this.rerender();
@@ -127,7 +136,7 @@ export class AssemblyWorkspace {
     const summary=estimateSummary(p,archive),num=(v:number|null,unit:string)=>v===null?`<span class="unknown-text">${tr('chưa rõ','不明','unknown')}</span>`:`<b>${+v.toFixed(2)}</b> ${unit}`;
     const ref=this.currentRef(),validation=modelValidationPanel({v:this.validation,view:validationView(this.validation,{projectDigest:hashJson(p),ref},p),robots:p.runtimeProject.entities.filter(e=>e.kind==='amr').map(e=>e.id),canValidate:!!ref&&!!this.rt.validateEngineeringModel&&!!this.canCompile,busy:this.validating||this.busy,error:this.validationError});
     const world=p.runtimeProject.world,worldEdit=`<p class="asm-world"><label for="asm-world-width">${tr('Chiều rộng mặt bằng (m)','レイアウト幅(m)','World width (m)')}</label> <input id="asm-world-width" type="number" min="1" max="200" step="0.5" value="${esc(world.width)}"> · ${tr('chiều cao','高さ','height')} ${esc(world.height)} m · <code>${esc(world.id)}</code> · ${world.points.filter(q=>q.kind==='table').length} ${tr('bàn','テーブル','tables')} · ${world.obstacles.length} ${tr('vật cản','障害物','obstacles')}</p>`;
-    const estimates=`<div data-testid="asm-estimates"><p>${tr('Khối lượng AMR','AMR質量','AMR mass')}: <span data-testid="asm-est-mass">${num(summary.massKg,'kg')}</span> · ${tr('Năng lượng dùng được (danh định, chưa có duty/derating)','使用可能エネルギー(公称、デューティ/ディレーティング前)','Usable energy (nominal, before duty or derating)')}: <span data-testid="asm-est-energy">${num(summary.nominalUsableWh,'Wh')}</span></p>${summary.missing.length?`<ul class="asm-problems" data-testid="asm-est-missing">${summary.missing.map(m=>`<li data-code="${esc(m.code)}"><b>${esc(m.code)}</b> ${esc(m.detail)}</li>`).join('')}</ul>`:''}</div>`;
+    const estimates=`<div data-testid="asm-estimates"><p>${tr('Khối lượng AMR','AMR質量','AMR mass')}: <span data-testid="asm-est-mass">${num(summary.massKg,'kg')}</span> · ${tr('Năng lượng dùng được (danh định, chưa có duty/derating)','使用可能エネルギー(公称、デューティ/ディレーティング前)','Usable energy (nominal, before duty or derating)')}: <span data-testid="asm-est-energy">${num(summary.nominalUsableWh,'Wh')}</span></p>${summary.missing.length?`<ul class="asm-problems" data-testid="asm-est-missing">${summary.missing.map(m=>`<li data-code="${esc(m.code)}"><b>${esc(m.code)}</b> ${esc(m.detail)}</li>`).join('')}</ul>`:''}<p><a class="button" href="#studies" data-testid="asm-est-studies">${tr('Mở trong Nghiên cứu kỹ thuật','技術検討で開く','Open in Engineering studies')}</a></p></div>`;
     const options=serveOptions(),design=this.elDesigns.get(this.elOption)??options.find(o=>o.id===this.elOption)?.design??null,bundle=this.elBundles.get(this.elOption)??null;
     const electrical=electricalPanel({view:electricalView({capabilities:this.caps,bundle,design,rejection:this.elRejection,busy:this.elBusy}),options:options.map(o=>({id:o.id,label:o.label})),optionId:this.elOption,bundle,design,filter:this.elFilter,selectedWire:this.elWire,compare:this.elCompare,compareError:this.elCompareError,busy:this.elBusy,packaging:this.elPackaging});
     return `<section class="panel assembly-page" data-testid="assembly-page" aria-labelledby="asm-title">

@@ -2878,3 +2878,39 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
   .bench-page .bench-field { display: block; color: var(--muted); font-family: var(--font); }
 }
 .bench-page button[data-case], .bench-page th[scope="col"] { white-space: nowrap; }
+
+/* Engineering studies (ES-80…92). One column; two once the page itself is 1024px wide (a container query, as the ladder). The table scrolls inside its
+ * own box, so the page never does. */
+.study { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
+.study-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@container (min-width: 1024px) { .study-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.study-params, .study-results, .study-measure, .study-problems { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.study-bar, .study-value, .study-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.study .study-bar select, .study .study-bar input { width: auto; max-width: 100%; }
+.study-always { padding: 10px 12px; border: 1px solid var(--amber); border-radius: 8px; font-weight: 700; }
+.study-notices:empty, .study-range:empty, .study-source:empty, .study-note:empty, .study-seek:empty { display: none; }
+.study-param { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.study-value label { flex: 1 1 12rem; font-weight: 700; }
+.study .study-value input { width: 8rem; }
+/* The range is "from [box] to [box]" with the slider under it, so a label never parts from its box; in one row once there is room. */
+.study-range { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.study .study-range input { width: 100%; min-width: 0; }
+.study .study-range input[type="range"] { grid-column: 1 / -1; min-height: 44px; }
+@container (min-width: 600px) { .study-range { grid-template-columns: auto 8rem auto 8rem minmax(0, 1fr); } .study .study-range input[type="range"] { grid-column: auto; } }
+.study-seek .button { justify-self: start; border-color: var(--line); }
+.study-unit { min-width: 4ch; font-family: var(--mono); }
+.study .study-note input { flex: 1 1 12rem; width: auto; }
+.study-range, .study-source, .study-note { color: var(--muted); font-size: 12px; }
+.study-source ul { margin: 0; padding-left: 18px; }
+.study-missing { padding: 1px 8px; border: 1px solid var(--amber); border-radius: 6px; font-size: 12px; }
+.study-err { color: var(--danger); }
+.study-outputs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; }
+.study-outputs dd { margin: 0; font-family: var(--mono); text-align: right; }
+.study-requirement { display: grid; gap: 4px; padding: 10px 0; border-block: 1px solid var(--line); }
+.study-assumptions summary { min-height: 44px; align-content: center; cursor: pointer; }
+.study-scroll { overflow-x: auto; }
+.study-scroll table { width: 100%; min-width: 32rem; border-collapse: collapse; }
+.study-scroll th, .study-scroll td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.study-scroll meter { width: clamp(4rem, 14cqi, 10rem); margin-right: 8px; }
+.study-scroll td span { white-space: nowrap; }
+@container (max-width: 480px) { .study-bar label[for="study-import"] { flex-basis: 100%; } .study-scroll meter { display: block; } }

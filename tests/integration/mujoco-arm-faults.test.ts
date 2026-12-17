@@ -182,7 +182,7 @@ describe('admission and the flag (no engine)', () => {
   });
 
   // the scenario list a runtime without the MuJoCo option serves, in registry order with every MJ-* hidden (lab-runtime-artifact, lab-v2-mock)
-  const BEFORE = ['FD01', 'FD07', 'FD02', 'FD03', 'FD04', 'FD04-blocked', 'FD04-reopen', 'FD05-payload', 'FD05-battery', 'FD05-capability', 'FD05-binding', 'BV01', 'FD02-cups', 'CAMPAIGN-FD02-FD07-BV01-BV03', 'IR-FD01', 'IR-FD03', 'IR-FD04', 'IR-FD04-blocked', 'IR-FD07', 'IR-VEN-FD01', 'IR-VEN01', 'IR-VEN02', 'WB-FD01', 'WB-FD07', 'WB-BV01', 'ARM-PP01'];
+  const BEFORE = ['FD01', 'FD07', 'FD02', 'FD03', 'FD04', 'FD04-blocked', 'FD04-reopen', 'FD05-payload', 'FD05-battery', 'FD05-capability', 'FD05-binding', 'BV01', 'FD02-cups', 'CAMPAIGN-FD02-FD07-BV01-BV03', 'IR-FD01', 'IR-FD03', 'IR-FD04', 'IR-FD04-blocked', 'IR-FD07', 'IR-VEN-FD01', 'IR-VEN01', 'IR-VEN02', 'WB-FD01', 'WB-FD07', 'WB-BV01', 'ARM-TEACH01', 'ARM-PP01'];
   async function gateway(enabled: boolean, python = '/nonexistent/.venv-mujoco/bin/python') {
     const d = await mujocoTemp('mj-flag-'), mujoco = await mujocoFromOptions({ enabled, python, workerRoot: mujocoRoot, lockPath: join(mujocoRoot, 'requirements.lock'), directory: d });
     const sim = await portableSimulationFromOptions({ enabled: false, python: 'python3', workerRoot: resolve('robotics/navigation-2d'), lockPath: resolve('robotics/navigation-2d/requirements.lock'), directory: d, mujoco });
@@ -206,7 +206,7 @@ describe('admission and the flag (no engine)', () => {
   });
   test('flag on: MJ-BV01 is offered; without a working environment it is still not admitted, and never on another set', async () => {
     const { health, create } = await gateway(true);
-    expect(health.scenarioIds).toEqual([...BEFORE.slice(0, -1), 'MJ-BV01', 'MJ-BENCH-ARM', 'ARM-PP01', 'MJ-ARM-PP01']);   // registry order; the arm bench (V06) and the arm task are offered on the same flag, the wheel bench needs the mobile provider
+    expect(health.scenarioIds).toEqual([...BEFORE.slice(0, -2), 'MJ-BV01', 'MJ-BENCH-ARM', 'ARM-TEACH01', 'MJ-ARM-TEACH01', 'ARM-PP01', 'MJ-ARM-PP01']);   // registry order; the arm bench (V06), the arm teach session and the arm task are offered on the same flag, the wheel bench needs the mobile provider
     expect((await create('MJ-BV01', 'engineering-mujoco-arm-v1')).status).toBe(422);
     expect(await create('MJ-BV01', 'mock-default', 'mock')).toMatchObject({ status: 422, body: { error: 'BACKEND_UNAVAILABLE', reasonCodes: ['SCENARIO_UNSUPPORTED_BY_SET'] } });
     expect(await create('BV01', 'engineering-mujoco-arm-v1')).toMatchObject({ status: 422, body: { error: 'BACKEND_UNAVAILABLE', reasonCodes: ['SCENARIO_UNSUPPORTED_BY_SET'] } });

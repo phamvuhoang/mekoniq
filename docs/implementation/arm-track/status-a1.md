@@ -461,6 +461,20 @@ Chi tiết nằm trong [chỉ mục bằng chứng](../evidence/arm-track/a1-tra
 
 Commit tài liệu này đổi source commit theo đường dẫn, nên không còn trùng pin `8da6b3fb`. Tuple của record vẫn là `8da6b3fb` / `958cb321`. Pin không đổi trong commit này. Trước khi gộp hoặc phát hành cần pin lại theo quy trình.
 
+## Record tuyến A1 trong chuỗi phát hành (13/12/2026)
+
+Đây là bước 38–39 của chuỗi phát hành `9fba2c53`. Baseline là `a0-candidate-02`.
+- Tuple: source `9fba2c53`, Lab `91528668`, darwin-arm64, `identityStable: true`.
+- Thư mục thô: `robot/evidence-archive/release-chain-9fba2c53/a1-7525e01f/`. Tên thư mục cố định trong driver.
+- Bản chép trong cây: [`records/a1-track-qualification.json`](../evidence/arm-track/a0-candidate-02-9fba2c53-lab-9152866-2026-12-13/README.md#record-tuyến-a1-bước-3839).
+- Recorder và reader đều exit 0, reader trả `{"problems":[]}`.
+- Gate:
+  - G-KIN1 `tested`.
+  - **G-FEA1 `failed`.** Trạm `handoff` mang `CLEARANCE_LOW`: `link-6:tray` cách 0,013702875906487742 m, ngưỡng 0,02 m. Số này trùng mốc 13,7 mm.
+  - G-WEB6 `tested`, G-JOINT1 `tested`, G-CLOUD6 `not_run`.
+  - `accepted:false`.
+- Kết quả G-FEA1 `failed` là đúng và được ghi nguyên. Record `8da6b3fb` / `958cb321` giữ nguyên.
+
 ## Còn mở
 
 1. **FEA03 / G-FEA1:** trạm giao của fixture cách khay 13,7 mm, dưới ngưỡng 20 mm. Các số đo cần lấy nằm ở [Số đo cần lấy cho trạm giao](#số-đo-cần-lấy-cho-trạm-giao). Đo hay đổi bố trí là quyết định của người dùng.

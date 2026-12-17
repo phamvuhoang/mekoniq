@@ -1,0 +1,19 @@
+algorithm: exit 0
+campaign: exit 1
+alg-ts: exit 0
+alg-py: exit 0
+wb-static: exit 0
+wb-py: exit 0
+wb-worker: exit 0
+wb-mission: exit 0
+wb-fleet: exit 0
+wb-faults: exit 0
+wb-evidence: exit 0
+wb-batch: exit 0
+int-regress: exit 0
+lab-unit: exit 0
+lab-e2e-webots-journey: exit 0
+lab-e2e-webots-fleet: exit 0
+licenses: exit 0
+performance: exit 0
+{"candidateId":"r1-r4-closeout","cases":{"ALG01":"tested","ALG02":"tested","ALG03":"tested","ALG05":"tested","ALG04":"not_run","PID01":"tested","PID02":"tested","PID03":"tested","WB01":"tested","WB02":"tested","WB08":"tested","WB03":"not_run","WB04":"not_run","WB05":"not_run","WB06":"not_run","WB07":"not_run","INT11":"tested","INT12":"tested","REG01":"tested"},"gates":{"G-ALG1":"tested","G-ALG2":"tested","G-WB1":"tested","G-WB2":"not_run","G-INT2":"tested","G-REG1":"tested"},"notRun":[{"id":"ALG04","reason":"R3: the joint trace needs a running LinuxCNC bridge"},{"id":"WB03","reason":"campaign not recorded"},{"id":"WB04","reason":"campaign not recorded"},{"id":"WB05","reason":"campaign not recorded"},{"id":"WB06","reason":"campaign not recorded"},{"id":"WB07","reason":"campaign not recorded"}],"problems":["CAMPAIGN_INCOMPLETE","RUN_NOT_PASS:001-WB-FD01-serve-3d-v1-s5-r1","RUN_NOT_PASS:002-WB-FD01-serve-3d-v1-s5-r2","EVIDENCE_NOT_AS_EXPECTED:002-WB-FD01-serve-3d-v1-s5-r2","RUN_NOT_PASS:003-WB-FD01-serve-3d-v1-s5-r3"]}

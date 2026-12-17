@@ -1,0 +1,114 @@
+{
+ "sourceCommit": "9fba2c53d37a788a4c757a87055119279474d905",
+ "schemaHash": "cba488d798bc55b5dbd0fb4fefe77704b01a9d947238847a9e7e7192fae6816c",
+ "allowOrigin": "https://lab.mekoniq.app",
+ "deployment": {
+  "bind": "public"
+ },
+ "capabilities": [
+  "arm_teach_v1",
+  "web_replay_package_v1",
+  "sim3d_world_experiments_v1",
+  "sim3d_belief_grasp_v1",
+  "engineering_bundle_v1",
+  "venue_readiness_v1",
+  "electrical_bundle_v1",
+  "irsim_navigation_v1",
+  "sim3d_mujoco_mobile_v1",
+  "sim3d_payload_experiments_v1",
+  "sim3d_arm_contact_v1",
+  "arm_cell_feasibility_v1"
+ ],
+ "backends": [
+  {
+   "id": "mock_amr",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "mock_coffee",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "mock_arm",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "gazebo_nav2",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "linuxcnc_sim",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "coffee_io_sim",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "moveit_gazebo_arm",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "engineering_coffee_process",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "valetudo_native",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "cell_native",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "irsim_2d",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "webots_3d",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "webots_arm",
+   "installed": false,
+   "reachable": false,
+   "enabled": false
+  },
+  {
+   "id": "mujoco_arm",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  },
+  {
+   "id": "mujoco_3d",
+   "installed": true,
+   "reachable": true,
+   "enabled": true
+  }
+ ]
+}

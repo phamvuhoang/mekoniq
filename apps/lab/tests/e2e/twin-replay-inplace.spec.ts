@@ -11,7 +11,7 @@ const watchBar=(page:Page)=>page.evaluate(()=>{const w=window as unknown as W&{_
  w.__mo=new MutationObserver(ms=>{for(const m of ms)for(const n of m.removedNodes)if(n.nodeType===1)w.__removed++;});w.__mo.observe(bar,{childList:true,subtree:true});});
 const barState=(page:Page)=>page.evaluate(()=>{const w=window as unknown as W;return {removed:w.__removed,same:document.getElementById('twin-run-bar')===w.__bar};});
 /** A real pointer press held for `ms` (several update periods) before release. */
-async function hold(page:Page,selector:string,ms=400){const b=(await page.locator(selector).boundingBox())!;await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(ms);await page.mouse.up();}
+async function hold(page:Page,selector:string,ms=400){await page.locator(selector).scrollIntoViewIfNeeded();const b=(await page.locator(selector).boundingBox())!;await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(ms);await page.mouse.up();}
 const blur=(page:Page)=>page.evaluate(()=>(document.activeElement as HTMLElement|null)?.blur());
 
 test('replay of a finished run: the run bar updates in place, playing and not playing',async({page})=>{

@@ -3,15 +3,16 @@
 // Rung 7 is reached only through a person's acceptance sidecar bound to the record's sha256 (VL-13); rung 6 only from a hardware link with measured numbers (VL-14).
 // Pure: no network, no file, no clock. The record's own acceptance flag is never read.
 import type {ArmTaskReportV1,StopReportV1,TuningResultV1} from '../shared/navigation2d';
+import type {StudyResult} from '../studies/evaluate';
 import type {ReadinessReport} from '../venue/report-view';
 import {overallLevel,type MaturityLevels} from './calibration';
 export type Rung=1|2|3|4|5|6|7;
 export type RungStatus='tested'|'failed'|'not_run'|'blocked_external'|'not_applicable';
-export type LadderSubject='arm_task'|'venue'|'drive';
-export type ReasonCode='NO_EVIDENCE'|'LAB_NOT_LOADED'|'NOT_DRAWN_HERE'|'ILLUSTRATIVE_VIEW'|'MOCK_PLANT'|'OUTSIDE_ENVELOPE'|'SWEEP_HIT'|'JOBS_FAILED'|'CLAUSES_FAILED'|'CONTACT_DISALLOWED'|'NO_REAL_ARM'|'ADMISSION_FAILED'|'ROUTE_BLOCKED'|'NEEDS_SURVEY'|'SITE_GATES_EXTERNAL'|'NOTHING_TO_DRAW'|'ERC_BLOCKED'|'BENCH_NOT_COMPLETED'|'STOP_NOT_FIRED'|'STOP_INVARIANT_VIOLATED'|'STOP_NOT_EVIDENCED'|'STOP_NOT_MATCHED'|'NOT_HARDWARE_LINK'|'NOT_MEASURED'|'NO_SIDECAR'|'SIDECAR_SHA_MISMATCH'|'SIDECAR_INVALID';
+export type LadderSubject='arm_task'|'venue'|'drive'|'study';
+export type ReasonCode='NO_EVIDENCE'|'LAB_NOT_LOADED'|'NOT_DRAWN_HERE'|'ILLUSTRATIVE_VIEW'|'MOCK_PLANT'|'OUTSIDE_ENVELOPE'|'SWEEP_HIT'|'JOBS_FAILED'|'CLAUSES_FAILED'|'CONTACT_DISALLOWED'|'NO_REAL_ARM'|'ADMISSION_FAILED'|'ROUTE_BLOCKED'|'NEEDS_SURVEY'|'SITE_GATES_EXTERNAL'|'NOTHING_TO_DRAW'|'ERC_BLOCKED'|'BENCH_NOT_COMPLETED'|'STOP_NOT_FIRED'|'STOP_INVARIANT_VIOLATED'|'STOP_NOT_EVIDENCED'|'STOP_NOT_MATCHED'|'NOT_HARDWARE_LINK'|'NOT_MEASURED'|'NO_SIDECAR'|'SIDECAR_SHA_MISMATCH'|'SIDECAR_INVALID'|'STUDY_NOT_DRAWN'|'NO_REQUIREMENT'|'MISSING_INPUT'|'OUTSIDE_MODEL_DOMAIN'|'REQUIREMENT_NOT_MET'|'NO_LINKED_RUN';
 export type LabelKind='model'|'link'|'measurement'|'platform';
 export interface RungLabel {kind:LabelKind;value:string}
-export type FactKey='run'|'scenario'|'seed'|'scene'|'programs'|'handoffInterface'|'fixture'|'engine'|'grip'|'armModel'|'sweepHits'|'disallowedContacts'|'jobs'|'clauses'|'venue'|'venueKind'|'navigationModel'|'stations'|'driveModel'|'controlProfile'|'electricalBundle'|'ercState'|'benchStatus'|'stops'|'invariants'|'measurementRef'|'recordSha256'|'acceptedBy'|'acceptedAt'|'gates';
+export type FactKey='run'|'scenario'|'seed'|'scene'|'programs'|'handoffInterface'|'fixture'|'engine'|'grip'|'armModel'|'sweepHits'|'disallowedContacts'|'jobs'|'clauses'|'venue'|'venueKind'|'navigationModel'|'stations'|'driveModel'|'controlProfile'|'electricalBundle'|'ercState'|'benchStatus'|'stops'|'invariants'|'measurementRef'|'recordSha256'|'acceptedBy'|'acceptedAt'|'gates'|'study'|'studyModel'|'margin';
 export interface Fact {k:FactKey;v:string}
 export interface RungInput {rung:Rung;status:RungStatus;reason?:ReasonCode;labels?:RungLabel[];digests?:Record<string,string>;facts?:Fact[]}
 export interface LadderRung {rung:Rung;status:RungStatus;reason:ReasonCode|null;labels:RungLabel[];digests:Record<string,string>;facts:Fact[];note:null|'floating'|'stale'}
@@ -21,7 +22,7 @@ export interface MeasurementInput {origin:'simulated'|'synthetic'|'measured';lin
 export interface LadderOptions {current?:Record<string,string>;measurement?:MeasurementInput|null;acceptance?:AcceptanceInput|null}
 
 /** VL-31: the only (subject, rung) pairs that may be not_applicable, each with its fixed reason. Evidence cannot declare one. */
-export const NOT_APPLICABLE:readonly {subject:LadderSubject;rung:Rung;reason:ReasonCode}[]=Object.freeze([{subject:'drive',rung:2,reason:'NOTHING_TO_DRAW'}]);
+export const NOT_APPLICABLE:readonly {subject:LadderSubject;rung:Rung;reason:ReasonCode}[]=Object.freeze([{subject:'drive',rung:2,reason:'NOTHING_TO_DRAW'},{subject:'study',rung:2,reason:'STUDY_NOT_DRAWN'}]);
 const RUNGS:readonly Rung[]=[1,2,3,4,5,6,7];
 const SHA=/^[0-9a-f]{64}$/,INSTANT=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 /** The shape of an ISO instant and a real one: no month 99, no 31 February. */
@@ -76,7 +77,8 @@ export interface DriveInputs {bench:{runId:string;driveDigest:string;controlProf
  electrical:{digest:string;state:'compiled'|'blocked'}|null;
  /** Each stop report with the drive model it ran on; null when nothing names it (StopReportV1 carries no drive digest), and then it cannot count for this drive. */
  stop:readonly {report:StopReportV1;driveDigest:string|null}[]|null;measurement?:MeasurementInput|null;acceptance?:AcceptanceInput|null}
-export interface LadderInputs {arm_task:ArmTaskInputs;venue:VenueInputs;drive:DriveInputs}
+export interface StudyInputs {result:StudyResult|null;acceptance?:AcceptanceInput|null}
+export interface LadderInputs {arm_task:ArmTaskInputs;venue:VenueInputs;drive:DriveInputs;study:StudyInputs}
 const short=(d:string)=>d.slice(0,12);
 const kN=(k:number,n:number)=>`${k}/${n}`;
 const no=(r:Rung,status:RungStatus,reason:ReasonCode,x:Omit<RungInput,'rung'|'status'|'reason'>={}):RungInput=>({rung:r,status,reason,...x});
@@ -168,9 +170,23 @@ function driveRungs(i:DriveInputs):RungInput[]{
  return out;
 }
 
+// EM spec §6.3: a study is a calculation. Rung 3 is its requirement check; nothing is drawn and no run is linked to it yet.
+function studyRungs(i:StudyInputs):RungInput[]{
+ const r=i.result,out:RungInput[]=[r?{rung:1,status:'tested',digests:{study:r.documentDigest},facts:[{k:'study',v:short(r.documentDigest)},{k:'studyModel',v:r.model.version}]}:no(1,'not_run','LAB_NOT_LOADED'),{rung:2,status:'not_applicable'}];
+ if(!r)out.push(no(3,'not_run','LAB_NOT_LOADED'));
+ else{
+  const {status,reason,margin}=r.requirement;
+  // the same three digits as sig() of ui/svg-plot, which imports i18n; this module stays pure
+  out.push({rung:3,status,reason:status==='failed'?'REQUIREMENT_NOT_MET':reason??undefined,labels:r.level?[{kind:'model',value:r.level}]:[],facts:margin?[{k:'margin',v:`${Number(margin.value.toPrecision(3))} ${margin.unit}`}]:[]});
+ }
+ out.push(no(4,'not_run','NO_LINKED_RUN'),no(5,'not_run','NO_LINKED_RUN'),no(6,'not_run','NO_EVIDENCE'));
+ return out;
+}
+
 /** VL-40: the ladder of one subject from what the page has loaded. */
 export function evidenceLadder<S extends LadderSubject>(subject:S,inputs:LadderInputs[S]):Ladder{
  if(subject==='arm_task'){const i=inputs as ArmTaskInputs;return ladderOf(subject,armTaskRungs(i),{acceptance:i.acceptance??null});}
  if(subject==='venue'){const i=inputs as VenueInputs;return ladderOf(subject,venueRungs(i),{acceptance:i.acceptance??null,...i.drawnDigest!==null?{current:{venue:i.drawnDigest}}:{}});}
+ if(subject==='study'){const i=inputs as StudyInputs;return ladderOf(subject,studyRungs(i),{acceptance:i.acceptance??null});}
  const i=inputs as DriveInputs;return ladderOf(subject,driveRungs(i),{acceptance:i.acceptance??null,measurement:i.measurement??null});
 }

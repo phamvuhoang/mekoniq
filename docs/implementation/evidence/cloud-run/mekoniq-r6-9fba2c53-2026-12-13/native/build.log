@@ -1,0 +1,602 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 3.53kB done
+#1 DONE 0.0s
+
+#2 [auth] library/node:pull token for registry-1.docker.io
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+#3 DONE 0.4s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 90B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 15.34MB 0.1s done
+#5 DONE 0.1s
+
+#6 [venv 1/6] FROM docker.io/library/node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+#6 resolve docker.io/library/node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 done
+#6 sha256:280af3207172947339cc2e8c9d2efac585716fd906af49f57d6fdf0dbb829a73 6.71kB / 6.71kB done
+#6 sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3 8.39MB / 28.25MB 0.1s
+#6 sha256:67dd44e03538482c8d0ffbd8e50ba292c566a215d908905b94069c2cc0583590 3.31kB / 3.31kB 0.1s done
+#6 sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 0B / 51.08MB 0.1s
+#6 sha256:ed61b9f2bb56ed1684866e971964fa114c1fcab4b4c671795f9eb91183282bb8 0B / 1.71MB 0.1s
+#6 sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 3.93kB / 3.93kB done
+#6 sha256:c0a93797ee78814ae6d32fcca2561fdbbe423149c3f5389aad32d86e9fd85bd4 1.93kB / 1.93kB done
+#6 sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3 17.83MB / 28.25MB 0.2s
+#6 sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 16.78MB / 51.08MB 0.2s
+#6 sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3 28.25MB / 28.25MB 0.3s
+#6 sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 26.21MB / 51.08MB 0.3s
+#6 sha256:ed61b9f2bb56ed1684866e971964fa114c1fcab4b4c671795f9eb91183282bb8 1.71MB / 1.71MB 0.1s done
+#6 sha256:f3db01672604e7946d0e84f5d03bcff2478a5aaff2852a87241a2a3fd9ddd13f 449B / 449B 0.2s done
+#6 extracting sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3
+#6 sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3 28.25MB / 28.25MB 0.3s done
+#6 sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 32.51MB / 51.08MB 0.4s
+#6 sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 46.14MB / 51.08MB 0.5s
+#6 sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 51.08MB / 51.08MB 0.6s done
+#6 extracting sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3 0.6s done
+#6 extracting sha256:67dd44e03538482c8d0ffbd8e50ba292c566a215d908905b94069c2cc0583590
+#6 extracting sha256:67dd44e03538482c8d0ffbd8e50ba292c566a215d908905b94069c2cc0583590 done
+#6 extracting sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 0.1s
+#6 extracting sha256:0485e61ce4657409e991d0f4164383df7d64c2b6b074b45324c8dae73935ba38 0.8s done
+#6 extracting sha256:ed61b9f2bb56ed1684866e971964fa114c1fcab4b4c671795f9eb91183282bb8 0.0s done
+#6 extracting sha256:f3db01672604e7946d0e84f5d03bcff2478a5aaff2852a87241a2a3fd9ddd13f done
+#6 DONE 1.9s
+
+#7 [stage-1  2/13] RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+#7 0.223 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#7 0.231 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#7 0.231 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#7 0.266 Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+#7 0.307 Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+#7 0.348 Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [391 kB]
+#7 1.004 Fetched 9430 kB in 1s (12.0 MB/s)
+#7 1.004 Reading package lists...
+#7 1.378 Reading package lists...
+#7 1.741 Building dependency tree...
+#7 1.839 Reading state information...
+#7 1.941 The following additional packages will be installed:
+#7 1.941   libexpat1 libgssapi-krb5-2 libk5crypto3 libkeyutils1 libkrb5-3
+#7 1.942   libkrb5support0 libncursesw6 libnsl2 libpython3-stdlib libpython3.11-minimal
+#7 1.942   libpython3.11-stdlib libreadline8 libsqlite3-0 libssl3 libtirpc-common
+#7 1.942   libtirpc3 media-types python3-minimal python3.11 python3.11-minimal
+#7 1.942   readline-common
+#7 1.943 Suggested packages:
+#7 1.943   krb5-doc krb5-user python3-doc python3-tk python3-venv python3.11-venv
+#7 1.943   python3.11-doc binutils binfmt-support readline-doc
+#7 1.943 Recommended packages:
+#7 1.943   krb5-locales libgpm2 ca-certificates
+#7 2.042 The following NEW packages will be installed:
+#7 2.042   libexpat1 libgssapi-krb5-2 libk5crypto3 libkeyutils1 libkrb5-3
+#7 2.042   libkrb5support0 libncursesw6 libnsl2 libpython3-stdlib libpython3.11-minimal
+#7 2.042   libpython3.11-stdlib libreadline8 libsqlite3-0 libssl3 libtirpc-common
+#7 2.043   libtirpc3 media-types python3 python3-minimal python3.11 python3.11-minimal
+#7 2.043   readline-common
+#7 2.059 0 upgraded, 22 newly installed, 0 to remove and 16 not upgraded.
+#7 2.059 Need to get 9420 kB of archives.
+#7 2.059 After this operation, 33.5 MB of additional disk space will be used.
+#7 2.059 Get:1 http://deb.debian.org/debian-security bookworm-security/main amd64 libssl3 amd64 3.0.22-1~deb12u2 [2040 kB]
+#7 2.074 Get:2 http://deb.debian.org/debian-security bookworm-security/main amd64 libpython3.11-minimal amd64 3.11.2-6+deb12u9 [821 kB]
+#7 2.080 Get:3 http://deb.debian.org/debian-security bookworm-security/main amd64 libexpat1 amd64 2.5.0-1+deb12u5 [108 kB]
+#7 2.080 Get:4 http://deb.debian.org/debian-security bookworm-security/main amd64 python3.11-minimal amd64 3.11.2-6+deb12u9 [2055 kB]
+#7 2.087 Get:5 http://deb.debian.org/debian bookworm/main amd64 python3-minimal amd64 3.11.2-1+b1 [26.3 kB]
+#7 2.087 Get:6 http://deb.debian.org/debian bookworm/main amd64 media-types all 10.0.0 [26.1 kB]
+#7 2.087 Get:7 http://deb.debian.org/debian bookworm/main amd64 libncursesw6 amd64 6.4-4 [134 kB]
+#7 2.088 Get:8 http://deb.debian.org/debian bookworm/main amd64 libkrb5support0 amd64 1.20.1-2+deb12u5 [33.2 kB]
+#7 2.088 Get:9 http://deb.debian.org/debian bookworm/main amd64 libk5crypto3 amd64 1.20.1-2+deb12u5 [79.7 kB]
+#7 2.089 Get:10 http://deb.debian.org/debian bookworm/main amd64 libkeyutils1 amd64 1.6.3-2 [8808 B]
+#7 2.090 Get:11 http://deb.debian.org/debian bookworm/main amd64 libkrb5-3 amd64 1.20.1-2+deb12u5 [332 kB]
+#7 2.091 Get:12 http://deb.debian.org/debian bookworm/main amd64 libgssapi-krb5-2 amd64 1.20.1-2+deb12u5 [135 kB]
+#7 2.091 Get:13 http://deb.debian.org/debian bookworm/main amd64 libtirpc-common all 1.3.3+ds-1 [14.0 kB]
+#7 2.092 Get:14 http://deb.debian.org/debian bookworm/main amd64 libtirpc3 amd64 1.3.3+ds-1 [85.2 kB]
+#7 2.092 Get:15 http://deb.debian.org/debian bookworm/main amd64 libnsl2 amd64 1.3.0-2 [39.5 kB]
+#7 2.092 Get:16 http://deb.debian.org/debian bookworm/main amd64 readline-common all 8.2-1.3 [69.0 kB]
+#7 2.093 Get:17 http://deb.debian.org/debian bookworm/main amd64 libreadline8 amd64 8.2-1.3 [166 kB]
+#7 2.093 Get:18 http://deb.debian.org/debian bookworm/main amd64 libsqlite3-0 amd64 3.40.1-2+deb12u2 [839 kB]
+#7 2.096 Get:19 http://deb.debian.org/debian-security bookworm-security/main amd64 libpython3.11-stdlib amd64 3.11.2-6+deb12u9 [1798 kB]
+#7 2.100 Get:20 http://deb.debian.org/debian-security bookworm-security/main amd64 python3.11 amd64 3.11.2-6+deb12u9 [575 kB]
+#7 2.101 Get:21 http://deb.debian.org/debian bookworm/main amd64 libpython3-stdlib amd64 3.11.2-1+b1 [9312 B]
+#7 2.102 Get:22 http://deb.debian.org/debian bookworm/main amd64 python3 amd64 3.11.2-1+b1 [26.3 kB]
+#7 2.186 debconf: delaying package configuration, since apt-utils is not installed
+#7 2.204 Fetched 9420 kB in 0s (173 MB/s)
+#7 2.212 Selecting previously unselected package libssl3:amd64.
+#7 2.212 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6096 files and directories currently installed.)
+#7 2.216 Preparing to unpack .../libssl3_3.0.22-1~deb12u2_amd64.deb ...
+#7 2.217 Unpacking libssl3:amd64 (3.0.22-1~deb12u2) ...
+#7 2.325 Selecting previously unselected package libpython3.11-minimal:amd64.
+#7 2.326 Preparing to unpack .../libpython3.11-minimal_3.11.2-6+deb12u9_amd64.deb ...
+#7 2.326 Unpacking libpython3.11-minimal:amd64 (3.11.2-6+deb12u9) ...
+#7 2.390 Selecting previously unselected package libexpat1:amd64.
+#7 2.391 Preparing to unpack .../libexpat1_2.5.0-1+deb12u5_amd64.deb ...
+#7 2.391 Unpacking libexpat1:amd64 (2.5.0-1+deb12u5) ...
+#7 2.406 Selecting previously unselected package python3.11-minimal.
+#7 2.407 Preparing to unpack .../python3.11-minimal_3.11.2-6+deb12u9_amd64.deb ...
+#7 2.409 Unpacking python3.11-minimal (3.11.2-6+deb12u9) ...
+#7 2.540 Setting up libssl3:amd64 (3.0.22-1~deb12u2) ...
+#7 2.542 Setting up libpython3.11-minimal:amd64 (3.11.2-6+deb12u9) ...
+#7 2.544 Setting up libexpat1:amd64 (2.5.0-1+deb12u5) ...
+#7 2.545 Setting up python3.11-minimal (3.11.2-6+deb12u9) ...
+#7 2.957 Selecting previously unselected package python3-minimal.
+#7 2.957 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6424 files and directories currently installed.)
+#7 2.961 Preparing to unpack .../00-python3-minimal_3.11.2-1+b1_amd64.deb ...
+#7 2.962 Unpacking python3-minimal (3.11.2-1+b1) ...
+#7 2.971 Selecting previously unselected package media-types.
+#7 2.972 Preparing to unpack .../01-media-types_10.0.0_all.deb ...
+#7 2.973 Unpacking media-types (10.0.0) ...
+#7 2.982 Selecting previously unselected package libncursesw6:amd64.
+#7 2.982 Preparing to unpack .../02-libncursesw6_6.4-4_amd64.deb ...
+#7 2.982 Unpacking libncursesw6:amd64 (6.4-4) ...
+#7 2.999 Selecting previously unselected package libkrb5support0:amd64.
+#7 3.000 Preparing to unpack .../03-libkrb5support0_1.20.1-2+deb12u5_amd64.deb ...
+#7 3.001 Unpacking libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#7 3.011 Selecting previously unselected package libk5crypto3:amd64.
+#7 3.012 Preparing to unpack .../04-libk5crypto3_1.20.1-2+deb12u5_amd64.deb ...
+#7 3.012 Unpacking libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#7 3.042 Selecting previously unselected package libkeyutils1:amd64.
+#7 3.042 Preparing to unpack .../05-libkeyutils1_1.6.3-2_amd64.deb ...
+#7 3.043 Unpacking libkeyutils1:amd64 (1.6.3-2) ...
+#7 3.062 Selecting previously unselected package libkrb5-3:amd64.
+#7 3.064 Preparing to unpack .../06-libkrb5-3_1.20.1-2+deb12u5_amd64.deb ...
+#7 3.065 Unpacking libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#7 3.108 Selecting previously unselected package libgssapi-krb5-2:amd64.
+#7 3.109 Preparing to unpack .../07-libgssapi-krb5-2_1.20.1-2+deb12u5_amd64.deb ...
+#7 3.113 Unpacking libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#7 3.131 Selecting previously unselected package libtirpc-common.
+#7 3.132 Preparing to unpack .../08-libtirpc-common_1.3.3+ds-1_all.deb ...
+#7 3.132 Unpacking libtirpc-common (1.3.3+ds-1) ...
+#7 3.140 Selecting previously unselected package libtirpc3:amd64.
+#7 3.141 Preparing to unpack .../09-libtirpc3_1.3.3+ds-1_amd64.deb ...
+#7 3.142 Unpacking libtirpc3:amd64 (1.3.3+ds-1) ...
+#7 3.154 Selecting previously unselected package libnsl2:amd64.
+#7 3.155 Preparing to unpack .../10-libnsl2_1.3.0-2_amd64.deb ...
+#7 3.155 Unpacking libnsl2:amd64 (1.3.0-2) ...
+#7 3.165 Selecting previously unselected package readline-common.
+#7 3.166 Preparing to unpack .../11-readline-common_8.2-1.3_all.deb ...
+#7 3.166 Unpacking readline-common (8.2-1.3) ...
+#7 3.177 Selecting previously unselected package libreadline8:amd64.
+#7 3.178 Preparing to unpack .../12-libreadline8_8.2-1.3_amd64.deb ...
+#7 3.178 Unpacking libreadline8:amd64 (8.2-1.3) ...
+#7 3.195 Selecting previously unselected package libsqlite3-0:amd64.
+#7 3.196 Preparing to unpack .../13-libsqlite3-0_3.40.1-2+deb12u2_amd64.deb ...
+#7 3.196 Unpacking libsqlite3-0:amd64 (3.40.1-2+deb12u2) ...
+#7 3.239 Selecting previously unselected package libpython3.11-stdlib:amd64.
+#7 3.240 Preparing to unpack .../14-libpython3.11-stdlib_3.11.2-6+deb12u9_amd64.deb ...
+#7 3.240 Unpacking libpython3.11-stdlib:amd64 (3.11.2-6+deb12u9) ...
+#7 3.357 Selecting previously unselected package python3.11.
+#7 3.358 Preparing to unpack .../15-python3.11_3.11.2-6+deb12u9_amd64.deb ...
+#7 3.359 Unpacking python3.11 (3.11.2-6+deb12u9) ...
+#7 3.377 Selecting previously unselected package libpython3-stdlib:amd64.
+#7 3.378 Preparing to unpack .../16-libpython3-stdlib_3.11.2-1+b1_amd64.deb ...
+#7 3.378 Unpacking libpython3-stdlib:amd64 (3.11.2-1+b1) ...
+#7 3.389 Setting up python3-minimal (3.11.2-1+b1) ...
+#7 3.483 Selecting previously unselected package python3.
+#7 3.483 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6932 files and directories currently installed.)
+#7 3.487 Preparing to unpack .../python3_3.11.2-1+b1_amd64.deb ...
+#7 3.489 Unpacking python3 (3.11.2-1+b1) ...
+#7 3.500 Setting up media-types (10.0.0) ...
+#7 3.501 Setting up libkeyutils1:amd64 (1.6.3-2) ...
+#7 3.502 Setting up libtirpc-common (1.3.3+ds-1) ...
+#7 3.503 Setting up libsqlite3-0:amd64 (3.40.1-2+deb12u2) ...
+#7 3.504 Setting up libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#7 3.506 Setting up libncursesw6:amd64 (6.4-4) ...
+#7 3.507 Setting up libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#7 3.508 Setting up libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#7 3.509 Setting up readline-common (8.2-1.3) ...
+#7 3.512 Setting up libreadline8:amd64 (8.2-1.3) ...
+#7 3.513 Setting up libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#7 3.515 Setting up libtirpc3:amd64 (1.3.3+ds-1) ...
+#7 3.516 Setting up libnsl2:amd64 (1.3.0-2) ...
+#7 3.517 Setting up libpython3.11-stdlib:amd64 (3.11.2-6+deb12u9) ...
+#7 3.518 Setting up libpython3-stdlib:amd64 (3.11.2-1+b1) ...
+#7 3.519 Setting up python3.11 (3.11.2-6+deb12u9) ...
+#7 3.971 Setting up python3 (3.11.2-1+b1) ...
+#7 3.974 running python rtupdate hooks for python3.11...
+#7 3.974 running python post-rtupdate hooks for python3.11...
+#7 4.030 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#7 ...
+
+#8 [venv 2/6] RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv && rm -rf /var/lib/apt/lists/*
+#8 0.222 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#8 0.228 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#8 0.229 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#8 0.264 Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+#8 0.305 Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+#8 0.355 Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [391 kB]
+#8 1.001 Fetched 9430 kB in 1s (12.0 MB/s)
+#8 1.001 Reading package lists...
+#8 1.374 Reading package lists...
+#8 1.741 Building dependency tree...
+#8 1.840 Reading state information...
+#8 1.942 The following additional packages will be installed:
+#8 1.943   ca-certificates libexpat1 libgssapi-krb5-2 libk5crypto3 libkeyutils1
+#8 1.943   libkrb5-3 libkrb5support0 libncursesw6 libnsl2 libpython3-stdlib
+#8 1.943   libpython3.11-minimal libpython3.11-stdlib libreadline8 libsqlite3-0 libssl3
+#8 1.943   libtirpc-common libtirpc3 media-types openssl python3-distutils
+#8 1.943   python3-lib2to3 python3-minimal python3-pip-whl python3-setuptools-whl
+#8 1.943   python3.11 python3.11-minimal python3.11-venv readline-common
+#8 1.944 Suggested packages:
+#8 1.944   krb5-doc krb5-user python3-doc python3-tk python3.11-doc binutils
+#8 1.944   binfmt-support readline-doc
+#8 1.944 Recommended packages:
+#8 1.944   krb5-locales libgpm2
+#8 2.078 The following NEW packages will be installed:
+#8 2.078   ca-certificates libexpat1 libgssapi-krb5-2 libk5crypto3 libkeyutils1
+#8 2.078   libkrb5-3 libkrb5support0 libncursesw6 libnsl2 libpython3-stdlib
+#8 2.078   libpython3.11-minimal libpython3.11-stdlib libreadline8 libsqlite3-0 libssl3
+#8 2.079   libtirpc-common libtirpc3 media-types openssl python3 python3-distutils
+#8 2.079   python3-lib2to3 python3-minimal python3-pip-whl python3-setuptools-whl
+#8 2.079   python3-venv python3.11 python3.11-minimal python3.11-venv readline-common
+#8 2.094 0 upgraded, 30 newly installed, 0 to remove and 16 not upgraded.
+#8 2.094 Need to get 14.1 MB of archives.
+#8 2.094 After this operation, 40.5 MB of additional disk space will be used.
+#8 2.094 Get:1 http://deb.debian.org/debian-security bookworm-security/main amd64 libssl3 amd64 3.0.22-1~deb12u2 [2040 kB]
+#8 2.104 Get:2 http://deb.debian.org/debian-security bookworm-security/main amd64 libpython3.11-minimal amd64 3.11.2-6+deb12u9 [821 kB]
+#8 2.107 Get:3 http://deb.debian.org/debian-security bookworm-security/main amd64 libexpat1 amd64 2.5.0-1+deb12u5 [108 kB]
+#8 2.107 Get:4 http://deb.debian.org/debian-security bookworm-security/main amd64 python3.11-minimal amd64 3.11.2-6+deb12u9 [2055 kB]
+#8 2.111 Get:5 http://deb.debian.org/debian bookworm/main amd64 python3-minimal amd64 3.11.2-1+b1 [26.3 kB]
+#8 2.111 Get:6 http://deb.debian.org/debian bookworm/main amd64 media-types all 10.0.0 [26.1 kB]
+#8 2.112 Get:7 http://deb.debian.org/debian bookworm/main amd64 libncursesw6 amd64 6.4-4 [134 kB]
+#8 2.112 Get:8 http://deb.debian.org/debian bookworm/main amd64 libkrb5support0 amd64 1.20.1-2+deb12u5 [33.2 kB]
+#8 2.113 Get:9 http://deb.debian.org/debian bookworm/main amd64 libk5crypto3 amd64 1.20.1-2+deb12u5 [79.7 kB]
+#8 2.113 Get:10 http://deb.debian.org/debian bookworm/main amd64 libkeyutils1 amd64 1.6.3-2 [8808 B]
+#8 2.113 Get:11 http://deb.debian.org/debian bookworm/main amd64 libkrb5-3 amd64 1.20.1-2+deb12u5 [332 kB]
+#8 2.115 Get:12 http://deb.debian.org/debian bookworm/main amd64 libgssapi-krb5-2 amd64 1.20.1-2+deb12u5 [135 kB]
+#8 2.115 Get:13 http://deb.debian.org/debian bookworm/main amd64 libtirpc-common all 1.3.3+ds-1 [14.0 kB]
+#8 2.115 Get:14 http://deb.debian.org/debian bookworm/main amd64 libtirpc3 amd64 1.3.3+ds-1 [85.2 kB]
+#8 2.115 Get:15 http://deb.debian.org/debian bookworm/main amd64 libnsl2 amd64 1.3.0-2 [39.5 kB]
+#8 2.116 Get:16 http://deb.debian.org/debian bookworm/main amd64 readline-common all 8.2-1.3 [69.0 kB]
+#8 2.116 Get:17 http://deb.debian.org/debian bookworm/main amd64 libreadline8 amd64 8.2-1.3 [166 kB]
+#8 2.117 Get:18 http://deb.debian.org/debian bookworm/main amd64 libsqlite3-0 amd64 3.40.1-2+deb12u2 [839 kB]
+#8 2.120 Get:19 http://deb.debian.org/debian-security bookworm-security/main amd64 libpython3.11-stdlib amd64 3.11.2-6+deb12u9 [1798 kB]
+#8 2.125 Get:20 http://deb.debian.org/debian-security bookworm-security/main amd64 python3.11 amd64 3.11.2-6+deb12u9 [575 kB]
+#8 2.125 Get:21 http://deb.debian.org/debian bookworm/main amd64 libpython3-stdlib amd64 3.11.2-1+b1 [9312 B]
+#8 2.125 Get:22 http://deb.debian.org/debian bookworm/main amd64 python3 amd64 3.11.2-1+b1 [26.3 kB]
+#8 2.125 Get:23 http://deb.debian.org/debian-security bookworm-security/main amd64 openssl amd64 3.0.22-1~deb12u2 [1442 kB]
+#8 2.127 Get:24 http://deb.debian.org/debian-security bookworm-security/main amd64 ca-certificates all 20250419~deb12u2 [161 kB]
+#8 2.127 Get:25 http://deb.debian.org/debian bookworm/main amd64 python3-lib2to3 all 3.11.2-3 [76.3 kB]
+#8 2.127 Get:26 http://deb.debian.org/debian bookworm/main amd64 python3-distutils all 3.11.2-3 [131 kB]
+#8 2.127 Get:27 http://deb.debian.org/debian bookworm/main amd64 python3-pip-whl all 23.0.1+dfsg-1 [1717 kB]
+#8 2.136 Get:28 http://deb.debian.org/debian bookworm/main amd64 python3-setuptools-whl all 66.1.1-1+deb12u2 [1112 kB]
+#8 2.143 Get:29 http://deb.debian.org/debian-security bookworm-security/main amd64 python3.11-venv amd64 3.11.2-6+deb12u9 [5896 B]
+#8 2.143 Get:30 http://deb.debian.org/debian bookworm/main amd64 python3-venv amd64 3.11.2-1+b1 [1200 B]
+#8 2.224 debconf: delaying package configuration, since apt-utils is not installed
+#8 2.244 Fetched 14.1 MB in 0s (237 MB/s)
+#8 2.253 Selecting previously unselected package libssl3:amd64.
+#8 2.253 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6096 files and directories currently installed.)
+#8 2.256 Preparing to unpack .../libssl3_3.0.22-1~deb12u2_amd64.deb ...
+#8 2.257 Unpacking libssl3:amd64 (3.0.22-1~deb12u2) ...
+#8 2.365 Selecting previously unselected package libpython3.11-minimal:amd64.
+#8 2.366 Preparing to unpack .../libpython3.11-minimal_3.11.2-6+deb12u9_amd64.deb ...
+#8 2.366 Unpacking libpython3.11-minimal:amd64 (3.11.2-6+deb12u9) ...
+#8 2.425 Selecting previously unselected package libexpat1:amd64.
+#8 2.427 Preparing to unpack .../libexpat1_2.5.0-1+deb12u5_amd64.deb ...
+#8 2.427 Unpacking libexpat1:amd64 (2.5.0-1+deb12u5) ...
+#8 2.441 Selecting previously unselected package python3.11-minimal.
+#8 2.442 Preparing to unpack .../python3.11-minimal_3.11.2-6+deb12u9_amd64.deb ...
+#8 2.444 Unpacking python3.11-minimal (3.11.2-6+deb12u9) ...
+#8 2.577 Setting up libssl3:amd64 (3.0.22-1~deb12u2) ...
+#8 2.578 Setting up libpython3.11-minimal:amd64 (3.11.2-6+deb12u9) ...
+#8 2.582 Setting up libexpat1:amd64 (2.5.0-1+deb12u5) ...
+#8 2.583 Setting up python3.11-minimal (3.11.2-6+deb12u9) ...
+#8 2.988 Selecting previously unselected package python3-minimal.
+#8 2.988 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6424 files and directories currently installed.)
+#8 2.991 Preparing to unpack .../00-python3-minimal_3.11.2-1+b1_amd64.deb ...
+#8 2.992 Unpacking python3-minimal (3.11.2-1+b1) ...
+#8 3.000 Selecting previously unselected package media-types.
+#8 3.001 Preparing to unpack .../01-media-types_10.0.0_all.deb ...
+#8 3.002 Unpacking media-types (10.0.0) ...
+#8 3.011 Selecting previously unselected package libncursesw6:amd64.
+#8 3.011 Preparing to unpack .../02-libncursesw6_6.4-4_amd64.deb ...
+#8 3.012 Unpacking libncursesw6:amd64 (6.4-4) ...
+#8 3.040 Selecting previously unselected package libkrb5support0:amd64.
+#8 3.040 Preparing to unpack .../03-libkrb5support0_1.20.1-2+deb12u5_amd64.deb ...
+#8 3.042 Unpacking libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#8 3.062 Selecting previously unselected package libk5crypto3:amd64.
+#8 3.064 Preparing to unpack .../04-libk5crypto3_1.20.1-2+deb12u5_amd64.deb ...
+#8 3.066 Unpacking libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#8 3.082 Selecting previously unselected package libkeyutils1:amd64.
+#8 3.084 Preparing to unpack .../05-libkeyutils1_1.6.3-2_amd64.deb ...
+#8 3.084 Unpacking libkeyutils1:amd64 (1.6.3-2) ...
+#8 3.107 Selecting previously unselected package libkrb5-3:amd64.
+#8 3.109 Preparing to unpack .../06-libkrb5-3_1.20.1-2+deb12u5_amd64.deb ...
+#8 3.109 Unpacking libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#8 3.140 Selecting previously unselected package libgssapi-krb5-2:amd64.
+#8 3.141 Preparing to unpack .../07-libgssapi-krb5-2_1.20.1-2+deb12u5_amd64.deb ...
+#8 3.141 Unpacking libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#8 3.156 Selecting previously unselected package libtirpc-common.
+#8 3.157 Preparing to unpack .../08-libtirpc-common_1.3.3+ds-1_all.deb ...
+#8 3.158 Unpacking libtirpc-common (1.3.3+ds-1) ...
+#8 3.167 Selecting previously unselected package libtirpc3:amd64.
+#8 3.167 Preparing to unpack .../09-libtirpc3_1.3.3+ds-1_amd64.deb ...
+#8 3.168 Unpacking libtirpc3:amd64 (1.3.3+ds-1) ...
+#8 3.183 Selecting previously unselected package libnsl2:amd64.
+#8 3.184 Preparing to unpack .../10-libnsl2_1.3.0-2_amd64.deb ...
+#8 3.184 Unpacking libnsl2:amd64 (1.3.0-2) ...
+#8 3.194 Selecting previously unselected package readline-common.
+#8 3.195 Preparing to unpack .../11-readline-common_8.2-1.3_all.deb ...
+#8 3.195 Unpacking readline-common (8.2-1.3) ...
+#8 3.207 Selecting previously unselected package libreadline8:amd64.
+#8 3.207 Preparing to unpack .../12-libreadline8_8.2-1.3_amd64.deb ...
+#8 3.208 Unpacking libreadline8:amd64 (8.2-1.3) ...
+#8 3.224 Selecting previously unselected package libsqlite3-0:amd64.
+#8 3.225 Preparing to unpack .../13-libsqlite3-0_3.40.1-2+deb12u2_amd64.deb ...
+#8 3.225 Unpacking libsqlite3-0:amd64 (3.40.1-2+deb12u2) ...
+#8 3.269 Selecting previously unselected package libpython3.11-stdlib:amd64.
+#8 3.270 Preparing to unpack .../14-libpython3.11-stdlib_3.11.2-6+deb12u9_amd64.deb ...
+#8 3.271 Unpacking libpython3.11-stdlib:amd64 (3.11.2-6+deb12u9) ...
+#8 3.383 Selecting previously unselected package python3.11.
+#8 3.383 Preparing to unpack .../15-python3.11_3.11.2-6+deb12u9_amd64.deb ...
+#8 3.383 Unpacking python3.11 (3.11.2-6+deb12u9) ...
+#8 3.399 Selecting previously unselected package libpython3-stdlib:amd64.
+#8 3.400 Preparing to unpack .../16-libpython3-stdlib_3.11.2-1+b1_amd64.deb ...
+#8 3.401 Unpacking libpython3-stdlib:amd64 (3.11.2-1+b1) ...
+#8 3.409 Setting up python3-minimal (3.11.2-1+b1) ...
+#8 3.508 Selecting previously unselected package python3.
+#8 3.508 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6932 files and directories currently installed.)
+#8 3.511 Preparing to unpack .../0-python3_3.11.2-1+b1_amd64.deb ...
+#8 3.514 Unpacking python3 (3.11.2-1+b1) ...
+#8 3.523 Selecting previously unselected package openssl.
+#8 3.524 Preparing to unpack .../1-openssl_3.0.22-1~deb12u2_amd64.deb ...
+#8 3.525 Unpacking openssl (3.0.22-1~deb12u2) ...
+#8 3.600 Selecting previously unselected package ca-certificates.
+#8 3.602 Preparing to unpack .../2-ca-certificates_20250419~deb12u2_all.deb ...
+#8 3.602 Unpacking ca-certificates (20250419~deb12u2) ...
+#8 3.621 Selecting previously unselected package python3-lib2to3.
+#8 3.622 Preparing to unpack .../3-python3-lib2to3_3.11.2-3_all.deb ...
+#8 3.622 Unpacking python3-lib2to3 (3.11.2-3) ...
+#8 3.637 Selecting previously unselected package python3-distutils.
+#8 3.638 Preparing to unpack .../4-python3-distutils_3.11.2-3_all.deb ...
+#8 3.638 Unpacking python3-distutils (3.11.2-3) ...
+#8 3.652 Selecting previously unselected package python3-pip-whl.
+#8 3.652 Preparing to unpack .../5-python3-pip-whl_23.0.1+dfsg-1_all.deb ...
+#8 3.653 Unpacking python3-pip-whl (23.0.1+dfsg-1) ...
+#8 3.728 Selecting previously unselected package python3-setuptools-whl.
+#8 3.729 Preparing to unpack .../6-python3-setuptools-whl_66.1.1-1+deb12u2_all.deb ...
+#8 3.729 Unpacking python3-setuptools-whl (66.1.1-1+deb12u2) ...
+#8 3.776 Selecting previously unselected package python3.11-venv.
+#8 3.777 Preparing to unpack .../7-python3.11-venv_3.11.2-6+deb12u9_amd64.deb ...
+#8 3.778 Unpacking python3.11-venv (3.11.2-6+deb12u9) ...
+#8 3.785 Selecting previously unselected package python3-venv.
+#8 3.785 Preparing to unpack .../8-python3-venv_3.11.2-1+b1_amd64.deb ...
+#8 3.786 Unpacking python3-venv (3.11.2-1+b1) ...
+#8 3.795 Setting up media-types (10.0.0) ...
+#8 3.796 Setting up python3-setuptools-whl (66.1.1-1+deb12u2) ...
+#8 3.797 Setting up libkeyutils1:amd64 (1.6.3-2) ...
+#8 3.798 Setting up libtirpc-common (1.3.3+ds-1) ...
+#8 3.803 Setting up libsqlite3-0:amd64 (3.40.1-2+deb12u2) ...
+#8 3.805 Setting up libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#8 3.806 Setting up libncursesw6:amd64 (6.4-4) ...
+#8 3.806 Setting up libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#8 3.807 Setting up libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#8 3.808 Setting up openssl (3.0.22-1~deb12u2) ...
+#8 3.811 Setting up readline-common (8.2-1.3) ...
+#8 3.816 Setting up libreadline8:amd64 (8.2-1.3) ...
+#8 3.817 Setting up ca-certificates (20250419~deb12u2) ...
+#8 3.859 debconf: unable to initialize frontend: Dialog
+#8 3.859 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#8 3.859 debconf: falling back to frontend: Readline
+#8 3.859 debconf: unable to initialize frontend: Readline
+#8 3.859 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC contains: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.36.0 /usr/local/share/perl/5.36.0 /usr/lib/x86_64-linux-gnu/perl5/5.36 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.36 /usr/share/perl/5.36 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 7.)
+#8 3.859 debconf: falling back to frontend: Teletype
+#8 4.141 Updating certificates in /etc/ssl/certs...
+#8 4.511 148 added, 0 removed; done.
+#8 4.559 Setting up libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#8 4.574 Setting up libtirpc3:amd64 (1.3.3+ds-1) ...
+#8 4.586 Setting up python3-pip-whl (23.0.1+dfsg-1) ...
+#8 4.597 Setting up libnsl2:amd64 (1.3.0-2) ...
+#8 4.610 Setting up libpython3.11-stdlib:amd64 (3.11.2-6+deb12u9) ...
+#8 4.621 Setting up libpython3-stdlib:amd64 (3.11.2-1+b1) ...
+#8 4.634 Setting up python3.11 (3.11.2-6+deb12u9) ...
+#8 5.112 Setting up python3 (3.11.2-1+b1) ...
+#8 5.123 running python rtupdate hooks for python3.11...
+#8 5.123 running python post-rtupdate hooks for python3.11...
+#8 5.183 Setting up python3-lib2to3 (3.11.2-3) ...
+#8 5.305 Setting up python3-distutils (3.11.2-3) ...
+#8 5.666 Setting up python3.11-venv (3.11.2-6+deb12u9) ...
+#8 5.806 Setting up python3-venv (3.11.2-1+b1) ...
+#8 5.829 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#8 5.858 Processing triggers for ca-certificates (20250419~deb12u2) ...
+#8 5.867 Updating certificates in /etc/ssl/certs...
+#8 6.148 0 added, 0 removed; done.
+#8 6.148 Running hooks in /etc/ca-certificates/update.d...
+#8 6.148 done.
+#8 DONE 8.2s
+
+#7 [stage-1  2/13] RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+#7 DONE 8.2s
+
+#9 [venv 3/6] COPY robotics/simulation-mujoco/requirements.lock /tmp/requirements.lock
+#9 DONE 0.0s
+
+#10 [venv 4/6] RUN python3 -m venv /opt/venv-mujoco && /opt/venv-mujoco/bin/pip install --no-cache-dir --no-compile --only-binary=:all: --require-hashes --no-deps -r /tmp/requirements.lock
+#10 2.313 Collecting absl-py==2.5.1
+#10 2.345   Downloading absl_py-2.5.1-py3-none-any.whl (137 kB)
+#10 2.360      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 137.7/137.7 kB 10.1 MB/s eta 0:00:00
+#10 2.370 Collecting attrs==26.1.0
+#10 2.373   Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+#10 2.376      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 67.5/67.5 kB 112.2 MB/s eta 0:00:00
+#10 2.386 Collecting etils==1.15.0
+#10 2.389   Downloading etils-1.15.0-py3-none-any.whl (177 kB)
+#10 2.393      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 177.4/177.4 kB 59.2 MB/s eta 0:00:00
+#10 2.410 Collecting fsspec==2026.9.0
+#10 2.413   Downloading fsspec-2026.9.0-py3-none-any.whl (221 kB)
+#10 2.417      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.7/221.7 kB 66.8 MB/s eta 0:00:00
+#10 2.448 Collecting glfw==2.11.0
+#10 2.454   Downloading glfw-2.11.0-py2.py3-none-manylinux_2_28_x86_64.whl (248 kB)
+#10 2.460      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 248.5/248.5 kB 50.9 MB/s eta 0:00:00
+#10 2.465 Collecting iniconfig==2.3.1
+#10 2.468   Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+#10 2.485 Collecting jsonschema==4.26.0
+#10 2.488   Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+#10 2.490      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 90.6/90.6 kB 625.1 MB/s eta 0:00:00
+#10 2.498 Collecting jsonschema-specifications==2025.9.1
+#10 2.500   Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+#10 2.581 Collecting mujoco==3.17.0
+#10 2.586   Downloading mujoco-3.17.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (26.5 MB)
+#10 2.760      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 26.5/26.5 MB 140.0 MB/s eta 0:00:00
+#10 3.056 Collecting numpy==2.4.6
+#10 3.059   Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+#10 3.097      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.9/16.9 MB 413.9 MB/s eta 0:00:00
+#10 3.127 Collecting packaging==26.3
+#10 3.131   Downloading packaging-26.3-py3-none-any.whl (129 kB)
+#10 3.132      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 130.0/130.0 kB 631.7 MB/s eta 0:00:00
+#10 3.141 Collecting pluggy==1.7.0
+#10 3.145   Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+#10 3.162 Collecting pygments==2.21.0
+#10 3.165   Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+#10 3.168      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 666.9 MB/s eta 0:00:00
+#10 3.178 Collecting pyopengl==3.1.10
+#10 3.182   Downloading pyopengl-3.1.10-py3-none-any.whl (3.2 MB)
+#10 3.193      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.2/3.2 MB 350.5 MB/s eta 0:00:00
+#10 3.232 Collecting pytest==9.2.0
+#10 3.234   Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+#10 3.236      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 411.8/411.8 kB 723.5 MB/s eta 0:00:00
+#10 3.255 Collecting referencing==0.37.0
+#10 3.258   Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+#10 3.263 Collecting rfc8785==0.1.4
+#10 3.268   Downloading rfc8785-0.1.4-py3-none-any.whl (9.2 kB)
+#10 3.645 Collecting rpds-py==2026.9.1
+#10 3.649   Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+#10 3.651      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 375.4/375.4 kB 633.1 MB/s eta 0:00:00
+#10 3.663 Collecting typing-extensions==4.16.0
+#10 3.667   Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#10 3.668      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 445.6 MB/s eta 0:00:00
+#10 3.837 Collecting websockets==17.4
+#10 3.842   Downloading websockets-17.4-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+#10 3.843      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 226.0/226.0 kB 637.4 MB/s eta 0:00:00
+#10 3.857 Collecting zipp==4.1.2
+#10 3.860   Downloading zipp-4.1.2-py3-none-any.whl (10 kB)
+#10 3.878 Installing collected packages: pyopengl, glfw, zipp, websockets, typing-extensions, rpds-py, rfc8785, referencing, pytest, pygments, pluggy, packaging, numpy, mujoco, jsonschema-specifications, jsonschema, iniconfig, fsspec, etils, attrs, absl-py
+#10 4.848 Successfully installed absl-py-2.5.1 attrs-26.1.0 etils-1.15.0 fsspec-2026.9.0 glfw-2.11.0 iniconfig-2.3.1 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 mujoco-3.17.0 numpy-2.4.6 packaging-26.3 pluggy-1.7.0 pygments-2.21.0 pyopengl-3.1.10 pytest-9.2.0 referencing-0.37.0 rfc8785-0.1.4 rpds-py-2026.9.1 typing-extensions-4.16.0 websockets-17.4 zipp-4.1.2
+#10 DONE 5.1s
+
+#11 [venv 5/6] COPY robotics/navigation-2d/requirements.lock /tmp/irsim.lock
+#11 DONE 0.0s
+
+#12 [venv 6/6] RUN python3 -m venv /opt/venv-irsim && /opt/venv-irsim/bin/pip install --no-cache-dir --no-compile --only-binary=:all: --require-hashes --no-deps -r /tmp/irsim.lock
+#12 2.273 Collecting attrs==26.1.0
+#12 2.301   Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+#12 2.312      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 67.5/67.5 kB 6.4 MB/s eta 0:00:00
+#12 2.399 Collecting contourpy==1.3.3
+#12 2.403   Downloading contourpy-1.3.3-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (355 kB)
+#12 2.413      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 355.2/355.2 kB 42.0 MB/s eta 0:00:00
+#12 2.418 Collecting cycler==0.12.1
+#12 2.421   Downloading cycler-0.12.1-py3-none-any.whl (8.3 kB)
+#12 2.610 Collecting fonttools==4.68.0
+#12 2.614   Downloading fonttools-4.68.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (5.5 MB)
+#12 2.633      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.5/5.5 MB 313.2 MB/s eta 0:00:00
+#12 2.657 Collecting imageio==2.38.1
+#12 2.661   Downloading imageio-2.38.1-py3-none-any.whl (328 kB)
+#12 2.663      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 328.4/328.4 kB 702.7 MB/s eta 0:00:00
+#12 2.669 Collecting iniconfig==2.3.1
+#12 2.672   Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+#12 2.685 Collecting ir-sim==2.12.0
+#12 2.689   Downloading ir_sim-2.12.0-py3-none-any.whl (816 kB)
+#12 2.693      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 816.9/816.9 kB 243.8 MB/s eta 0:00:00
+#12 2.712 Collecting jsonschema==4.26.0
+#12 2.715   Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+#12 2.716      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 90.6/90.6 kB 573.9 MB/s eta 0:00:00
+#12 2.724 Collecting jsonschema-specifications==2025.9.1
+#12 2.728   Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+#12 2.813 Collecting kiwisolver==1.5.1
+#12 2.816   Downloading kiwisolver-1.5.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (1.4 MB)
+#12 2.822      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.4/1.4 MB 293.1 MB/s eta 0:00:00
+#12 2.831 Collecting loguru==0.7.3
+#12 2.834   Downloading loguru-0.7.3-py3-none-any.whl (61 kB)
+#12 2.835      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 61.6/61.6 kB 382.7 MB/s eta 0:00:00
+#12 3.006 Collecting matplotlib==3.11.2
+#12 3.010   Downloading matplotlib-3.11.2-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (9.9 MB)
+#12 3.073      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 9.9/9.9 MB 160.1 MB/s eta 0:00:00
+#12 3.357 Collecting numpy==2.4.6
+#12 3.360   Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+#12 3.436      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.9/16.9 MB 321.3 MB/s eta 0:00:00
+#12 3.466 Collecting packaging==26.3
+#12 3.469   Downloading packaging-26.3-py3-none-any.whl (129 kB)
+#12 3.470      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 130.0/130.0 kB 558.0 MB/s eta 0:00:00
+#12 3.682 Collecting pillow==13.0.0
+#12 3.685   Downloading pillow-13.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+#12 3.699      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 594.6 MB/s eta 0:00:00
+#12 3.713 Collecting pluggy==1.7.0
+#12 3.716   Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+#12 3.729 Collecting pygments==2.21.0
+#12 3.732   Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+#12 3.735      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 627.0 MB/s eta 0:00:00
+#12 3.756 Collecting pyparsing==3.3.3
+#12 3.760   Downloading pyparsing-3.3.3-py3-none-any.whl (126 kB)
+#12 3.762      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.4/126.4 kB 662.6 MB/s eta 0:00:00
+#12 3.791 Collecting pytest==9.2.0
+#12 3.793   Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+#12 3.795      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 411.8/411.8 kB 621.5 MB/s eta 0:00:00
+#12 3.804 Collecting python-dateutil==4.0.0
+#12 3.807   Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+#12 3.808      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 92.9/92.9 kB 467.6 MB/s eta 0:00:00
+#12 3.878 Collecting pyyaml==6.0.3
+#12 3.881   Downloading pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (806 kB)
+#12 3.884      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 806.6/806.6 kB 605.5 MB/s eta 0:00:00
+#12 3.903 Collecting referencing==0.37.0
+#12 3.905   Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+#12 3.912 Collecting rfc8785==0.1.4
+#12 3.915   Downloading rfc8785-0.1.4-py3-none-any.whl (9.2 kB)
+#12 4.271 Collecting rpds-py==2026.9.1
+#12 4.274   Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+#12 4.276      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 375.4/375.4 kB 648.6 MB/s eta 0:00:00
+#12 4.434 Collecting scipy==1.17.1
+#12 4.437   Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (35.3 MB)
+#12 4.496      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 35.3/35.3 MB 597.9 MB/s eta 0:00:00
+#12 4.658 Collecting shapely==2.2.0
+#12 4.665   Downloading shapely-2.2.0-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (2.3 MB)
+#12 4.690      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 98.8 MB/s eta 0:00:00
+#12 4.704 Collecting typing-extensions==4.16.0
+#12 4.707   Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#12 4.709      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 480.2 MB/s eta 0:00:00
+#12 4.719 Collecting tzdata==2026.6
+#12 4.721   Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+#12 4.723      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 348.2/348.2 kB 640.9 MB/s eta 0:00:00
+#12 4.756 Installing collected packages: tzdata, typing-extensions, shapely, scipy, rpds-py, rfc8785, referencing, pyyaml, python-dateutil, pytest, pyparsing, pygments, pluggy, pillow, packaging, numpy, matplotlib, loguru, kiwisolver, jsonschema-specifications, jsonschema, ir-sim, iniconfig, imageio, fonttools, cycler, contourpy, attrs
+#12 6.221 Successfully installed attrs-26.1.0 contourpy-1.3.3 cycler-0.12.1 fonttools-4.68.0 imageio-2.38.1 iniconfig-2.3.1 ir-sim-2.12.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 kiwisolver-1.5.1 loguru-0.7.3 matplotlib-3.11.2 numpy-2.4.6 packaging-26.3 pillow-13.0.0 pluggy-1.7.0 pygments-2.21.0 pyparsing-3.3.3 pytest-9.2.0 python-dateutil-4.0.0 pyyaml-6.0.3 referencing-0.37.0 rfc8785-0.1.4 rpds-py-2026.9.1 scipy-1.17.1 shapely-2.2.0 typing-extensions-4.16.0 tzdata-2026.6
+#12 DONE 6.5s
+
+#13 [stage-1  3/13] COPY --from=venv /opt/venv-mujoco /opt/venv-mujoco
+#13 DONE 0.5s
+
+#14 [stage-1  4/13] COPY --from=venv /opt/venv-irsim /opt/venv-irsim
+#14 DONE 1.3s
+
+#15 [stage-1  5/13] COPY runtime.mjs /app/runtime.mjs
+#15 DONE 0.0s
+
+#16 [stage-1  6/13] COPY r2b-campaign.mjs r2b-campaign-package.json r2b-engine-inventory.py /app/
+#16 DONE 0.0s
+
+#17 [stage-1  7/13] COPY catalog /app/catalog
+#17 DONE 0.0s
+
+#18 [stage-1  8/13] COPY schemas /app/schemas
+#18 DONE 0.0s
+
+#19 [stage-1  9/13] COPY schemas /app/packages/contracts/schemas
+#19 DONE 0.0s
+
+#20 [stage-1 10/13] COPY robotics/simulation-mujoco /app/robotics/simulation-mujoco
+#20 DONE 0.0s
+
+#21 [stage-1 11/13] COPY robotics/navigation-2d /app/robotics/navigation-2d
+#21 DONE 0.0s
+
+#22 [stage-1 12/13] COPY robotics/simulation /app/robotics/simulation
+#22 DONE 0.0s
+
+#23 [stage-1 13/13] RUN mkdir -p /data/runs && chown node:node /data/runs
+#23 DONE 0.1s
+
+#24 exporting to image
+#24 exporting layers
+#24 exporting layers 0.8s done
+#24 writing image sha256:b38cc85a945509f9929465e8794b8d5fb696ceebfd412635dbc96509edf4d882 done
+#24 naming to docker.io/library/mekoniq-lab-runtime:r6-cld-native-9fba2c53d37a788a4c757a87055119279474d905 done
+#24 DONE 0.8s
+built mekoniq-lab-runtime:r6-cld-native-9fba2c53d37a788a4c757a87055119279474d905 from 9fba2c53d37a788a4c757a87055119279474d905

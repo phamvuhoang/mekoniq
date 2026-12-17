@@ -2,6 +2,7 @@
 // simulated run). Writes public/samples/arm-cell-report/{layout.json,report.json,manifest.json} and the catalog entry; the page checks each file's sha256 before it shows.
 //   pnpm exec tsx scripts/build-arm-cell-sample.mts           write (needs a clean source tree: the manifest names the source commit)
 //   pnpm exec tsx scripts/build-arm-cell-sample.mts --check   0 when layout.json and report.json are what the product builds now, 1 otherwise
+//   pnpm exec tsx scripts/build-arm-cell-sample.mts --check --digests   writes nothing, prints {file: sha256} of what the product builds here (the report differs per architecture)
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
@@ -18,6 +19,7 @@ try{
  // 1: written, a station not reachable (the fixture's handoff under the plan policy); anything else wrote no report
  if(r.status!==0&&r.status!==1){console.error(`ARM_CELL_SAMPLE_BUILD_FAILED: ${r.stdout}${r.stderr}`);process.exit(1);}
  const built:Record<string,Buffer>={'layout.json':await readFile(join(tmp,'r/inputs/layout.json')),'report.json':await readFile(join(tmp,'r/report.json'))};
+ if(check&&process.argv.includes('--digests')){console.log(JSON.stringify(Object.fromEntries(FILES.map(f=>[f,sha(built[f]!)]))));process.exit(0);}
  if(check){
   const stale=[];for(const f of FILES){const have=await readFile(join(out,f)).catch(()=>null);if(!have||!have.equals(built[f]!))stale.push(f);}
   const m=JSON.parse(await readFile(join(out,'manifest.json'),'utf8').catch(()=>'{}'));for(const f of FILES)if(m.files?.find((x:{path:string})=>x.path===f)?.sha256!==sha(built[f]!))stale.push(`manifest:${f}`);

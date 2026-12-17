@@ -1,4 +1,5 @@
 {
+  "$id": "mekoniq.arm-teach-record.v1",
   "type": "object",
   "properties": {
     "schemaVersion": {
