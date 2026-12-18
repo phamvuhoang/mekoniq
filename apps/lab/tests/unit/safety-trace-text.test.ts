@@ -77,3 +77,10 @@ describe('SVT13 private data patterns',()=>{
  test('SVT13 P05 known limit: a plain Vietnamese name is not detected (SV-28 review)',()=>expect(priv('Nguyễn Văn An đã kiểm ca này')).toBe(false));
  test('SVT13 P06 known limit: a plain Japanese name is not detected (SV-28 review)',()=>expect(priv('山田太郎が確認')).toBe(false));
 });
+describe('SVT12 the build status page (plan 03 Task 12 Step 1, SV-23 (c))',()=>{
+ const page=readFileSync(`${__dirname}/../../docs/implementation/safety-trace/status.md`,'utf8').split('\n');
+ test('SVT12 S01 no line of status.md makes a safety claim or holds private data',()=>{
+  expect(page.map((l,i)=>[i+1,claimHit(l),privateHit(l)]).filter(([,c,p])=>c||p)).toEqual([]);
+ });
+ test('SVT12 S02 status.md names no SIL or PL level',()=>expect(page.filter(l=>/\bSIL\s*\d|\bPL\s*[a-e]\b/i.test(l))).toEqual([]));
+});
