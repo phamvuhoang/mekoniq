@@ -108,3 +108,23 @@ test('the track reader reads the A1 evidence of a stage-a1 record, and only of a
  for(const x of ['SUITE_MISSING:kin-py','A1_COMMAND_FAILED:oracle','A1_EVIDENCE_MISMATCH:oracle','ARTIFACT_DISPOSITION_MISMATCH:FEA03'])expect(a1).toContain(x);
  const a0=await verifyTrackDirectory(record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a0'},false));expect(a0.filter((x:string)=>/^A1_|ARTIFACT_DISPOSITION/.test(x))).toEqual([]);
 },120_000);
+
+// G-CLOUD7 intake (E3 2026-12-18): the CLD14 flags belong to stage a2 only; the reader reads the evidence a record keeps and nothing else.
+test('CLD14 evidence flags are refused outside stage a2, and an image without evidence, before anything starts',async()=>{
+ const args=(...extra:string[])=>['--track','arm','--release-record',releaseDir(),'--out',join(tmp(),'out'),'--suites','ars-unit',...extra];
+ await expect(recordTrack(['--stage','a1',...args('--cld14','x')])).rejects.toThrow('CLD14_REQUIRES_STAGE_A2');
+ await expect(recordTrack(['--stage','a0',...args('--cld14-image','x')])).rejects.toThrow('CLD14_REQUIRES_STAGE_A2');
+ await expect(recordTrack(['--stage','a2',...args('--cld14-image','x')])).rejects.toThrow('CLD14_IMAGE_WITHOUT_EVIDENCE');
+});
+test('the track reader refuses CLD14 evidence kept in a record that is not stage a2, and evidence a stage-a2 record does not declare',async()=>{
+ const t=trackDir();put(t,'inputs/cld14/native/host.txt','x');
+ expect(await verifyTrackDirectory(t)).toContain('A2_CLD14_STAGE');
+ const a2=record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a2'},false);put(a2,'inputs/cld14/native/host.txt','x');
+ expect(await verifyTrackDirectory(a2)).toContain('A2_CLD14_UNDECLARED');
+ const none=record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a2'},false);
+ const issues=await verifyTrackDirectory(none);expect(issues.filter((x:string)=>/CLD14/.test(x))).toEqual([]); // a historical record without CLD14 evidence reads as before
+},120_000);
+test('a stage-a2 record that claims CLD14 tested without keeping its evidence is refused',async()=>{
+ const forged=record({documentType:'track-qualification',recordKind:'track',track:'arm',stage:'a2',a2:{gates:{'G-CLOUD7':{status:'tested',accepted:false}}},cld14:{schemaVersion:1,accepted:false}},false);
+ const issues=await verifyTrackDirectory(forged);expect(issues).toEqual(expect.arrayContaining(['A2_CLD14_EVIDENCE_MISSING','A2_GATE_MISMATCH']));
+},120_000);

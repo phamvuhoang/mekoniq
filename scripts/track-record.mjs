@@ -12,6 +12,7 @@ import {createHash} from 'node:crypto';
 import {SUITES_A0,CASES_A0,GATES_A0,ARTIFACTS_A0,tableA0} from './sim-extension-a0.mjs';
 import {SUITES_A1,validateA1Selectors,produceA1Artifacts,collectA1Evidence,a1Record,checkA1Record} from './sim-extension-a1.mjs';
 import {SUITES_A2,qualifyA2Structure,checkA2Runs,checkA2Journey} from './sim-extension-a2.mjs';
+import {bindCld14ForRecord,checkCld14Record} from './a2-cld14-evidence.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {readJson,disposition,checkJointScore,interfaceDigestAt,bytesAt} from './a0-readback.mjs';
 import {runA0Suites} from './record-sim-extension-a0.mjs';
@@ -79,9 +80,11 @@ export function stageSuites(stage,ids,track,listing){
 /** --track arm|serve --stage ID --release-record DIR --out DIR --suites id,id,… [--lab DIR]. Every refusal comes before any suite starts. Exit 1 when the record does not read back.
  * `listing` is a programmatic seam for refusal tests only (the CLI passes argv alone): any listing other than the committed one is refused right after the tolerance check. */
 export async function recordTrack(args,listing=loadListing()){
- const o={};for(let i=0;i<args.length;i++){const k=args[i];if(!['--track','--stage','--release-record','--out','--suites','--lab'].includes(k)||!args[i+1]||args[i+1].startsWith('--'))throw Error('INVALID_OPTION:'+k);o[k.slice(2)]=args[++i];}
+ const o={};for(let i=0;i<args.length;i++){const k=args[i];if(!['--track','--stage','--release-record','--out','--suites','--lab','--cld14','--cld14-image'].includes(k)||!args[i+1]||args[i+1].startsWith('--'))throw Error('INVALID_OPTION:'+k);o[k.slice(2)]=args[++i];}
  for(const key of ['track','stage','release-record','out','suites'])if(!o[key])throw Error('MISSING_OPTION:--'+key);
  if(!TRACKS.includes(o.track))throw Error('INVALID_TRACK:'+o.track);
+ if((o.cld14||o['cld14-image'])&&o.stage!=='a2')throw Error('CLD14_REQUIRES_STAGE_A2');
+ if(o['cld14-image']&&!o.cld14)throw Error('CLD14_IMAGE_WITHOUT_EVIDENCE');
  const unset=unsetOf(listing);if(unset.length)throw Error('SENTINEL_TOLERANCE_UNSET:'+unset.join(','));
  if(JSON.stringify(listing)!==JSON.stringify(loadListing()))throw Error('SENTINEL_LISTING_NOT_COMMITTED'); // the seam only reaches the refusals above: a record is made from the committed listing alone
  const out=resolve(o.out),lab=resolve(o.lab??join(root,'apps/lab')),release=resolve(o['release-record']);if(existsSync(out))throw Error('OUT_EXISTS');
@@ -98,6 +101,8 @@ export async function recordTrack(args,listing=loadListing()){
  await mkdir(out,{mode:0o700});await mkdir(join(out,'inputs'));await mkdir(join(out,'suites'));
  if((await lstat(release)).isSymbolicLink())throw Error('EVIDENCE_SYMLINK');const original=evidenceInventory(release);
  await cp(release,join(out,BASELINE),{recursive:true,force:false,errorOnExist:true});if(JSON.stringify(evidenceInventory(join(out,BASELINE)))!==JSON.stringify(original))throw Error('INPUT_CHANGED:releaseRecord');
+ // stage a2, G-CLOUD7: the CLD14 native artifact (and the image's handoff.json) is checked for this record's source commit and copied into inputs/cld14 before any suite starts; a refusal names the codes
+ const cld14=o.cld14?await bindCld14ForRecord(out,{native:o.cld14,image:o['cld14-image']},before.sourceCommit):null;if(cld14?.issues.length)throw Error('CLD14_EVIDENCE_REFUSED:'+cld14.issues.join(','));
  const abort=new globalThis.AbortController();for(const s of ['SIGINT','SIGTERM','SIGHUP'])process.once(s,()=>abort.abort());
  const env={...process.env,LAB_V2_CLEAN_EXPORT:'1',PYTHONDONTWRITEBYTECODE:'1',PYTEST_ADDOPTS:'-p no:cacheprovider',NO_COLOR:'1',LAB_A0_JOINT_REPORT:join(out,ARTIFACTS_A0.jointReport)};delete env.FORCE_COLOR;
  const suites=await runA0Suites(list,{out,root,lab,env,signal:abort.signal});
@@ -106,7 +111,7 @@ export async function recordTrack(args,listing=loadListing()){
  const after=identity(),identityStable=JSON.stringify(before)===JSON.stringify(after)&&labIdentity(root,lab).commit===labCommit&&!labIdentity(root,lab).dirty;
  let current=null;try{current=collectSentinels(out,{...listing,sentinels:compared});await writeFile(join(out,'sentinels.json'),JSON.stringify(current)+'\n',{flag:'wx'});}catch(e){console.error(e.message);}
  const joint=jointGate(out,suites,before.sourceCommit);
- const a2=o.stage==='a2'?{a2:qualifyA2Structure({suites,jointGate:joint.gates['G-JOINT1'].status})}:{};
+ const a2=o.stage==='a2'?{a2:qualifyA2Structure({suites,jointGate:joint.gates['G-JOINT1'].status,...cld14?{cld14:cld14.block}:{}}),...cld14?{cld14:cld14.block}:{}}:{};
  const m={schemaVersion:1,documentType:'track-qualification',recordKind:'track',track:o.track,stage:o.stage,accepted:false,acceptedBy:null,acceptedAt:null,identity:{before,after,identityStable},
   lab:{commit:labCommit,dirty:!identityStable,pin:{sourceCommit:pin.sourceCommit,artifactSha256:pin.artifactSha256,portableToolsDigest:pin.portableToolsDigest,schemaHash:pin.schemaHash}},
   baseline:{file:BASELINE+'/qualification.json',sha256:sha(boundedEvidenceRead(out,BASELINE+'/qualification.json'))},stageSuites:stage,suites,...joint,...a2,
@@ -150,9 +155,11 @@ export async function verifyTrackDirectory(dir,seam){ // `seam`: a listing for t
    if(!isDeepStrictEqual(suites.map(s=>s.id),expected.map(s=>s.id)))r.push('A2_SUITE_SELECTION_MISMATCH');
    r.push(...checkA2Runs(dir,suites,expected),...await checkA2Journey(dir));
   }catch(e){r.push(e.message);}
-  const a2=qualifyA2Structure({suites,jointGate:again.gates['G-JOINT1'].status});
+  const cld=await checkCld14Record(dir,m,b?.sourceCommit); // CLD14 evidence kept in the record, read again for this record's source; none kept = not_run as before
+  r.push(...cld.issues);
+  const a2=qualifyA2Structure({suites,jointGate:again.gates['G-JOINT1'].status,...cld.block?{cld14:cld.block}:{}});
   if(!isDeepStrictEqual(a2,m.a2))r.push('A2_GATE_MISMATCH');
- }
+ }else if(m.cld14!==undefined||existsSync(join(dir,'inputs/cld14')))r.push('A2_CLD14_STAGE');
  if(m.stage==='a1')r.push(...await checkA1Record(dir,m,{root})); // the nine suites, the commands, the evidence and the A1 cases and gates recomputed from the files
  try{const listed=new Map((m.artifacts??[]).map(a=>[a.file,a.sha256]));for(const f of evidenceInventory(dir))if(f.file!=='qualification.json'&&listed.get(f.file)!==f.sha256)r.push('ARTIFACT_UNLISTED:'+f.file);}catch(e){r.push(e.message);}
  return [...new Set(r)];

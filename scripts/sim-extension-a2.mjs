@@ -1,4 +1,4 @@
-// A2 software qualification. A track record supplies the joint gate recomputed from that directory.
+// A2 software qualification. A track record supplies the joint gate recomputed from that directory, and CLD14 only from native evidence kept in it (a2-cld14-evidence.mjs).
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readdirSync} from 'node:fs';
@@ -10,6 +10,7 @@ import {checkR2bExecutedFiles} from './sim-extension-r2b.mjs';
 import {checkPlaywrightProcess,checkPlaywrightResult} from './r4-playwright.mjs';
 import {validateA1Selectors} from './sim-extension-a1.mjs';
 import {boundedEvidenceRead} from './r2b-readback.mjs';
+import {cld14Decision} from './a2-cld14-evidence.mjs';
 
 const vitest=(id,files,repo='source')=>({id,kind:'vitest',repo,files});
 const browser=(id,...command)=>({id,kind:'playwright',repo:'lab',command});
@@ -37,6 +38,11 @@ export function qualifyA2Structure(input){
  else{
   if(c.status!=='failed')c.status=input.jointGate==='failed'?'failed':'not_run';
   c.reason=[c.reason,'G-JOINT1 '+(input.jointGate??'not_run')].filter(Boolean).join('; ');
+ }
+ if(input.cld14!==undefined){ // the facts of a CLD14 artifact read by a2-cld14-evidence.mjs; the status is derived here from them, a flag is refused (CLD14_BLOCK_INVALID)
+  const d=cld14Decision(input.cld14),c=q.cases.CLD14;
+  c.status=d.status;c.evidence=d.evidence;
+  if(d.status==='tested')delete c.reason;else c.reason=d.reason;
  }
  for(const g of Object.values(q.gates)){
   const states=g.cases.map(id=>q.cases[id].status);
