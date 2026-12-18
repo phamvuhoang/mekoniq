@@ -136,6 +136,13 @@ G-CLOUD7 chỉ gồm CLD14: phát lại một bản ghi dạy thu trên darwin-a
 - **Đường tiếp nhận (commit `feat: read CLD14 native evidence…`):** `track-record.mjs record --stage a2 --cld14 DIR [--cld14-image DIR]` kiểm artifact, sao vào `inputs/cld14/` và ghi khối `cld14`; reader tính lại số đo từ trace và dựng lại trạng thái. Chi tiết và danh sách mã lỗi: `docs/operations/a0-qualification.md`. Không có `--cld14` thì CLD14 vẫn `not_run`.
 - **Trạng thái ứng viên hiện tại:** **chưa có kết quả CLD14 trên source mới.** Các commit của đợt này đổi source theo đường dẫn, nên run `50185726951` bị reader từ chối cho source mới (`CLD14_SOURCE_MISMATCH`). G-CLOUD7 của ứng viên mới chờ một phép chạy hợp lệ: đẩy source commit cuối lên `arm/a2-cld14-native` (cần lệnh riêng của chủ dự án). Chưa ghi A2-03, chưa acceptance, `accepted:false`.
 
+### Cập nhật 18/12/2026 (sau review phiên điều phối): làm cứng bộ đọc CLD14
+
+- Review chạy bộ đọc trực tiếp trên bản sao của artifact thật và thấy dữ liệu không thể có (summary `null`, handoff `null`, `gripperM`/`propM` = -10 trên mọi tick, kho `other/repo`, runId/scenario của summary khác manifest, thiếu `firstDivergence`, `accepted:true`) vẫn kết luận `tested`, và `image.json` `null` làm bộ đọc ném TypeError. Cả mười phát hiện đã tái hiện (41 biến thể trên bản sao, bảng trước/sau trong hồ sơ bằng chứng) và đã sửa trong `scripts/a2-cld14-evidence.mjs`.
+- Sau sửa: bộ đọc kiểm kiểu mọi JSON nó đọc, khóa miền số đo theo công cụ đo, khóa kho và run id, cấm khóa/dòng lặp trong danh sách checksum, đối chiếu summary với manifest, kiểm hợp đồng `replay-result.json` với exit code, và từ chối `accepted` khác `false`. Số đo, ngưỡng P1, workflow và engine không đổi. Chi tiết mã lỗi ở `docs/operations/a0-qualification.md`.
+- Thoát 0 của `track-record.mjs record|verify` chỉ nói record đã tạo/đọc lại nhất quán; trạng thái cổng đọc ở `qualification.json`.
+- Giới hạn còn lại: bộ đọc không xác thực run với GitHub (offline). Kiểm tay bằng `gh run view` sau khi tải artifact. Run `50185726951` vẫn chỉ ứng với source `567d0b6a`; bộ đọc mới vẫn đọc nó là `tested` trên source đó và từ chối nó cho source khác.
+
 ## Điểm dừng bàn giao
 
 Người dùng cần xét các giới hạn phần mềm và quyết định việc ghi track record A2 đối với release A0. Các số trong hồ sơ bàn giao là kết quả mô phỏng. CLD14 và G-CLOUD7 có trạng thái `not_run`. Khi có lệnh dùng image x86-64 phù hợp, chép nguyên record thực thi của Mac vào container, dùng CLI dưới đây với thư mục đầu ra mới. Bắt đầu bằng bốn dung sai 0 để ghi sai khác. Nếu chọn ngưỡng sau khi xem số đo, ghi cả lần đầu, giá trị từng ngưỡng, lý do và thời điểm quyết định. Hardware, quyền push, triển khai và ký cần quyết định riêng.
