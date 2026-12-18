@@ -13,6 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {checkedRuntime} from './runtime-artifact.mjs';
 import {armTaskWorker} from './start-mock.mjs';
 import {SOURCE_PATHSPEC} from '../../../scripts/repo-identity.mjs';
+import {assertTeachReplay,portableExactReceipt} from './teach-replay-expectation';
 
 const lab=resolve(dirname(fileURLToPath(import.meta.url)),'..'),source=resolve(lab,'../..');
 const id='arm-teach-replay',publicId='mock-arm-teach-sample-v1',out=join(lab,'public/samples',id);
@@ -115,8 +116,8 @@ try{
  if(otherPlatform){const tol=join(tmp,'tolerance.json');await writeFile(tol,json(zero));args.push('--tolerance',tol);}
  execFileSync(process.execPath,args,{cwd:source,timeout:60000});
  const localResult=JSON.parse(await readFile(join(replay,'replay-result.json'),'utf8'));
- const portableExact={...original,of:{...original.of,runId:publicId,manifestSha256:sha(bytes),platform:publishedPlatform}};
- assert.deepEqual(localResult,otherPlatform?{...portableExact,mode:'tolerance',tolerance:zero}:portableExact);
+ const ids={publicId,manifestSha256:sha(bytes),platform:publishedPlatform},portableExact=portableExactReceipt(original,ids);
+ assertTeachReplay(localResult,original,{...ids,otherPlatform,firstTick:record.manifest.coverage.firstTick});
  // On another host compare the published exact receipt against the exact local
  // run and the zero-tolerance replay of the original platform's record. Build
  // mode always ships the receipt written by the CLI on the recording host.
