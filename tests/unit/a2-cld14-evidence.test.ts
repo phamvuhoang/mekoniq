@@ -31,7 +31,7 @@ const sums=(root:string)=>{
 type Opt={source?:string;replayExit?:Record<string,string>;rows?:(name:string,rows:any[])=>any[];result?:(name:string,r:any)=>any;host?:Record<string,string>;image?:any;handoff?:any|null;noSums?:boolean};
 function build(o:Opt={}){
  const dir=tmp(),source=o.source??SRC;mkdirSync(join(dir,'replay'),{recursive:true});
- const host={source,commits_after_source:'0',dry_run:'0',runner:'GitHub Actions 1',runner_arch:'X64',runner_image:'ubuntu24 1',event:'push',ref:'refs/heads/arm/a2-cld14-native',run:'https://github.com/o/r/actions/runs/777/attempts/1',run_attempt:'1',...o.host};
+ const host={source,commits_after_source:'0',dry_run:'0',runner:'GitHub Actions 1',runner_arch:'X64',runner_image:'ubuntu24 1',event:'push',ref:'refs/heads/arm/a2-cld14-native',run:'https://github.com/phamvuhoang/mekoniq/actions/runs/777/attempts/1',run_attempt:'1',...o.host};
  writeFileSync(join(dir,'host.txt'),Object.entries(host).map(([k,v])=>`${k}=${v}`).join('\n')+'\nLinux vm 7.0 #1 SMP x86_64 x86_64 x86_64 GNU/Linux\ndocker_endpoint=unix:///var/run/docker.sock\ndaemon=linux/amd64\nv24.22.2\n10.32.1\n');
  writeFileSync(join(dir,'run.txt'),`sha=${source}\nrunner=${host.runner}\narch=${host.runner_arch}\nos=Linux\nimage=${host.runner_image}\nurl=${host.run}\nLinux vm\n`);
  const image={Id:'sha256:'+'ab'.repeat(32),Os:'linux',Architecture:'amd64',revision:source,...o.image};
@@ -48,11 +48,11 @@ function build(o:Opt={}){
   const mx=(k:string)=>rows.reduce((a:any,r:any)=>{for(const [j,v] of (r[k] as number[]).entries())if(v>a.value)a={value:v,tick:r.tick,index:j};return a;},{value:-1,tick:0,index:0});
   mkdirSync(join(dir,'replay','deviation-'+n),{recursive:true});mkdirSync(join(dir,'replay','replay-'+n),{recursive:true});
   writeFileSync(join(dir,'replay','deviation-'+n,'deviation.ndjson'),rows.map(r=>JSON.stringify(r)).join('\n')+'\n');
-  writeFileSync(join(dir,'replay','deviation-'+n,'summary.json'),JSON.stringify({schemaVersion:1,documentType:'a2-cld14-deviation',accepted:false,record:{runId:m.identity.runId,manifestSha256:manifestSha(n),platform:m.identity.platform,scenario:m.identity.scenario.id,seed:m.identity.seed,ticks:N},
-   replayedOn:{platform:'linux-x64',engineVersion:'3.17.0',sourceCommit:source},compared:{dq:'tickMean',dqRadS:'observation'},ticksCompared:rows.length,runError:null,stateDigestEqual:false,firstDiscreteDifference:null},null,2)+'\n');
+  writeFileSync(join(dir,'replay','deviation-'+n,'summary.json'),JSON.stringify({schemaVersion:1,documentType:'a2-cld14-deviation',accepted:false,record:{runId:m.identity.runId,manifestSha256:manifestSha(n),platform:m.identity.platform,scenario:m.identity.scenario.id,seed:m.identity.seed,engineVersion:m.identity.plant.engineVersion,ticks:N},
+   replayedOn:{platform:'linux-x64',engineVersion:'3.17.0',sourceCommit:source},measuringBound:1e9,compared:{dq:'tickMean',dqRadS:'observation'},ticksCompared:rows.length,runError:null,stateDigestEqual:false,firstDiscreteDifference:(()=>{const r=rows.find((x:any)=>!(x.heldPropIdsEqual&&x.collisionIdsEqual&&x.propsEqual&&x.dqBasis[0]===x.dqBasis[1]));return r?{tick:r.tick}:null;})()},null,2)+'\n');
   let result:any={of:{runId:m.identity.runId,manifestSha256:manifestSha(n),platform:m.identity.platform},mode:'tolerance',tolerance:{qRad:3e-5,dqRadS:5e-4,gripperM:5e-6,propM:1e-3},dqCompared:'tickMean',dqInstantaneousMax:mx('dqRadS'),ticks:N,stateDigest:'f'.repeat(64),recordedStateDigest:m.stateDigest,match:true,firstDivergence:null};
   if(o.result)result=o.result(n,result);
-  writeFileSync(join(dir,'replay','replay-'+n,'replay-result.json'),JSON.stringify(result,null,2)+'\n');
+  if(o.replayExit?.[n]!=='2')writeFileSync(join(dir,'replay','replay-'+n,'replay-result.json'),JSON.stringify(result,null,2)+'\n');else rmSync(join(dir,'replay','replay-'+n),{recursive:true});
   writeFileSync(join(dir,'replay-'+n+'-exit.txt'),(o.replayExit?.[n]??'0')+'\n');writeFileSync(join(dir,'deviation-'+n+'-exit.txt'),'0\n');
   writeFileSync(join(dir,'replay-'+n+'.log'),'log\n');writeFileSync(join(dir,'deviation-'+n+'.log'),'log\n');
  }
@@ -65,6 +65,8 @@ const read=(e:ReturnType<typeof build>,opt:{source?:string}={})=>readCld14Eviden
 const edit=(e:ReturnType<typeof build>,file:string,fn:(s:string)=>string,resum=true)=>{writeFileSync(join(e.dir,file),fn(readFileSync(join(e.dir,file),'utf8')));if(resum)sums(e.dir);};
 const codes=(r:{issues:string[]})=>r.issues.join(' | ');
 const status=(r:any)=>cld14Decision(r.block).status;
+/** what the CLI writes when it diverges at `tick`: exit 1, match:false, ticks = tick, a full firstDivergence */
+const diverged=(x:any,tick=173)=>({...x,match:false,ticks:tick,firstDivergence:{tick,quantity:'dqTickMean',index:2,recorded:0.1,replayed:0.2}});
 
 describe('valid evidence',()=>{
  test('reads back clean, C is the verdict, P1 values are kept next to the instantaneous ones',async()=>{
@@ -106,20 +108,21 @@ describe('qualification gate',()=>{
   const b=(await read(build())).block;expect(()=>q({...b,accepted:true})).toThrow(/CLD14_BLOCK_INVALID/);
  });
  test.each([['1','failed','CLD14_REPLAY_DIVERGED'],['2','not_run','CLD14_REPLAY_REFUSED']])('workflow success but replay C exit %s is %s',async(exit,state,code)=>{
-  const r=await read(build({replayExit:{c:exit},result:(n,x)=>n==='c'&&exit==='1'?{...x,match:false,firstDivergence:{tick:173}}:x}));
+  const r=await read(build({replayExit:{c:exit},result:(n,x)=>n==='c'&&exit==='1'?diverged(x):x}));
   expect(r.issues).toEqual([]);expect(cld14Decision(r.block)).toMatchObject({status:state});expect(cld14Decision(r.block).reason).toContain(code);
   expect(q(r.block).gates['G-CLOUD7'].status).toBe(state==='failed'?'failed':'not_run');
  });
  test('replay A or B with exit 1 is a diagnostic only',async()=>{
-  const r=await read(build({replayExit:{a:'1',b:'1'}}));expect(r.issues).toEqual([]);expect(status(r)).toBe('tested');expect(r.block.replays.a.exit).toBe(1);
+  const r=await read(build({replayExit:{a:'1',b:'1'},result:(n,x)=>n==='c'?x:diverged(x)}));expect(r.issues).toEqual([]);expect(status(r)).toBe('tested');expect(r.block.replays.a.exit).toBe(1);
  });
 });
 
 describe('replay C verdict conditions',()=>{
- test('exit 0 with match:false or a first divergence is failed, never tested',async()=>{
-  for(const patch of [{match:false},{firstDivergence:{tick:9,quantity:'qRad'}}]){
-   const r=await read(build({result:(n,x)=>n==='c'?{...x,...patch}:x}));expect(status(r)).toBe('failed');expect(cld14Decision(r.block).reason).toContain('CLD14_REPLAY_DIVERGED');
+ test('a result that contradicts its exit code is refused, never tested and never silently failed',async()=>{
+  for(const patch of [{match:false},{firstDivergence:{tick:9,quantity:'q',index:0,recorded:1,replayed:2}}]){
+   const r=await read(build({result:(n,x)=>n==='c'?{...x,...patch}:x}));expect(codes(r)).toContain('CLD14_REPLAY_CONTRADICTION:c');expect(r.block).toBeUndefined();
   }
+  expect(codes(await read(build({replayExit:{c:'1'}})))).toContain('CLD14_REPLAY_CONTRADICTION:c'); // exit 1 with match:true
  });
  test('mode, compared dq and the tolerance are part of the lock',async()=>{
   expect(codes(await read(build({result:(n,x)=>n==='c'?{...x,mode:'exact'}:x})))).toContain('CLD14_REPLAY_MODE');
@@ -151,9 +154,10 @@ describe('trace',()=>{
  });
  test('a discrete difference on any tick of C fails the verdict (held, collision, props)',async()=>{
   for(const key of ['heldPropIdsEqual','collisionIdsEqual','propsEqual']){
-   const r=await read(build({rows:(n,rows)=>n==='c'?rows.map(x=>x.tick===40?{...x,[key]:false}:x):rows}));expect(status(r)).toBe('failed');expect(cld14Decision(r.block).reason).toContain('CLD14_DISCRETE_DIFFERENCE');
+   const r=await read(build({rows:(n,rows)=>n==='c'?rows.map(x=>x.tick===40?{...x,[key]:false,...key==='propsEqual'?{propM:null}:{}}:x):rows}));expect(status(r)).toBe('failed');expect(cld14Decision(r.block).reason).toContain('CLD14_DISCRETE_DIFFERENCE');
   }
-  const r2=await read(build({rows:(n,rows)=>n==='c'?rows.map(x=>x.tick===40?{...x,propM:null}:x):rows}));expect(status(r2)).toBe('failed');
+  // propM is null exactly when the prop sets differ (deviation.mjs): either half alone is not a row the tool can write
+  expect(codes(await read(build({rows:(n,rows)=>n==='c'?rows.map(x=>x.tick===40?{...x,propM:null}:x):rows})))).toContain('CLD14_TRACE_ROW:c');
  });
  test.each([['qRad','qRad',[4e-5,0,0,0,0,0]],['dqTickMeanRadS','dqTickMeanRadS',[0,0,0,6e-4,0,0]]])('a %s over the P1 threshold fails with the exact code',async(key,code,v)=>{
   const r=await read(build({rows:(n,rows)=>n==='c'?rows.map(x=>x.tick===100?{...x,[key]:v}:x):rows}));expect(status(r)).toBe('failed');expect(cld14Decision(r.block).reason).toContain('CLD14_P1_EXCEEDED:'+code);
@@ -197,7 +201,8 @@ describe('identity of the run and the image',()=>{
   const e=build();edit(e,'qualification-exit.txt',()=>'1\n');const r=await read(e);expect(cld14Decision(r.block).reason).toContain('CLD14_ENVIRONMENT_INVALID:qualification_exit');expect(status(r)).toBe('not_run');
  });
  test('a guest that is not linux-x64 is refused',async()=>{
-  const e=build();edit(e,'guest-identity.log',s=>s.replace('linux-x64','linux-arm64'));expect(codes(await read(e))+' '+cld14Decision((await read(e)).block).reason).toMatch(/CLD14_ENVIRONMENT_INVALID:guest|CLD14_RUN_IDENTITY:guest/);
+  const e=build();edit(e,'guest-identity.log',s=>s.replace('linux-x64','linux-arm64'));const r=await read(e);expect(codes(r)).toContain('CLD14_RUN_IDENTITY:guest');expect(r.block).toBeUndefined();
+  const ok=(await read(build())).block;ok.environment.guest='linux-arm64';expect(cld14Decision(ok)).toMatchObject({status:'not_run',reason:expect.stringContaining('CLD14_ENVIRONMENT_INVALID:guest')}); // a block built by hand
  });
 });
 
@@ -263,6 +268,257 @@ describe('track record binding',()=>{
  test('the writer refuses invalid evidence before anything is recorded and names the codes',async()=>{
   const e=build({host:{event:'pull_request'}}),out=tmp();mkdirSync(join(out,'inputs'),{recursive:true});
   const r=await bindCld14ForRecord(out,{native:e.dir},e.source);expect(r.issues).toContain('CLD14_RUN_IDENTITY:event');
+ });
+});
+
+
+// ---- hardening (E3 review of 2026-12-18): every file the reader touches is typed before a field is read; the measure domain is the producer's; identities are locked ----
+const ej=(e:ReturnType<typeof build>,file:string,fn:(x:any)=>any)=>edit(e,file,s=>JSON.stringify(fn(JSON.parse(s)),null,2)+'\n');
+const rowsOf=(e:ReturnType<typeof build>,n:string,fn:(r:any,i:number)=>any)=>edit(e,`replay/deviation-${n}/deviation.ndjson`,s=>s.trim().split('\n').map((l,i)=>JSON.stringify(fn(JSON.parse(l),i))).join('\n')+'\n');
+const without=(o:any,k:string)=>Object.fromEntries(Object.entries(o).filter(([key])=>key!==k));
+const SUMMARY='replay/deviation-c/summary.json',RESULT='replay/replay-c/replay-result.json';
+const refused=async(e:ReturnType<typeof build>,code:string|RegExp,opt:{source?:string}={})=>{const r=await read(e,opt);expect(codes(r)).toMatch(code);expect(r.block).toBeUndefined();return r;};
+const esc=(s:string)=>new RegExp(s.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&'));
+
+describe('hardening C1: JSON types and required fields',()=>{
+ const values=['null','true','false','[]','5','"text"'];
+ test.each([['image.json'],['guest-identity.log'],[RESULT],[SUMMARY],['replay/replay-a/replay-result.json'],['replay/deviation-b/summary.json']])('%s that is not a JSON object is refused with a shape code, never a TypeError',async(file)=>{
+  for(const v of values){const e=build();edit(e,file,()=>v+'\n');await refused(e,esc('CLD14_EVIDENCE_SHAPE:'+file));}
+ });
+ test('a handoff that is provided but is not an object is refused; not provided stays optional',async()=>{
+  for(const v of values){const e=build();expect(codes(await readCld14Evidence(e.dir,{source:e.source,handoff:Buffer.from(v+'\n')}))).toContain('CLD14_IMAGE_HANDOFF:shape');}
+  const e=build({handoff:null});expect((await readCld14Evidence(e.dir,{source:e.source})).issues).toEqual([]);
+  expect(codes(await readCld14Evidence(e.dir,{source:e.source,handoff:null as any}))).toContain('CLD14_IMAGE_HANDOFF');
+  expect(codes(await readCld14Evidence(e.dir,{source:e.source,handoff:Buffer.from('{broken')}))).toContain('CLD14_IMAGE_HANDOFF:unreadable');
+ });
+ test.each([['Id'],['Os'],['Architecture'],['revision']])('image.json without %s is refused',async(key)=>{const e=build();ej(e,'image.json',({[key]:_,...x})=>x);await refused(e,/CLD14_IMAGE_IDENTITY|CLD14_EVIDENCE_SHAPE:image.json/);});
+ test('image.json, handoff and the guest identity have exactly the fields their producers write',async()=>{
+  const e=build();ej(e,'image.json',x=>({...x,Extra:1}));await refused(e,'CLD14_EVIDENCE_SHAPE:image.json');
+  const h=build({handoff:{extra:1}});expect(codes(await read(h))).toContain('CLD14_IMAGE_HANDOFF:shape');
+  const g=build();ej(g,'guest-identity.log',x=>({...x,node:5}));await refused(g,'CLD14_EVIDENCE_SHAPE:guest-identity.log');
+  const g2=build();ej(g2,'guest-identity.log',x=>without(x,'platform'));await refused(g2,'CLD14_EVIDENCE_SHAPE:guest-identity.log');
+ });
+ test.each(['of','mode','tolerance','dqCompared','dqInstantaneousMax','ticks','stateDigest','recordedStateDigest','match','firstDivergence'])('replay-result C without %s is refused',async(key)=>{
+  const e=build();ej(e,RESULT,({[key]:_,...x})=>x);await refused(e,'CLD14_EVIDENCE_SHAPE:'+RESULT);
+ });
+ test.each([['of',5],['of',{runId:1,manifestSha256:'x',platform:'p'}],['tolerance','x'],['tolerance',{qRad:'a',dqRadS:1,gripperM:1,propM:1}],['dqInstantaneousMax',{value:'1',tick:1,index:0}],['dqInstantaneousMax',{value:-1,tick:1,index:0}],['dqInstantaneousMax',{value:1,tick:0,index:0}],['dqInstantaneousMax',{value:1,tick:1,index:6}],['ticks','705'],['ticks',705.5],['stateDigest','zz'],['recordedStateDigest',5],['match',null]])('replay-result C with %s = %j is refused (nested type)',async(key,value)=>{
+  const e=build();ej(e,RESULT,x=>({...x,[key]:value}));await refused(e,/CLD14_EVIDENCE_SHAPE:|CLD14_TOLERANCE_MISMATCH|CLD14_LOCK_MISMATCH/);
+ });
+ test.each(['schemaVersion','documentType','accepted','record','replayedOn','measuringBound','compared','ticksCompared','runError','firstDiscreteDifference'])('summary C without %s is refused',async(key)=>{
+  const e=build();ej(e,SUMMARY,({[key]:_,...x})=>x);await refused(e,'CLD14_EVIDENCE_SHAPE:'+SUMMARY);
+ });
+ test.each([['record',[]],['record',{runId:5}],['replayedOn','x'],['compared',null],['ticksCompared','705'],['runError',false],['measuringBound',5],['firstDiscreteDifference',5]])('summary C with %s = %j is refused',async(key,value)=>{
+  const e=build();ej(e,SUMMARY,x=>({...x,[key]:value}));await refused(e,/CLD14_EVIDENCE_SHAPE:|CLD14_REPLAY_MODE|CLD14_LOCK_MISMATCH|CLD14_EVIDENCE_SUMMARY_MISMATCH/);
+ });
+ test('a manifest in Git that is not what the reader needs is refused with a code (git seam)',async()=>{
+  const real=(p:string)=>git('show',`${SRC}:${p}`);
+  const bad=(patch:(m:any)=>any)=>({show:(_s:string,p:string)=>/records\/c\/manifest.json$/.test(p)?Buffer.from(JSON.stringify(patch(JSON.parse(real(p).toString())))):real(p),list:()=>recordFiles()});
+  for(const patch of [()=>null,()=>[],(m:any)=>({...m,identity:null}),(m:any)=>({...m,identity:{...m.identity,plant:null}}),(m:any)=>({...m,identity:{...m.identity,runId:5}}),(m:any)=>({...m,coverage:'x'}),(m:any)=>({...m,stateDigest:5})]){
+   const e=build();const r=await readCld14Evidence(e.dir,{source:SRC,handoff:e.handoff,git:bad(patch)});expect(r.block).toBeUndefined();expect(codes(r)).toMatch(/CLD14_LOCK_MISMATCH|CLD14_RECORDS_MISMATCH|CLD14_EVIDENCE_SHAPE/);
+  }
+ });
+ test('a record that was never given CLD14 evidence still reads as before (history)',async()=>{
+  expect(await checkCld14Record(tmp(),{stage:'a2',a2:{}},SRC)).toEqual({issues:[],block:undefined});
+  for(const bad of [null,[],5,'x',false]){const r=await checkCld14Record(tmp(),{cld14:bad},SRC);expect(r.issues.length).toBeGreaterThan(0);}
+ });
+});
+
+describe('hardening C2: the measure domain is what the producer can write',()=>{
+ const bad:[string,(r:any)=>any][]=[
+  ['gripperM negative',r=>({...r,gripperM:-10})],['gripperM a string',r=>({...r,gripperM:'1e-7'})],['gripperM null',r=>({...r,gripperM:null})],['gripperM missing',r=>without(r,'gripperM')],
+  ['propM negative',r=>({...r,propM:-10})],['propM a string',r=>({...r,propM:'1'})],['propM missing',r=>without(r,'propM')],
+  ['propM null with propsEqual true',r=>({...r,propM:null})],['propM a number with propsEqual false',r=>({...r,propsEqual:false})],
+  ['qRad negative',r=>({...r,qRad:[0,0,0,-1e-12,0,0]})],['qRad short',r=>({...r,qRad:[0,0]})],['qRad with null',r=>({...r,qRad:[0,0,null,0,0,0]})],
+  ['dqTickMeanRadS negative',r=>({...r,dqTickMeanRadS:[0,0,0,0,-1e-9,0]})],['dqTickMeanRadS missing',r=>without(r,'dqTickMeanRadS')],
+  ['dqRadS negative',r=>({...r,dqRadS:[-1e-9,0,0,0,0,0]})],['dqRadS a string',r=>({...r,dqRadS:'x'})],
+  ['dqBasis not engine/derived',r=>({...r,dqBasis:['a','b']})],['dqBasis of one element',r=>({...r,dqBasis:['engine']})],
+  ['a boolean flag as a string',r=>({...r,heldPropIdsEqual:'true'})],['an unknown key',r=>({...r,extra:1})],['tick a string',r=>({...r,tick:'7'})],['tick non-integer',r=>({...r,tick:7.5})],
+ ];
+ test.each(bad)('one tick with %s is refused (trace row)',async(_,f)=>{const e=build();rowsOf(e,'c',(r,i)=>i===49?f(r):r);await refused(e,/CLD14_TRACE_(ROW|TICKS):c/);});
+ test.each([['gripperM',-10],['propM',-10]])('every tick with %s=%d is refused, and so is the same on diagnostic record B',async(key,v)=>{
+  for(const n of ['c','b']){const e=build();rowsOf(e,n,r=>({...r,[key]:v}));await refused(e,new RegExp('CLD14_TRACE_ROW:'+n));}
+ });
+ test('-0 is not a value the tool writes (|a-b| is never -0, JSON.stringify writes 0): refused',async()=>{
+  const e=build();edit(e,'replay/deviation-c/deviation.ndjson',s=>s.replace('"gripperM":1e-7','"gripperM":-0'));await refused(e,'CLD14_TRACE_ROW:c');
+ });
+ test('an infinite number (1e999) is refused; 0 and a tiny positive value are valid and not clamped',async()=>{
+  const e=build();edit(e,'replay/deviation-c/deviation.ndjson',s=>s.replace(/"gripperM":[0-9.e-]+/,'"gripperM":1e999'));await refused(e,'CLD14_TRACE_ROW:c');
+  const ok=build({rows:(n,rows)=>n==='c'?rows.map(r=>r.tick===3?{...r,qRad:[0,0,0,0,0,0],gripperM:0,propM:0,dqTickMeanRadS:[5e-324,0,0,0,0,0]}:r):rows});const r=await read(ok);expect(r.issues).toEqual([]);expect(status(r)).toBe('tested');
+ });
+ test('values at the threshold pass and just above fail with the exact code (no tolerance added)',async()=>{
+  const at=await read(build({rows:(n,rows)=>n==='c'?rows.map(r=>r.tick===9?{...r,qRad:[3e-5,0,0,0,0,0],dqTickMeanRadS:[5e-4,0,0,0,0,0],gripperM:5e-6,propM:1e-3}:r):rows}));expect(at.issues).toEqual([]);expect(status(at)).toBe('tested');
+  const over=await read(build({rows:(n,rows)=>n==='c'?rows.map(r=>r.tick===9?{...r,gripperM:5.000001e-6}:r):rows}));expect(cld14Decision(over.block).reason).toContain('CLD14_P1_EXCEEDED:gripperM');
+ });
+ test('peaks carry a real value and tick; no sentinel can become a measure',async()=>{
+  const r=await read(build());const d=r.block.deviation.c;for(const k of ['q','dqTickMean','dqInstant','gripper','prop']){expect(d[k].value).toBeGreaterThanOrEqual(0);expect(d[k].tick).toBeGreaterThanOrEqual(1);}
+  expect(JSON.stringify(r.block)).not.toMatch(/"value":-1\b/);
+  // props that do not match on every tick (propM null, propsEqual false): producer-possible, so failed with the discrete code, and no prop peak is invented
+  const p=await read(build({rows:(n,rows)=>n==='c'?rows.map(r=>({...r,propM:null,propsEqual:false})):rows}));expect(p.issues).toEqual([]);expect(p.block.deviation.c.prop).toBeNull();expect(cld14Decision(p.block)).toMatchObject({status:'failed'});expect(cld14Decision(p.block).reason).toContain('CLD14_DISCRETE_DIFFERENCE');
+ });
+ test('a different dq basis between the two sides is a discrete difference of the tool (failed), not a malformed row',async()=>{
+  const r=await read(build({rows:(n,rows)=>n==='c'?rows.map(x=>x.tick===9?{...x,dqBasis:['engine','derived']}:x):rows}));expect(r.issues).toEqual([]);expect(r.block.deviation.c.discreteEqual).toBe(false);expect(cld14Decision(r.block).status).toBe('failed');
+ });
+ test('cld14Decision itself refuses a block with out-of-domain numbers',async()=>{
+  const good=(await read(build())).block;
+  for(const patch of [(b:any)=>{b.deviation.c.q.value=-1;},(b:any)=>{b.deviation.c.dqTickMean.value='1';},(b:any)=>{b.deviation.c.gripper.tick=0;},(b:any)=>{b.deviation.c.prop=null;},(b:any)=>{b.deviation.c.ticks=704;},(b:any)=>{b.replays.c.exit=7;},(b:any)=>{b.environment.exits=null;}]){
+   const b=JSON.parse(JSON.stringify(good));patch(b);expect(()=>cld14Decision(b)).toThrow(/CLD14_BLOCK_INVALID/);
+  }
+ });
+});
+
+describe('hardening C3: identity of the run and of the record',()=>{
+ test.each([
+  ['another repository (host and run agree)','https://github.com/other/repo/actions/runs/777/attempts/1','1'],['another host','https://example.com/phamvuhoang/mekoniq/actions/runs/777/attempts/1','1'],
+  ['run id 0','https://github.com/phamvuhoang/mekoniq/actions/runs/0/attempts/1','1'],['run id with a leading zero','https://github.com/phamvuhoang/mekoniq/actions/runs/0777/attempts/1','1'],
+  ['a run id beyond the safe integers','https://github.com/phamvuhoang/mekoniq/actions/runs/99999999999999999999/attempts/1','1'],['attempt 0','https://github.com/phamvuhoang/mekoniq/actions/runs/777/attempts/0','0'],
+  ['a trailing path','https://github.com/phamvuhoang/mekoniq/actions/runs/777/attempts/1/extra','1'],['an http url','http://github.com/phamvuhoang/mekoniq/actions/runs/777/attempts/1','1'],
+ ])('%s is refused',async(_,run,attempt)=>{
+  const e=build({host:{run,run_attempt:attempt}});edit(e,'run.txt',s=>s.replace(/^url=.*$/m,'url='+run));await refused(e,'CLD14_RUN_IDENTITY:run');
+ });
+ test('a repository named only in host.txt is refused (the two files must agree and be the project)',async()=>{
+  await refused(build({host:{run:'https://github.com/other/repo/actions/runs/777/attempts/1'}}),'CLD14_RUN_IDENTITY:run');
+ });
+ test('a key written twice with different values is ambiguous and refused',async()=>{
+  const e=build();edit(e,'host.txt',s=>s+'source=0123456789abcdef0123456789abcdef01234567\n');await refused(e,'CLD14_EVIDENCE_AMBIGUOUS:host.txt');
+  const e2=build();edit(e2,'run.txt',s=>s+'url=https://github.com/other/repo/actions/runs/1/attempts/1\n');await refused(e2,'CLD14_EVIDENCE_AMBIGUOUS:run.txt');
+ });
+ test.each([['runId',{runId:'00000000-0000-0000-0000-000000000000'}],['scenario',{scenario:'OTHER'}],['platform',{platform:'linux-x64'}],['seed',{seed:12}],['ticks',{ticks:704}],['manifestSha256',{manifestSha256:'0'.repeat(64)}],['engineVersion',{engineVersion:'9.9.9'}]])('summary C record.%s that differs from the manifest in Git is refused',async(_,patch)=>{
+  const e=build();ej(e,SUMMARY,x=>({...x,record:{...x.record,...patch}}));await refused(e,/CLD14_LOCK_MISMATCH:/);
+ });
+ test('summary C with runId and scenario both changed and every other field intact is refused, each named',async()=>{
+  const e=build();ej(e,SUMMARY,x=>({...x,record:{...x.record,runId:'x',scenario:'y'}}));const r=await refused(e,'CLD14_LOCK_MISMATCH:runId:c');expect(codes(r)).toContain('CLD14_LOCK_MISMATCH:scenario:c');
+ });
+ test('the same identity fields are checked on the diagnostic records too',async()=>{
+  const e=build();ej(e,'replay/deviation-b/summary.json',x=>({...x,record:{...x.record,runId:'z'}}));await refused(e,'CLD14_LOCK_MISMATCH:runId:b');
+  const e2=build();ej(e2,'replay/replay-a/replay-result.json',x=>({...x,of:{...x.of,runId:'z'}}));await refused(e2,'CLD14_LOCK_MISMATCH:runId:a');
+ });
+ test.each([['engineVersion',{engineVersion:'3.16.0'}],['platform',{platform:'linux-arm64'}],['sourceCommit',{sourceCommit:'1'.repeat(40)}]])('summary C replayedOn.%s that differs from the run is refused',async(_,patch)=>{
+  const e=build();ej(e,SUMMARY,x=>({...x,replayedOn:{...x.replayedOn,...patch}}));await refused(e,/CLD14_(SOURCE_MISMATCH|RUN_IDENTITY:guest|LOCK_MISMATCH:engineVersion)/);
+ });
+ test('the MuJoCo version of the guest image is the one the summary says it replayed on',async()=>{
+  const e=build();ej(e,'guest-identity.log',x=>({...x,python:'x86_64 3.11.2 3.16.0'}));await refused(e,'CLD14_LOCK_MISMATCH:engineVersion:guest');
+  const e2=build();ej(e2,'guest-identity.log',x=>({...x,python:'x86_64 3.11.2'}));await refused(e2,/CLD14_EVIDENCE_SHAPE:guest-identity.log|CLD14_LOCK_MISMATCH:engineVersion:guest/);
+ });
+ test('the replay-result is of the manifest in Git: runId, hash, platform and recorded digest',async()=>{
+  for(const patch of [{runId:'z'},{manifestSha256:'0'.repeat(64)},{platform:'linux-x64'}]){const e=build();ej(e,RESULT,x=>({...x,of:{...x.of,...patch}}));await refused(e,/CLD14_LOCK_MISMATCH/);}
+  const e=build();ej(e,RESULT,x=>({...x,recordedStateDigest:'0'.repeat(64)}));await refused(e,'CLD14_LOCK_MISMATCH:stateDigest:c');
+ });
+ test('the repository is part of the lock; the run itself is read from the artifact, never from GitHub (documented limit)',()=>{expect(CLD14_LOCK.repo).toBe('phamvuhoang/mekoniq');});
+});
+
+describe('hardening C4: replay result and acceptance',()=>{
+ test('firstDivergence must be present: null is valid, absent and wrongly typed are refused',async()=>{
+  expect((await read(build())).issues).toEqual([]); // present and null
+  const e=build();ej(e,RESULT,x=>without(x,'firstDivergence'));await refused(e,'CLD14_EVIDENCE_SHAPE:'+RESULT);
+  for(const v of [5,'x',[],true,{},{tick:1},{tick:0,quantity:'q',index:0,recorded:1,replayed:2},{tick:1,quantity:'bogus',index:0,recorded:1,replayed:2},{tick:1,quantity:'q',index:'0',recorded:1,replayed:2},{tick:1,quantity:'q',index:0,recorded:1,replayed:2,extra:1}]){
+   const x=build({replayExit:{c:'1'},result:(n,r)=>n==='c'?{...diverged(r),firstDivergence:v}:r});await refused(x,'CLD14_EVIDENCE_SHAPE:'+RESULT);
+  }
+ });
+ test.each([[undefined],[null],['true'],[1],[0],[[]]])('match = %j is refused',async(v)=>{
+  const e=build();ej(e,RESULT,x=>v===undefined?without(x,'match'):{...x,match:v});await refused(e,'CLD14_EVIDENCE_SHAPE:'+RESULT);
+ });
+ test('a divergence is consistent only with exit 1, ticks = the divergence tick and a full difference',async()=>{
+  const ok=await read(build({replayExit:{c:'1'},result:(n,x)=>n==='c'?diverged(x):x}));expect(ok.issues).toEqual([]);expect(cld14Decision(ok.block).status).toBe('failed');
+  await refused(build({replayExit:{c:'1'},result:(n,x)=>n==='c'?{...diverged(x),ticks:174}:x}),'CLD14_REPLAY_CONTRADICTION:c');
+  await refused(build({replayExit:{c:'0'},result:(n,x)=>n==='c'?diverged(x):x}),'CLD14_REPLAY_CONTRADICTION:c');
+  const e=build({replayExit:{c:'2'}});mkdirSync(join(e.dir,'replay/replay-c'),{recursive:true});writeFileSync(join(e.dir,RESULT),'{}');sums(e.dir);await refused(e,/CLD14_REPLAY_CONTRADICTION:c|CLD14_EVIDENCE_SHAPE/); // exit 2 writes nothing
+ });
+ test('the diagnostic records are held to the same contract',async()=>{
+  const e=build();ej(e,'replay/replay-b/replay-result.json',x=>({...x,match:false}));await refused(e,/CLD14_REPLAY_CONTRADICTION:b|CLD14_EVIDENCE_SHAPE/);
+ });
+ test('accepted other than false is refused wherever it appears in a CLD14 document (any depth)',async()=>{
+  const cases:[string,(x:any)=>any][]=[[RESULT,x=>({...x,accepted:true})],[RESULT,x=>({...x,of:{...x.of,accepted:true}})],[SUMMARY,x=>({...x,accepted:true})],[SUMMARY,x=>({...x,record:{...x.record,accepted:true}})],[SUMMARY,x=>({...x,replay:{accepted:'yes'}})],['image.json',x=>({...x,accepted:true})],['guest-identity.log',x=>({...x,accepted:true})]];
+  for(const [file,fn] of cases){const e=build();ej(e,file,fn);await refused(e,/CLD14_EVIDENCE_ACCEPTED|CLD14_EVIDENCE_SHAPE/);}
+  const h=build({handoff:{accepted:true}});expect(codes(await read(h))).toContain('CLD14_IMAGE_HANDOFF:accepted');
+ });
+ test('a format that never had accepted keeps reading without it (replay-result, image.json, guest identity)',async()=>{
+  const r=await read(build());expect(r.issues).toEqual([]);expect(r.block.accepted).toBe(false);
+ });
+ test('P1 is unchanged and the instantaneous diagnostic stays: B and C exceed the old threshold at tick 173, A does not; C is still the verdict',async()=>{
+  const e=build({rows:(n,rows)=>n==='a'?rows:rows.map(r=>r.tick===173?{...r,dqRadS:[0,0,n==='b'?1.945e-3:6.86e-4,0,0,0]}:r)});
+  const r=await read(e);expect(r.issues).toEqual([]);expect(status(r)).toBe('tested');
+  expect(r.block.deviation.a.oldMeasure).toBe('pass');expect(r.block.deviation.b).toMatchObject({p1:'pass',oldMeasure:'fail'});expect(r.block.deviation.c).toMatchObject({p1:'pass',oldMeasure:'fail',dqInstant:{tick:173}});
+  expect(CLD14_LOCK.tolerance.dqRadS).toBe(5e-4);expect(r.block.verdictRecord).toBe('c');
+ });
+ test('a full replay in tolerance mode always carries its instantaneous peak (null is refused)',async()=>{
+  const e=build();ej(e,RESULT,x=>({...x,dqInstantaneousMax:null}));await refused(e,'CLD14_EVIDENCE_SHAPE:'+RESULT);
+ });
+ test('the replay peak is cross-checked with the trace only for a replay that ran to the end',async()=>{
+  const e=build();ej(e,RESULT,x=>({...x,dqInstantaneousMax:{...x.dqInstantaneousMax,index:(x.dqInstantaneousMax.index+1)%6}}));await refused(e,'CLD14_EVIDENCE_SUMMARY_MISMATCH');
+  const d=await read(build({replayExit:{c:'1'},result:(n,x)=>n==='c'?{...diverged(x),dqInstantaneousMax:{value:1e-9,tick:3,index:0}}:x}));expect(d.issues).toEqual([]); // stopped at 173: its peak covers 173 ticks, not the trace
+ });
+});
+
+describe('hardening C5: checksum lists and inventories',()=>{
+ const listed=(e:ReturnType<typeof build>)=>readFileSync(join(e.dir,'SHA256SUMS'),'utf8').trim().split('\n');
+ const put=(e:ReturnType<typeof build>,lines:string[])=>writeFileSync(join(e.dir,'SHA256SUMS'),lines.join('\n')+'\n');
+ test('a file listed twice is refused whatever the order and whether the hashes agree',async()=>{
+  for(const order of ['first','last','same']){
+   const e=build(),lines=listed(e),host=lines.find(l=>l.endsWith('./host.txt'))!;
+   const wrong='f'.repeat(64)+'  ./host.txt';
+   put(e,order==='first'?[host,wrong,...lines]:order==='last'?[...lines,wrong]:[...lines,host]);
+   await refused(e,'CLD14_EVIDENCE_CHECKSUM_DUPLICATE:host.txt');
+  }
+ });
+ test('a list that names itself, an unsafe path or a malformed line is refused',async()=>{
+  for(const line of ['a'.repeat(64)+'  ./SHA256SUMS','a'.repeat(64)+'  ./../escape','a'.repeat(64)+'  ./a/./b','a'.repeat(64)+'  /abs','not a checksum line','a'.repeat(63)+'  ./short']){
+   const e=build();put(e,[...listed(e),line]);await refused(e,/CLD14_EVIDENCE_UNREADABLE:SHA256SUMS|CLD14_EVIDENCE_CHECKSUM_DUPLICATE|CLD14_EVIDENCE_MISSING|CLD14_EVIDENCE_UNLISTED/);
+  }
+ });
+ test('an empty list, or a list of other files, is refused',async()=>{
+  const e=build();put(e,['']);await refused(e,/CLD14_EVIDENCE_UNREADABLE:SHA256SUMS|CLD14_EVIDENCE_UNLISTED/);
+  const e2=build();put(e2,listed(e2).slice(0,3));await refused(e2,'CLD14_EVIDENCE_UNLISTED');
+ });
+ test('records.sha256 lists a path twice, with a bad hash, or an unknown path: refused',async()=>{
+  const e=build();edit(e,'records.sha256',s=>s+s.split('\n')[0]+'\n');await refused(e,/CLD14_EVIDENCE_AMBIGUOUS:records.sha256/);
+  const e2=build();edit(e2,'records.sha256',s=>s+'a'.repeat(64)+'  tests/fixtures/a2-cld14/records/z/manifest.json\n');await refused(e2,'CLD14_RECORDS_MISMATCH');
+  const e3=build();edit(e3,'records.sha256',s=>s.replace(/^[0-9a-f]{64}/m,m=>m.slice(1)+'0'));await refused(e3,/CLD14_RECORDS_MISMATCH|CLD14_EVIDENCE_UNREADABLE:records.sha256/);
+ });
+ test('a symlink is refused by the existing bounded reader',async()=>{
+  const e=build();rmSync(join(e.dir,'tolerance.json'));symlinkSync('/etc/hosts',join(e.dir,'tolerance.json'));await refused(e,/EVIDENCE_SYMLINK/);
+ });
+ test('the writer refuses a damaged artifact and nothing is copied into the record',async()=>{
+  const e=build();edit(e,'replay/deviation-c/deviation.ndjson',s=>s+'\n',false);const out=tmp();mkdirSync(join(out,'inputs'),{recursive:true});
+  const r=await bindCld14ForRecord(out,{native:e.dir},e.source);expect(r.issues.join()).toContain('CLD14_EVIDENCE_CHECKSUM');expect(existsSync(join(out,'inputs/cld14'))).toBe(false);
+  const e2=build();rowsOf(e2,'c',r=>({...r,gripperM:-10}));const r2=await bindCld14ForRecord(out,{native:e2.dir},e2.source);expect(r2.issues).toContain('CLD14_TRACE_ROW:c');expect(existsSync(join(out,'inputs/cld14'))).toBe(false);
+ });
+});
+
+describe('hardening D: bind -> block -> qualify -> archive -> recompute -> compare',()=>{
+ const ids=(SUITES_A2 as {id:string}[]).map(s=>s.id),suites=ids.map(id=>({id,exitCode:0,result:{summary:{passed:1,failed:0,skipped:0}}}));
+ const record=async(opt:Opt={})=>{
+  const e=build(opt),out=tmp();mkdirSync(join(out,'inputs'),{recursive:true});const hd=tmp();if(e.handoff)writeFileSync(join(hd,'handoff.json'),e.handoff);
+  const bound=await bindCld14ForRecord(out,{native:e.dir,image:e.handoff?hd:undefined},e.source);expect(bound.issues).toEqual([]);
+  const a2=qualifyA2Structure({suites,jointGate:'tested',cld14:bound.block}),m:any={stage:'a2',a2,cld14:bound.block};
+  const archive=tmp();cpSync(out,archive,{recursive:true}); // what is kept: the record directory copied elsewhere
+  return {e,out,archive,m,a2};
+ };
+ test('a record made from valid evidence reads back to the same qualification after being copied',async()=>{
+  const {archive,m,a2}=await record();const back=await checkCld14Record(archive,m,SRC);expect(back.issues).toEqual([]);
+  expect(JSON.parse(JSON.stringify(qualifyA2Structure({suites,jointGate:'tested',cld14:back.block})))).toEqual(JSON.parse(JSON.stringify(a2)));
+  expect(a2.gates['G-CLOUD7']).toMatchObject({status:'tested',accepted:false});
+ });
+ test('evidence changed in the copy and re-checksummed (artifact list and record inventory) is still caught: the reader recomputes the verdict',async()=>{
+  const {archive,m}=await record();const native=join(archive,'inputs/cld14/native');
+  const f=join(native,'replay/deviation-c/deviation.ndjson');writeFileSync(f,readFileSync(f,'utf8').split('\n').map((l,i)=>{if(i!==99||!l)return l;const r=JSON.parse(l);r.dqTickMeanRadS=[9e-4,0,0,0,0,0];return JSON.stringify(r);}).join('\n'));
+  sums(native); // the self-declared inventory now agrees with the edited file
+  const back=await checkCld14Record(archive,m,SRC);expect(back.issues).toContain('A2_CLD14_BLOCK_MISMATCH');
+  expect(qualifyA2Structure({suites,jointGate:'tested',cld14:back.block}).gates['G-CLOUD7'].status).toBe('failed'); // the recomputed gate disagrees with the stored one, so the track reader reports A2_GATE_MISMATCH
+ });
+ test('a stored block edited to claim better numbers does not survive recompute, even with the evidence intact',async()=>{
+  const {archive,m}=await record({rows:(n,rows)=>n==='c'?rows.map(r=>r.tick===9?{...r,dqTickMeanRadS:[9e-4,0,0,0,0,0]}:r):rows});
+  expect(m.a2.gates['G-CLOUD7'].status).toBe('failed');const forged=JSON.parse(JSON.stringify(m));forged.cld14.deviation.c.dqTickMean.value=1e-5;forged.cld14.deviation.c.p1='pass';
+  expect((await checkCld14Record(archive,forged,SRC)).issues).toContain('A2_CLD14_BLOCK_MISMATCH');
+ });
+ test('status table: no evidence not_run; refused replay not_run; diverged failed; over P1 failed; valid tested; a failed gate still reads back (exit 0 never means tested)',async()=>{
+  const gate=(b?:any)=>qualifyA2Structure({suites,jointGate:'tested',...(b?{cld14:b}:{})}).gates['G-CLOUD7'];
+  expect(gate()).toMatchObject({status:'not_run',accepted:false});
+  expect(gate((await read(build({replayExit:{c:'2'}}))).block)).toMatchObject({status:'not_run',accepted:false});
+  expect(gate((await read(build({replayExit:{c:'1'},result:(n,x)=>n==='c'?diverged(x):x}))).block)).toMatchObject({status:'failed',accepted:false});
+  expect(gate((await read(build({rows:(n,rows)=>n==='c'?rows.map(r=>r.tick===9?{...r,qRad:[1,0,0,0,0,0]}:r):rows}))).block)).toMatchObject({status:'failed',accepted:false});
+  expect(gate((await read(build())).block)).toMatchObject({status:'tested',accepted:false});
+  // a record whose gate failed is still consistent: reading it back reports no problem, so the CLI exits 0 and the gate status must be read from qualification.json
+  const {archive,m}=await record({replayExit:{c:'1'},result:(n,x)=>n==='c'?diverged(x):x});expect(m.a2.gates['G-CLOUD7'].status).toBe('failed');expect((await checkCld14Record(archive,m,SRC)).issues).toEqual([]);
  });
 });
 
