@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "documentType": "safety-trace-links",
+  "id": "serve-safety-trace-v1",
+  "revision": 1,
+  "register": {"id": "serve-safety-requirements-v1", "revision": 1, "digest": "140f75f26a41b10b066e23292df9f0f9434b81d17be9381c3ce8526a3d3a2595"},
+  "links": [],
+  "outOfScope": []
+}
