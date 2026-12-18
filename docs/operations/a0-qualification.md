@@ -61,7 +61,7 @@ node scripts/track-record.mjs record --track arm|serve --stage a0|a1 --release-r
 node scripts/track-record.mjs verify <dir>
 ```
 
-`--stage` nhận `a0` hoặc `a1` (stage khác: `UNKNOWN_STAGE`).
+`--stage` nhận `a0`, `a1` hoặc `a2` (stage khác: `UNKNOWN_STAGE`).
 
 Stage `a1`:
 - `--suites` phải là đủ chín suite của bảng A1 (`scripts/sim-extension-a1.mjs`); thiếu suite nào thì báo `A1_SUITES_INCOMPLETE`.
@@ -72,6 +72,16 @@ Stage `a1`:
 - Reader kiểm lại oracle với cây hiện tại, sinh lại báo cáo, kiểm run theo manifest của nó và kiểm báo cáo đã so là của run đó.
 - Reader tính lại KIN01, KIN02, FEA03, FEA04 và các gate A1 từ bằng chứng. Record khai khác bằng chứng thì bị từ chối (`A1_EVIDENCE_MISMATCH`, `ARTIFACT_DISPOSITION_MISMATCH`, `A1_GATE_MISMATCH`).
 - Một gate mà bằng chứng làm hỏng (ví dụ G-FEA1 khi FEA03 không đạt) được record ghi là `failed`; đó không phải lỗi đọc lại.
+
+Stage `a2` và G-CLOUD7 (CLD14):
+- Không truyền cờ nào thì CLD14 và G-CLOUD7 là `not_run` (giữ nguyên lý do `deploy_order_pending…`). Record như trước.
+- `--cld14 DIR` là thư mục artifact `a2-cld14-native-<sha>-<run>-<attempt>` của workflow `a2-cld14-native.yml`, đã tải về. `--cld14-image DIR` (không bắt buộc) là thư mục artifact image; chỉ `handoff.json` được giữ trong record, `image.tar` ở lại archive thô. Cả hai chỉ dùng với `--stage a2`; image không đi riêng (`CLD14_IMAGE_WITHOUT_EVIDENCE`).
+- Recorder kiểm bằng chứng trước khi chạy suite nào, sao nguyên văn vào `inputs/cld14/` và ghi khối `cld14` vào `qualification.json`. Bằng chứng sai bị từ chối với mã `CLD14_EVIDENCE_REFUSED:<mã,…>`.
+- Reader (`track-record.mjs verify`) đọc lại bằng chứng đã sao cho **đúng source commit của record** và so với khối đã ghi (`A2_CLD14_BLOCK_MISMATCH`, `A2_CLD14_UNDECLARED`, `A2_CLD14_EVIDENCE_MISSING`). Bằng chứng của source khác bị từ chối (`CLD14_SOURCE_MISMATCH`), kể cả khi tự nó hợp lệ.
+- Reader kiểm: `SHA256SUMS` của artifact; run đã push lên `refs/heads/arm/a2-cld14-native`, URL run và attempt khớp nhau, `dry_run=0`, `commits_after_source=0`, runner X64, daemon `linux/amd64`, image `linux` `amd64` có nhãn revision = source; `handoff.json` khi có; `records.sha256` bằng đúng ba record committed ở source; `tolerance.json` bằng đúng bản đã khóa (sha256 `0f55f97a…`); replay ở chế độ `tolerance`, dq so theo trung bình tick; record C đúng seed 11, manifest `fa3247ec…`, 705 tick; **mọi số đo được tính lại từ `deviation.ndjson`**, `summary.json` chỉ để đối chiếu.
+- Trạng thái CLD14: `tested` khi replay C thoát 0, `match:true`, không phân kỳ, không khác biệt rời rạc và mọi đại lượng nằm trong ngưỡng theo P1; `failed` khi C phân kỳ (thoát 1), vượt ngưỡng hoặc có khác biệt rời rạc; `not_run` khi replay bị từ chối (thoát 2) hoặc môi trường không hợp lệ (`dry_run`, runner không X64, bước build/qualification thoát khác 0). Bằng chứng hỏng hoặc sai danh tính không rơi vào `not_run`: bị từ chối với mã `CLD14_*`.
+- A và B chỉ để chẩn đoán. Dq tức thời được lưu cạnh số đo P1 (`dqInstant`, `oldMeasure`) và không dùng để phán quyết.
+- Giới hạn: đây là kiểm tính nhất quán của archive, không phải xác thực của GitHub (run, attempt, ref, runner do job ghi vào `host.txt` và `run.txt`). Reader không có `image.tar`, nên `archiveSha256` trong handoff chỉ được kiểm là hex hợp lệ; việc `/app/runtime.mjs` trong image bằng `artifactSha256` của pin phải kiểm tay trên tệp tar. Phạm vi là replay bản ghi Mac trong image `linux/amd64` trên runner GitHub: không phải Cloud Run (G-CLOUD5), không phải thiết bị, không có hiệu chuẩn. `accepted:false` ở mọi chỗ.
 
 Recorder tuyến từ chối khi còn dung sai canh nào chưa điền trong listing đã commit (`SENTINEL_TOLERANCE_UNSET:…`), khi listing đang dùng khác listing đã commit (`SENTINEL_LISTING_NOT_COMMITTED`) và khi record vào là record tuyến. Dung sai đã được người dùng chốt: `arm.mujoco.endTick` 1 tick, `arm.mujoco.maxPlaceOffsetM` 0,0001 m, `joint.endTick` 1 tick. Giá trị canh chỉ so trên **cùng nền tảng** (TQ-04): `sentinels.json` của record phát hành và record tuyến ghi `platform` (`process.platform-process.arch`, ví dụ `darwin-arm64`); recorder tuyến từ chối trước khi chạy suite nào khi nền tảng khác baseline hoặc baseline không ghi (`SENTINEL_PLATFORM_MISMATCH`), reader kiểm lại (record phát hành thiếu `platform`: `SENTINEL_PLATFORM_MISSING`; reader không so với máy đang đọc). Record tuyến không bao giờ được ký.
 
