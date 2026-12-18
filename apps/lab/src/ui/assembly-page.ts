@@ -14,7 +14,9 @@ import {loadBom,loadCompiledScene} from '../scenarios/engineering';
 import {hashJson} from '../twin/hash';
 import {electricalPanel} from './electrical-panel';
 import {samplesPanel,type SamplesState} from './samples-panel';
-import {fetchStatic,loadArmTaskSample,loadHardwareSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../reports/samples';
+import {fetchStatic,loadArmTaskSample,loadHardwareSample,loadSafetyTraceSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../reports/samples';
+import {SCOPES} from '../safety-trace/view';
+import type {Scope} from '../safety-trace/types';
 import {electricalView,packageFiles,pinSignal,serveOptions} from '../design/electrical';
 import {storedZip} from '../reports/replay-save';
 import type {ElectricalBundleV1,ElectricalDesignV1,TcoComparisonV1} from '../shared/engineering';
@@ -43,7 +45,7 @@ export class AssemblyWorkspace {
   private validating=false;
   private validationError='';
   // R5 electrical section: the server's bundles by option id; nothing here is computed locally
-  private samples:SamplesState={entries:null,error:'',open:null,verify:null,hardware:null,stop:null,armTask:null};
+  private samples:SamplesState={entries:null,error:'',open:null,verify:null,hardware:null,stop:null,armTask:null,safetyTrace:null,safetyTraceFilter:new Set(SCOPES)};
   private caps:string[]|null=null;private elOption='serve-hw-c-v1';private elDesigns=new Map<string,ElectricalDesignV1>();private elBundles=new Map<string,ElectricalBundleV1>();
   private elRejection:string[]|null=null;private elBusy=false;private elFilter:'all'|'blocking'|'warning'|'unverified'='all';private elWire:string|null=null;private elCompare:TcoComparisonV1|null=null;private elCompareError='';private elPackaging=false;
   constructor(private readonly rerender:()=>void,private readonly rt:TwinRuntime=httpTwinRuntime(),private readonly download:(name:string,data:string|Blob)=>void=()=>{}) {
@@ -221,6 +223,8 @@ ${samplesPanel(this.samples)}
   }
   /** Design-field edits from inputs; each is one undoable revision and makes any receipt/validation stale. */
   change(id:string,value:string):void {
+    // SV0 scope filter: each checkbox change toggles its scope; the block is rebuilt and the app restores focus by id
+    if (id.startsWith('asm-st-scope-')) {const s=id.slice('asm-st-scope-'.length) as Scope,f=new Set(this.samples.safetyTraceFilter??SCOPES);if (f.has(s)) f.delete(s);else f.add(s);this.samples={...this.samples,safetyTraceFilter:f};this.rerender();return;}
     const width=Number(value);
     if (id==='asm-world-width'&&Number.isFinite(width)&&width>=1&&width<=200&&width!==this.design().runtimeProject.world.width) this.edit(p=>({...p,revision:p.revision+1,runtimeProject:{...p.runtimeProject,revision:p.runtimeProject.revision+1,world:{...p.runtimeProject.world,revision:p.runtimeProject.world.revision+1,width}}}));
   }
@@ -241,10 +245,10 @@ ${samplesPanel(this.samples)}
   }
   private async openSample(id:SampleEntry['id']):Promise<void> {
     const entry=this.samples.entries?.find(e=>e.id===id);if (!entry) return;
-    this.samples={...this.samples,open:id,verify:null,hardware:null,stop:null,armTask:null,error:''};this.rerender();
+    this.samples={...this.samples,open:id,verify:null,hardware:null,stop:null,armTask:null,safetyTrace:null,error:''};this.rerender();
     try {
       const verify=await verifySample(entry,fetchStatic);
-      this.samples={...this.samples,verify,hardware:verify.ok&&id==='hardware-candidate'?await loadHardwareSample(entry,fetchStatic):null,stop:verify.ok&&id==='stop-report'?await loadStopSample(entry,fetchStatic):null,armTask:verify.ok&&id==='arm-task'?await loadArmTaskSample(entry,fetchStatic):null};
+      this.samples={...this.samples,verify,hardware:verify.ok&&id==='hardware-candidate'?await loadHardwareSample(entry,fetchStatic):null,stop:verify.ok&&id==='stop-report'?await loadStopSample(entry,fetchStatic):null,armTask:verify.ok&&id==='arm-task'?await loadArmTaskSample(entry,fetchStatic):null,safetyTrace:verify.ok&&id==='safety-trace'?await loadSafetyTraceSample(entry,fetchStatic):null};
     } catch (e) {this.samples={...this.samples,error:(e as Error).message};}
     this.rerender();
   }

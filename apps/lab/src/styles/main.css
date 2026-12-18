@@ -2616,6 +2616,13 @@ input:disabled, select:disabled { opacity: 1; background: var(--raised); color: 
 .assembly-page td,.assembly-page th{padding:6px 8px;border-bottom:1px solid var(--mq-border);text-align:left;vertical-align:top}
 .assembly-page .chip{display:inline-block;padding:1px 8px;border:1px solid var(--mq-border);border-radius:var(--mq-radius-badge);font-size:.8rem}
 .assembly-page .chip.warn{border-color:var(--mq-warning);color:var(--mq-warning)}
+/* SV0 safety trace (SV-15): neutral colours; invalid has its own style, never the style of none */
+.safety-trace .safety-trace-limits p{margin:4px 0}
+.safety-trace .chip.ev-invalid{border-style:dashed;border-width:2px;font-weight:700}
+.safety-trace .chip.ev-none,.safety-trace .chip.ev-not_evaluated{border-style:dotted}
+.safety-trace .safety-trace-filter{border:1px solid var(--mq-border);border-radius:var(--mq-radius-panel);padding:4px 8px;margin:6px 0}
+.safety-trace .safety-trace-filter label{margin-right:12px;white-space:nowrap}
+.safety-trace .safety-trace-filter input{accent-color:var(--muted)}
 .assembly-page .asm-problems{padding-left:18px}
 .assembly-page .asm-problems code{font-family:var(--mq-font-mono)}
 .assembly-page .asm-connect{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
