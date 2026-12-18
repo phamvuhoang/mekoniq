@@ -522,6 +522,169 @@ describe('hardening D: bind -> block -> qualify -> archive -> recompute -> compa
  });
 });
 
+
+// ---- final hardening (E3 review 2): a duplicate key never survives JSON.parse, a hex field is a string before it is a regex target, a block is validated before a status is derived from it ----
+const TRACE='replay/deviation-c/deviation.ndjson';
+const dupHandoff=(e:ReturnType<typeof build>,from:string,to:string)=>{const t=e.handoff!.toString('utf8');if(!t.includes(from))throw new Error('NOOP');return Buffer.from(t.replace(from,to));};
+const handoffCodes=async(e:ReturnType<typeof build>,h:Buffer)=>codes(await readCld14Evidence(e.dir,{source:e.source,handoff:h}));
+
+describe('final hardening B: duplicate keys in the raw text',()=>{
+ const raw:[string,string,string,string,string][]=[ // [what, file, from, to, code]
+  ['R01 accepted:true before accepted:false (summary)',SUMMARY,'"accepted": false','"accepted": true,\n  "accepted": false','CLD14_EVIDENCE_DUPLICATE_KEY:'+SUMMARY],
+  ['accepted:false twice (same value)',SUMMARY,'"accepted": false','"accepted": false,\n  "accepted": false','CLD14_EVIDENCE_DUPLICATE_KEY:'+SUMMARY],
+  ['escaped duplicate after (\\u0061ccepted:true)',SUMMARY,'"accepted": false','"accepted": false,\n  "\\u0061ccepted": true','CLD14_EVIDENCE_DUPLICATE_KEY:'+SUMMARY],
+  ['escaped duplicate before (the last one, false, would win)',SUMMARY,'"accepted": false','"\\u0061ccepted": true,\n  "accepted": false','CLD14_EVIDENCE_DUPLICATE_KEY:'+SUMMARY],
+  ['escaped inside the word (acc\\u0065pted)',SUMMARY,'"accepted": false','"acc\\u0065pted": true,\n  "accepted": false','CLD14_EVIDENCE_DUPLICATE_KEY:'+SUMMARY],
+  ['nested duplicate with another value (record.seed)',SUMMARY,'"seed": 11','"seed": 12,\n    "seed": 11','CLD14_EVIDENCE_DUPLICATE_KEY:'+SUMMARY],
+  ['R02 match:false before match:true (replay-result)',RESULT,'"match": true','"match": false,\n  "match": true','CLD14_EVIDENCE_DUPLICATE_KEY:'+RESULT],
+  ['nested duplicate, same value (of.runId)',RESULT,'"platform": "darwin-arm64"','"platform": "darwin-arm64",\n    "platform": "darwin-arm64"','CLD14_EVIDENCE_DUPLICATE_KEY:'+RESULT],
+  ['duplicate tolerance key',RESULT,'"qRad": 0.00003','"qRad": 0.00003,\n    "qRad": 0.00003','CLD14_EVIDENCE_DUPLICATE_KEY:'+RESULT],
+  ['image.json Os twice',"image.json",'"Os": "linux"','"Os": "linux",\n  "Os": "linux"','CLD14_EVIDENCE_DUPLICATE_KEY:image.json'],
+  ['guest identity node twice',"guest-identity.log",'"node":"v24.22.2"','"node":"v24.22.2","node":"v24.22.2"','CLD14_EVIDENCE_DUPLICATE_KEY:guest-identity.log'],
+ ];
+ test.each(raw)('%s is refused with a duplicate-key code, whatever the values',async(_,file,from,to,code)=>{
+  const e=build();edit(e,file,s=>{if(!s.includes(from))throw new Error('NOOP '+from);return s.replace(from,to);});await refused(e,code);
+ });
+ test('R03 a row of the trace with gripperM written twice, or tick twice, is refused (NDJSON, per line)',async()=>{
+  for(const [from,to] of [['"gripperM":','"gripperM":10,"gripperM":'],['{"tick":1,','{"tick":1,"tick":1,']]){
+   const e=build();edit(e,TRACE,s=>{const i=s.indexOf('\n');const first=s.slice(0,i).replace(from,to);if(first===s.slice(0,i))throw new Error('NOOP');return first+s.slice(i);});await refused(e,'CLD14_EVIDENCE_DUPLICATE_KEY:'+TRACE);
+  }
+  const late=build();edit(late,TRACE,s=>{const l=s.trim().split('\n');l[300]=l[300].replace('"propM":','"propM":0,"propM":');return l.join('\n')+'\n';});await refused(late,'CLD14_EVIDENCE_DUPLICATE_KEY:'+TRACE);
+ });
+ test('R06 handoff with accepted:true before accepted:false, and any duplicate in it, is refused',async()=>{
+  const e=build();
+  expect(await handoffCodes(e,dupHandoff(e,'"accepted": false','"accepted": true,\n  "accepted": false'))).toContain('CLD14_IMAGE_HANDOFF:duplicate');
+  expect(await handoffCodes(e,dupHandoff(e,'"archive": "image.tar"','"archive": "image.tar",\n  "archive": "image.tar"'))).toContain('CLD14_IMAGE_HANDOFF:duplicate');
+  expect(await handoffCodes(e,dupHandoff(e,'"accepted": false','"\\u0061ccepted": true,\n  "accepted": false'))).toContain('CLD14_IMAGE_HANDOFF:duplicate');
+ });
+ test('a manifest in Git and tolerance.json with a duplicate key are refused',async()=>{
+  const real=(p:string)=>git('show',`${SRC}:${p}`);
+  const dupManifest={show:(_s:string,p:string)=>/records\/c\/manifest.json$/.test(p)?Buffer.from(real(p).toString().replace('"accepted": false','"accepted": true,\n  "accepted": false').replace('"accepted":false','"accepted":true,"accepted":false')):real(p),list:()=>recordFiles()};
+  const e=build();expect(real(`${REC}/c/manifest.json`).toString()).toMatch(/"accepted": ?false/);
+  const r=await readCld14Evidence(e.dir,{source:SRC,handoff:e.handoff,git:dupManifest});expect(r.block).toBeUndefined();expect(codes(r)).toMatch(/CLD14_LOCK_MISMATCH:manifest:c/);
+  const t=build();edit(t,'tolerance.json',s=>s.replace('"qRad"','"qRad": 1,\n  "qRad"'));await refused(t,/CLD14_EVIDENCE_DUPLICATE_KEY:tolerance.json|CLD14_TOLERANCE_MISMATCH/);
+ });
+ test('valid look-alikes are not refused: the same key in different objects, key text inside strings, escaped quotes and structure characters in values',async()=>{
+  const e=build();edit(e,SUMMARY,s=>s.replace(/"purpose": "[^"]*"/,'"purpose": "{\\"accepted\\": true, \\"accepted\\": false} [1,2] \\\\ , : \\u0061ccepted"'));
+  const r=await read(e);expect(r.issues).toEqual([]);expect(status(r)).toBe('tested');
+  const s=JSON.parse(readFileSync(join(e.dir,SUMMARY),'utf8'));expect(s.record.platform).not.toBe(s.replayedOn.platform); // record.platform and replayedOn.platform share a name and differ in value
+ });
+ test('a syntax error has a stable code per file, never an exception',async()=>{
+  for(const [file,code] of [[RESULT,'CLD14_EVIDENCE_UNREADABLE:'+RESULT],[SUMMARY,'CLD14_EVIDENCE_UNREADABLE:'+SUMMARY],['image.json','CLD14_EVIDENCE_UNREADABLE:image.json'],['guest-identity.log','CLD14_EVIDENCE_UNREADABLE:guest-identity.log'],[TRACE,'CLD14_EVIDENCE_UNREADABLE:'+TRACE]]){
+   for(const bad of ['{"a":1,}','{',"{'a':1}",'NaN','{"a":1} x','[[[[['.repeat(40)]){const e=build();edit(e,file,()=>bad+'\n');await refused(e,code);}
+  }
+  const e=build();expect(codes(await readCld14Evidence(e.dir,{source:e.source,handoff:Buffer.from('{"a":1,}')}))).toContain('CLD14_IMAGE_HANDOFF:unreadable');
+ });
+ test('a very deep document is refused by code (no stack overflow); a large one is read in one pass',async()=>{
+  const e=build();edit(e,SUMMARY,()=>'['.repeat(100000)+']'.repeat(100000));await refused(e,'CLD14_EVIDENCE_UNREADABLE:'+SUMMARY);
+  const big=build();edit(big,SUMMARY,()=>'{"a":"'+'x'.repeat(30*1024*1024)+'"}');const t0=Date.now();expect(codes(await read(big))).toContain('CLD14_EVIDENCE_SHAPE:'+SUMMARY);expect(Date.now()-t0).toBeLessThan(20000); // 30 MiB string: parsed in one pass, then refused by shape; the 256 MiB read limit is the one of boundedEvidenceRead, untouched
+ });
+ test('metadata key=value: a repeated key is ambiguous whether the values agree or not (the producer writes each key once)',async()=>{
+  for(const [file,add] of [['host.txt','event=push\n'],['host.txt','run_attempt=1\n'],['host.txt','source=0123456789abcdef0123456789abcdef01234567\n'],['run.txt','arch=X64\n'],['run.txt','sha=0123456789abcdef0123456789abcdef01234567\n']] as [string,string][]){
+   const e=build();edit(e,file,s=>s+add);await refused(e,'CLD14_EVIDENCE_AMBIGUOUS:'+file);
+  }
+ });
+});
+
+describe('final hardening C: a hex or identity field is a string before it is tested',()=>{
+ const wrong=(v:any)=>[null,[v],[v,v],{v},5,true,''] ;
+ const digest='f'.repeat(64);
+ test('R04 stateDigest / recordedStateDigest of the replay result: array of the digest, several, object, number, boolean, null, empty',async()=>{
+  for(const key of ['stateDigest','recordedStateDigest'])for(const bad of wrong(digest)){const e=build();ej(e,RESULT,x=>({...x,[key]:key==='stateDigest'?bad:bad}));await refused(e,/CLD14_EVIDENCE_SHAPE:|CLD14_LOCK_MISMATCH:stateDigest/);}
+  const one=build();ej(one,RESULT,x=>({...x,stateDigest:[x.stateDigest]}));await refused(one,'CLD14_EVIDENCE_SHAPE:'+RESULT);
+ });
+ test('the digests and ids of summary C, replay result C, image.json and the handoff, each as array / object / number / boolean / null',async()=>{
+  const real=build();const man=manifestSha('c');
+  for(const bad of wrong(man)){
+   const a=build();ej(a,SUMMARY,x=>({...x,record:{...x.record,manifestSha256:bad}}));await refused(a,/CLD14_EVIDENCE_SHAPE:|CLD14_LOCK_MISMATCH:manifestSha256/);
+   const b=build();ej(b,RESULT,x=>({...x,of:{...x.of,manifestSha256:bad}}));await refused(b,/CLD14_EVIDENCE_SHAPE:|CLD14_LOCK_MISMATCH:manifestSha256/);
+   const c=build();ej(c,'image.json',x=>({...x,Id:bad}));await refused(c,/CLD14_EVIDENCE_SHAPE:image.json|CLD14_IMAGE_IDENTITY/);
+   const d=build();ej(d,'image.json',x=>({...x,revision:bad}));await refused(d,/CLD14_EVIDENCE_SHAPE:image.json|CLD14_IMAGE_IDENTITY/);
+  }
+  const imageId=JSON.parse(readFileSync(join(real.dir,'image.json'),'utf8')).Id;
+  for(const key of ['sourceCommit','imageId','archiveSha256','nativeImageSha256','platform','archive'])for(const bad of wrong('x')){
+   const h:any=JSON.parse(real.handoff!.toString('utf8'));h[key]=key==='imageId'&&bad===''?'':bad;
+   const r=await readCld14Evidence(real.dir,{source:real.source,handoff:Buffer.from(JSON.stringify(h))});expect(r.block).toBeUndefined();expect(codes(r)).toMatch(/CLD14_IMAGE_HANDOFF/);
+  }
+  const arr:any=JSON.parse(real.handoff!.toString('utf8'));arr.imageId=[imageId];expect(codes(await readCld14Evidence(real.dir,{source:real.source,handoff:Buffer.from(JSON.stringify(arr))}))).toContain('CLD14_IMAGE_HANDOFF');
+ });
+ test('the committed manifest: stateDigest and runId as array / object / number are refused (git seam)',async()=>{
+  const real=(p:string)=>git('show',`${SRC}:${p}`);
+  const patched=(f:(m:any)=>void)=>({show:(_s:string,p:string)=>{if(!/records\/c\/manifest.json$/.test(p))return real(p);const m=JSON.parse(real(p).toString());f(m);return Buffer.from(JSON.stringify(m));},list:()=>recordFiles()});
+  for(const f of [(m:any)=>{m.stateDigest=[m.stateDigest];},(m:any)=>{m.stateDigest=[m.stateDigest,m.stateDigest];},(m:any)=>{m.stateDigest={};},(m:any)=>{m.stateDigest=5;},(m:any)=>{m.identity.runId=[m.identity.runId];},(m:any)=>{m.identity.scenario.id=[m.identity.scenario.id];},(m:any)=>{m.identity.plant.engineVersion=[m.identity.plant.engineVersion];}]){
+   const e=build();const r=await readCld14Evidence(e.dir,{source:SRC,handoff:e.handoff,git:patched(f)});expect(r.block).toBeUndefined();expect(codes(r)).toMatch(/CLD14_LOCK_MISMATCH|CLD14_RECORDS_MISMATCH/);
+  }
+ });
+ test('source as an array, number, object, null or short string is invalid in the reader, the checker and the writer',async()=>{
+  const e=build();
+  for(const s of [[SRC],[SRC,SRC],5,{},null,undefined,SRC.slice(1),SRC.toUpperCase()]){
+   const r=await readCld14Evidence(e.dir,{source:s as any,handoff:e.handoff});expect(codes(r)).toContain('CLD14_SOURCE_INVALID');expect(r.block).toBeUndefined();
+  }
+  const out=tmp();mkdirSync(join(out,'inputs'),{recursive:true});
+  const b=await bindCld14ForRecord(out,{native:e.dir},[SRC] as any);expect(b.issues.join()).toContain('CLD14_SOURCE_INVALID');expect(existsSync(join(out,'inputs/cld14'))).toBe(false);
+  const c=await checkCld14Record(tmp(),{cld14:{}},[SRC] as any);expect(c.issues.length).toBeGreaterThan(0);
+ });
+ test('run id and attempt in host.txt are digits only (no coercion of arrays or padded text)',async()=>{
+  for(const run of ['https://github.com/phamvuhoang/mekoniq/actions/runs/ 777/attempts/1','https://github.com/phamvuhoang/mekoniq/actions/runs/7e2/attempts/1','https://github.com/phamvuhoang/mekoniq/actions/runs/777/attempts/1\u0000']){
+   const e=build({host:{run}});edit(e,'run.txt',s=>s.replace(/^url=.*$/m,'url='+run));await refused(e,'CLD14_RUN_IDENTITY:run');
+  }
+ });
+});
+
+describe('final hardening D: a block is validated before a status is derived from it',()=>{
+ const good=async()=>JSON.parse(JSON.stringify((await read(build())).block));
+ const invalid=(f:()=>unknown)=>{let err:any;try{f();}catch(e){err=e;}expect(err,'must throw').toBeDefined();expect(err).not.toBeInstanceOf(TypeError);expect(err.message).toBe('CLD14_BLOCK_INVALID');};
+ const del=(o:any,k:string)=>{delete o[k];};
+ const M:[string,(b:any)=>void][]=[
+  ['run.id 0',b=>{b.run.id='0';}],['run.id leading zero',b=>{b.run.id='0777';}],['run.id text',b=>{b.run.id='abc';}],['run.id number',b=>{b.run.id=777;}],['run.id array',b=>{b.run.id=['777'];}],['run.id differs from the url',b=>{b.run.id='778';}],['run.id missing',b=>del(b.run,'id')],['run missing',b=>del(b,'run')],['run null',b=>{b.run=null;}],
+  ['attempt missing',b=>del(b.run,'attempt')],['attempt string',b=>{b.run.attempt='1';}],['attempt 0',b=>{b.run.attempt=0;}],['attempt -1',b=>{b.run.attempt=-1;}],['attempt 1.5',b=>{b.run.attempt=1.5;}],['attempt array',b=>{b.run.attempt=[1];}],['attempt differs from the url',b=>{b.run.attempt=2;}],['attempt unsafe',b=>{b.run.attempt=2**60;}],
+  ['run.url another repository',b=>{b.run.url='https://github.com/other/repo/actions/runs/777/attempts/1';}],['run.event',b=>{b.run.event='pull_request';}],['run.ref',b=>{b.run.ref='refs/heads/main';}],['run.runner number',b=>{b.run.runner=5;}],
+  ['image.id text',b=>{b.image.id='abc';}],['image.id short digest',b=>{b.image.id='sha256:abc';}],['image.id array',b=>{b.image.id=[b.image.id];}],['image.id number',b=>{b.image.id=5;}],['image missing',b=>del(b,'image')],['image.revision differs from source',b=>{b.image.revision='1'.repeat(40);}],['image.platform',b=>{b.image.platform='linux/arm64';}],
+  ['handoff without archiveSha256',b=>{b.image.handoff={archive:'image.tar'};}],['handoff digest array',b=>{b.image.handoff={archive:'image.tar',archiveSha256:['a'.repeat(64)],nativeImageSha256:'b'.repeat(64),archiveSha256ReadBack:false};}],
+  ['source array',b=>{b.source=[b.source];}],['source number',b=>{b.source=5;}],['source null',b=>{b.source=null;}],['source short',b=>{b.source=b.source.slice(1);}],
+  ['lock missing',b=>del(b,'lock')],['lock null',b=>{b.lock=null;}],['lock.recordC missing',b=>del(b.lock,'recordC')],['recordC.manifestSha256 wrong',b=>{b.lock.recordC.manifestSha256='0'.repeat(64);}],['recordC.manifestSha256 array',b=>{b.lock.recordC.manifestSha256=[b.lock.recordC.manifestSha256];}],['recordC.seed',b=>{b.lock.recordC.seed=12;}],
+  ['lock.tolerance changed',b=>{b.lock.tolerance.dqRadS=1;}],['lock.tolerance key missing',b=>del(b.lock.tolerance,'propM')],['lock.toleranceSha256 wrong',b=>{b.lock.toleranceSha256='0'.repeat(64);}],['lock.mode exact',b=>{b.lock.mode='exact';}],['lock.dqCompared instantaneous',b=>{b.lock.dqCompared='instantaneous';}],
+  ['recordsInventorySha256 missing',b=>del(b,'recordsInventorySha256')],['recordsInventorySha256 array',b=>{b.recordsInventorySha256=[b.recordsInventorySha256];}],
+  ['top-level accepted true',b=>{b.accepted=true;}],['top-level accepted string',b=>{b.accepted='false';}],['accepted true nested in run',b=>{b.run.accepted=true;}],['accepted true nested in lock.recordC',b=>{b.lock.recordC.accepted=true;}],['accepted true nested in deviation.c',b=>{b.deviation.c.accepted=true;}],['accepted true nested in a peak',b=>{b.deviation.c.q.accepted=true;}],['accepted true nested in environment.exits',b=>{b.environment.exits.accepted=true;}],['accepted true in replays.a',b=>{b.replays.a.accepted=true;}],['an unknown top-level key',b=>{b.extra=1;}],
+  ['verdictRecord a',b=>{b.verdictRecord='a';}],['schemaVersion 2',b=>{b.schemaVersion=2;}],
+  ['replays missing',b=>del(b,'replays')],['replays.c missing',b=>del(b.replays,'c')],['replays.a missing',b=>del(b.replays,'a')],['replays.c null',b=>{b.replays.c=null;}],['replays.c.exit string',b=>{b.replays.c.exit='0';}],['replays.c.exit 7',b=>{b.replays.c.exit=7;}],['replays.c.match string',b=>{b.replays.c.match='true';}],
+  ['exit 0 with match false',b=>{b.replays.c.match=false;}],['exit 0 with a first divergence',b=>{b.replays.c.firstDivergence={tick:9,quantity:'q',index:0,recorded:1,replayed:2};}],['exit 1 with match true',b=>{b.replays.c.exit=1;}],['exit 1, match false, no divergence',b=>{b.replays.c.exit=1;b.replays.c.match=false;}],['exit 2 with a match',b=>{b.replays.c.exit=2;}],
+  ['replays.c.ticks differs from the record',b=>{b.replays.c.ticks=704;}],['replays.c.mode exact',b=>{b.replays.c.mode='exact';}],['replays.c.dqCompared instantaneous',b=>{b.replays.c.dqCompared='instantaneous';}],
+  ['deviation missing',b=>del(b,'deviation')],['deviation.c missing',b=>del(b.deviation,'c')],['deviation.c null',b=>{b.deviation.c=null;}],['deviation.c empty',b=>{b.deviation.c={};}],['deviation.c.q missing',b=>del(b.deviation.c,'q')],['deviation.c.q.value negative',b=>{b.deviation.c.q.value=-1;}],['deviation.c.q.joint 7',b=>{b.deviation.c.q.joint=7;}],['deviation.c.p1 missing',b=>del(b.deviation.c,'p1')],['p1 says fail for a trace inside P1',b=>{b.deviation.c.p1='fail';}],['p1 says pass for a trace outside P1',b=>{b.deviation.c.q.value=1;}],['oldMeasure says pass for an instantaneous peak over the old threshold',b=>{b.deviation.c.dqInstant.value=1;}],['deviation.c.ticks 704 with an unbroken run',b=>{b.deviation.c.ticks=704;}],['deviation.c.discreteEqual missing',b=>del(b.deviation.c,'discreteEqual')],['deviation.c.prop missing',b=>del(b.deviation.c,'prop')],['a refused deviation with extra keys',b=>{b.deviation.a={refused:true,q:b.deviation.a.q};}],
+  ['environment missing',b=>del(b,'environment')],['environment.dryRun string',b=>{b.environment.dryRun='false';}],['environment.runnerArch number',b=>{b.environment.runnerArch=5;}],['environment.daemon array',b=>{b.environment.daemon=['linux/amd64'];}],['environment.exits missing a key',b=>del(b.environment.exits,'build')],['environment.exits string',b=>{b.environment.exits.install='0';}],['environment.exits negative',b=>{b.environment.exits.install=-1;}],['environment.guest array',b=>{b.environment.guest=['linux-x64'];}],
+ ];
+ test.each(M)('cld14Decision refuses a block with %s, with CLD14_BLOCK_INVALID and no TypeError',async(_,mut)=>{const b=await good();mut(b);invalid(()=>cld14Decision(b));});
+ test.each(M)('qualifyA2Structure refuses the same block (%s): the gate is never tested from it',async(_,mut)=>{
+  const b=await good();mut(b);
+  const ids=(SUITES_A2 as {id:string}[]).map(s=>s.id),suites=ids.map(id=>({id,exitCode:0,result:{summary:{passed:1,failed:0,skipped:0}}}));
+  invalid(()=>qualifyA2Structure({suites,jointGate:'tested',cld14:b}));
+ });
+ test('a block that is not an object (null, array, string, number) is refused by both',async()=>{
+  const ids=(SUITES_A2 as {id:string}[]).map(s=>s.id),suites=ids.map(id=>({id,exitCode:0,result:{summary:{passed:1,failed:0,skipped:0}}}));
+  for(const b of [null,[],'tested',5,true]){invalid(()=>cld14Decision(b));invalid(()=>qualifyA2Structure({suites,jointGate:'tested',cld14:b}));}
+ });
+ test('a block the reader built is accepted by the decision, for the real shapes: tested, failed (P1, discrete, diverged), not_run (refused replay, refused trace)',async()=>{
+  const ok=async(o:any)=>cld14Decision((await read(build(o))).block).status;
+  expect(await ok({})).toBe('tested');
+  expect(await ok({rows:(n:string,rows:any[])=>n==='c'?rows.map(r=>r.tick===9?{...r,qRad:[1,0,0,0,0,0]}:r):rows})).toBe('failed');
+  expect(await ok({rows:(n:string,rows:any[])=>n==='c'?rows.map(r=>({...r,propM:null,propsEqual:false})):rows})).toBe('failed');
+  expect(await ok({replayExit:{c:'1'},result:(n:string,x:any)=>n==='c'?diverged(x):x})).toBe('failed');
+  expect(await ok({replayExit:{c:'2'}})).toBe('not_run');
+  expect(await ok({replayExit:{a:'1',b:'2'},result:(n:string,x:any)=>n==='a'?diverged(x):x})).toBe('tested'); // A and B are diagnostic
+ });
+ test('verify path: the stored block is never trusted; the reader recomputes it from the copied evidence, so any change to the stored block, nested accepted included, is a mismatch',async()=>{
+  const e=build(),out=tmp();mkdirSync(join(out,'inputs'),{recursive:true});
+  const bound=await bindCld14ForRecord(out,{native:e.dir},e.source);expect(bound.issues).toEqual([]);
+  const m:any={stage:'a2',cld14:bound.block};
+  expect((await checkCld14Record(out,m,SRC)).issues).toEqual([]);
+  for(const f of [(b:any)=>{b.accepted=true;},(b:any)=>{b.deviation.c.accepted=true;},(b:any)=>{b.run.id='1';},(b:any)=>{b.run.attempt=2;},(b:any)=>{b.image.id='sha256:'+'0'.repeat(64);},(b:any)=>{b.lock.recordC.manifestSha256='0'.repeat(64);},(b:any)=>{delete b.lock;},(b:any)=>{delete b.deviation.c;},(b:any)=>{b.source=['x'];}]){
+   const forged=JSON.parse(JSON.stringify(m));f(forged.cld14);const r=await checkCld14Record(out,forged,SRC);expect(r.issues).toEqual(['A2_CLD14_BLOCK_MISMATCH']);expect(r.block).toEqual(bound.block); // the recomputed block, which qualifies the record again
+  }
+  for(const bad of [null,[],'x',5,true,{}]){const r=await checkCld14Record(out,{...m,cld14:bad},SRC);expect(r.issues).toEqual(['A2_CLD14_BLOCK_MISMATCH']);}
+  const gone=await checkCld14Record(out,{stage:'a2'},SRC);expect(gone.issues).toEqual(['A2_CLD14_UNDECLARED']);
+ });
+});
+
 const REAL=resolve('../../evidence-archive/e3-cld14-native-20261217T234157Z/artifacts/dl/a2-cld14-native-567d0b6af806dc5950d5edc4ba8f7c94624e2838-50185726951-1');
 const REAL_IMAGE=resolve(REAL,'../a2-cld14-image-567d0b6af806dc5950d5edc4ba8f7c94624e2838-50185726951-1/handoff.json');
 const NEW='567d0b6af806dc5950d5edc4ba8f7c94624e2838';

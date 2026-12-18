@@ -14,6 +14,7 @@ import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {boundedEvidenceRead,evidenceInventory} from './r2b-readback.mjs';
+import {parseStrictJson} from './strict-json.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),sha=b=>createHash('sha256').update(b).digest('hex');
 /** What the owner locked on 2026-12-10 (tolerance, P1 measure, record C) and on 2026-12-18 (P1 official for this release, C the verdict). A change here is a new owner decision. */
 export const CLD14_LOCK=Object.freeze({
@@ -32,12 +33,13 @@ const GIT={ // `git` option of readCld14Evidence is a test seam with this shape
  list:(source,dir)=>once('list:'+source+':'+dir,()=>{try{return execFileSync('git',['-C',root,'ls-tree','-r','--name-only',source,'--',dir],{stdio:['ignore','pipe','ignore'],maxBuffer:1<<26}).toString().split('\n').filter(Boolean).sort();}catch{return null;}}),
 };
 // ---- type guards: every JSON is checked against what its producer writes before a field is read ----
+const hex40=x=>typeof x==='string'&&HEX40.test(x),hex64=x=>typeof x==='string'&&HEX64.test(x); // RegExp.test coerces: an array holding a digest would pass a bare HEX64.test
 const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),str=x=>typeof x==='string'&&x.length>0,posInt=x=>Number.isSafeInteger(x)&&x>=1,nonNegInt=x=>Number.isSafeInteger(x)&&x>=0;
 const exactKeys=(o,keys)=>isObj(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const meas=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&!Object.is(x,-0); // a deviation is |a-b| (deviation.mjs): finite, non-negative, never -0
 const six=v=>Array.isArray(v)&&v.length===6&&v.every(meas);
 const acceptedBad=x=>Array.isArray(x)?x.some(acceptedBad):isObj(x)&&Object.entries(x).some(([k,v])=>k==='accepted'?v!==false:acceptedBad(v));
-const kv=text=>{const o={},dup=[];for(const line of text.split('\n')){const i=line.indexOf('='),k=line.slice(0,i);if(i<=0||!/^[a-z_]+$/.test(k))continue;const v=line.slice(i+1).trim();if(!(k in o))o[k]=v;else if(o[k]!==v)dup.push(k);}return {o,dup};};
+const kv=text=>{const o={},dup=[];for(const line of text.split('\n')){const i=line.indexOf('='),k=line.slice(0,i);if(i<=0||!/^[a-z_]+$/.test(k))continue;const v=line.slice(i+1).trim();if(!(k in o))o[k]=v;else dup.push(k);}return {o,dup};}; // the producer writes each key once (a2-cld14-native.sh, a2-cld14-native.yml): a repeated key is ambiguous even with the same value
 const SAFE=/^[\w.-]+(?:\/[\w.-]+)*$/,QUANTITIES=['q','dq','dqTickMean','gripperOpeningM','heldPropIds','collisionIds','props'];
 // a peak is null when there is no number to take it from; there is no sentinel value
 const peak=(rows,key,joints)=>{let best=null;for(const r of rows)for(const [j,x] of (joints?r[key]:[r[key]]).entries())if(best===null||x>best.value)best={value:x,tick:r.tick,...joints?{joint:j+1}:{}};return best;};
@@ -51,7 +53,7 @@ const toleranceOk=t=>exactKeys(t,['qRad','dqRadS','gripperM','propM'])&&Object.v
 const resultOk=r=>exactKeys(r,['of','mode','tolerance','dqCompared','dqInstantaneousMax','ticks','stateDigest','recordedStateDigest','match','firstDivergence'])&&exactKeys(r.of,['runId','manifestSha256','platform'])&&Object.values(r.of).every(str)&&
  ['exact','tolerance'].includes(r.mode)&&(r.tolerance===null||toleranceOk(r.tolerance))&&['instantaneous','tickMean'].includes(r.dqCompared)&&
  (r.dqInstantaneousMax===null||(exactKeys(r.dqInstantaneousMax,['value','tick','index'])&&meas(r.dqInstantaneousMax.value)&&posInt(r.dqInstantaneousMax.tick)&&Number.isInteger(r.dqInstantaneousMax.index)&&r.dqInstantaneousMax.index>=0&&r.dqInstantaneousMax.index<6))&&
- posInt(r.ticks)&&HEX64.test(r.stateDigest)&&HEX64.test(r.recordedStateDigest)&&typeof r.match==='boolean'&&(r.firstDivergence===null||differenceOk(r.firstDivergence));
+ posInt(r.ticks)&&hex64(r.stateDigest)&&hex64(r.recordedStateDigest)&&typeof r.match==='boolean'&&(r.firstDivergence===null||differenceOk(r.firstDivergence));
 const summaryOk=s=>isObj(s)&&s.schemaVersion===1&&s.documentType==='a2-cld14-deviation'&&s.accepted===false&&exactKeys(s.record,['runId','manifestSha256','platform','scenario','seed','engineVersion','ticks'])&&
  [s.record.runId,s.record.manifestSha256,s.record.platform,s.record.scenario,s.record.engineVersion].every(str)&&Number.isSafeInteger(s.record.seed)&&posInt(s.record.ticks)&&
  exactKeys(s.replayedOn,['platform','engineVersion','sourceCommit'])&&Object.values(s.replayedOn).every(str)&&s.measuringBound===CLD14_LOCK.measuringBound&&exactKeys(s.compared,['dq','dqRadS'])&&Object.values(s.compared).every(str)&&
@@ -60,7 +62,7 @@ const imageOk=i=>exactKeys(i,['Id','Os','Architecture','revision'])&&Object.valu
 const guestOk=g=>exactKeys(g,['platform','node','python'])&&Object.values(g).every(str)&&/^\S+ \S+ \d+\.\d+\.\d+$/.test(g.python);
 const HANDOFF_KEYS=['schemaVersion','accepted','sourceCommit','imageId','platform','archive','archiveSha256','nativeImageSha256'];
 const manifestOk=m=>isObj(m)&&m.documentType==='arm-teach-record'&&m.accepted===false&&isObj(m.identity)&&str(m.identity.runId)&&isObj(m.identity.scenario)&&str(m.identity.scenario.id)&&Number.isSafeInteger(m.identity.seed)&&str(m.identity.platform)&&
- isObj(m.identity.plant)&&str(m.identity.plant.id)&&str(m.identity.plant.engineVersion)&&isObj(m.coverage)&&posInt(m.coverage.lastTick)&&typeof m.coverage.complete==='boolean'&&HEX64.test(m.stateDigest??'');
+ isObj(m.identity.plant)&&str(m.identity.plant.id)&&str(m.identity.plant.engineVersion)&&isObj(m.coverage)&&posInt(m.coverage.lastTick)&&typeof m.coverage.complete==='boolean'&&hex64(m.stateDigest);
 
 /** Read, check and measure one artifact directory for `source`. Returns {issues,block}; block is only returned when issues is empty. `handoff` is the image artifact's handoff.json bytes: `undefined` = not used,
  * anything else must be the bytes of a JSON object. `git` is a test seam. Never throws: an unexpected failure is reported as CLD14_READER_ERROR. */
@@ -74,10 +76,11 @@ function read(dir,source,handoff,git,issues){
  const rd=p=>{try{return boundedEvidenceRead(dir,p);}catch(e){fail(e,p);return null;}};
  const text=p=>rd(p)?.toString('utf8')??null;
  /** a required JSON object: present, parsed, no `accepted` other than false at any depth, and the producer's shape. null = a code was added. */
- const obj=(p,ok,b=rd(p))=>{if(!b)return null;let x;try{x=JSON.parse(b.toString('utf8'));}catch{add('CLD14_EVIDENCE_UNREADABLE:'+p);return null;}
+ const strict=(text,p)=>{try{return parseStrictJson(text);}catch(e){add(e.message==='JSON_DUPLICATE_KEY'?'CLD14_EVIDENCE_DUPLICATE_KEY:'+p:'CLD14_EVIDENCE_UNREADABLE:'+p);return undefined;}};
+ const obj=(p,ok,b=rd(p))=>{if(!b)return null;const x=strict(b.toString('utf8'),p);if(x===undefined)return null;
   if(acceptedBad(x)){add('CLD14_EVIDENCE_ACCEPTED:'+p);return null;}if(!ok(x)){add('CLD14_EVIDENCE_SHAPE:'+p);return null;}return x;};
  const exit=(p,allowed)=>{const t=text(p);if(t===null)return null;if(!/^\d{1,3}\n?$/.test(t)||(allowed&&!allowed.includes(Number(t)))){add('CLD14_EVIDENCE_UNREADABLE:'+p);return null;}return Number(t.trim());};
- const ok40=HEX40.test(source??'');if(!ok40)add('CLD14_SOURCE_INVALID');
+ const ok40=hex40(source);if(!ok40)add('CLD14_SOURCE_INVALID');
  // 1. the artifact against its own checksum list: every line well formed, no file listed twice, every listed file intact, every present file listed
  const sums=text('SHA256SUMS');
  try{
@@ -98,7 +101,7 @@ function read(dir,source,handoff,git,issues){
  if(host.ref!==CLD14_LOCK.ref)add('CLD14_RUN_IDENTITY:ref');
  const url=RUN.exec(host.run??'');
  if(!url||!Number.isSafeInteger(Number(url[1]))||!Number.isSafeInteger(Number(url[2]))||run.url!==host.run)add('CLD14_RUN_IDENTITY:run');else if(host.run_attempt!==url[2])add('CLD14_RUN_IDENTITY:attempt');
- if(!str(host.runner)||run.arch!==host.runner_arch||run.runner!==host.runner)add('CLD14_RUN_IDENTITY:runner');
+ if(!str(host.runner)||!str(host.runner_arch)||run.arch!==host.runner_arch||run.runner!==host.runner)add('CLD14_RUN_IDENTITY:runner');
  const uname=hostText.split('\n').find(l=>/^Linux /.test(l))??'';
  const guest=obj('guest-identity.log',guestOk);
  const exits={install:exit('install-exit.txt'),build:exit('build-exit.txt'),guestIdentity:exit('guest-identity-exit.txt'),qualification:exit('qualification-exit.txt')};
@@ -110,7 +113,7 @@ function read(dir,source,handoff,git,issues){
  let handoffBlock=null;
  if(handoff!==undefined){
   let h;
-  if(!Buffer.isBuffer(handoff))add('CLD14_IMAGE_HANDOFF:unreadable');else try{h=JSON.parse(handoff.toString('utf8'));}catch{add('CLD14_IMAGE_HANDOFF:unreadable');}
+  if(!Buffer.isBuffer(handoff))add('CLD14_IMAGE_HANDOFF:unreadable');else try{h=parseStrictJson(handoff.toString('utf8'));}catch(e){add(e.message==='JSON_DUPLICATE_KEY'?'CLD14_IMAGE_HANDOFF:duplicate':'CLD14_IMAGE_HANDOFF:unreadable');}
   if(h!==undefined){
    if(!exactKeys(h,HANDOFF_KEYS)||!['sourceCommit','imageId','platform','archive','archiveSha256','nativeImageSha256'].every(k=>str(h[k])))add('CLD14_IMAGE_HANDOFF:shape');
    else{
@@ -127,10 +130,10 @@ function read(dir,source,handoff,git,issues){
  const expected=new Map((wanted??[]).map(f=>[f,sha(git.show(source,f)??Buffer.alloc(0))])),inv=text('records.sha256'),got=new Map();
  for(const line of (inv??'').split('\n')){if(!line)continue;const m=/^([0-9a-f]{64}) {2}(tests\/fixtures\/a2-cld14\/records\/.+)$/.exec(line);if(!m)add('CLD14_EVIDENCE_UNREADABLE:records.sha256');else if(got.has(m[2]))add('CLD14_EVIDENCE_AMBIGUOUS:records.sha256');else got.set(m[2],m[1]);}
  if(wanted?.length){for(const [f,h] of expected)if(got.get(f)!==h)add('CLD14_RECORDS_MISMATCH:'+f);for(const f of got.keys())if(!expected.has(f))add('CLD14_RECORDS_MISMATCH:'+f);}
- const tolBytes=rd('tolerance.json'),tolGit=ok40?git.show(source,CLD14_LOCK.toleranceFile):null;let tol=null;try{tol=tolBytes&&JSON.parse(tolBytes.toString('utf8'));}catch{add('CLD14_EVIDENCE_UNREADABLE:tolerance.json');}
+ const tolBytes=rd('tolerance.json'),tolGit=ok40?git.show(source,CLD14_LOCK.toleranceFile):null;const tol=tolBytes?strict(tolBytes.toString('utf8'),'tolerance.json')??null:null;
  if(tolBytes&&(sha(tolBytes)!==CLD14_LOCK.toleranceSha256||!tolGit||sha(tolGit)!==sha(tolBytes)||!isDeepStrictEqual(tol,CLD14_LOCK.tolerance)))add('CLD14_TOLERANCE_MISMATCH');
  const manifests={};
- for(const n of NAMES){const b=ok40?git.show(source,`${CLD14_LOCK.recordsDir}/${n}/manifest.json`):null;let m=null;try{m=b&&JSON.parse(b.toString('utf8'));}catch{/* shape check below */}
+ for(const n of NAMES){const b=ok40?git.show(source,`${CLD14_LOCK.recordsDir}/${n}/manifest.json`):null;let m=null;try{m=b?parseStrictJson(b.toString('utf8')):null;}catch{/* a manifest that is not strict JSON is not a manifest: shape check below */}
   const want=CLD14_LOCK.records[n];
   if(!manifestOk(m))add('CLD14_LOCK_MISMATCH:manifest:'+n);
   else{manifests[n]={sha256:sha(b),m};
@@ -158,9 +161,9 @@ function read(dir,source,handoff,git,issues){
   const tracePath=`replay/deviation-${n}/deviation.ndjson`,summaryPath=`replay/deviation-${n}/summary.json`;
   // the measuring tool exits 2 before it writes anything
   if(dexit===2){if(existsSync(join(dir,summaryPath))||existsSync(join(dir,tracePath)))add('CLD14_TRACE_CONTRADICTION:'+n);deviation[n]={refused:true};continue;}
-  const tb=rd(tracePath),summary=obj(summaryPath,summaryOk),rows=[];let unreadable=false;
-  for(const line of tb?tb.toString('utf8').split('\n'):[]){if(!line)continue;try{rows.push(JSON.parse(line));}catch{unreadable=true;}}
-  if(unreadable)add('CLD14_EVIDENCE_UNREADABLE:'+tracePath);
+  const tb=rd(tracePath),summary=obj(summaryPath,summaryOk),rows=[];
+  let lines=0;for(const line of tb?tb.toString('utf8').split('\n'):[]){if(!line)continue;lines++;const row=strict(line,tracePath);if(row!==undefined)rows.push(row);}
+  if(rows.length!==lines){deviation[n]=null;continue;} // a line that is not strict JSON has its code from strict(); the trace is refused without further consequences
   const rowsOk=rows.every(rowOk);if(!rowsOk)add('CLD14_TRACE_ROW:'+n);
   const ordered=rowsOk&&rows.every((r,i)=>r.tick===i+1);if(rowsOk&&!ordered)add('CLD14_TRACE_TICKS:'+n);
   if(summary){
@@ -186,32 +189,51 @@ function read(dir,source,handoff,git,issues){
   // a result that stopped at a divergence covers fewer ticks than the trace: its instantaneous peak is cross-checked only for a full replay
   if(result?.match&&result.dqInstantaneousMax&&(result.dqInstantaneousMax.value!==dqInstant.value||result.dqInstantaneousMax.tick!==dqInstant.tick||result.dqInstantaneousMax.index!==dqInstant.joint-1))add('CLD14_EVIDENCE_SUMMARY_MISMATCH');
   const discreteEqual=firstDiscrete===-1,d={ticks:rows.length,runBroken:broken,q:peak(rows,'qRad',true),dqTickMean:peak(rows,'dqTickMeanRadS',true),dqInstant,gripper:peak(rows,'gripperM',false),prop:peak(rows.filter(r=>r.propM!==null),'propM',false),discreteEqual};
-  const t=CLD14_LOCK.tolerance,within=d.q.value<=t.qRad&&d.gripper.value<=t.gripperM&&(d.prop===null||d.prop.value<=t.propM)&&discreteEqual&&!broken;
-  deviation[n]={...d,p1:within&&d.dqTickMean.value<=t.dqRadS?'pass':'fail',oldMeasure:within&&d.dqInstant.value<=t.dqRadS?'pass':'fail'};
+  deviation[n]={...d,...p1Of(d)};
  }
  if(issues.length)return {issues,block:undefined};
  const block={schemaVersion:1,accepted:false,scope:SCOPE,provenance:PROVENANCE,source,
   run:{url:host.run,id:url[1],attempt:Number(url[2]),event:host.event,ref:host.ref,runner:host.runner,runnerArch:host.runner_arch},
   image:{id:image.Id,revision:image.revision,platform:'linux/amd64',handoff:handoffBlock},
-  lock:{tolerance:{...CLD14_LOCK.tolerance},toleranceSha256:CLD14_LOCK.toleranceSha256,mode:CLD14_LOCK.mode,dqCompared:CLD14_LOCK.dqCompared,recordC:{seed:CLD14_LOCK.records.c.seed,manifestSha256:CLD14_LOCK.records.c.manifestSha256}},
+  lock:lockBlock(),
   recordsInventorySha256:sha(Buffer.from(inv)),environment,verdictRecord:CLD14_LOCK.verdictRecord,replays,deviation};
  return {issues,block:JSON.parse(JSON.stringify(block))};
 }
 
-/** The case status derived from the facts in `block` alone. Throws CLD14_BLOCK_INVALID for anything that is not a block made by readCld14Evidence (a bare flag, a missing or out-of-domain fact, accepted:true). */
+// ---- the block: what readCld14Evidence returns and cld14Decision / qualifyA2Structure consume ----
+const lockBlock=()=>({tolerance:{...CLD14_LOCK.tolerance},toleranceSha256:CLD14_LOCK.toleranceSha256,mode:CLD14_LOCK.mode,dqCompared:CLD14_LOCK.dqCompared,recordC:{seed:CLD14_LOCK.records.c.seed,manifestSha256:CLD14_LOCK.records.c.manifestSha256}});
+/** P1 (tick-mean dq) and the old instantaneous measure, from the peaks of a trace. One definition for the reader that writes them and the decision that checks them. */
+function p1Of(d){const t=CLD14_LOCK.tolerance,within=d.q.value<=t.qRad&&d.gripper.value<=t.gripperM&&(d.prop===null||d.prop.value<=t.propM)&&d.discreteEqual&&!d.runBroken;
+ return {p1:within&&d.dqTickMean.value<=t.dqRadS?'pass':'fail',oldMeasure:within&&d.dqInstant.value<=t.dqRadS?'pass':'fail'};}
+const BLOCK_KEYS=['schemaVersion','accepted','scope','provenance','source','run','image','lock','recordsInventorySha256','environment','verdictRecord','replays','deviation'];
+const DEVIATION_KEYS=['ticks','runBroken','q','dqTickMean','dqInstant','gripper','prop','discreteEqual','p1','oldMeasure'];
+const runOk=(r,source)=>{const u=isObj(r)&&typeof r.url==='string'?RUN.exec(r.url):null;
+ return exactKeys(r,['url','id','attempt','event','ref','runner','runnerArch'])&&u!==null&&r.id===u[1]&&Number.isSafeInteger(Number(u[1]))&&posInt(r.attempt)&&r.attempt===Number(u[2])&&r.event===CLD14_LOCK.event&&r.ref===CLD14_LOCK.ref&&str(r.runner)&&str(r.runnerArch)&&hex40(source);};
+const imageBlockOk=(i,source)=>exactKeys(i,['id','revision','platform','handoff'])&&typeof i.id==='string'&&/^sha256:[0-9a-f]{64}$/.test(i.id)&&i.revision===source&&i.platform==='linux/amd64'&&
+ (i.handoff===null||(exactKeys(i.handoff,['archive','archiveSha256','nativeImageSha256','archiveSha256ReadBack'])&&i.handoff.archive==='image.tar'&&hex64(i.handoff.archiveSha256)&&hex64(i.handoff.nativeImageSha256)&&i.handoff.archiveSha256ReadBack===false));
+const environmentOk=e=>isObj(e)&&typeof e.dryRun==='boolean'&&str(e.runnerArch)&&(e.daemon===null||typeof e.daemon==='string')&&['x86_64','other'].includes(e.uname)&&(e.guest===null||typeof e.guest==='string')&&
+ exactKeys(e.exits,['install','build','guestIdentity','qualification'])&&Object.values(e.exits).every(nonNegInt)&&Object.keys(e).length===6;
+const replayBlockOk=(r,n)=>exactKeys(r,['exit','match','firstDivergence','mode','dqCompared','ticks'])&&[0,1,2].includes(r.exit)&&(r.exit===2?
+ r.match===null&&r.firstDivergence===null&&r.mode===null&&r.dqCompared===null&&r.ticks===null:
+ r.mode===CLD14_LOCK.mode&&r.dqCompared===CLD14_LOCK.dqCompared&&typeof r.match==='boolean'&&posInt(r.ticks)&&(r.exit===0?
+  r.match===true&&r.firstDivergence===null&&r.ticks===CLD14_LOCK.records[n].ticks:
+  r.match===false&&differenceOk(r.firstDivergence)&&r.firstDivergence.tick===r.ticks&&r.ticks<=CLD14_LOCK.records[n].ticks));
+const deviationBlockOk=(d,n)=>exactKeys(d,['refused'])?d.refused===true:exactKeys(d,DEVIATION_KEYS)&&peakOk(d.q,true)&&peakOk(d.dqTickMean,true)&&peakOk(d.dqInstant,true)&&peakOk(d.gripper,false)&&typeof d.discreteEqual==='boolean'&&typeof d.runBroken==='boolean'&&
+ posInt(d.ticks)&&d.ticks<=CLD14_LOCK.records[n].ticks&&(d.runBroken||d.ticks===CLD14_LOCK.records[n].ticks)&&(d.prop===null?d.discreteEqual===false:peakOk(d.prop,false))&&['pass','fail'].includes(d.p1)&&['pass','fail'].includes(d.oldMeasure)&&isDeepStrictEqual({p1:d.p1,oldMeasure:d.oldMeasure},p1Of(d));
+/** A block is valid only if every fact of it is of the type and in the domain readCld14Evidence writes, and the facts agree with each other and with the lock. Nothing is derived from a block that fails. */
+const blockOk=b=>isObj(b)&&exactKeys(b,BLOCK_KEYS)&&!acceptedBad(b)&&b.schemaVersion===1&&b.accepted===false&&b.scope===SCOPE&&b.provenance===PROVENANCE&&hex40(b.source)&&runOk(b.run,b.source)&&imageBlockOk(b.image,b.source)&&isDeepStrictEqual(b.lock,lockBlock())&&
+ hex64(b.recordsInventorySha256)&&environmentOk(b.environment)&&b.verdictRecord===CLD14_LOCK.verdictRecord&&exactKeys(b.replays,NAMES)&&exactKeys(b.deviation,NAMES)&&NAMES.every(n=>replayBlockOk(b.replays[n],n)&&deviationBlockOk(b.deviation[n],n));
+
+/** The case status derived from the facts in `block` alone. Throws CLD14_BLOCK_INVALID (never a TypeError) for anything that is not a block made by readCld14Evidence: a bare flag, a missing or mistyped fact,
+ * an out-of-domain number, facts that contradict each other or the lock, `accepted` other than false at any depth. */
 export function cld14Decision(block){
- const bad=()=>{throw Error('CLD14_BLOCK_INVALID');};
- const c=block?.replays?.c,d=block?.deviation?.c,e=block?.environment;
- if(!isObj(block)||block.schemaVersion!==1||block.accepted!==false||block.verdictRecord!==CLD14_LOCK.verdictRecord||!HEX40.test(block.source??'')||!isObj(c)||!isObj(d)||!isObj(e)||!str(block.run?.id)||!str(block.image?.id)||
-    !isObj(e.exits)||![0,1,2].includes(c.exit)||Object.keys(e.exits).length!==4||!Object.values(e.exits).every(nonNegInt)||typeof e.dryRun!=='boolean')bad();
- const traced=d.refused!==true;
- if(traced&&(!peakOk(d.q,true)||!peakOk(d.dqTickMean,true)||!peakOk(d.dqInstant,true)||!peakOk(d.gripper,false)||typeof d.discreteEqual!=='boolean'||typeof d.runBroken!=='boolean'||!posInt(d.ticks)||
-    !(d.prop===null?d.discreteEqual===false:peakOk(d.prop,false))||(!d.runBroken&&d.ticks!==CLD14_LOCK.records.c.ticks)))bad(); // a trace is whole unless the run broke; no prop peak only when the props differ
+ if(!blockOk(block))throw Error('CLD14_BLOCK_INVALID');
+ const c=block.replays.c,d=block.deviation.c,e=block.environment;
  const env=[];if(e.dryRun!==false)env.push('dry_run');if(e.runnerArch!=='X64')env.push('runner_arch');if(e.daemon!=='linux/amd64')env.push('daemon');if(e.uname!=='x86_64')env.push('uname');if(e.guest!==CLD14_LOCK.guestPlatform)env.push('guest');
  for(const [k,v] of Object.entries({install:e.exits.install,build:e.exits.build,guest_identity:e.exits.guestIdentity,qualification:e.exits.qualification}))if(v!==0)env.push(k+'_exit');
  if(env.length)return {status:'not_run',reason:env.map(x=>'CLD14_ENVIRONMENT_INVALID:'+x).join('; '),evidence:[]};
  if(c.exit===2)return {status:'not_run',reason:'CLD14_REPLAY_REFUSED: lab-armtask replay of record C exited 2 (refused)',evidence:[]};
- if(!traced)return {status:'not_run',reason:'CLD14_TRACE_REFUSED: the measuring tool refused record C (exit 2)',evidence:[]};
+ if(d.refused===true)return {status:'not_run',reason:'CLD14_TRACE_REFUSED: the measuring tool refused record C (exit 2)',evidence:[]};
  const t=CLD14_LOCK.tolerance,why=[];
  if(d.runBroken)why.push('CLD14_TRACE_RUN_BROKE');
  if(c.exit!==0||c.match!==true||c.firstDivergence!==null)why.push('CLD14_REPLAY_DIVERGED');
