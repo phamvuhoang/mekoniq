@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "documentType": "safety-trace-sample",
+  "accepted": false,
+  "calibration": "not_calibrated",
+  "files": [
+    {
+      "path": "safety-trace.json",
+      "sha256": "3d736bb83f933840615ae4d4f4df94bf953e617199751a5d35a43112eb2804ba"
+    }
+  ],
+  "builtFrom": {
+    "sourceCommitByPath": "4bd73121bafe8c0c22ec0af7546c9c38946df61a",
+    "labCommitByPath": "472697a2bd8c2ccb63eaca8b477a8574e272ba1f"
+  }
+}

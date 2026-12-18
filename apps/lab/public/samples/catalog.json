@@ -38,5 +38,13 @@
     "sha256": "7977cecfe63bef15c4ece514de95a682409024f6216fe30183e41d033072febf",
     "calibration": "not_calibrated",
     "accepted": false
+  },
+  {
+    "id": "safety-trace",
+    "kind": "safety_trace",
+    "manifest": "samples/safety-trace/manifest.json",
+    "sha256": "7a0daa11c7855abca03dd87b93b91f3ac7161e155d72d17288ff5d71f1a95727",
+    "calibration": "not_calibrated",
+    "accepted": false
   }
 ]

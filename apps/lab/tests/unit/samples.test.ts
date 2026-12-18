@@ -1,7 +1,7 @@
 import {describe,expect,test} from 'vitest';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {loadArmTaskSample,loadHardwareSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../../src/reports/samples';
+import {loadArmTaskSample,loadHardwareSample,loadSafetyTraceSample,loadStopSample,validEntry,verifySample,type SampleEntry} from '../../src/reports/samples';
 import {stopRows} from '../../src/reports/stop';
 
 const root=join(__dirname,'../../public');
@@ -14,10 +14,16 @@ const CELL_REPORT_SHA256:Record<string,string>={arm64:'33029d2b4bb509e52839c2280
 function cellReportSha256(arch:string){if(!Object.hasOwn(CELL_REPORT_SHA256,arch))throw new Error(`CELL_REPORT_SHA256_NOT_MEASURED: ${arch}`);return CELL_REPORT_SHA256[arch]!;}
 
 describe('shipped samples',()=>{
- test('the catalog has the five samples, each not calibrated and not accepted',async()=>{
-  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task'],['arm-cell-report','arm_cell_report'],['arm-teach-replay','arm_teach_replay']]);expect(c.every(validEntry)).toBe(true);
+ test('the catalog has the six samples in their order, each not calibrated and not accepted',async()=>{
+  const c=await catalog();expect(c.map(e=>[e.id,e.kind])).toEqual([['hardware-candidate','hardware_candidate'],['stop-report','stop_report'],['arm-task','arm_task'],['arm-cell-report','arm_cell_report'],['arm-teach-replay','arm_teach_replay'],['safety-trace','safety_trace']]);expect(c.every(validEntry)).toBe(true);
  });
  test('all read back byte for byte',async()=>{for(const e of await catalog())expect(await verifySample(e,bytes)).toEqual({ok:true,mismatched:[]});});
+ test('SV0: the safety trace sample loads with its 39 scenarios and two requirements; a changed byte is SAMPLE_HASH_MISMATCH',async()=>{
+  const e=(await catalog()).find(x=>x.id==='safety-trace')!,t=await loadSafetyTraceSample(e,bytes);
+  expect([t.documentType,t.counts.scenarios,t.counts.requirements]).toEqual(['safety-trace',39,2]);
+  const flip=async(p:string)=>{const b=new Uint8Array(await bytes(p));if(p.endsWith('safety-trace.json'))b[5]=b[5]!^1;return b;};
+  await expect(loadSafetyTraceSample(e,flip)).rejects.toThrow('SAMPLE_HASH_MISMATCH: safety-trace.json');
+ });
  test('one changed byte names its file; a changed manifest is the manifest',async()=>{
   const [hw,stop]=await catalog() as [SampleEntry,SampleEntry];
   const flip=(target:string)=>async(p:string)=>{const b=await bytes(p);if(p.endsWith(target)){const c=new Uint8Array(b);c[5]=c[5]!^1;return c;}return b;};
