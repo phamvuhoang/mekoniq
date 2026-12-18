@@ -4,6 +4,7 @@
 import {execFileSync,spawnSync} from 'node:child_process';
 import {EVIDENCE,inventory,placeRecord} from '../src/safety-trace/records';
 import {CATALOGS} from '../src/safety-trace/scenario';
+import {strictJson} from '../src/safety-trace/strict-json';
 import type {Catalog,GitFacts,RecordFiles,TraceInputs} from '../src/safety-trace/types';
 
 export const REGISTER='robotics/catalog/electrical/serve-safety-requirements-v1.json';
@@ -14,7 +15,8 @@ const CATS=Object.keys(CATALOGS) as Catalog[];
 const RECORD_FILE=/\/(?:index\.json|records\/(?:stop-v1|fault-v1)-campaign\.json|records\/stop-v1-summary\.json)$/;
 const git=(root:string,...a:string[])=>execFileSync('git',['-C',root,...a],{maxBuffer:256*1024*1024,stdio:['ignore','pipe','pipe']});
 const show=(root:string,rev:string,path:string)=>{try{return new Uint8Array(git(root,'show',`${rev}:${path}`));}catch{throw new Error(`INPUT_UNREADABLE:${path}`);}};
-const json=(b:Uint8Array,path:string)=>{try{return JSON.parse(new TextDecoder().decode(b));}catch{throw new Error(`INPUT_UNREADABLE:${path}`);}};
+/** Strict JSON (no duplicate key, UTF-8) or a coded error. */
+const json=(b:Uint8Array,path:string)=>{const r=strictJson(b);if('value' in r)return r.value;throw new Error(`INPUT_UNREADABLE:${path}`);};
 
 /** merge-base --is-ancestor: 0 ancestor, 1 not, anything else the commit is not in this repository. Pairs only among ancestors of the pin (plan P2). */
 export function gitFacts(root:string,pin:string,commits:string[]):GitFacts{
@@ -28,7 +30,8 @@ export function gitFacts(root:string,pin:string,commits:string[]):GitFacts{
 }
 /** Every placed sourceCommit of every related record, for both catalogs. */
 export const placedCommits=(records:RecordFiles)=>CATS.flatMap(c=>inventory(records,c).related.map(d=>placeRecord(records,d,c).sourceCommit).filter((s):s is string=>!!s));
-export function readPin(bytes:Uint8Array):string{let p:unknown;try{p=JSON.parse(new TextDecoder().decode(bytes)).sourceCommit;}catch{throw new Error('PIN_UNREADABLE');}
+export function readPin(bytes:Uint8Array):string{const r=strictJson(bytes),v='value' in r?r.value:null;
+ const p=v&&typeof v==='object'&&!Array.isArray(v)?(v as Record<string,unknown>).sourceCommit:undefined;
  if(typeof p!=='string'||!/^[0-9a-f]{40}$/.test(p))throw new Error('PIN_UNREADABLE');return p;}
 
 export function collectTraceInputs(root:string,opts:{rev?:string;requireClean?:boolean}={}):TraceInputs{
@@ -41,7 +44,7 @@ export function collectTraceInputs(root:string,opts:{rev?:string;requireClean?:b
  const files:RecordFiles['files']={};
  for(const p of git(root,'ls-tree','-r','--name-only',rev,'--',EVIDENCE).toString().split('\n'))if(RECORD_FILE.test(p))files[p]=show(root,rev,p);
  const records={files};
- let linksValue:unknown;try{linksValue=JSON.parse(new TextDecoder().decode(links));}catch{linksValue=undefined;}// an unreadable links file is SV-17, not a build error
+ const lr=strictJson(links),linksValue='value' in lr?lr.value:undefined;// an unreadable links file (also a duplicate key) is SV-17, not a build error
  return {register:json(reg,REGISTER),designs:designs.map((b,i)=>json(b,DESIGNS[i]!)),campaigns:Object.fromEntries(CATS.map((c,i)=>[c,json(camps[i]!,CATALOGS[c].path)])) as Record<Catalog,unknown>,
   links:linksValue,records,git:gitFacts(root,pin,placedCommits(records)),inputBytes:{register:[reg],designs,campaigns:camps,links:[links]}};
 }

@@ -25,6 +25,11 @@ describe('every safety trace rule has its tests',()=>{
   if(id==='catalog-entry'){expect(fileTests('catalog-entry.test.ts')).toBeGreaterThan(0);expect(fileTests('build-samples-catalog.test.ts')).toBeGreaterThan(0);return;}
   expect(names.filter(n=>n.startsWith(`${id} `)||n.startsWith(`WEB43 ${id} `)).length,id).toBeGreaterThan(0);
  });
+ test('the hardening variants H00–H14 and the strict JSON tests J01–J11 keep their IDs (review of 2026-12-18)',()=>{
+  const src=files.map(f=>readFileSync(f,'utf8')).join('\n');// H01–H03 sit in a table that one test() runs, so the source is searched, not the names
+  for(let i=0;i<=14;i++)expect(new RegExp(`['\\s]H${String(i).padStart(2,'0')} `).test(src),`H${i}`).toBe(true);
+  for(let i=1;i<=11;i++)expect(names.filter(n=>n.startsWith(`SVT17 J${String(i).padStart(2,'0')} `)).length,`J${i}`).toBe(1);
+ });
  test('the 92 reference variants keep their SVT and variant IDs in the test name',()=>{
   const src=readFileSync(join(LAB,'tests/unit/safety-trace-records.test.ts'),'utf8');
   expect(src).toContain('test(`${v.svt} ${v.id} ${v.desc}`');

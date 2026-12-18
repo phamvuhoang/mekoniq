@@ -55,6 +55,16 @@ describe('SVT16 Git facts on a throwaway repository',()=>{
   expect(()=>collectTraceInputs(repo)).toThrow('PIN_UNREADABLE');
   g(repo,'checkout','-q','left');
  });
+ test('SVT16 H14 strict JSON from Git: a duplicate key in the pin is PIN_UNREADABLE, in the register INPUT_UNREADABLE, in the links file SV-17',()=>{
+  g(repo,'checkout','-q','-b','dupkeys',left);
+  put(PIN_FILE,`{"sourceCommit":"${'0'.repeat(40)}","sourceCommit":"${'1'.repeat(40)}"}\n`);g(repo,'add','-A');g(repo,'commit','-q','-m','dup pin');
+  expect(()=>collectTraceInputs(repo)).toThrow('PIN_UNREADABLE');
+  put(PIN_FILE,JSON.stringify({sourceCommit:'0'.repeat(40)})+'\n');put(REGISTER,'{"id":"a","id":"a"}\n');g(repo,'add','-A');g(repo,'commit','-q','-m','dup register');
+  expect(()=>collectTraceInputs(repo)).toThrow(`INPUT_UNREADABLE:${REGISTER}`);
+  put(REGISTER,'{}\n');put(LINKS,'{"links":[],"\\u006cinks":[]}\n');g(repo,'add','-A');g(repo,'commit','-q','-m','dup links');
+  const i=collectTraceInputs(repo);expect(i.links).toBeUndefined();expect(new TextDecoder().decode(i.inputBytes.links[0])).toBe('{"links":[],"\\u006cinks":[]}\n');
+  g(repo,'checkout','-q','left');
+ });
  test('SVT16 renaming record dirs (another listing order) gives the same selection',()=>{
   const real=collectTraceInputs(`${__dirname}/../../../..`),files=real.records.files;
   const ren=(p:string)=>p.replace(/^docs\/implementation\/evidence\/([^/]+)\//,(_,a:string)=>`docs/implementation/evidence/${a.split('').reverse().join('')}/`);

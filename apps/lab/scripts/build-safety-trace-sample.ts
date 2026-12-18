@@ -11,6 +11,7 @@ import {writeCatalogEntries} from './catalog-entry.mjs';
 import {collectTraceInputs} from './safety-trace-inputs';
 import {canonicalBytes,traceTable} from '../src/safety-trace/trace';
 import {checkPublicTrace} from '../src/safety-trace/public-check';
+import {strictJson} from '../src/safety-trace/strict-json';
 import type {SampleEntry} from '../src/reports/samples';
 import type {SafetyTraceV1} from '../src/safety-trace/types';
 
@@ -39,7 +40,7 @@ export async function assertSampleCurrent(root:string):Promise<void>{
    ...(JSON.stringify(now.records)!==JSON.stringify(was.records)?['records']:[])];
   throw new Error(`SAFETY_TRACE_SAMPLE_STALE: ${differ.length?differ.join(', '):'safety-trace.json'}`);
  }
- const m=JSON.parse(await readFile(join(dir,'manifest.json'),'utf8'));
+ const mr=strictJson(new Uint8Array(await readFile(join(dir,'manifest.json')))),m=('value' in mr?mr.value:{}) as {files?:{path?:string;sha256?:string}[]};
  if(m.files?.[0]?.path!=='safety-trace.json'||m.files[0].sha256!==sha(shipped))throw new Error('SAFETY_TRACE_SAMPLE_STALE: manifest');
 }
 

@@ -2,6 +2,7 @@
 // The order of checks and the codes are spec §5.5; the reference is trace_table_v3b.py of the build evidence.
 import {hashJson,sha256Hex} from '../twin/hash';
 import {CATALOGS} from './scenario';
+import {strictJson} from './strict-json';
 import type {Catalog,ConsideredRecord,GitFacts,RecordFiles,SelectionResult,SourceFrom} from './types';
 
 export const EVIDENCE='docs/implementation/evidence/';
@@ -10,9 +11,8 @@ const LEGACY_MARKERS=['candidateId','release','identityStable'];
 type Obj=Record<string,unknown>;
 const isObj=(v:unknown):v is Obj=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const own=(o:Obj,k:string)=>Object.hasOwn(o,k)?o[k]:undefined;
-const decoder=new TextDecoder('utf-8',{fatal:true});
-/** The value, or UNPARSEABLE for bytes that are not UTF-8 JSON. */
-const parse=(b:Uint8Array):{v:unknown}|'UNPARSEABLE'=>{try{return {v:JSON.parse(decoder.decode(b))};}catch{return 'UNPARSEABLE';}};
+/** The value, or UNPARSEABLE for bytes that are not strict UTF-8 JSON: a duplicate key is unparseable too (strict-json.ts). */
+const parse=(b:Uint8Array):{v:unknown}|'UNPARSEABLE'=>{const r=strictJson(b);return 'value' in r?{v:r.value}:'UNPARSEABLE';};
 const finite=(v:unknown):boolean=>typeof v==='number'?Number.isFinite(v):Array.isArray(v)?v.every(finite):isObj(v)?Object.values(v).every(finite):true;
 const hex40=(v:unknown):v is string=>typeof v==='string'&&HEX40.test(v);
 const sorted=<T,>(a:T[],k:(x:T)=>string)=>[...a].sort((x,y)=>k(x)<k(y)?-1:k(x)>k(y)?1:0);
@@ -45,9 +45,10 @@ export function placeRecord(records:RecordFiles,dir:string,catalog:Catalog):{sou
  if(a&&b&&a!==b)return {sourceCommit:null,sourceFrom:'conflict'};
  return a?{sourceCommit:a,sourceFrom:'index'}:b?{sourceCommit:b,sourceFrom:'campaign-file'}:{sourceCommit:null,sourceFrom:null};
 }
-/** SV-18 step 11: the issue belongs to the case whose id equals its first or last ':'-token; the code is the first other token when it is a code. */
+/** SV-18 step 11: the issue belongs to the case whose id equals its first or last ':'-token (both ends the same id: that case, once);
+ * the code is the first other token when it is a code. Two different ids at the two ends, or none: null, the issue belongs to no single case. */
 export function normalizeIssue(issue:string,caseIds:Set<string>):{caseId:string;code:string}|null{
- const t=issue.split(':'),hit=[t[0]!,t[t.length-1]!].find(x=>caseIds.has(x));if(hit===undefined)return null;
+ const t=issue.split(':'),ends=[...new Set([t[0]!,t[t.length-1]!].filter(x=>caseIds.has(x)))];if(ends.length!==1)return null;const hit=ends[0]!;
  const rest=t.filter(x=>x!==hit);return {caseId:hit,code:rest.length&&CODE.test(rest[0]!)?rest[0]!:'ISSUE_TEXT_WITHHELD'};
 }
 const REPORT_FIELDS:Record<string,'string'|'boolean'|'array'>={documentType:'string',accepted:'boolean',digest:'string',function:'string',entryId:'string',verdict:'string',invariants:'array',limits:'array'};
