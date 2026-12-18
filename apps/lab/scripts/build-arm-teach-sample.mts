@@ -13,6 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {checkedRuntime} from './runtime-artifact.mjs';
 import {armTaskWorker} from './start-mock.mjs';
 import {SOURCE_PATHSPEC} from '../../../scripts/repo-identity.mjs';
+import {writeCatalogEntries} from './catalog-entry.mjs';
 
 const lab=resolve(dirname(fileURLToPath(import.meta.url)),'..'),source=resolve(lab,'../..');
 const id='arm-teach-replay',publicId='mock-arm-teach-sample-v1',out=join(lab,'public/samples',id);
@@ -133,7 +134,7 @@ try{
  }else{
   await mkdir(join(out,'record'),{recursive:true});
   for(const [path,b] of built)await writeFile(join(out,path),b);
-  await writeFile(catalogPath,json([...catalog.filter((e:{id:string})=>e.id!==id),entry]));
+  await writeCatalogEntries(catalogPath,[entry]);
  }
  console.log(`${check?'Verified':'Built'} ${built.size} files, ${original.ticks} mock ticks, digest ${original.stateDigest}, source ${lock.sourceCommit}`);
 }finally{child.kill('SIGTERM');await stopped;await rm(tmp,{recursive:true,force:true});}

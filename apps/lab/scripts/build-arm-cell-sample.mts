@@ -11,6 +11,7 @@ import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 // @ts-expect-error plain ESM helper without types
 import {sourceCommit,sourceDirty} from '../../../scripts/repo-identity.mjs';
+import {writeCatalogEntries} from './catalog-entry.mjs';
 const lab=resolve(dirname(fileURLToPath(import.meta.url)),'..'),source=resolve(lab,'../..'),out=join(lab,'public/samples/arm-cell-report'),FILES=['layout.json','report.json'];
 const sha=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex'),check=process.argv.includes('--check');
 const tmp=await mkdtemp(join(tmpdir(),'arm-cell-sample-'));
@@ -31,7 +32,6 @@ try{
  const manifest=JSON.stringify({schemaVersion:1,documentType:'arm-cell-report-sample',accepted:false,calibration:'not_calibrated',provenance:'assumed',sourceCommit:sourceCommit(source).trim(),
   files:FILES.map(path=>({path,sha256:sha(built[path]!)}))},null,2)+'\n';
  await writeFile(join(out,'manifest.json'),manifest);
- const catalogPath=join(lab,'public/samples/catalog.json'),kept=JSON.parse(await readFile(catalogPath,'utf8')).filter((e:{id:string})=>e.id!=='arm-cell-report');
- await writeFile(catalogPath,JSON.stringify([...kept,{id:'arm-cell-report',kind:'arm_cell_report',manifest:'samples/arm-cell-report/manifest.json',sha256:sha(Buffer.from(manifest)),calibration:'not_calibrated',accepted:false}],null,2)+'\n');
+ await writeCatalogEntries(join(lab,'public/samples/catalog.json'),[{id:'arm-cell-report',kind:'arm_cell_report',manifest:'samples/arm-cell-report/manifest.json',sha256:sha(Buffer.from(manifest)),calibration:'not_calibrated',accepted:false}]);
  console.log('wrote public/samples/arm-cell-report');
 }finally{await rm(tmp,{recursive:true,force:true});}
