@@ -4,7 +4,7 @@
   "toolchain": {
     "node": "v24.22.2"
   },
-  "sourceCommit": "321fff312525c23d2e973c815aaf49b052627c1c",
+  "sourceCommit": "31b9bccbf7cc169b4eedd2dcc6180af081a8ae61",
   "schemaHash": "d4a2385e427d57b31cf72a1a4620b0a860cae3a59f9429ab53f6c0e9e63bd9e1",
   "protocolMajor": 2,
   "protocolMajors": [
@@ -12,7 +12,7 @@
     2
   ],
   "nodeMajor": 24,
-  "artifactSha256": "e34cb65220a9094385c599201fb6bdc802701c3a5e6a070ee48d09c246356a40",
+  "artifactSha256": "3b6d6f1f02c71690bd79b387e97d9b2f88fd952d3d285d76af248d12738748c7",
   "entrypoint": "runtime.mjs",
   "portableToolsDigest": "b236d634bf149eee206ebc66f07ed52accaa2a50819b3af3ce3846b5db938173"
 }
