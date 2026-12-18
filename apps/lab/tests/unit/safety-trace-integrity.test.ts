@@ -99,7 +99,7 @@ describe('A2 an issue that names two cases',()=>{
   for(const caseId of ['s1-emergency-coast','s1-normal']){const t=T(r,caseId),s=t.records['stop-v1'];
    expect([s.result,s.reasons]).toEqual(['RECORD_INVALID',['RECORD_INVALID:SUMMARY_ISSUES']]);expect(ev(t)).toEqual(['invalid',['RECORD_INVALID:SUMMARY_ISSUES']]);}
  });
- test('SVT17 H11 A2 the issue text is never in the public table',()=>{
+ test('SVT17 H11 A2 nothing of the two-case issue, neither its text nor its ERROR token as a code, reaches the public table',()=>{
   const t=T(variant({summary:ISSUE('s1-normal:ERROR:s1-emergency-coast')}));expect(JSON.stringify(t)).not.toContain('ERROR');
  });
  test('SVT17 H12 SV-18 step 11, five rules: first only, last only, same at both ends, two cases, none',()=>{
